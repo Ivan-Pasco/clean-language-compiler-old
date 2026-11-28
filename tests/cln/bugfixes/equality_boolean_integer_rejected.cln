@@ -1,7 +1,7 @@
 // Test: bugfixes/equality_boolean_integer_rejected
 // Grammar: comparison_expression
 // Semantic: SEM001 — `==` between unrelated types
-// Fixed in: compiler 0.33.190
+// Fixed in: compiler 0.33.197
 // Expected output:
 // Expected error:
 //   SEM001
