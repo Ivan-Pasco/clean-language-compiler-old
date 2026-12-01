@@ -63,15 +63,14 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # Saved only from pushes to main; the tag-triggered release run that
+      # calls this workflow can read those caches but could not share its own.
       - name: Cache dependencies
-        uses: actions/cache@v4
+        uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            clean-language-compiler/target/
-          key: ${{ runner.os }}-cargo-framework-gate-${{ hashFiles('clean-language-compiler/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-framework-gate-
+          shared-key: framework-gate
+          workspaces: clean-language-compiler
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build cln + wasmtime_runner
         working-directory: clean-language-compiler

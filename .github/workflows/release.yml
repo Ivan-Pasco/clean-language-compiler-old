@@ -60,6 +60,19 @@ jobs:
       with:
         targets: ${{ matrix.target }}
 
+    # Tag runs can only read caches saved on the default branch, so this job
+    # never saves: the "Build Test" matrix in ci.yml builds the same three
+    # binaries for the same targets on every push to main and seeds the
+    # cache. The release build then only recompiles the compiler's own crates.
+    - name: Restore cargo cache
+      uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: release-${{ matrix.target }}
+        workspaces: |
+          . -> target
+          language-server -> ../target
+        save-if: false
+
     - name: Build compiler binary
       run: cargo build --release --bin cln --target ${{ matrix.target }}
       env:
