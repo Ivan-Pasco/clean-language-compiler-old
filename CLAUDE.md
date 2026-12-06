@@ -21,7 +21,9 @@ The MCP server is configured in `.mcp.json` (this folder and the parent folder);
 ## Language Specification
 
 The **single source of truth** for the Clean Language is:
-- **[Language Specification](../foundation/docs/specification%201.0/README.md)** — prose specification (`foundation/docs/specification 1.0/`)
+- **[Language docs](../foundation/docs/language/README.md)** and **[Library docs](../foundation/docs/libraries/)** — the user-facing spec in the new layout (convergence, Dec 2026). They replace `foundation/docs/specification 1.0/` chapter by chapter; until a chapter is switched (see `foundation/convergence/STATUS.md`), its `Differs from new` notes mark behavior still to change.
+- **Convergence mode:** work follows `foundation/convergence/ROADMAP.md`; approved decisions are in `foundation/convergence/decisions/`; progress in `foundation/convergence/PROGRESS.md`.
+- **[Prose specification 1.0](../foundation/docs/specification%201.0/README.md)** — previous prose spec, being retired
 - **[`foundation/spec/grammar/grammar.ebnf`](../foundation/spec/grammar/grammar.ebnf)** — formal EBNF grammar (authoritative for syntax)
 - **[`foundation/spec/semantic-rules.md`](../foundation/spec/semantic-rules.md)** — numbered semantic rules
 - **[`foundation/spec/type-system.md`](../foundation/spec/type-system.md)** — type hierarchy and compatibility
