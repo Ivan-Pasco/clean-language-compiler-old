@@ -1119,7 +1119,7 @@ impl HirBuilder {
                     functions.push(crate::hir::HirFunction {
                         name: Self::validator_builder_name(&schema.name),
                         parameters: vec![],
-                        return_type: Some(HirType::Integer),
+                        return_type: Some(HirType::Integer32),
                         body: HirBlock {
                             statements: body,
                             location: loc.clone(),
@@ -3599,7 +3599,7 @@ impl HirBuilder {
             if let Some(mark_name) = &scope_wrap {
                 let push_decl = HirStatement::VariableDeclaration {
                     name: mark_name.clone(),
-                    var_type: HirType::Integer,
+                    var_type: HirType::Integer32,
                     initializer: Some(HirExpression::Call {
                         function: "scope_push".to_string(),
                         arguments: vec![],
@@ -3799,7 +3799,7 @@ impl HirBuilder {
             };
             let parity_decl = HirStatement::VariableDeclaration {
                 name: parity_name.clone(),
-                var_type: HirType::Integer,
+                var_type: HirType::Integer32,
                 initializer: Some(HirExpression::Literal {
                     value: Value::Integer(0),
                     location: loc.clone(),
@@ -3812,7 +3812,7 @@ impl HirBuilder {
             // a fresh pair instead of overwriting the outer loop's slots.
             let pool_decl = HirStatement::VariableDeclaration {
                 name: pool_name.clone(),
-                var_type: HirType::Integer,
+                var_type: HirType::Integer32,
                 initializer: Some(HirExpression::Call {
                     function: "carryover_pool_new".to_string(),
                     arguments: vec![],
@@ -4375,7 +4375,7 @@ impl HirBuilder {
             //                       during append-fragment evaluation.
             let tmark_decl = HirStatement::VariableDeclaration {
                 name: tmark_name.clone(),
-                var_type: HirType::Integer,
+                var_type: HirType::Integer32,
                 initializer: Some(HirExpression::Call {
                     function: "transient_scope_enter".to_string(),
                     arguments: vec![],
@@ -5064,7 +5064,7 @@ impl HirBuilder {
         };
         let tmark_decl = HirStatement::VariableDeclaration {
             name: tmark_name.clone(),
-            var_type: HirType::Integer,
+            var_type: HirType::Integer32,
             initializer: Some(tmark_init),
             is_mutable: false,
             location: decl_loc.clone(),
@@ -5755,7 +5755,7 @@ impl HirBuilder {
 
             let atmark_decl = HirStatement::VariableDeclaration {
                 name: atmark_name.clone(),
-                var_type: HirType::Integer,
+                var_type: HirType::Integer32,
                 initializer: Some(HirExpression::Call {
                     function: "_arena_scope_push".to_string(),
                     arguments: vec![],
@@ -5833,7 +5833,7 @@ impl HirBuilder {
         self.string_builder_counter += 1;
         let tmark_decl = HirStatement::VariableDeclaration {
             name: tmark_name.clone(),
-            var_type: HirType::Integer,
+            var_type: HirType::Integer32,
             initializer: Some(HirExpression::Call {
                 function: "transient_scope_enter".to_string(),
                 arguments: vec![],
@@ -6075,7 +6075,7 @@ impl HirBuilder {
 
         let atmark_decl = HirStatement::VariableDeclaration {
             name: atmark_name.clone(),
-            var_type: HirType::Integer,
+            var_type: HirType::Integer32,
             initializer: Some(HirExpression::Call {
                 function: "_arena_scope_push".to_string(),
                 arguments: vec![],
@@ -6752,7 +6752,7 @@ impl HirBuilder {
         // integer <mark> = scope_push()
         out.push(HirStatement::VariableDeclaration {
             name: mark_name.clone(),
-            var_type: HirType::Integer,
+            var_type: HirType::Integer32,
             initializer: Some(HirExpression::Call {
                 function: "scope_push".to_string(),
                 arguments: vec![],
@@ -6997,7 +6997,7 @@ impl HirBuilder {
         let m_name = match &window[1] {
             HirStatement::VariableDeclaration {
                 name,
-                var_type: HirType::Integer,
+                var_type: HirType::Integer32,
                 initializer:
                     Some(HirExpression::Call {
                         function,
@@ -8218,7 +8218,7 @@ impl HirBuilder {
         };
         stmts.push(HirStatement::VariableDeclaration {
             name: schema_name.clone(),
-            var_type: HirType::Integer, // rules pointer is i32
+            var_type: HirType::Integer32, // rules pointer is i32 (32-bit internal handle)
             initializer: Some(create_call),
             is_mutable: true,
             location: loc.clone(),
@@ -8522,7 +8522,7 @@ impl HirBuilder {
         };
         let result_decl = HirStatement::VariableDeclaration {
             name: result_var.clone(),
-            var_type: HirType::Integer, // ValidationResult pointer is i32
+            var_type: HirType::Integer32, // ValidationResult pointer is i32
             initializer: Some(run_call),
             is_mutable: false,
             location: loc.clone(),
@@ -9035,7 +9035,7 @@ impl HirBuilder {
         let mut stmts: Vec<HirStatement> = vec![
             HirStatement::VariableDeclaration {
                 name: "__handle".to_string(),
-                var_type: HirType::Integer,
+                var_type: HirType::Integer32,
                 initializer: Some(handle_call),
                 is_mutable: false,
                 location: loc.clone(),

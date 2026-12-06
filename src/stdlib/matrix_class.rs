@@ -49,18 +49,27 @@ pub const MATRIX_POINTER_FUNCTIONS: &[&str] = &[
     "matrix.transpose.i64",
     "matrix.add",
     "matrix.add.f64",
+    "matrix.add.i64",
     "matrix.sub",
     "matrix.sub.f64",
+    "matrix.sub.i64",
     "matrix.mul",
     "matrix.mul.f64",
+    "matrix.mul.i64",
     "matrix.scale",
     "matrix.scale.f64",
+    "matrix.scale.i64",
     "matrix.inverse",
     "matrix.inverse.f64",
+    "matrix.inverse.i64",
 ];
 
 /// Names of the matrix functions that return an f64.
-pub const MATRIX_NUMBER_FUNCTIONS: &[&str] = &["matrix.determinant", "matrix.determinant.f64"];
+pub const MATRIX_NUMBER_FUNCTIONS: &[&str] = &[
+    "matrix.determinant",
+    "matrix.determinant.f64",
+    "matrix.determinant.i64",
+];
 
 /// Names of the matrix functions that return an i32 count.
 pub const MATRIX_COUNT_FUNCTIONS: &[&str] = &["matrix.rows", "matrix.cols"];
@@ -70,6 +79,8 @@ pub const MATRIX_COUNT_FUNCTIONS: &[&str] = &["matrix.rows", "matrix.cols"];
 struct Env {
     malloc: u32,
     err_raise: u32,
+    /// `__err_fatal`: integer overflow stops the program (decision 2.1).
+    err_fatal: u32,
     cols_checked: u32,
     sizes: u32,
     not_square: u32,
@@ -201,7 +212,16 @@ fn cols_checked(env: Env, matrix: u32, dst: u32, zero: Instruction<'static>) -> 
     code
 }
 
-/// Raise "integer overflow" unless the i64 in `acc` fits an i32.
+/// Stop the program with "integer overflow" (decision 2.1).
+fn overflow_trap(env: Env) -> Code {
+    vec![
+        Instruction::I32Const(env.overflow as i32),
+        Instruction::Call(env.err_fatal),
+        Instruction::Unreachable,
+    ]
+}
+
+/// Stop with "integer overflow" unless the i64 in `acc` fits an i32.
 fn range_check(env: Env, acc: u32) -> Code {
     let mut code = vec![
         get(acc),
@@ -211,11 +231,74 @@ fn range_check(env: Env, acc: u32) -> Code {
         Instruction::I64Ne,
         Instruction::If(BlockType::Empty),
     ];
-    code.extend(raise_return(
-        env.overflow,
-        env.err_raise,
+    code.extend(overflow_trap(env));
+    code.push(Instruction::End);
+    code
+}
+
+/// `r = a + b` (`Op::Add`) or `r = a - b` on i64 locals, stopping with
+/// "integer overflow" when the result is outside i64 (sign rule).
+fn checked_i64_add_sub(env: Env, op: Op, a: u32, b: u32, r: u32) -> Code {
+    let mut code = vec![
+        get(a),
+        get(b),
+        if op == Op::Add {
+            Instruction::I64Add
+        } else {
+            Instruction::I64Sub
+        },
+        set(r),
+    ];
+    if op == Op::Add {
+        // (a ^ r) & (b ^ r) < 0
+        code.extend([get(a), get(r), Instruction::I64Xor, get(b), get(r)]);
+    } else {
+        // (a ^ b) & (a ^ r) < 0
+        code.extend([get(a), get(b), Instruction::I64Xor, get(a), get(r)]);
+    }
+    code.extend([
+        Instruction::I64Xor,
+        Instruction::I64And,
+        Instruction::I64Const(0),
+        Instruction::I64LtS,
+        Instruction::If(BlockType::Empty),
+    ]);
+    code.extend(overflow_trap(env));
+    code.push(Instruction::End);
+    code
+}
+
+/// `r = a * b` on i64 locals, stopping with "integer overflow" when the
+/// product is outside i64 (`a != 0 && (a == -1 && b == MIN || r / a != b)`).
+fn checked_i64_mul(env: Env, a: u32, b: u32, r: u32) -> Code {
+    let mut code = vec![
+        get(a),
+        get(b),
+        Instruction::I64Mul,
+        set(r),
+        get(a),
+        Instruction::I64Eqz,
+        Instruction::If(BlockType::Result(ValType::I32)),
         Instruction::I32Const(0),
-    ));
+        Instruction::Else,
+        get(a),
+        Instruction::I64Const(-1),
+        Instruction::I64Eq,
+        Instruction::If(BlockType::Result(ValType::I32)),
+        get(b),
+        Instruction::I64Const(i64::MIN),
+        Instruction::I64Eq,
+        Instruction::Else,
+        get(r),
+        get(a),
+        Instruction::I64DivS,
+        get(b),
+        Instruction::I64Ne,
+        Instruction::End,
+        Instruction::End,
+        Instruction::If(BlockType::Empty),
+    ];
+    code.extend(overflow_trap(env));
     code.push(Instruction::End);
     code
 }
@@ -321,6 +404,7 @@ fn gen_add_sub(env: Env, elem: Elem, op: Op) -> (Frame, Code) {
         f.i32(),
     );
     let acc = (elem == Elem::I32).then(|| f.i64());
+    let wide = (elem == Elem::I64).then(|| (f.i64(), f.i64(), f.i64()));
     let zero = || Instruction::I32Const(0);
     let mut code = cols_checked(env, 0, ca, zero());
     code.extend(cols_checked(env, 1, cb, zero()));
@@ -342,7 +426,15 @@ fn gen_add_sub(env: Env, elem: Elem, op: Op) -> (Frame, Code) {
     code.extend(emit_alloc_fresh(env.malloc, r, res, 4));
 
     let mut cell = Vec::new();
-    if let Some(acc) = acc {
+    if let Some((a, b, sum)) = wide {
+        cell.extend(elem_addr(rowa, j, elem));
+        cell.extend([elem.load(), set(a)]);
+        cell.extend(elem_addr(rowb, j, elem));
+        cell.extend([elem.load(), set(b)]);
+        cell.extend(checked_i64_add_sub(env, op, a, b, sum));
+        cell.extend(elem_addr(newrow, j, elem));
+        cell.extend([get(sum), elem.store()]);
+    } else if let Some(acc) = acc {
         cell.extend(elem_addr(rowa, j, elem));
         cell.extend([elem.load(), Instruction::I64ExtendI32S]);
         cell.extend(elem_addr(rowb, j, elem));
@@ -400,13 +492,20 @@ fn gen_scale(env: Env, elem: Elem) -> (Frame, Code) {
         f.i32(),
     );
     let acc = (elem == Elem::I32).then(|| f.i64());
+    let wide = (elem == Elem::I64).then(|| (f.i64(), f.i64()));
     let mut code = cols_checked(env, 0, c, Instruction::I32Const(0));
     code.extend(length(0));
     code.push(set(r));
     code.extend(emit_alloc_fresh(env.malloc, r, res, 4));
 
     let mut cell = Vec::new();
-    if let Some(acc) = acc {
+    if let Some((a, product)) = wide {
+        cell.extend(elem_addr(rowa, j, elem));
+        cell.extend([elem.load(), set(a)]);
+        cell.extend(checked_i64_mul(env, a, 1, product));
+        cell.extend(elem_addr(newrow, j, elem));
+        cell.extend([get(product), elem.store()]);
+    } else if let Some(acc) = acc {
         cell.extend(elem_addr(rowa, j, elem));
         cell.extend([
             elem.load(),
@@ -450,7 +549,12 @@ fn gen_mul(env: Env, elem: Elem) -> (Frame, Code) {
         f.i32(),
         f.i32(),
     );
-    let acc = if elem == Elem::I32 { f.i64() } else { f.f64() };
+    let acc = if matches!(elem, Elem::I32 | Elem::I64) {
+        f.i64()
+    } else {
+        f.f64()
+    };
+    let wide = (elem == Elem::I64).then(|| (f.i64(), f.i64(), f.i64()));
     let zero = || Instruction::I32Const(0);
     let mut code = cols_checked(env, 0, ca, zero());
     code.extend(cols_checked(env, 1, cb, zero()));
@@ -471,27 +575,39 @@ fn gen_mul(env: Env, elem: Elem) -> (Frame, Code) {
     // One step of the sum: acc += a[i][k] * b[k][j].
     let mut step = row(1, k);
     step.push(set(rowb));
-    step.push(get(acc));
-    step.extend(elem_addr(rowa, k, elem));
-    step.push(elem.load());
-    if elem == Elem::I32 {
-        step.push(Instruction::I64ExtendI32S);
+    if let Some((a, b, product)) = wide {
+        step.extend(elem_addr(rowa, k, elem));
+        step.extend([elem.load(), set(a)]);
+        step.extend(elem_addr(rowb, j, elem));
+        step.extend([elem.load(), set(b)]);
+        step.extend(checked_i64_mul(env, a, b, product));
+        step.extend([get(acc), set(a)]);
+        step.extend(checked_i64_add_sub(env, Op::Add, a, product, acc));
     }
-    step.extend(elem_addr(rowb, j, elem));
-    step.push(elem.load());
-    if elem == Elem::I32 {
-        step.extend([
-            Instruction::I64ExtendI32S,
-            Instruction::I64Mul,
-            Instruction::I64Add,
-            set(acc),
-        ]);
-        step.extend(range_check(env, acc));
-    } else {
-        step.extend([Instruction::F64Mul, Instruction::F64Add, set(acc)]);
+    let skip_generic_step = wide.is_some();
+    if !skip_generic_step {
+        step.push(get(acc));
+        step.extend(elem_addr(rowa, k, elem));
+        step.push(elem.load());
+        if elem == Elem::I32 {
+            step.push(Instruction::I64ExtendI32S);
+        }
+        step.extend(elem_addr(rowb, j, elem));
+        step.push(elem.load());
+        if elem == Elem::I32 {
+            step.extend([
+                Instruction::I64ExtendI32S,
+                Instruction::I64Mul,
+                Instruction::I64Add,
+                set(acc),
+            ]);
+            step.extend(range_check(env, acc));
+        } else {
+            step.extend([Instruction::F64Mul, Instruction::F64Add, set(acc)]);
+        }
     }
     let mut per_cell = vec![
-        if elem == Elem::I32 {
+        if matches!(elem, Elem::I32 | Elem::I64) {
             Instruction::I64Const(0)
         } else {
             Instruction::F64Const(0.0)
@@ -619,8 +735,10 @@ fn gen_gauss(env: Env, elem: Elem, inverse: bool) -> (Frame, Code) {
     let mut copy_cell = w_addr(w, i, width, j);
     copy_cell.extend(elem_addr(rp, j, elem));
     copy_cell.push(elem.load());
-    if elem == Elem::I32 {
-        copy_cell.push(Instruction::F64ConvertI32S);
+    match elem {
+        Elem::I32 => copy_cell.push(Instruction::F64ConvertI32S),
+        Elem::I64 => copy_cell.push(Instruction::F64ConvertI64S),
+        _ => {}
     }
     copy_cell.push(Instruction::F64Store(mem(0, 3)));
     let mut copy_row = row(0, i);
@@ -809,6 +927,9 @@ impl Env {
             err_raise: codegen
                 .get_function_index("__err_raise")
                 .ok_or_else(|| missing("__err_raise"))?,
+            err_fatal: codegen
+                .get_function_index("__err_fatal")
+                .ok_or_else(|| missing("__err_fatal"))?,
             cols_checked: 0,
             sizes: codegen.get_or_create_string_offset(MSG_SIZES)?,
             not_square: codegen.get_or_create_string_offset(MSG_NOT_SQUARE)?,
@@ -879,15 +1000,22 @@ pub fn register_functions(codegen: &mut CodeGenerator) -> Result<(), CompilerErr
         ("matrix.add.f64", Elem::F64, Op::Add),
         ("matrix.sub", Elem::I32, Op::Sub),
         ("matrix.sub.f64", Elem::F64, Op::Sub),
+        ("matrix.add.i64", Elem::I64, Op::Add),
+        ("matrix.sub.i64", Elem::I64, Op::Sub),
     ] {
         register(codegen, name, 2, WasmType::I32, gen_add_sub(env, elem, op))?;
     }
-    for (name, elem) in [("matrix.mul", Elem::I32), ("matrix.mul.f64", Elem::F64)] {
+    for (name, elem) in [
+        ("matrix.mul", Elem::I32),
+        ("matrix.mul.f64", Elem::F64),
+        ("matrix.mul.i64", Elem::I64),
+    ] {
         register(codegen, name, 2, WasmType::I32, gen_mul(env, elem))?;
     }
     for (name, elem, scalar) in [
         ("matrix.scale", Elem::I32, WasmType::I32),
         ("matrix.scale.f64", Elem::F64, WasmType::F64),
+        ("matrix.scale.i64", Elem::I64, WasmType::I64),
     ] {
         let (frame, body) = gen_scale(env, elem);
         register_stdlib_function_with_locals(
@@ -902,12 +1030,14 @@ pub fn register_functions(codegen: &mut CodeGenerator) -> Result<(), CompilerErr
     for (name, elem) in [
         ("matrix.determinant", Elem::I32),
         ("matrix.determinant.f64", Elem::F64),
+        ("matrix.determinant.i64", Elem::I64),
     ] {
         register(codegen, name, 1, WasmType::F64, gen_gauss(env, elem, false))?;
     }
     for (name, elem) in [
         ("matrix.inverse", Elem::I32),
         ("matrix.inverse.f64", Elem::F64),
+        ("matrix.inverse.i64", Elem::I64),
     ] {
         register(codegen, name, 1, WasmType::I32, gen_gauss(env, elem, true))?;
     }

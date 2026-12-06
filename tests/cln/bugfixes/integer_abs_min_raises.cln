@@ -1,26 +1,32 @@
 // Test: bugfixes/integer_abs_min_raises
 // Semantic: semantic-rules.md RUN003 — integer arithmetic never wraps: the
-//   absolute value of the smallest integer is outside integer and raises the
-//   catchable error "integer overflow", as unary minus of it does (issue #50)
+//   absolute value of the smallest integer is outside integer, an
+//   "integer overflow" that stops the program, as unary minus of it does
+//   (issue #50)
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   -1
-//   7
-//   caught: integer overflow
-//   2147483647
+//   2147483648
+//   2147483648
+//   9223372036854775807
 //   5
 //   0
+//   integer overflow
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit, so the
+// 32-bit minimum has an absolute value; the 64-bit minimum is the overflow.
+// Updated: convergence decision 02 2.1 — integer overflow stops the program
+// (not catchable by onError), so it is the last line.
 
 start:
-	integer min = -2147483648
-	integer b = math.abs(min) onError -1
-	print(b)
-	integer a = math.abs(-2147483647 - 1) onError 7
-	print(a)
-	integer c = math.abs(min) onError:
-		print("caught: " + error)
-	integer nearMin = -2147483647
+	integer min32 = -2147483648
+	print(math.abs(min32))
+	print(math.abs(-2147483647 - 1))
+	integer nearMin = -9223372036854775807
 	print(math.abs(nearMin))
 	integer five = -5
 	print(math.abs(five))
 	print(math.abs(0))
+	integer min = nearMin - 1
+	integer b = math.abs(min) onError -1
+	print(b)
+	print("not reached")

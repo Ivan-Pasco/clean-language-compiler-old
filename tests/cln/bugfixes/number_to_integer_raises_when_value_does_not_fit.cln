@@ -9,12 +9,12 @@
 //   -1
 //   -1
 //   -1
-//   caught: 3000000000 does not fit in integer
+//   caught: 30000000000000000000 does not fit in integer
 //   -2
-//   2147483647
-//   -2147483648
-//   2147483647
-//   -2147483648
+//   9223372036854774784
+//   -9223372036854775808
+//   2147483648
+//   -2147483649
 //   -3
 //   -4
 //   -5
@@ -26,16 +26,20 @@
 //   3
 //   -3
 //   3
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit: the
+// numbers that do not fit are outside ±2^63, and the former 32-bit edges
+// convert.
 
 start:
-	number big = nid(3000000000.0)
+	number big = nid(30000000000000000000.0)
 	integer a = big.toInteger() onError -1
 	print(a)
 	number z = nid(0.0)
 	number nan = z / z
 	integer b = nan.toInteger() onError -1
 	print(b)
-	any v = nid(3000000000.0)
+	any v = nid(30000000000000000000.0)
 	integer c = v onError -1
 	print(c)
 	integer d = big.toInteger() onError:
@@ -44,17 +48,17 @@ start:
 	print(e)
 
 	// The edges of the integer range still convert (truncating toward zero).
-	integer top = nid(2147483647.9).toInteger() onError -9
+	integer top = nid(9223372036854774784.0).toInteger() onError -9
 	print(top)
-	integer bottom = nid(-2147483648.9).toInteger() onError -9
+	integer bottom = nid(-9223372036854775808.0).toInteger() onError -9
 	print(bottom)
-	integer topExact = nid(2147483647.0).toInteger() onError -9
-	print(topExact)
-	integer bottomExact = nid(-2147483648.0).toInteger() onError -9
-	print(bottomExact)
-	integer over = nid(2147483648.0).toInteger() onError -3
+	integer was32 = nid(2147483648.9).toInteger() onError -9
+	print(was32)
+	integer wasBelow32 = nid(-2147483649.9).toInteger() onError -9
+	print(wasBelow32)
+	integer over = nid(9223372036854775808.0).toInteger() onError -3
 	print(over)
-	integer under = nid(-2147483649.0).toInteger() onError -4
+	integer under = nid(-9223372036854777856.0).toInteger() onError -4
 	print(under)
 	integer huge = nid(1.0e300).toInteger() onError -5
 	print(huge)

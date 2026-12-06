@@ -192,11 +192,11 @@ impl MirCodeGenerator<'_> {
         let arms = match target {
             AnyUnboxTarget::I32 => {
                 let string_to_int = self.any_runtime_function("__string_to_int")?;
-                let fit_integer = self.any_runtime_function("__integer_fit_integer")?;
+                let fit_integer = self.any_runtime_function("__integer_fit_32")?;
                 let number_to_integer = self.any_runtime_function("__number_to_integer")?;
                 vec![
                     (AnyTypeTag::Null, vec![Instruction::I32Const(0)]),
-                    // The i64 must fit in 32 bits ("... does not fit in integer").
+                    // The i64 must fit in 32 bits ("... does not fit in integer:32").
                     (
                         AnyTypeTag::Integer,
                         then(

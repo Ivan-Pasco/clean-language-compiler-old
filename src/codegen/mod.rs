@@ -243,6 +243,19 @@ impl CodeGenerator {
         self.type_manager.param_types(*type_index)
     }
 
+    /// The WASM parameter and result types of the import or runtime helper
+    /// at function index `index` (MIR functions are not recorded).
+    pub(crate) fn function_types_by_index(
+        &self,
+        index: u32,
+    ) -> Option<(Vec<WasmType>, Vec<WasmType>)> {
+        let type_index = self.function_type_indices.get(&index)?;
+        Some((
+            self.type_manager.param_types(*type_index)?,
+            self.type_manager.result_types(*type_index)?,
+        ))
+    }
+
     /// Get function index from function map (safe alternative to hardcoded indices)
     pub fn get_function_index(&self, function_name: &str) -> Option<u32> {
         self.function_map.get(function_name).copied()

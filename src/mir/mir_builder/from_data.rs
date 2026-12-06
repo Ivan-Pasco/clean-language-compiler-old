@@ -176,6 +176,7 @@ impl Writer {
     ) -> TastExpression {
         let core = match target {
             ConcreteType::Integer => Some("integer"),
+            t if t.is_integer64() => Some("integer"),
             ConcreteType::Number => Some("number"),
             ConcreteType::String => Some("string"),
             ConcreteType::Boolean => Some("boolean"),
@@ -200,14 +201,15 @@ impl Writer {
             // A pairs map of plain values: converted value by value.
             ConcreteType::Pairs(key, element)
                 if matches!(**key, ConcreteType::String)
-                    && matches!(
-                        **element,
-                        ConcreteType::Integer
-                            | ConcreteType::Number
-                            | ConcreteType::String
-                            | ConcreteType::Boolean
-                            | ConcreteType::Any
-                    ) =>
+                    && (element.is_integer64()
+                        || matches!(
+                            **element,
+                            ConcreteType::Integer
+                                | ConcreteType::Number
+                                | ConcreteType::String
+                                | ConcreteType::Boolean
+                                | ConcreteType::Any
+                        )) =>
             {
                 out.push(self.check(&value, "pairs", &path));
                 self.method(value, NARROW_METHOD, Vec::new(), target.clone())

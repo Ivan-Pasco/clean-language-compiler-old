@@ -102,8 +102,9 @@ fn top_level_function_called_only_by_the_host_keeps_its_export() {
         .call(&mut store, ())
         .expect("runs");
     assert_eq!(output.lock().unwrap().as_str(), "1\n2\n");
+    // Updated: convergence decision 02 2.9 — `integer` is an i64 in WASM.
     let bump = instance
-        .get_typed_func::<(), i32>(&mut store, "bump")
+        .get_typed_func::<(), i64>(&mut store, "bump")
         .expect("the export `bump` is the top-level `integer bump()`");
     assert_eq!(bump.call(&mut store, ()).expect("runs"), 70);
 }
@@ -139,7 +140,9 @@ class Counter
         "internal member names are exported: {exports:?}"
     );
     let (mut store, instance, _) = instantiate(&wasm);
+    // Updated: convergence decision 02 2.9 — the method takes `this` (an
+    // i32 pointer) and returns an `integer` (i64).
     instance
-        .get_typed_func::<i32, i32>(&mut store, "bump")
+        .get_typed_func::<i32, i64>(&mut store, "bump")
         .expect("the export `bump` is the method (it takes `this`)");
 }

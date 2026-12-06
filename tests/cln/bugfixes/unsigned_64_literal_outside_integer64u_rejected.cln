@@ -6,11 +6,14 @@
 // Fixed in: compiler 0.33.184
 // Expected output:
 // Expected error:
-//   18446744073709551615 does not fit in integer (-2147483648 to 2147483647)
+//   18446744073709551615 does not fit in integer (-9223372036854775808 to 9223372036854775807)
 //   9223372036854775808 does not fit in integer:32u (0 to 4294967295)
 //   9223372036854775808 does not fit in integer:64 (-9223372036854775808 to 9223372036854775807)
 //   18446744073709551615 does not fit in integer:64 (-9223372036854775808 to 9223372036854775807)
 //   Summary: 6 errors found
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit, so its
+// range in the message is the 64-bit one.
 
 start:
 	integer a = 18446744073709551615

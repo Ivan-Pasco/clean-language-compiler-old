@@ -20,7 +20,7 @@
 //   11000000000
 //   2
 //   9000000000
-//   [5000000000.0,2.0]
+//   [5000000000,2]
 //   2
 //   3
 //
@@ -28,6 +28,9 @@
 // produced invalid WASM (an i64 where an i32 was expected). An `integer:64`
 // is boxed as a number; a `list<integer:64>` stores 8-byte elements.
 // `list<number>` literals of integers were laid out as 4-byte elements.
+//
+// Updated: convergence decision 02 2.9 — an `integer` in an `any` is an
+// integer (tag 1 with the full i64), so its JSON text has no `.0`.
 
 start:
 	integer:64 big = 5000000000

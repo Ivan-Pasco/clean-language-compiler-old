@@ -48,12 +48,13 @@ fn instantiate() -> (Store<()>, Instance) {
 #[test]
 fn char_code_at_halts_out_of_bounds() {
     let (mut store, instance) = instantiate();
+    // Updated: convergence decision 02 2.9 — `integer` is an i64 in WASM.
     let code_at = instance
-        .get_typed_func::<i32, i32>(&mut store, "codeAt")
+        .get_typed_func::<i64, i64>(&mut store, "codeAt")
         .expect("codeAt export");
     assert_eq!(code_at.call(&mut store, 0).expect("in bounds"), 97);
     assert_eq!(code_at.call(&mut store, 2).expect("in bounds"), 99);
-    for index in [3, 5, -1] {
+    for index in [3, 5, -1, 1 << 32] {
         assert!(
             code_at.call(&mut store, index).is_err(),
             "\"abc\".charCodeAt({index}) must halt"
@@ -64,12 +65,13 @@ fn char_code_at_halts_out_of_bounds() {
 #[test]
 fn integer_list_get_halts_out_of_bounds() {
     let (mut store, instance) = instantiate();
+    // Updated: convergence decision 02 2.9 — `integer` is an i64 in WASM.
     let item_at = instance
-        .get_typed_func::<i32, i32>(&mut store, "itemAt")
+        .get_typed_func::<i64, i64>(&mut store, "itemAt")
         .expect("itemAt export");
     assert_eq!(item_at.call(&mut store, 0).expect("in bounds"), 10);
     assert_eq!(item_at.call(&mut store, 2).expect("in bounds"), 30);
-    for index in [3, 4, -1] {
+    for index in [3, 4, -1, 1 << 32] {
         assert!(
             item_at.call(&mut store, index).is_err(),
             "[10, 20, 30].get({index}) must halt"

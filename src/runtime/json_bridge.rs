@@ -24,10 +24,6 @@ use wasmtime::{Caller, Linker, Memory};
 /// module's `malloc` export, the plugin sandbox its shared bump heap.
 pub type JsonAlloc<T> = fn(&mut Caller<'_, T>, i32) -> Result<i32, String>;
 
-/// Integers with a magnitude up to 2^53 are boxed as `integer` (tag 1);
-/// anything larger is boxed as `number` (tag 3) — BOXED_ANY_ABI §4 / D1.
-const JS_SAFE_INTEGER: i64 = 1 << 53;
-
 const TAG_NULL: i32 = 0;
 const TAG_INTEGER: i32 = 1;
 const TAG_BOOLEAN: i32 = 2;
@@ -256,8 +252,11 @@ pub fn write_boxed_any<T>(
     let (tag, payload): (i32, [u8; 8]) = match value {
         Value::Null => (TAG_NULL, [0; 8]),
         Value::Bool(flag) => (TAG_BOOLEAN, widen(i32::from(*flag))),
+        // Every integer that fits in i64 is boxed as `integer` (tag 1) with
+        // its exact value; a larger one is a `number` (tag 3) — BOXED_ANY_ABI
+        // §4 / D1 (decision 2.9).
         Value::Number(number) => match number.as_i64() {
-            Some(int) if int.abs() <= JS_SAFE_INTEGER => (TAG_INTEGER, int.to_le_bytes()),
+            Some(int) => (TAG_INTEGER, int.to_le_bytes()),
             _ => {
                 let float = number
                     .as_f64()

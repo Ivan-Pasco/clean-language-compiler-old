@@ -911,9 +911,16 @@ impl BridgeFunction {
             .unwrap_or(false)
     }
 
+    /// `"integer"` is a Clean `integer`, an i64 at the WASM level
+    /// (decision 2.9, function-registry.toml "TYPE EXPANSION RULES"), as are
+    /// `"i64"`, `"long"` and the tagged `"integer:i64"`. `"i32"` and
+    /// `"integer:i32"` are the raw 32-bit form.
     fn type_str_is_i64(s: &str) -> bool {
         let lower = s.to_lowercase();
-        lower == "i64" || lower == "long" || lower == "integer:i64" || lower == "int:i64"
+        matches!(
+            lower.as_str(),
+            "i64" | "long" | "integer" | "int" | "integer:i64" | "int:i64"
+        )
     }
 }
 

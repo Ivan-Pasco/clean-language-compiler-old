@@ -388,36 +388,89 @@ impl MathClass {
                 None,
             )
         })?;
+        // Integer overflow is a program bug: it stops the program
+        // (`__err_fatal`, not catchable; decision 2.1).
+        let err_fatal = codegen.get_function_index("__err_fatal").ok_or_else(|| {
+            CompilerError::codegen_error(
+                "checked integer math requires __err_fatal, which was not registered".to_string(),
+                None,
+                None,
+            )
+        })?;
         let overflow = codegen.get_or_create_string_offset("integer overflow")? as i32;
         let division_by_zero = codegen.get_or_create_string_offset("division by zero")? as i32;
 
         // math.abs(integer x) -> integer. The absolute value of the smallest
-        // integer is outside integer: "integer overflow", as `-x` raises.
-        register_stdlib_function(
-            codegen,
-            "math.abs.i32",
-            &[WasmType::I32],
-            Some(WasmType::I32),
-            vec![
-                Instruction::LocalGet(0),
-                Instruction::I32Const(i32::MIN),
-                Instruction::I32Eq,
-                Instruction::If(wasm_encoder::BlockType::Empty),
-                Instruction::I32Const(overflow),
-                Instruction::Call(err_raise),
-                Instruction::I32Const(0),
-                Instruction::Return,
-                Instruction::End,
-                Instruction::I32Const(0),
-                Instruction::LocalGet(0),
-                Instruction::I32Sub, // -x
-                Instruction::LocalGet(0),
-                Instruction::LocalGet(0),
-                Instruction::I32Const(0),
-                Instruction::I32LtS,
-                Instruction::Select, // x < 0 ? -x : x
-            ],
-        )?;
+        // integer is outside the type: "integer overflow", as `-x` stops.
+        for (name, wide) in [("math.abs.i32", false), ("math.abs.i64", true)] {
+            let (ty, min, zero, sub, lt_s) = if wide {
+                (
+                    WasmType::I64,
+                    Instruction::I64Const(i64::MIN),
+                    Instruction::I64Const(0),
+                    Instruction::I64Sub,
+                    Instruction::I64LtS,
+                )
+            } else {
+                (
+                    WasmType::I32,
+                    Instruction::I32Const(i32::MIN),
+                    Instruction::I32Const(0),
+                    Instruction::I32Sub,
+                    Instruction::I32LtS,
+                )
+            };
+            let eq = if wide {
+                Instruction::I64Eq
+            } else {
+                Instruction::I32Eq
+            };
+            register_stdlib_function(
+                codegen,
+                name,
+                &[ty],
+                Some(ty),
+                vec![
+                    Instruction::LocalGet(0),
+                    min,
+                    eq,
+                    Instruction::If(wasm_encoder::BlockType::Empty),
+                    Instruction::I32Const(overflow),
+                    Instruction::Call(err_fatal),
+                    Instruction::Unreachable,
+                    Instruction::End,
+                    zero.clone(),
+                    Instruction::LocalGet(0),
+                    sub, // -x
+                    Instruction::LocalGet(0),
+                    Instruction::LocalGet(0),
+                    zero,
+                    lt_s,
+                    Instruction::Select, // x < 0 ? -x : x
+                ],
+            )?;
+        }
+
+        // math.max / math.min of two plain (64-bit) integers -> integer
+        for (name, keep_first) in [
+            ("math.max.i64", Instruction::I64GtS),
+            ("math.min.i64", Instruction::I64LtS),
+        ] {
+            register_stdlib_function(
+                codegen,
+                name,
+                &[WasmType::I64, WasmType::I64],
+                Some(WasmType::I64),
+                vec![
+                    Instruction::LocalGet(0),
+                    Instruction::LocalGet(1),
+                    Instruction::LocalGet(0),
+                    Instruction::LocalGet(1),
+                    keep_first,
+                    Instruction::Select,
+                ],
+            )?;
+        }
 
         for (name, wide, unsigned) in [
             ("math.pow.i32", false, false),
@@ -433,7 +486,14 @@ impl MathClass {
                 Some(ty),
                 // 2: result, 3: the 64-bit product
                 &[ty, WasmType::I64],
-                Self::generate_integer_pow(wide, unsigned, overflow, division_by_zero, err_raise),
+                Self::generate_integer_pow(
+                    wide,
+                    unsigned,
+                    overflow,
+                    division_by_zero,
+                    err_raise,
+                    err_fatal,
+                ),
             )?;
         }
         Ok(())
@@ -458,6 +518,7 @@ impl MathClass {
         overflow: i32,
         division_by_zero: i32,
         err_raise: u32,
+        err_fatal: u32,
     ) -> Vec<Instruction<'static>> {
         use wasm_encoder::BlockType;
         let c = |v: i64| {
@@ -474,13 +535,23 @@ impl MathClass {
                 narrow
             }
         };
+        // Overflow stops the program (decision 2.1); division by zero is
+        // still the catchable error.
         let raise = |message: i32| {
-            vec![
-                Instruction::I32Const(message),
-                Instruction::Call(err_raise),
-                c(0),
-                Instruction::Return,
-            ]
+            if message == overflow {
+                vec![
+                    Instruction::I32Const(message),
+                    Instruction::Call(err_fatal),
+                    Instruction::Unreachable,
+                ]
+            } else {
+                vec![
+                    Instruction::I32Const(message),
+                    Instruction::Call(err_raise),
+                    c(0),
+                    Instruction::Return,
+                ]
+            }
         };
         let lt_s = pick(Instruction::I32LtS, Instruction::I64LtS);
         let eq = pick(Instruction::I32Eq, Instruction::I64Eq);

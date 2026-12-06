@@ -1958,7 +1958,7 @@ start:
 ```
 
 ## Types
-- `integer` — 32-bit signed integer (use `integer:64` for large values)
+- `integer` — 64-bit signed integer (`integer:32` is the 32-bit form); overflow stops the program
 - `number` — 64-bit float
 - `string` — UTF-8 text
 - `boolean` — true/false

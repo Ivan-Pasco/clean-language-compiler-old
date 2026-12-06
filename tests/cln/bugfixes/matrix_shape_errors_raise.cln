@@ -7,11 +7,16 @@
 //   matrix sizes do not match
 //   matrix is not square
 //   matrix is singular
-//   integer overflow
+//   [[4000000000,0],[0,4000000000]]
 //   after
+//   integer overflow
 //
 // Regression: wrong-sized operands trapped or read outside the matrix; a
 // singular inverse produced garbage.
+//
+// Updated: convergence decision 02 2.9 — `matrix<integer>` holds 64-bit
+// integers, so `big + big` is a value; decision 2.1 — integer overflow stops
+// the program (not catchable), so the 64-bit overflow is the last line.
 
 start:
 	matrix<integer> a = [[1, 2], [3, 4]]
@@ -27,6 +32,11 @@ start:
 		printl(error)
 	matrix<number> inv = sing.inverse() onError:
 		printl(error)
-	matrix<integer> over = big + big onError:
+	matrix<integer> doubled = big + big onError:
 		printl(error)
+	print(doubled)
 	printl("after")
+	matrix<integer> top = [[9223372036854775807]]
+	matrix<integer> over = top + top onError:
+		printl(error)
+	print(over)

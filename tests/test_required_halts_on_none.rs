@@ -51,9 +51,10 @@ fn instantiate() -> (Store<()>, Instance) {
     (store, instance)
 }
 
-fn call(store: &mut Store<()>, instance: &Instance, name: &str, give: i32) -> Option<i32> {
+// Updated: convergence decision 02 2.9 — `integer` is an i64 in WASM.
+fn call(store: &mut Store<()>, instance: &Instance, name: &str, give: i64) -> Option<i64> {
     instance
-        .get_typed_func::<i32, i32>(&mut *store, name)
+        .get_typed_func::<i64, i64>(&mut *store, name)
         .unwrap_or_else(|_| panic!("{name} export"))
         .call(&mut *store, give)
         .ok()

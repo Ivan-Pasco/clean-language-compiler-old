@@ -1002,8 +1002,8 @@ impl JsonClass {
     /// is boxed to Any — the box's payload is the converter's result rather
     /// than the raw Clean list pointer.
     ///
-    /// `i64_elements`: the 8-byte elements are `integer:64` values, converted
-    /// to f64 for the Number box.
+    /// `i64_elements`: the 8-byte elements are `integer` (64-bit) values,
+    /// boxed as integers (tag 1) holding the full i64 (BOXED_ANY_ABI §2).
     fn generate_from_cln_list_instructions(
         &self,
         malloc_idx: u32,
@@ -1055,11 +1055,13 @@ impl JsonClass {
             }),
         ]);
 
-        // elem_stride = (elem_tag == 3) ? 8 : 4
+        // elem_stride = (elem_tag == 3) ? 8 : 4 (always 8 for i64 elements)
         v.extend([
             Instruction::LocalGet(1),
             Instruction::I32Const(3),
             Instruction::I32Eq,
+            Instruction::I32Const(i64_elements as i32),
+            Instruction::I32Or,
             Instruction::If(wasm_encoder::BlockType::Result(wasm_encoder::ValType::I32)),
             Instruction::I32Const(8),
             Instruction::Else,
@@ -1107,8 +1109,10 @@ impl JsonClass {
             Instruction::LocalGet(1),
             Instruction::I32Const(3),
             Instruction::I32Eq,
+            Instruction::I32Const(i64_elements as i32),
+            Instruction::I32Or,
             Instruction::If(wasm_encoder::BlockType::Empty),
-            // f64 case
+            // 8-byte case: an f64, or the full i64 of an integer
             Instruction::LocalGet(5),
             Instruction::LocalGet(4),
         ]);
@@ -1117,20 +1121,23 @@ impl JsonClass {
             align: 3,
             memory_index: 0,
         };
+        let payload_store = MemArg {
+            offset: 4,
+            align: 2,
+            memory_index: 0,
+        };
         if i64_elements {
             v.extend([
                 Instruction::I64Load(element_load),
-                Instruction::F64ConvertI64S,
+                Instruction::I64Store(payload_store),
             ]);
         } else {
-            v.push(Instruction::F64Load(element_load));
+            v.extend([
+                Instruction::F64Load(element_load),
+                Instruction::F64Store(payload_store),
+            ]);
         }
         v.extend([
-            Instruction::F64Store(MemArg {
-                offset: 4,
-                align: 3,
-                memory_index: 0,
-            }),
             Instruction::Else,
             // i32 case
             Instruction::LocalGet(5),

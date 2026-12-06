@@ -4743,19 +4743,19 @@ impl NameResolver {
         self.register_builtin_fn(
             "transient_scope_enter",
             vec![],
-            Some(HirType::Integer),
+            Some(HirType::Integer32),
             builtin_location.clone(),
         );
         self.register_builtin_fn(
             "transient_scope_exit",
-            vec![HirType::Integer],
+            vec![HirType::Integer32],
             Some(HirType::Void),
             builtin_location.clone(),
         );
         self.register_builtin_fn(
             "transient_alloc",
-            vec![HirType::Integer],
-            Some(HirType::Integer),
+            vec![HirType::Integer32],
+            Some(HirType::Integer32),
             builtin_location.clone(),
         );
         // Transient variant of string.concat. Same shape (two string
@@ -4811,12 +4811,12 @@ impl NameResolver {
         self.register_builtin_fn(
             "carryover_pool_new",
             vec![],
-            Some(HirType::Integer),
+            Some(HirType::Integer32),
             builtin_location.clone(),
         );
         self.register_builtin_fn(
             "carryover_copy",
-            vec![HirType::String, HirType::Integer, HirType::Integer],
+            vec![HirType::String, HirType::Integer32, HirType::Integer32],
             Some(HirType::String),
             builtin_location.clone(),
         );
@@ -4841,12 +4841,12 @@ impl NameResolver {
         self.register_builtin_fn(
             "scope_push",
             vec![],
-            Some(HirType::Integer),
+            Some(HirType::Integer32),
             builtin_location.clone(),
         );
         self.register_builtin_fn(
             "scope_pop_keeping",
-            vec![HirType::Integer, HirType::String],
+            vec![HirType::Integer32, HirType::String],
             Some(HirType::String),
             builtin_location.clone(),
         );
@@ -4904,12 +4904,12 @@ impl NameResolver {
         self.register_builtin_fn(
             "_arena_scope_push",
             vec![],
-            Some(HirType::Integer),
+            Some(HirType::Integer32),
             builtin_location.clone(),
         );
         self.register_builtin_fn(
             "_arena_scope_pop",
-            vec![HirType::Integer],
+            vec![HirType::Integer32],
             Some(HirType::Void),
             builtin_location.clone(),
         );
@@ -4945,8 +4945,8 @@ impl NameResolver {
         // the global symbol table).
         self.register_builtin_fn(
             "validator.allowedValues",
-            vec![HirType::Integer, HirType::List(Box::new(HirType::String))],
-            Some(HirType::Integer),
+            vec![HirType::Integer32, HirType::List(Box::new(HirType::String))],
+            Some(HirType::Integer32),
             builtin_location.clone(),
         );
 
@@ -4976,18 +4976,18 @@ impl NameResolver {
                 HirType::String, // header key
                 HirType::String, // header value
             ],
-            Some(HirType::Integer), // returns opaque handle
+            Some(HirType::Integer32), // returns opaque handle
             builtin_location.clone(),
         );
         self.register_builtin_fn(
             "_test_response_status",
-            vec![HirType::Integer], // handle
+            vec![HirType::Integer32], // handle
             Some(HirType::Integer),
             builtin_location.clone(),
         );
         self.register_builtin_fn(
             "_test_response_body",
-            vec![HirType::Integer], // handle
+            vec![HirType::Integer32], // handle
             Some(HirType::String),
             builtin_location.clone(),
         );

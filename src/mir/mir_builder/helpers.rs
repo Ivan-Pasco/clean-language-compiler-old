@@ -812,14 +812,15 @@ impl MirBuilder {
 
     /// The matrix function implementing `operation` (`add`, `sub`, `mul`,
     /// `transpose`, `determinant`, `inverse`, `rows`, `cols`) for a matrix of
-    /// `element`: `number` elements use the `.f64` body, `integer:64` the
-    /// `.i64` one (`transpose` only), everything else the 4-byte body.
+    /// `element`: `number` elements use the `.f64` body, `integer` (64-bit)
+    /// the `.i64` one, everything else (`integer:32`) the 4-byte body.
     pub(super) fn matrix_function_name(operation: &str, element: &ConcreteType) -> String {
         match (operation, element) {
             ("rows" | "cols", _) => format!("matrix.{operation}"),
             (_, ConcreteType::Number) => format!("matrix.{operation}.f64"),
-            ("transpose", ConcreteType::IntegerSized { bits: 64, .. }) => {
-                "matrix.transpose.i64".to_string()
+            // Plain `integer` (64-bit) elements.
+            (_, ConcreteType::IntegerSized { bits: 64, .. }) => {
+                format!("matrix.{operation}.i64")
             }
             _ => format!("matrix.{operation}"),
         }

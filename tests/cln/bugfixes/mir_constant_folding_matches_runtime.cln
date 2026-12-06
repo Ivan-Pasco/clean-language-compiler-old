@@ -1,6 +1,6 @@
 // Test: bugfixes/mir_constant_folding_matches_runtime
-// Semantic: type-system.md integer (32-bit; overflow raises "integer overflow")
-//   and number (IEEE-754 f64)
+// Semantic: type-system.md integer (64-bit; overflow stops the program with
+//   "integer overflow") and number (IEEE-754 f64)
 // Regression: the MIR constant-folding pass (enabled at the default -O2)
 //   computed integer arithmetic in 64 bits and compared floats with an
 //   epsilon, so folded results disagreed with the unoptimized WASM
@@ -10,24 +10,29 @@
 // Expected output:
 //   false
 //   true
-//   false
-//   -1
-//   -2
-//   -3
+//   true
+//   2147483648
+//   4611686014132420609
+//   9223372036854775807
 //   2
+//   integer overflow
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit: the
+// 32-bit boundary is an ordinary value; the folded and the runtime results
+// still agree. Updated: convergence decision 02 2.1 — integer overflow stops
+// the program, so the overflowing product is the last line.
 
 start:
 	printl(0.1 + 0.2 == 0.3)
 	printl(0.1 + 0.2 != 0.3)
-	// Changed in 0.33.184: integer overflow raises "integer overflow" instead of wrapping,
-	// and a constant expression that overflows is a compile error (developer decision);
-	// the folded and the runtime results still agree.
 	integer top = 2147483647
-	printl((top + 1 onError -1) > 0)
-	integer wrapped = top + 1 onError -1
+	printl(top + 1 > 0)
+	integer wrapped = top + 1
 	printl(wrapped)
-	integer m = top * top * top onError -2
+	integer m = top * top
 	printl(m)
-	integer neg = -(0 - top - 1) onError -3
-	printl(neg)
+	integer big = 9223372036854775807
+	printl(-(0 - big))
 	printl(-7 % 3 + 3)
+	integer overflowed = big * big * big onError -2
+	printl(overflowed)

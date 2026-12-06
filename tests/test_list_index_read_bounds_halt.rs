@@ -44,15 +44,25 @@ fn instantiate() -> (Store<()>, Instance) {
     (store, instance)
 }
 
-fn check(export: &str, in_bounds: &[(i32, i32)]) {
+// Updated: convergence decision 02 2.9 — `integer` is an i64 in WASM; an
+// index past the 32-bit range must halt too, not wrap onto an element.
+fn check(export: &str, in_bounds: &[(i64, i64)]) {
     let (mut store, instance) = instantiate();
     let read = instance
-        .get_typed_func::<i32, i32>(&mut store, export)
+        .get_typed_func::<i64, i64>(&mut store, export)
         .unwrap_or_else(|_| panic!("{export} export"));
     for &(index, expected) in in_bounds {
         assert_eq!(read.call(&mut store, index).expect("in bounds"), expected);
     }
-    for index in [3, 4, -1, i32::MIN] {
+    for index in [
+        3,
+        4,
+        -1,
+        i64::from(i32::MIN),
+        1 << 32,
+        (1 << 32) + 1,
+        i64::MIN,
+    ] {
         assert!(
             read.call(&mut store, index).is_err(),
             "{export}({index}) must halt"

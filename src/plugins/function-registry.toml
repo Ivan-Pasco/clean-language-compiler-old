@@ -13,7 +13,10 @@
 #
 #   "string"  -> WASM (i32, i32) or i32  see VALIDATOR COMPARISON RULE
 #                                        below for the expand_strings branch
-#   "integer" -> WASM (i64)        64-bit signed integer
+#   "integer" -> WASM (i64)        64-bit signed integer: a Clean `integer`
+#                                  (convergence decision 2.9). The compiler
+#                                  converts a Clean `integer` to and from an
+#                                  "i32" slot at the call site.
 #   "number"  -> WASM (f64)        64-bit float
 #   "boolean" -> WASM (i32)        0 = false, 1 = true
 #   "i32"     -> WASM (i32)        raw 32-bit int (port, count, handler index)
@@ -2580,9 +2583,9 @@ name        = "_jwt_refresh_and_rotate"
 layer       = 3
 category    = "auth"
 module      = "env"
-# new_ttl_seconds is i64 at the host ABI (matches clean-server bridge.rs:2236).
-# Clean caller supplies `integer` (i32); compiler wrapper widens pre-call with
-# i64.extend_i32_s. Paired with frame.auth 2.4.2 plugin.toml.
+# new_ttl_seconds is i64 at the host ABI (matches clean-server bridge.rs:2236),
+# which is a Clean `integer` (64-bit, decision 2.9): passed as it is.
+# Paired with frame.auth 2.4.2 plugin.toml.
 params      = ["string", "string", "string", "i64"]
 returns     = "ptr"
 aliases     = ["jwt.refresh_and_rotate"]
@@ -2609,9 +2612,9 @@ layer       = 3
 category    = "auth"
 module      = "env"
 params      = ["string"]
-# Returns i64 user_id at the host ABI (clean-server bridge.rs:2197). Wrapper
-# applies i32.wrap_i64 so the Clean caller receives a Clean `integer`. Same
-# precedent as _time_now. Paired with frame.auth 2.4.2 plugin.toml.
+# Returns i64 user_id at the host ABI (clean-server bridge.rs:2197), which is
+# a Clean `integer` (64-bit, decision 2.9). Paired with frame.auth 2.4.2
+# plugin.toml.
 returns     = "i64"
 aliases     = ["auth.consume_reset_token"]
 hosts       = ["server"]

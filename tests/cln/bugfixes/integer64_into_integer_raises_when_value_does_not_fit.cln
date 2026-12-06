@@ -1,8 +1,7 @@
 // Test: bugfixes/integer64_into_integer_raises_when_value_does_not_fit
-// Semantic: type-system.md §2 — plain `integer` is 32-bit; an `integer:64`
-//   value stored into one, converted with .toInteger(), or held in an `any`
-//   converted to integer, must fit or raise a catchable error (developer
-//   decision, compiler 0.33.184)
+// Semantic: type-system.md §2 — a 64-bit value stored into the 32-bit form
+//   `integer:32`, or held in an `any` converted to it, must fit or raise a
+//   catchable error (developer decision, compiler 0.33.184)
 // Fixed in: compiler 0.33.184
 // Expected output:
 //   123
@@ -10,31 +9,38 @@
 //   -2
 //   -3
 //   -4
-//   caught: 5000000000 does not fit in integer
+//   caught: 5000000000 does not fit in integer:32
 //   77
 //   -5
+//   5000000000
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit and
+// `integer:64` is the same type, so the narrowing that can fail is into the
+// explicit 32-bit form `integer:32`; `integer` holds 5000000000.
 
 start:
-	integer:64 small = 123
-	integer:64 big = 5000000000
-	integer a = small
+	integer small = 123
+	integer big = 5000000000
+	integer:32 a = small
 	print(a)
-	integer b = big onError -1
+	integer:32 b = big onError -1
 	print(b)
-	integer c = big.toInteger() onError -2
+	integer:32 c = big.toInteger() onError -2
 	print(c)
-	integer d = takeInteger(big) onError -3
+	integer:32 d = takeInteger32(big) onError -3
 	print(d)
 	any data = json.textToData("{\"n\": 5000000000, \"m\": 77}")
-	integer e = data.n.toInteger() onError -4
+	integer:32 e = data.n.toInteger() onError -4
 	print(e)
-	integer f = big onError:
+	integer:32 f = big onError:
 		print("caught: " + error)
-	integer g = data.m
+	integer:32 g = data.m
 	print(g)
-	integer h = data.n onError -5
+	integer:32 h = data.n onError -5
 	print(h)
+	integer wide = data.n
+	print(wide)
 
 functions:
-	integer takeInteger(integer value)
+	integer:32 takeInteger32(integer:32 value)
 		return value

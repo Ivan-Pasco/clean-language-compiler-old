@@ -7,8 +7,8 @@
 //   42
 //   -17
 //   8
-//   2147483647
-//   -2147483648
+//   9223372036854775807
+//   -9223372036854775808
 //   -1
 //   -2
 //   -3
@@ -18,22 +18,26 @@
 //   -7
 //   caught: 'x1' is not a valid integer
 //   -8
+//   99999999999
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit: the
+// range edges are ±2^63 and "99999999999" converts.
 
 start:
 	print("42".toInteger())
 	print("-17".toInteger())
 	print("+8".toInteger())
-	print("2147483647".toInteger())
-	print("-2147483648".toInteger())
+	print("9223372036854775807".toInteger())
+	print("-9223372036854775808".toInteger())
 	integer a = "abc".toInteger() onError -1
 	print(a)
 	integer b = "12abc".toInteger() onError -2
 	print(b)
 	integer c = "".toInteger() onError -3
 	print(c)
-	integer d = "99999999999".toInteger() onError -4
+	integer d = "9223372036854775808".toInteger() onError -4
 	print(d)
-	integer e = "-2147483649".toInteger() onError -5
+	integer e = "-9223372036854775809".toInteger() onError -5
 	print(e)
 	integer f = " 42".toInteger() onError -6
 	print(f)
@@ -44,6 +48,7 @@ start:
 		print("caught: " + error)
 	integer k = parseCount("1.5") onError -8
 	print(k)
+	print("99999999999".toInteger())
 
 functions:
 	integer parseCount(string text)

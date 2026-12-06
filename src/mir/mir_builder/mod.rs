@@ -299,7 +299,7 @@ impl MirBuilder {
                 if let crate::resolver::SymbolKind::StateVariable { var_type, .. } = &symbol.kind {
                     let mir_type = match var_type.without_optional() {
                         _ if var_type.is_optional_primitive() => MirType::Any,
-                        crate::hir::HirType::Integer => MirType::I32,
+                        crate::hir::HirType::Integer => MirType::I64,
                         crate::hir::HirType::Number => MirType::F64,
                         crate::hir::HirType::String => MirType::I32, // String pointer
                         crate::hir::HirType::Boolean => MirType::I32,

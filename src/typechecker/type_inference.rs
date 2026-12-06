@@ -8,8 +8,8 @@ use super::tast::{
     BinaryOperator, ConcreteType, TastBlock, TastClass, TastComputedDeclaration, TastExpression,
     TastExpressionKind, TastField, TastFunction, TastLiteral, TastObjectField, TastParameter,
     TastProgram, TastStateBlock, TastStateDeclaration, TastStatement, TastWatchBlock,
-    TypeConstraint, UnaryOperator, Visibility, INTEGER_FIT_PREFIX, LIST_WIDEN_F64, OPTIONAL_BOX,
-    STRING_TO_I64, STRING_TO_U32, STRING_TO_U64,
+    TypeConstraint, UnaryOperator, Visibility, INTEGER_FIT_PREFIX, LIST_WIDEN_F64, LIST_WIDEN_I64,
+    LIST_WIDEN_I64_F64, OPTIONAL_BOX, STRING_TO_I64, STRING_TO_U32, STRING_TO_U64,
 };
 use crate::ast::SourceLocation;
 use crate::error::CompilerError;
@@ -1435,7 +1435,7 @@ impl<'a> TypeInference<'a> {
             let is_literal = matches!(argument.kind, TastExpressionKind::Literal { .. });
             let fits = match &argument.expr_type {
                 ConcreteType::String | ConcreteType::Any | ConcreteType::Unknown => true,
-                ConcreteType::Integer => !is_literal,
+                t if t.is_signed_integer() => !is_literal,
                 _ => false,
             };
             if fits {
@@ -1446,7 +1446,7 @@ impl<'a> TypeInference<'a> {
                     "{} argument {} takes text or a byte handle, found {}",
                     callee_name,
                     index + 1,
-                    if is_literal && matches!(argument.expr_type, ConcreteType::Integer) {
+                    if is_literal && argument.expr_type.is_signed_integer() {
                         "an integer literal".to_string()
                     } else {
                         argument.expr_type.source_name(Some(self.symbol_table))
@@ -1861,8 +1861,8 @@ impl<'a> TypeInference<'a> {
     /// `i64::MAX` come only from `integer:64u` itself.
     fn integer_range(hir_type: &HirType) -> Option<(&'static str, i128, i128)> {
         Some(match hir_type {
-            // Plain `integer` is 32-bit (type-system.md §2).
-            HirType::Integer => ("integer", i32::MIN.into(), i32::MAX.into()),
+            // Plain `integer` is 64-bit (type-system.md §2, decision 2.9).
+            HirType::Integer => ("integer", i64::MIN.into(), i64::MAX.into()),
             HirType::Integer32 => ("32", i32::MIN.into(), i32::MAX.into()),
             HirType::Integer8 => ("8", i8::MIN.into(), i8::MAX.into()),
             HirType::Integer8u => ("8u", 0, u8::MAX.into()),
@@ -4628,7 +4628,7 @@ impl<'a> TypeInference<'a> {
     /// The type a type test names: a core type or a class.
     fn type_test_type(&self, type_name: &str) -> Option<ConcreteType> {
         Some(match type_name {
-            "integer" => ConcreteType::Integer,
+            "integer" => ConcreteType::INTEGER,
             "number" => ConcreteType::Number,
             "string" => ConcreteType::String,
             "boolean" => ConcreteType::Boolean,
@@ -4995,7 +4995,7 @@ impl<'a> TypeInference<'a> {
         match container_type {
             // Any type supports both string (object access) and integer (array access)
             ConcreteType::Any => {
-                if !matches!(index_type, ConcreteType::String | ConcreteType::Integer) {
+                if !matches!(index_type, ConcreteType::String) && !index_type.is_signed_integer() {
                     self.report_index_diagnostic(
                         false,
                         "IDX004",
@@ -5011,7 +5011,7 @@ impl<'a> TypeInference<'a> {
             }
             // Array requires integer index (IDX001)
             ConcreteType::Array(element_type) => {
-                if !matches!(index_type, ConcreteType::Integer) {
+                if !index_type.is_signed_integer() {
                     self.report_index_diagnostic(
                         index_is_definite,
                         "IDX001",
@@ -5024,7 +5024,7 @@ impl<'a> TypeInference<'a> {
             }
             // Matrix indexing: matrix<T>[i] returns Array<T> (IDX002)
             ConcreteType::Matrix(element_type) => {
-                if !matches!(index_type, ConcreteType::Integer) {
+                if !index_type.is_signed_integer() {
                     self.report_index_diagnostic(
                         index_is_definite,
                         "IDX002",
@@ -5066,20 +5066,22 @@ impl<'a> TypeInference<'a> {
     /// True when `t` is a fully-known type, so an index-type mismatch
     /// involving it is certain rather than an artefact of unfinished inference.
     fn is_definite_index_type(t: &ConcreteType) -> bool {
-        matches!(
-            t,
-            ConcreteType::Integer
-                | ConcreteType::Number
-                | ConcreteType::NumberSized { .. }
-                | ConcreteType::String
-                | ConcreteType::Boolean
-                | ConcreteType::Array(_)
-                | ConcreteType::Matrix(_)
-                | ConcreteType::Pairs(_, _)
-                | ConcreteType::Class { .. }
-                | ConcreteType::Interface { .. }
-                | ConcreteType::Function { .. }
-        )
+        // Plain `integer` (64-bit) is as definite as the 32-bit form.
+        t.is_integer64()
+            || matches!(
+                t,
+                ConcreteType::Integer
+                    | ConcreteType::Number
+                    | ConcreteType::NumberSized { .. }
+                    | ConcreteType::String
+                    | ConcreteType::Boolean
+                    | ConcreteType::Array(_)
+                    | ConcreteType::Matrix(_)
+                    | ConcreteType::Pairs(_, _)
+                    | ConcreteType::Class { .. }
+                    | ConcreteType::Interface { .. }
+                    | ConcreteType::Function { .. }
+            )
     }
 
     /// A fully-known scalar or string type: two such types that are not
@@ -5852,6 +5854,12 @@ impl<'a> TypeInference<'a> {
     fn expect_list_literal_target(&mut self, expr: &ResolvedHirExpression, target: &ConcreteType) {
         self.list_literal_target = match expr {
             ResolvedHirExpression::Array { .. } => Some(target.clone()),
+            // `[a, b] onError []`: the literal is still stored into `target`.
+            ResolvedHirExpression::OnError { expression, .. }
+                if matches!(**expression, ResolvedHirExpression::Array { .. }) =>
+            {
+                Some(target.clone())
+            }
             _ => None,
         };
     }
@@ -5989,12 +5997,27 @@ impl<'a> TypeInference<'a> {
         // A sized integer list (`list<integer:32u> xs = [big, 7]`) takes its
         // declared type when every element can be stored into it, since a
         // plain `integer` is assignable to any sized integer.
+        // A list of integers stored into a list of another integer type
+        // (`list<integer:8> xs = [1, n]` with a plain `integer` n) also
+        // takes the declared type; each element is checked as it is stored.
         let shared_type = match (&expected_element, &shared_type) {
             (Some(declared @ ConcreteType::IntegerSized { .. }), Some(shared))
                 if !shared.is_assignable_to(declared)
                     && tast_elements
                         .iter()
                         .all(|e| e.expr_type.is_assignable_to(declared)) =>
+            {
+                Some(declared.clone())
+            }
+            (
+                Some(declared @ (ConcreteType::Integer | ConcreteType::IntegerSized { .. })),
+                Some(shared),
+            ) if shared != declared
+                && (shared.is_signed_integer()
+                    || matches!(shared, ConcreteType::IntegerSized { .. }))
+                && tast_elements
+                    .iter()
+                    .all(|e| e.expr_type.is_assignable_to(declared)) =>
             {
                 Some(declared.clone())
             }
@@ -6048,6 +6071,22 @@ impl<'a> TypeInference<'a> {
         if let ConcreteType::Array(_) = &concrete_element_type {
             for element in tast_elements.iter_mut() {
                 Self::widen_integer_list_to_number_list(element, &concrete_element_type);
+            }
+        }
+
+        // A list of integers holds plain (64-bit) `integer` elements unless
+        // the statement stores it into a list of a sized integer
+        // (decision 2.9): the 32-bit literals and values widen.
+        let mut concrete_element_type = concrete_element_type;
+        if concrete_element_type == ConcreteType::Integer
+            && !matches!(
+                expected_element,
+                Some(ConcreteType::Integer | ConcreteType::IntegerSized { .. })
+            )
+        {
+            concrete_element_type = ConcreteType::INTEGER;
+            for element in tast_elements.iter_mut() {
+                Self::widen_literal_to_declared_type(element, &ConcreteType::INTEGER);
             }
         }
 
@@ -6355,19 +6394,8 @@ impl<'a> TypeInference<'a> {
         // The range is typed as a list of integers (of `integer:64` when a
         // bound or the step is one, so the loop variable holds every value);
         // the MIR/codegen generates actual range values
-        let is_int64 =
-            |e: &TastExpression| matches!(e.expr_type, ConcreteType::IntegerSized { bits: 64, .. });
-        let element_type = if is_int64(&tast_start)
-            || is_int64(&tast_end)
-            || tast_step.as_deref().is_some_and(is_int64)
-        {
-            ConcreteType::IntegerSized {
-                bits: 64,
-                unsigned: false,
-            }
-        } else {
-            ConcreteType::Integer
-        };
+        // The loop variable is a plain `integer` (64-bit, decision 2.9).
+        let element_type = ConcreteType::INTEGER;
         Ok((
             TastExpressionKind::Range {
                 start: Box::new(tast_start),
@@ -6591,11 +6619,18 @@ impl<'a> TypeInference<'a> {
     /// is a separate list; changing one does not change the other.
     fn widen_integer_list_to_number_list(value: &mut TastExpression, target: &ConcreteType) {
         let is_list_of = |t: &ConcreteType, element: &ConcreteType| matches!(t, ConcreteType::Array(e) if **e == *element);
-        if !is_list_of(&value.expr_type, &ConcreteType::Integer)
-            || !is_list_of(target, &ConcreteType::Number)
-        {
+        let integer32 = ConcreteType::Integer;
+        let integer = ConcreteType::INTEGER;
+        let number = ConcreteType::Number;
+        let copy = if is_list_of(&value.expr_type, &integer32) && is_list_of(target, &number) {
+            LIST_WIDEN_F64
+        } else if is_list_of(&value.expr_type, &integer32) && is_list_of(target, &integer) {
+            LIST_WIDEN_I64
+        } else if is_list_of(&value.expr_type, &integer) && is_list_of(target, &number) {
+            LIST_WIDEN_I64_F64
+        } else {
             return;
-        }
+        };
         let location = value.location.clone();
         let list = std::mem::replace(
             value,
@@ -6612,7 +6647,7 @@ impl<'a> TypeInference<'a> {
                 function: Box::new(TastExpression {
                     kind: TastExpressionKind::Variable {
                         symbol_id: SymbolId(0),
-                        name: LIST_WIDEN_F64.to_string(),
+                        name: copy.to_string(),
                     },
                     expr_type: ConcreteType::Unknown,
                     location: location.clone(),
@@ -6889,7 +6924,8 @@ impl<'a> TypeInference<'a> {
                     (left_type, right_type)
                 {
                     if left_elem == right_elem
-                        && matches!(**left_elem, ConcreteType::Integer | ConcreteType::Number)
+                        && (left_elem.is_signed_integer()
+                            || matches!(**left_elem, ConcreteType::Number))
                     {
                         return Ok(left_type.clone());
                     }
@@ -6900,14 +6936,17 @@ impl<'a> TypeInference<'a> {
                 if let (HirBinaryOp::Multiply, ConcreteType::Matrix(element)) =
                     (operator, left_type)
                 {
-                    let scalar_fits = matches!(
-                        (&**element, right_type),
-                        (ConcreteType::Integer, ConcreteType::Integer)
-                            | (
-                                ConcreteType::Number,
-                                ConcreteType::Number | ConcreteType::Integer
-                            )
-                    );
+                    let scalar_fits = match &**element {
+                        ConcreteType::Number => {
+                            right_type.is_signed_integer()
+                                || matches!(right_type, ConcreteType::Number)
+                        }
+                        // An `integer:32` matrix takes a 32-bit scalar; a
+                        // plain (64-bit) `integer` matrix any integer.
+                        ConcreteType::Integer => matches!(right_type, ConcreteType::Integer),
+                        e if e.is_integer64() => right_type.is_signed_integer(),
+                        _ => false,
+                    };
                     if scalar_fits {
                         return Ok(left_type.clone());
                     }
@@ -6948,8 +6987,11 @@ impl<'a> TypeInference<'a> {
                     _ => {
                         // For purely numeric types and matrices, do appropriate addition
                         match (left_type, right_type) {
+                            // Arithmetic on 32-bit operands (literals,
+                            // lengths, `integer:32`) is computed in plain
+                            // 64-bit `integer` (decision 2.9).
                             (ConcreteType::Integer, ConcreteType::Integer) => {
-                                Ok(ConcreteType::Integer)
+                                Ok(ConcreteType::INTEGER)
                             }
                             (ConcreteType::Number, ConcreteType::Number) => {
                                 Ok(ConcreteType::Number)
@@ -7012,7 +7054,8 @@ impl<'a> TypeInference<'a> {
                 // Handle different operation combinations
                 match (left_type, right_type) {
                     // Integer-integer operations return integer
-                    (ConcreteType::Integer, ConcreteType::Integer) => Ok(ConcreteType::Integer),
+                    // Computed in plain 64-bit `integer` (decision 2.9).
+                    (ConcreteType::Integer, ConcreteType::Integer) => Ok(ConcreteType::INTEGER),
 
                     _ => {
                         // For other numeric combinations, enforce Number constraint
@@ -7330,6 +7373,7 @@ impl<'a> TypeInference<'a> {
             let arg_type = arguments.first().map(|a| a.expr_type.clone());
             return Ok(match arg_type.as_ref() {
                 Some(ConcreteType::Integer) => ConcreteType::Integer,
+                Some(t) if t.is_integer64() => ConcreteType::INTEGER,
                 _ => ConcreteType::Number,
             });
         }
@@ -7341,8 +7385,11 @@ impl<'a> TypeInference<'a> {
             let both_int = arguments
                 .iter()
                 .all(|a| matches!(a.expr_type, ConcreteType::Integer));
+            let both_integer = arguments.iter().all(|a| a.expr_type.is_signed_integer());
             return Ok(if both_int {
                 ConcreteType::Integer
+            } else if both_integer {
+                ConcreteType::INTEGER
             } else {
                 ConcreteType::Number
             });
@@ -7370,7 +7417,8 @@ impl<'a> TypeInference<'a> {
             || function_name == "time_now"
             || function_name == "now"
         {
-            return Ok(ConcreteType::Integer);
+            // A plain (64-bit) `integer` (decision 2.9).
+            return Ok(ConcreteType::INTEGER);
         }
 
         // Bridge functions that always return String (length-prefixed pointer).
@@ -7469,6 +7517,7 @@ impl<'a> TypeInference<'a> {
     fn get_builtin_type_name(concrete_type: &ConcreteType) -> Option<String> {
         match concrete_type {
             ConcreteType::Integer => Some("integer".to_string()),
+            t if t.is_integer64() => Some("integer".to_string()),
             ConcreteType::Number => Some("number".to_string()),
             ConcreteType::String => Some("string".to_string()),
             ConcreteType::Boolean => Some("boolean".to_string()),
@@ -7495,11 +7544,18 @@ impl<'a> TypeInference<'a> {
             })
         };
         let none = |return_type: ConcreteType| sig(Vec::new(), 0, return_type);
+        // Plain `integer` (64-bit) answers the methods of every integer.
+        let receiver = if receiver.is_integer64() {
+            &T::Integer
+        } else {
+            receiver
+        };
         match (receiver, method) {
             (T::Integer, "toString") => none(T::String),
-            (T::Integer, "toInteger") => none(T::Integer),
-            // `integer:64` → `integer` (type-system.md §7).
-            (T::IntegerSized { .. }, "toInteger") => none(T::Integer),
+            // `.toInteger()` gives a plain `integer` (64-bit): from
+            // `integer:32` it widens, from `integer:64u` it must fit.
+            (T::Integer, "toInteger") => none(T::INTEGER),
+            (T::IntegerSized { .. }, "toInteger") => none(T::INTEGER),
             (T::Integer, "toNumber") => none(T::Number),
             (T::Integer, "toBoolean") => none(T::Boolean),
 
@@ -7508,7 +7564,7 @@ impl<'a> TypeInference<'a> {
             // `math.abs(n)` and rounding (`math.round(n)`) are `math.`
             // functions, not methods: numbers have no math methods
             // (method-syntax decision MTH-07).
-            (T::Number, "toInteger") => none(T::Integer),
+            (T::Number, "toInteger") => none(T::INTEGER),
             (T::Number, "toBoolean") => none(T::Boolean),
 
             (T::Boolean, "toString") => none(T::String),
@@ -7526,7 +7582,8 @@ impl<'a> TypeInference<'a> {
                 "toString" | "toUpperCase" | "toLowerCase" | "trim" | "trimStart" | "trimEnd"
                 | "encodeUrl" | "decodeUrl",
             ) => none(T::String),
-            (T::String, "length" | "size" | "toInteger") => none(T::Integer),
+            (T::String, "length" | "size") => none(T::Integer),
+            (T::String, "toInteger") => none(T::INTEGER),
             (T::String, "toNumber") => none(T::Number),
             (T::String, "toBoolean" | "isEmpty" | "isNotEmpty" | "isBlank") => none(T::Boolean),
             (T::String, "substring") => sig(vec![T::Integer, T::Integer], 2, T::String),
@@ -7587,13 +7644,14 @@ impl<'a> TypeInference<'a> {
     /// The method-style utilities every integer, number, string and boolean
     /// answers (`src/stdlib/method_style.rs`, 17-method-style-syntax.md).
     fn is_method_style_utility(receiver: &ConcreteType, method: &str) -> bool {
-        let scalar = matches!(
-            receiver,
-            ConcreteType::Integer
-                | ConcreteType::Number
-                | ConcreteType::String
-                | ConcreteType::Boolean
-        );
+        let scalar = receiver.is_integer64()
+            || matches!(
+                receiver,
+                ConcreteType::Integer
+                    | ConcreteType::Number
+                    | ConcreteType::String
+                    | ConcreteType::Boolean
+            );
         let utility = matches!(
             method,
             "isDefined"
@@ -7679,6 +7737,7 @@ impl<'a> TypeInference<'a> {
     ) {
         let type_name = match receiver {
             ConcreteType::Integer => "integer",
+            t if t.is_integer64() => "integer",
             ConcreteType::Number => "number",
             ConcreteType::Boolean => "boolean",
             ConcreteType::String => "string",
@@ -7687,7 +7746,7 @@ impl<'a> TypeInference<'a> {
             ConcreteType::Matrix(element) => {
                 // `determinant` and `inverse` compute with numbers.
                 if matches!(method, "determinant" | "inverse")
-                    && !matches!(**element, ConcreteType::Integer | ConcreteType::Number)
+                    && !(element.is_signed_integer() || matches!(**element, ConcreteType::Number))
                 {
                     self.errors.push(CompilerError::semantic_error_with_code(
                         format!(
@@ -7717,9 +7776,9 @@ impl<'a> TypeInference<'a> {
                         .is_some());
             if !registered {
                 let qualified = format!("{}.{}", type_name, method);
-                let math_function =
-                    matches!(receiver, ConcreteType::Integer | ConcreteType::Number)
-                        && matches!(method, "abs" | "round" | "floor" | "ceil");
+                let math_function = (receiver.is_signed_integer()
+                    || matches!(receiver, ConcreteType::Number))
+                    && matches!(method, "abs" | "round" | "floor" | "ceil");
                 let hint = if namespace_only {
                     "Join a list with the namespace function: `list.join(items, sep)`".to_string()
                 } else if math_function {
@@ -7844,7 +7903,7 @@ impl<'a> TypeInference<'a> {
             (ConcreteType::Any, "length" | "get") => Ok(ConcreteType::Any),
             // The explicit conversions give their output type
             // (type-system.md §7).
-            (ConcreteType::Any, "toInteger") => Ok(ConcreteType::Integer),
+            (ConcreteType::Any, "toInteger") => Ok(ConcreteType::INTEGER),
             (ConcreteType::Any, "toNumber") => Ok(ConcreteType::Number),
             (ConcreteType::Any, "toBoolean") => Ok(ConcreteType::Boolean),
             (ConcreteType::Any, "isDefined" | "isNotDefined" | "isEmpty" | "isNotEmpty") => {
@@ -7853,7 +7912,7 @@ impl<'a> TypeInference<'a> {
             // The type tag as text and the conversions out of `any`
             // (type-system.md "The `any` type", TYP-14 / TYP-17).
             (ConcreteType::Any, "typeName") => Ok(ConcreteType::String),
-            (ConcreteType::Any, "asInteger") => Ok(ConcreteType::Integer),
+            (ConcreteType::Any, "asInteger") => Ok(ConcreteType::INTEGER),
             (ConcreteType::Any, "asNumber") => Ok(ConcreteType::Number),
             (ConcreteType::Any, "asString") => Ok(ConcreteType::String),
             (ConcreteType::Any, "asBoolean") => Ok(ConcreteType::Boolean),
@@ -8012,6 +8071,7 @@ impl<'a> TypeInference<'a> {
                 let arg_type = arguments.first().map(|a| &a.expr_type);
                 Ok(match arg_type {
                     Some(ConcreteType::Integer) => ConcreteType::Integer,
+                    Some(t) if t.is_integer64() => ConcreteType::INTEGER,
                     _ => ConcreteType::Number,
                 })
             }
@@ -8052,8 +8112,11 @@ impl<'a> TypeInference<'a> {
                 let both_int = arguments
                     .iter()
                     .all(|a| matches!(a.expr_type, ConcreteType::Integer));
+                let both_integer = arguments.iter().all(|a| a.expr_type.is_signed_integer());
                 Ok(if both_int {
                     ConcreteType::Integer
+                } else if both_integer {
+                    ConcreteType::INTEGER
                 } else {
                     ConcreteType::Number
                 })
@@ -8063,8 +8126,11 @@ impl<'a> TypeInference<'a> {
                 let both_int = arguments
                     .iter()
                     .all(|a| matches!(a.expr_type, ConcreteType::Integer));
+                let both_integer = arguments.iter().all(|a| a.expr_type.is_signed_integer());
                 Ok(if both_int {
                     ConcreteType::Integer
+                } else if both_integer {
+                    ConcreteType::INTEGER
                 } else {
                     ConcreteType::Number
                 })
@@ -8443,8 +8509,9 @@ impl<'a> TypeInference<'a> {
         let location = &self.located(location);
         match operator {
             HirUnaryOp::Negate => match operand_type {
-                ConcreteType::Integer
-                | ConcreteType::Number
+                // `-x` of a 32-bit value is a plain 64-bit `integer`.
+                ConcreteType::Integer => Ok(ConcreteType::INTEGER),
+                ConcreteType::Number
                 | ConcreteType::IntegerSized { .. }
                 | ConcreteType::NumberSized { .. } => Ok(operand_type.clone()),
                 // An `any` is checked at run time; an unknown type was
@@ -8703,7 +8770,9 @@ impl<'a> TypeInference<'a> {
     /// Convert HIR type to concrete type
     fn hir_type_to_concrete(&self, hir_type: &HirType) -> ConcreteType {
         match hir_type {
-            HirType::Integer => ConcreteType::Integer,
+            // Plain `integer` is 64-bit (decision 2.9); `integer:64` is the
+            // same type.
+            HirType::Integer => ConcreteType::INTEGER,
             HirType::Number => ConcreteType::Number,
             HirType::String => ConcreteType::String,
             HirType::Boolean => ConcreteType::Boolean,

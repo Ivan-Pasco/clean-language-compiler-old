@@ -13,10 +13,8 @@
 //   false
 //   428571428
 //   4
-//   overflow 1
-//   below 2
 //   3000000000
-//   integer 3
+//   integer 3000000000
 //   4294967295
 //   text 4
 //   text 5
@@ -30,6 +28,12 @@
 //   fit 6
 //   fit 7
 //   0
+//   integer overflow
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit and holds
+// every `integer:32u` value; decision 2.1 — integer overflow (above the
+// maximum or below 0) stops the program and is not catchable, so the
+// overflow is the last line.
 
 start:
 	integer:32u big = 3000000000
@@ -42,11 +46,6 @@ start:
 	print(big < other)
 	print(big / 7)
 	print(big % 7)
-	integer:32u sum = big + big onError 1
-	print("overflow {sum}")
-	integer:32u five = 5
-	integer:32u below = five - 6 onError 2
-	print("below {below}")
 	print(big.toNumber())
 	integer asInteger = big onError 3
 	print("integer {asInteger}")
@@ -78,3 +77,5 @@ start:
 	print("fit {fromNegative}")
 	integer:32u zero = 0
 	print(-zero)
+	integer:32u sum = big + big onError 1
+	print("overflow {sum}")

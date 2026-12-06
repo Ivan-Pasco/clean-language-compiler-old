@@ -77,7 +77,30 @@ impl MirCodeGenerator<'_> {
                 if let (Some(dst), Some(src)) =
                     (&func_return_type, self.get_operand_mir_type(return_value))
                 {
-                    self.emit_numeric_coercion(&src, dst);
+                    // A pointer-typed value in the place of a 64-bit result
+                    // (`error(...)` as the last line of an `integer`
+                    // function, which never returns normally): the result
+                    // is the zero of the return type.
+                    let pointer_like = matches!(src, MirType::Ptr(_) | MirType::Any);
+                    if pointer_like
+                        && matches!(
+                            dst,
+                            MirType::I64 | MirType::U64 | MirType::F64 | MirType::F32
+                        )
+                    {
+                        self.current_instructions.push(Instruction::Drop);
+                        self.push_zero_for_return_type(&func_return_type);
+                    } else if *dst == MirType::Any && matches!(src, MirType::I64 | MirType::F64) {
+                        // A 64-bit value returned as an `any` is boxed.
+                        let tag = if src == MirType::I64 {
+                            crate::mir::mir_types::AnyTypeTag::Integer
+                        } else {
+                            crate::mir::mir_types::AnyTypeTag::Number
+                        };
+                        self.emit_box_value(tag, &src)?;
+                    } else {
+                        self.emit_numeric_coercion(&src, dst);
+                    }
                 }
             }
             _ => self.push_zero_for_return_type(&func_return_type),

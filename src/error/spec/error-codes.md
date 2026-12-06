@@ -232,7 +232,7 @@ Not emitted by the compiler. Raised during WASM execution by the host runtime.
 |------|------|-------------------|----------|------------|
 | RUN001 | `MemoryViolation` | WASM execution accessed memory outside allocated bounds | Runtime | semantic-rules.md §RUN001 |
 | RUN002 | `StackError` | WASM stack overflow or underflow during execution | Runtime | semantic-rules.md §RUN002 |
-| RUN003 | `ArithmeticError` | Integer `/` or `%` by zero ("division by zero"), integer overflow ("integer overflow") or a value that does not fit its integer type ("<v> does not fit in <type>") at runtime — all catchable; number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
+| RUN003 | `ArithmeticError` | Integer `/` or `%` by zero ("division by zero") or a value that does not fit its integer type ("<v> does not fit in <type>") at runtime — catchable; integer overflow ("integer overflow") stops the program and is not catchable (decision 2.1); number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
 | RUN004 | `ReferenceError` | None or invalid reference accessed at runtime (raised by `expr!` on none) | Runtime | semantic-rules.md §RUN004 |
 | RUN005 | `AssertionFailure` | A contract was false at runtime: `before:` / `require`, `after:` / `ensure`, a class's or a state's `always:` (not catchable) | Runtime | semantic-rules.md §RUN005 |
 | RUN006 | `IndexOutOfRange` | A list index is outside `0` to `length() - 1` ("index <i> is out of range for a list of length <n>") — catchable | Runtime | semantic-rules.md §RUN006 |

@@ -1252,7 +1252,7 @@ impl super::CodeGenerator {
     /// Call `register_time_builtin_wrappers()` AFTER all imports to create the
     /// local passthrough wrapper.
     pub(crate) fn register_time_builtin_imports(&mut self) -> Result<(), CompilerError> {
-        // Host bridge returns i64 (Unix timestamp); wrapper truncates to i32 for Clean integer
+        // Host bridge returns i64 (Unix timestamp), a Clean `integer` (decision 2.9)
         self.register_import_function("env", "_time_now", &[], Some(WasmType::I64))?;
         Ok(())
     }
@@ -1267,8 +1267,8 @@ impl super::CodeGenerator {
             let wrap_idx = self.register_function(
                 "time.now",
                 &[],
-                Some(WasmType::I32),
-                &[Instruction::Call(raw_idx), Instruction::I32WrapI64],
+                Some(WasmType::I64),
+                &[Instruction::Call(raw_idx)],
             )?;
             self.function_map.insert("time.now".to_string(), wrap_idx);
             // `time.unixSeconds()` (stdlib core.md, STD-33): the same seconds.
@@ -1303,19 +1303,16 @@ impl super::CodeGenerator {
         Ok(())
     }
 
-    /// Create local wrapper for `server.sleep(ms: i32)`. Extends i32→i64 and calls `_server_sleep`.
+    /// Create local wrapper for `server.sleep(ms: integer)`: the milliseconds
+    /// are a Clean `integer` (i64), passed on to `_server_sleep`.
     /// Must be called AFTER all imports.
     pub(crate) fn register_server_sleep_wrapper(&mut self) -> Result<(), CompilerError> {
         if let Some(raw_idx) = self.builtin_wrapper_source("_server_sleep", "server.sleep") {
             let wrap_idx = self.register_function(
                 "server.sleep",
-                &[WasmType::I32],
+                &[WasmType::I64],
                 None,
-                &[
-                    Instruction::LocalGet(0),
-                    Instruction::I64ExtendI32S,
-                    Instruction::Call(raw_idx),
-                ],
+                &[Instruction::LocalGet(0), Instruction::Call(raw_idx)],
             )?;
             self.function_map
                 .insert("server.sleep".to_string(), wrap_idx);

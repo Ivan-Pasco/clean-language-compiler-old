@@ -403,6 +403,14 @@ impl<'a> ConstraintSolver<'a> {
             (ConcreteType::IntegerSized { .. }, ConcreteType::Integer)
             | (ConcreteType::Integer, ConcreteType::IntegerSized { .. }) => Ok(()),
 
+            // Plain `integer` (64-bit) unifies with every sized integer; a
+            // value that may not fit is checked at run time.
+            (t, ConcreteType::IntegerSized { .. }) | (ConcreteType::IntegerSized { .. }, t)
+                if t.is_integer64() =>
+            {
+                Ok(())
+            }
+
             // Two IntegerSized: enforce signedness match (type-system.md §sized-integers)
             (
                 ConcreteType::IntegerSized {

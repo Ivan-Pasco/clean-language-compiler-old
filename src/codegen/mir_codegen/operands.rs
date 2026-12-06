@@ -670,6 +670,19 @@ impl MirCodeGenerator<'_> {
             } else {
                 Instruction::I64ExtendI32S
             }
+        } else if is_i64(src) && *dst == MirType::Bool {
+            // A host flag declared `"integer"` (`_api_ok`) read as a boolean.
+            self.current_instructions
+                .extend([Instruction::I64Const(0), Instruction::I64Ne]);
+            return;
+        } else if is_i64(src) && *dst == MirType::I32 && *src == MirType::I64 {
+            // An `integer` (64-bit) passed where a 32-bit value is taken (a
+            // list index, a text position, a runtime count): a value outside
+            // the 32-bit range saturates to its nearest end, so it stays out
+            // of range instead of wrapping onto a valid index. A value stored
+            // into `integer:32` was range-checked before (`__integer_fit_32`).
+            self.emit_saturating_i64_to_i32();
+            return;
         } else if is_i64(src) && is_i32(dst) && *dst != MirType::Bool {
             Instruction::I32WrapI64
         } else if is_i64(src) && *dst == MirType::F64 {
@@ -688,6 +701,31 @@ impl MirCodeGenerator<'_> {
             return;
         };
         self.current_instructions.push(instruction);
+    }
+
+    /// Narrow the i64 on the stack to an i32, saturating: a value above
+    /// `i32::MAX` gives `i32::MAX`, one below `i32::MIN` gives `i32::MIN`.
+    pub(super) fn emit_saturating_i64_to_i32(&mut self) {
+        use wasm_encoder::BlockType;
+        let value = self.alloc_temp_local(ValType::I64);
+        self.current_instructions.extend([
+            Instruction::LocalTee(value),
+            Instruction::I64Const(i64::from(i32::MAX)),
+            Instruction::I64GtS,
+            Instruction::If(BlockType::Result(ValType::I32)),
+            Instruction::I32Const(i32::MAX),
+            Instruction::Else,
+            Instruction::LocalGet(value),
+            Instruction::I64Const(i64::from(i32::MIN)),
+            Instruction::I64LtS,
+            Instruction::If(BlockType::Result(ValType::I32)),
+            Instruction::I32Const(i32::MIN),
+            Instruction::Else,
+            Instruction::LocalGet(value),
+            Instruction::I32WrapI64,
+            Instruction::End,
+            Instruction::End,
+        ]);
     }
 
     /// Store value from WASM stack to local with automatic type conversion if needed.

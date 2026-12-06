@@ -1166,7 +1166,12 @@ fn gen_fill(malloc: u32, elem: Elem) -> Vec<Instruction<'static>> {
 /// behavior flags. A null list stays null.
 ///
 /// Locals: 0 items, 1 len, 2 result, 3 i.
-fn gen_widen_f64(malloc: u32) -> Vec<Instruction<'static>> {
+fn gen_widen(
+    malloc: u32,
+    from: Elem,
+    to: Elem,
+    convert: Instruction<'static>,
+) -> Vec<Instruction<'static>> {
     let mut v = vec![
         Instruction::LocalGet(0),
         Instruction::I32Eqz,
@@ -1178,7 +1183,7 @@ fn gen_widen_f64(malloc: u32) -> Vec<Instruction<'static>> {
         Instruction::I32Load(mem(0, 2)),
         Instruction::LocalSet(1),
     ];
-    v.extend(emit_alloc_like(malloc, 0, 1, 2, Elem::F64.stride()));
+    v.extend(emit_alloc_like(malloc, 0, 1, 2, to.stride()));
     v.extend([
         Instruction::I32Const(0),
         Instruction::LocalSet(3),
@@ -1189,12 +1194,12 @@ fn gen_widen_f64(malloc: u32) -> Vec<Instruction<'static>> {
         Instruction::I32GeS,
         Instruction::BrIf(1),
     ]);
-    v.extend(elem_addr(2, 3, Elem::F64));
-    v.extend(elem_addr(0, 3, Elem::I32));
+    v.extend(elem_addr(2, 3, to));
+    v.extend(elem_addr(0, 3, from));
     v.extend([
-        Elem::I32.load(),
-        Instruction::F64ConvertI32S,
-        Elem::F64.store(),
+        from.load(),
+        convert,
+        to.store(),
         Instruction::LocalGet(3),
         Instruction::I32Const(1),
         Instruction::I32Add,
@@ -1210,9 +1215,8 @@ fn gen_widen_f64(malloc: u32) -> Vec<Instruction<'static>> {
 /// `__list_to_any_<kind>(items)`: a new `list<any>` holding the elements of
 /// `items`, each boxed as an `any` (12 bytes: tag at 0, payload at 4). A list
 /// of `list<integer>`, `list<boolean>` and `list<string>` keeps 4-byte
-/// elements; `list<number>` boxes the f64; `list<integer:64>` boxes the value
-/// as a number, as every `integer:64` stored into an `any` is. A null list
-/// stays null.
+/// elements; `list<number>` boxes the f64; `list<integer>` (64-bit) boxes the
+/// full i64 as an integer (tag 1). A null list stays null.
 ///
 /// Locals: 0 items, 1 len, 2 result, 3 i, 4 box.
 fn gen_to_any(malloc: u32, elem: Elem, tag: i32) -> Vec<Instruction<'static>> {
@@ -1249,14 +1253,18 @@ fn gen_to_any(malloc: u32, elem: Elem, tag: i32) -> Vec<Instruction<'static>> {
     ]);
     v.extend(elem_addr(0, 3, elem));
     v.push(elem.load());
+    // An integer box holds the full i64 (BOXED_ANY_ABI §2): a 32-bit
+    // element is sign-extended into both payload words.
+    let integer_tag = tag == AnyTypeTag::Integer.as_i32();
+    if elem == Elem::I32 && integer_tag {
+        v.push(Instruction::I64ExtendI32S);
+    }
     v.push(match elem {
         Elem::F64 => Instruction::F64Store(mem(4, 2)),
-        Elem::I64 => Instruction::F64ConvertI64S,
+        Elem::I64 => Instruction::I64Store(mem(4, 2)),
+        Elem::I32 if integer_tag => Instruction::I64Store(mem(4, 2)),
         _ => Instruction::I32Store(mem(4, 2)),
     });
-    if elem == Elem::I64 {
-        v.push(Instruction::F64Store(mem(4, 2)));
-    }
     // result[i] = box
     v.extend(elem_addr(2, 3, Elem::I32));
     v.extend([
@@ -1960,15 +1968,37 @@ impl ListClass {
             )?;
         }
 
-        // list<integer> → list<number> (type-system.md §5)
-        register_stdlib_function_with_locals(
-            codegen,
-            crate::typechecker::tast::LIST_WIDEN_F64,
-            &i32x(1),
-            Some(WasmType::I32),
-            &i32x(3),
-            gen_widen_f64(malloc),
-        )?;
+        // list<integer> → list<number> (type-system.md §5), and a list of
+        // 32-bit runtime results → list<integer> (decision 2.9).
+        for (name, from, to, convert) in [
+            (
+                crate::typechecker::tast::LIST_WIDEN_F64,
+                Elem::I32,
+                Elem::F64,
+                Instruction::F64ConvertI32S,
+            ),
+            (
+                crate::typechecker::tast::LIST_WIDEN_I64,
+                Elem::I32,
+                Elem::I64,
+                Instruction::I64ExtendI32S,
+            ),
+            (
+                crate::typechecker::tast::LIST_WIDEN_I64_F64,
+                Elem::I64,
+                Elem::F64,
+                Instruction::F64ConvertI64S,
+            ),
+        ] {
+            register_stdlib_function_with_locals(
+                codegen,
+                name,
+                &i32x(1),
+                Some(WasmType::I32),
+                &i32x(3),
+                gen_widen(malloc, from, to, convert),
+            )?;
+        }
 
         // list<T> → list<any> for the element types whose slots are not
         // boxed values (type-system.md §5).
@@ -1996,7 +2026,7 @@ impl ListClass {
             (
                 crate::typechecker::tast::LIST_TO_ANY_INTEGER64,
                 Elem::I64,
-                AnyTypeTag::Number,
+                AnyTypeTag::Integer,
             ),
         ] {
             register_stdlib_function_with_locals(

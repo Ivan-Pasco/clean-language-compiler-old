@@ -144,6 +144,9 @@ pub(super) struct PendingBridgeWrapper {
     pub(super) param_types: Vec<crate::builtins::registry::BuiltinType>,
     /// When true, emit `i32.wrap_i64` after the call (host returns i64, Clean caller expects i32).
     pub(super) wrap_i64: bool,
+    /// True when the bridge declares `expand_strings` and has a string
+    /// parameter: string slots are unpacked to (ptr+4, len).
+    pub(super) expands_strings: bool,
     /// Positions in `param_types` (Clean-language positions, NOT raw WASM
     /// positions) whose value must be widened `i32 → i64` via
     /// `i64.extend_i32_s` before the raw call. Populated from
@@ -195,6 +198,13 @@ pub(super) struct FunctionStats {
 pub struct MirCodeGenerator<'a> {
     /// The underlying WASM code generator.
     pub(super) wasm_generator: CodeGenerator,
+
+    /// The WASM parameter and result types of every MIR function, by its
+    /// pre-assigned function index, so a call that reaches one by a name
+    /// (a plugin helper behind `maps_to_helper`) converts its arguments to
+    /// them (§28 in KNOWLEDGE.md).
+    pub(super) mir_function_wasm_types:
+        HashMap<u32, (Vec<crate::types::WasmType>, Vec<crate::types::WasmType>)>,
 
     /// Mapping from MIR `ValueId` to WASM local indices.
     pub(super) value_to_local: HashMap<ValueId, u32>,
@@ -438,6 +448,7 @@ impl MirCodeGenerator<'_> {
     fn with_generator(wasm_generator: CodeGenerator, target: crate::CompilationTarget) -> Self {
         Self {
             wasm_generator,
+            mir_function_wasm_types: HashMap::new(),
             value_to_local: HashMap::new(),
             block_labels: HashMap::new(),
             next_local_index: 0,
@@ -1266,6 +1277,17 @@ impl MirCodeGenerator<'_> {
 
             self.symbol_to_function_index
                 .insert(*symbol_id, function_index);
+
+            if let Ok((params, results)) = self.convert_function_signature(function) {
+                let to_wasm = |types: Vec<wasm_encoder::ValType>| -> Vec<crate::types::WasmType> {
+                    types
+                        .into_iter()
+                        .map(crate::types::WasmType::from)
+                        .collect()
+                };
+                self.mir_function_wasm_types
+                    .insert(function_index, (to_wasm(params), to_wasm(results)));
+            }
 
             debug_mir!(
                 symbol_id = symbol_id.0,

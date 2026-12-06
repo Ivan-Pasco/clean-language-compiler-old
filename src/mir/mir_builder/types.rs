@@ -13,7 +13,14 @@ impl MirBuilder {
         match concrete_type {
             ConcreteType::Integer => AnyTypeTag::Integer,
             ConcreteType::Number | ConcreteType::NumberSized { .. } => AnyTypeTag::Number,
-            // Boxed as a `number` (see `emit_box_value`).
+            // Plain `integer` (64-bit) boxes the full i64 as an integer
+            // (BOXED_ANY_ABI §2); `integer:64u` values above the signed
+            // maximum do not fit a tag-1 box, so it is boxed as a `number`
+            // (see `emit_box_value`).
+            ConcreteType::IntegerSized {
+                bits: 64,
+                unsigned: false,
+            } => AnyTypeTag::Integer,
             ConcreteType::IntegerSized { bits: 64, .. } => AnyTypeTag::Number,
             ConcreteType::Boolean => AnyTypeTag::Boolean,
             ConcreteType::String => AnyTypeTag::String,

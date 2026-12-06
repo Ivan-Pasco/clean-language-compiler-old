@@ -3171,8 +3171,15 @@ impl TokenParser {
 
             // Check for another identifier at top level (might be start of next block)
             if let TokenKind::Identifier(name) = self.current_kind() {
+                // A sized return type (`integer:32 f(...)`, grammar
+                // `external_return_type = type`) is not a block header.
+                let sized_type = matches!(name.as_str(), "integer" | "number")
+                    && matches!(
+                        self.tokens.get(self.cursor + 2).map(|t| &t.kind),
+                        Some(TokenKind::IntegerLiteral(_) | TokenKind::Identifier(_))
+                    );
                 // Check if it's followed by a colon or is a known top-level pattern
-                if matches!(self.peek_kind(), Some(&TokenKind::Colon))
+                if (matches!(self.peek_kind(), Some(&TokenKind::Colon)) && !sized_type)
                     || name == "external"
                     || name == "start"
                 {

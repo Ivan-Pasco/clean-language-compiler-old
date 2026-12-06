@@ -967,7 +967,8 @@ pub fn gen_number_to_integer(
 /// into one (`__integer_fit_*`): name suffix, Clean type name, range.
 pub const INTEGER_FIT_TARGETS: [(&str, &str, i64, i64); 9] = [
     ("64", "integer:64", i64::MIN, i64::MAX),
-    ("integer", "integer", i32::MIN as i64, i32::MAX as i64),
+    // Plain `integer` is 64-bit (decision 2.9).
+    ("integer", "integer", i64::MIN, i64::MAX),
     ("8", "integer:8", i8::MIN as i64, i8::MAX as i64),
     ("8u", "integer:8u", 0, u8::MAX as i64),
     ("16", "integer:16", i16::MIN as i64, i16::MAX as i64),

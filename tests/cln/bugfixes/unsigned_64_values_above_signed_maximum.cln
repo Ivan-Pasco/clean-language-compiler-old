@@ -11,16 +11,18 @@
 //   true
 //   false
 //   18446744073709551610
-//   overflow 1
-//   overflow 2
-//   below 3
-//   negate 4
 //   integer 5
 //   integer -6
 //   12
 //   9223372036854775808
 //   text 7
 //   [1.8446744073709552e+19,5]
+//   integer overflow
+//
+// Updated: convergence decision 02 2.1 — integer overflow (above the maximum
+// or below 0, `-x` included) stops the program and is not catchable, so only
+// the last line overflows; tests/test_integer_64_bit.rs covers the signed
+// operators one by one.
 
 start:
 	integer:64u huge = "18446744073709551615".toInteger()
@@ -32,14 +34,6 @@ start:
 	print(huge > mid)
 	print(huge < mid)
 	print(huge - mid)
-	integer:64u sum = huge + mid onError 1
-	print("overflow {sum}")
-	integer:64u product = huge * 2 onError 2
-	print("overflow {product}")
-	integer:64u below = mid - huge onError 3
-	print("below {below}")
-	integer:64u negated = -mid onError 4
-	print("negate {negated}")
 	integer asInteger = huge onError 5
 	print("integer {asInteger}")
 	integer small = mid
@@ -54,3 +48,5 @@ start:
 	print("text {tooBig}")
 	list<integer:64u> ys = [huge, mid]
 	print(ys)
+	integer:64u sum = huge + mid onError 1
+	print("overflow {sum}")

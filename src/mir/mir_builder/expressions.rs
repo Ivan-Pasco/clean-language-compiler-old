@@ -880,6 +880,11 @@ impl MirBuilder {
                     {
                         result_type = MirType::I64;
                     }
+                    // Arithmetic whose result is a plain `integer` (32-bit
+                    // operands included) is computed in i64 (decision 2.9).
+                    if !is_comparison_or_logical && expression.expr_type.is_integer64() {
+                        result_type = MirType::I64;
+                    }
                     // `integer:32u` / `integer:64u` results stay unsigned.
                     if !is_comparison_or_logical
                         && matches!(
@@ -977,6 +982,10 @@ impl MirBuilder {
                         UnaryOperator::Negate,
                         Some(t @ (MirType::I64 | MirType::U64 | MirType::F64)),
                     ) => t,
+                    // `-x` of a 32-bit value is a plain (64-bit) `integer`.
+                    (UnaryOperator::Negate, _) if expression.expr_type.is_integer64() => {
+                        MirType::I64
+                    }
                     _ => self.infer_unary_operation_type(&operand.expr_type),
                 };
                 self.register_temp_local(
@@ -1187,6 +1196,8 @@ impl MirBuilder {
                         use crate::typechecker::tast::*;
                         [
                             LIST_WIDEN_F64,
+                            LIST_WIDEN_I64,
+                            LIST_WIDEN_I64_F64,
                             LIST_TO_ANY_INTEGER,
                             LIST_TO_ANY_BOOLEAN,
                             LIST_TO_ANY_STRING,
@@ -1492,7 +1503,7 @@ impl MirBuilder {
                                         }
                                         crate::hir::HirType::Any => ConcreteType::Any,
                                         crate::hir::HirType::String => ConcreteType::String,
-                                        crate::hir::HirType::Integer => ConcreteType::Integer,
+                                        crate::hir::HirType::Integer => ConcreteType::INTEGER,
                                         crate::hir::HirType::Number => ConcreteType::Number,
                                         crate::hir::HirType::Boolean => ConcreteType::Boolean,
                                         _ => ConcreteType::Unknown,
@@ -1670,16 +1681,40 @@ impl MirBuilder {
                     && arguments
                         .iter()
                         .all(|argument| matches!(argument.expr_type, ConcreteType::Integer));
+                // A plain (64-bit) `integer` among them: the i64 bodies.
+                let wide_integer_arguments = !arguments.is_empty()
+                    && !all_integer_arguments
+                    && arguments
+                        .iter()
+                        .all(|argument| argument.expr_type.is_signed_integer());
                 let integer_math_variant = match function_name_opt.as_deref() {
-                    Some("math.abs" | "math_abs") if arguments.len() == 1 => Some("math.abs.i32"),
-                    Some("math.max" | "math_max") if arguments.len() == 2 => Some("math.max.i32"),
-                    Some("math.min" | "math_min") if arguments.len() == 2 => Some("math.min.i32"),
+                    Some("math.abs" | "math_abs") if arguments.len() == 1 => {
+                        Some(("math.abs.i32", "math.abs.i64"))
+                    }
+                    Some("math.max" | "math_max") if arguments.len() == 2 => {
+                        Some(("math.max.i32", "math.max.i64"))
+                    }
+                    Some("math.min" | "math_min") if arguments.len() == 2 => {
+                        Some(("math.min.i32", "math.min.i64"))
+                    }
                     _ => None,
                 }
-                .filter(|_| all_integer_arguments);
+                .and_then(|(narrow, wide)| {
+                    if all_integer_arguments {
+                        Some(narrow)
+                    } else if wide_integer_arguments {
+                        Some(wide)
+                    } else {
+                        None
+                    }
+                });
 
-                let inferred_type = if integer_math_variant.is_some() {
-                    ConcreteType::Integer
+                let inferred_type = if let Some(variant) = integer_math_variant {
+                    if variant.ends_with(".i64") {
+                        ConcreteType::INTEGER
+                    } else {
+                        ConcreteType::Integer
+                    }
                 } else if let Some(ref func_name) = function_name_opt {
                     if func_name.starts_with("math.") {
                         // NOTE: All math namespace functions return Number (f64)
@@ -1689,9 +1724,9 @@ impl MirBuilder {
                         // This includes string.toNumber, integer.toNumber, boolean.toNumber, number.toNumber
                         ConcreteType::Number
                     } else if func_name.ends_with(".toInteger") {
-                        // NOTE: All .toInteger() methods return Integer (i32)
-                        // This includes string.toInteger, number.toInteger
-                        ConcreteType::Integer
+                        // `.toInteger()` gives a plain (64-bit) `integer`
+                        // (string.toInteger, number.toInteger).
+                        ConcreteType::INTEGER
                     } else if func_name.ends_with(".toBoolean") {
                         // NOTE: All .toBoolean() methods return Boolean (i32)
                         ConcreteType::Boolean
@@ -1971,7 +2006,7 @@ impl MirBuilder {
                                     // directly to a MirType via existing helpers.
                                     let mir_ty = match m.return_type.without_optional() {
                                         _ if m.return_type.is_optional_primitive() => MirType::Any,
-                                        crate::hir::HirType::Integer => MirType::I32,
+                                        crate::hir::HirType::Integer => MirType::I64,
                                         crate::hir::HirType::Number => MirType::F64,
                                         crate::hir::HirType::Boolean => MirType::I32,
                                         crate::hir::HirType::String => {
@@ -2210,18 +2245,17 @@ impl MirBuilder {
                     let result_id = ValueId(context.function.next_value_id);
                     context.function.next_value_id += 1;
 
-                    // Register the result as i32
+                    // The result is a plain (64-bit) `integer`.
                     self.register_temp_local(
                         context,
                         result_id,
-                        MirType::I32,
+                        MirType::I64,
                         expression.location.clone(),
                     );
 
-                    // Use UnboxAnyToI32 to extract the integer value
                     let instruction = MirInstruction {
                         dest: Some(result_id),
-                        operation: MirOperation::UnboxAnyToI32 {
+                        operation: MirOperation::UnboxAnyToI64 {
                             value: MirOperand::Value(receiver_id),
                         },
                         location: expression.location.clone(),
@@ -2864,18 +2898,17 @@ impl MirBuilder {
                             let result_id = ValueId(context.function.next_value_id);
                             context.function.next_value_id += 1;
 
-                            // Register the result as i32
+                            // The result is a plain (64-bit) `integer`.
                             self.register_temp_local(
                                 context,
                                 result_id,
-                                MirType::I32,
+                                MirType::I64,
                                 expression.location.clone(),
                             );
 
-                            // Use UnboxAnyToI32 to extract the integer value
                             let instruction = MirInstruction {
                                 dest: Some(result_id),
-                                operation: MirOperation::UnboxAnyToI32 {
+                                operation: MirOperation::UnboxAnyToI64 {
                                     value: MirOperand::Value(receiver_id),
                                 },
                                 location: expression.location.clone(),
@@ -2919,9 +2952,9 @@ impl MirBuilder {
                         (ConcreteType::Number, "toInteger") => {
                             let result_id = self.emit_named_call(
                                 context,
-                                "__number_to_integer",
+                                "__number_to_integer64",
                                 vec![MirOperand::Value(receiver_id)],
-                                MirType::I32,
+                                MirType::I64,
                                 &expression.location,
                             );
                             return Ok(result_id);
@@ -2955,7 +2988,10 @@ impl MirBuilder {
                             return Ok(result_id);
                         }
                         // Integer to Boolean conversion (i32 -> i32, non-zero = true)
-                        (ConcreteType::Integer, "toBoolean") => {
+                        (
+                            ConcreteType::Integer | ConcreteType::IntegerSized { .. },
+                            "toBoolean",
+                        ) => {
                             let result_id = ValueId(context.function.next_value_id);
                             context.function.next_value_id += 1;
 
@@ -2967,8 +3003,16 @@ impl MirBuilder {
                                 expression.location.clone(),
                             );
 
-                            // Emit comparison: receiver != 0
-                            let zero_const = MirConstant::Integer(0);
+                            // Emit comparison: receiver != 0 (a 64-bit
+                            // integer compares with a 64-bit zero)
+                            let zero_const = if matches!(
+                                self.convert_concrete_type(&receiver_actual_type),
+                                MirType::I64 | MirType::U64
+                            ) {
+                                MirConstant::Integer64(0)
+                            } else {
+                                MirConstant::Integer(0)
+                            };
                             let instruction = MirInstruction {
                                 dest: Some(result_id),
                                 operation: MirOperation::BinaryOp {
@@ -3012,29 +3056,46 @@ impl MirBuilder {
                             return Ok(result_id);
                         }
                         // Identity conversions — return the receiver unchanged.
-                        (ConcreteType::Integer, "toInteger")
-                        | (ConcreteType::Number, "toNumber") => {
+                        (ConcreteType::Number, "toNumber") => {
                             return Ok(receiver_id);
                         }
-                        // `integer:64` → `integer`: the explicit narrowing
-                        // conversion (type-system.md §7). A value outside the
-                        // 32-bit range raises "... does not fit in integer"
-                        // (`__integer_fit_integer`); 8–32-bit sized integers
-                        // are already i32.
-                        (ConcreteType::IntegerSized { .. }, "toInteger") => {
-                            let receiver_id = self.emit_named_call(
-                                context,
-                                &format!("{}integer", crate::typechecker::tast::INTEGER_FIT_PREFIX),
-                                vec![MirOperand::Value(receiver_id)],
-                                MirType::I64,
-                                &expression.location,
-                            );
+                        // `.toInteger()` gives a plain (64-bit) `integer`
+                        // (type-system.md §7): `integer` itself is unchanged,
+                        // the 32-bit forms widen, and an `integer:64u` must
+                        // fit ("... does not fit in integer").
+                        (
+                            ConcreteType::Integer | ConcreteType::IntegerSized { .. },
+                            "toInteger",
+                        ) => {
+                            if receiver_actual_type.is_integer64() {
+                                return Ok(receiver_id);
+                            }
+                            let receiver_id = if matches!(
+                                receiver_actual_type,
+                                ConcreteType::IntegerSized {
+                                    bits: 64,
+                                    unsigned: true
+                                }
+                            ) {
+                                self.emit_named_call(
+                                    context,
+                                    &format!(
+                                        "{}integer_u",
+                                        crate::typechecker::tast::INTEGER_FIT_PREFIX
+                                    ),
+                                    vec![MirOperand::Value(receiver_id)],
+                                    MirType::I64,
+                                    &expression.location,
+                                )
+                            } else {
+                                receiver_id
+                            };
                             let result_id = ValueId(context.function.next_value_id);
                             context.function.next_value_id += 1;
                             self.register_temp_local(
                                 context,
                                 result_id,
-                                MirType::I32,
+                                MirType::I64,
                                 expression.location.clone(),
                             );
                             self.add_instruction(
@@ -3043,7 +3104,7 @@ impl MirBuilder {
                                     dest: Some(result_id),
                                     operation: MirOperation::Cast {
                                         value: MirOperand::Value(receiver_id),
-                                        target_type: MirType::I32,
+                                        target_type: MirType::I64,
                                     },
                                     location: expression.location.clone(),
                                 },
@@ -3763,8 +3824,11 @@ impl MirBuilder {
                         | "toLowerCase" | "replace" | "replaceAll" | "padStart" | "padEnd"
                         | "charAt" | "concat" | "split" | "repeat" => ConcreteType::String,
                         // Methods that return Integer
-                        "length" | "size" | "indexOf" | "lastIndexOf" | "charCodeAt"
-                        | "toInteger" => ConcreteType::Integer,
+                        "length" | "size" | "indexOf" | "lastIndexOf" | "charCodeAt" => {
+                            ConcreteType::Integer
+                        }
+                        // A plain (64-bit) `integer`.
+                        "toInteger" => ConcreteType::INTEGER,
                         // Methods that return Boolean
                         "contains" | "startsWith" | "endsWith" | "isEmpty" | "isBlank"
                         | "toBoolean" | "matches" => ConcreteType::Boolean,
@@ -3785,7 +3849,7 @@ impl MirBuilder {
                     // NOTE: Number methods have known return types
                     match method_name.as_str() {
                         "toString" => ConcreteType::String,
-                        "toInteger" => ConcreteType::Integer,
+                        "toInteger" => ConcreteType::INTEGER,
                         "toBoolean" => ConcreteType::Boolean,
                         "toNumber" => ConcreteType::Number, // identity
                         _ => expression.expr_type.clone(),

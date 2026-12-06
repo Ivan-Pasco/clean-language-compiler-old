@@ -7,13 +7,18 @@
 //   [[2.5,5.0],[7.5,10.0]]
 //   [[2.0,4.0],[6.0,8.0]]
 //   [[3,6],[9,12]]
-//   integer overflow
+//   [[2000000000,4000000000],[6000000000,8000000000]]
 //   [[]]
 //   1
 //   0
+//   integer overflow
 //
 // Regression: `A * 2.0` was SEM004 and `matrix<integer> m = [[]]` was
 // SEM001.
+//
+// Updated: convergence decision 02 2.9 — `matrix<integer>` holds 64-bit
+// integers, so `k * 2000000000` is a value; decision 2.1 — integer overflow
+// stops the program, so the 64-bit overflow is the last line.
 
 start:
 	matrix<number> m = [[1.0, 2.0], [3.0, 4.0]]
@@ -24,7 +29,12 @@ start:
 	matrix<integer> big = k * 2000000000 onError:
 		print(error)
 		k
+	print(big)
 	matrix<integer> e = [[]]
 	print(e)
 	print(e.rows())
 	print(e.cols())
+	matrix<integer> over = k * 9223372036854775807 onError:
+		print(error)
+		k
+	print(over)

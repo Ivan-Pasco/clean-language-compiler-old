@@ -224,13 +224,11 @@ declaration from this plugin.",
 /// uses "ptr" mechanistically while plugin authors often write "string"
 /// semantically. We treat them as the same shape for validation.
 pub(crate) fn normalize_return(t: &str) -> &'static str {
-    // Clean Language `integer` is i32 (foundation/spec/type-system.md §"Primitive
-    // types": unqualified `integer` = Signed 32-bit integer = I32). Functions that
-    // genuinely need 64-bit range declare `"i64"` explicitly in the registry
-    // entry (e.g. `print_integer`, `_server_sleep`, `_time_now`). Per
-    // foundation/spec/plugins/plugin-contract.md §"Type vocabulary", plugin
-    // bridge `"integer"` parameters/returns lower to WASM i32 to match what
-    // `register_plugin_bridge_imports` actually emits (SYNC-PLUGIN-DRIFT).
+    // Clean Language `integer` is 64-bit (foundation/spec/type-system.md
+    // §"Primitive types", convergence decision 2.9): a bridge `"integer"`
+    // parameter or return is a WASM i64, as `"i64"` is, which is what
+    // `register_plugin_bridge_imports` emits. `"i32"` is the raw 32-bit form
+    // (a status, a count, a handle), as `"boolean"` is.
     match strip_tag(t) {
         "string" | "ptr" => "i32_ptr",
         // "any" is a pointer to a 12-byte boxed struct
@@ -241,9 +239,9 @@ pub(crate) fn normalize_return(t: &str) -> &'static str {
         // rather than a plain integer, and reject accidental cross-wiring
         // between `any`-returning bridges and `integer`-returning hosts.
         "any" => "i32_ptr",
-        "i64" => "i64",
+        "i64" | "integer" => "i64",
         "number" | "f64" => "f64",
-        "integer" | "boolean" | "i32" => "i32",
+        "boolean" | "i32" => "i32",
         "void" | "" => "void",
         _ => "unknown",
     }
@@ -263,7 +261,7 @@ pub(crate) fn normalize_return(t: &str) -> &'static str {
 ///
 /// All other primitives expand 1:1.
 pub(crate) fn params_to_wasm_shape(params: &[String], expand_strings: bool) -> Vec<&'static str> {
-    // See `normalize_return` above for the `integer` → i32 rationale (SYNC-PLUGIN-DRIFT).
+    // See `normalize_return` above: `"integer"` is an i64 (decision 2.9).
     let mut shape = Vec::with_capacity(params.len() * 2);
     for p in params {
         match strip_tag(p) {
@@ -285,9 +283,9 @@ pub(crate) fn params_to_wasm_shape(params: &[String], expand_strings: bool) -> V
             // has no meaning here (no length prefix to unpack; the tag
             // *is* the type discriminator).
             "any" => shape.push("i32"),
-            "i64" => shape.push("i64"),
+            "i64" | "integer" => shape.push("i64"),
             "number" | "f64" => shape.push("f64"),
-            "integer" | "boolean" | "i32" | "handler" => shape.push("i32"),
+            "boolean" | "i32" | "handler" => shape.push("i32"),
             "void" | "" => {} // void params don't exist in WASM
             _ => shape.push("unknown"),
         }
@@ -508,22 +506,21 @@ mod tests {
     }
 
     #[test]
-    fn wasm_shape_integer_is_i32_per_spec() {
-        // Per foundation/spec/type-system.md §"Primitive types" and
-        // plugin-contract.md §"Type vocabulary", unqualified `integer` lowers
-        // to WASM i32 — same as the explicit `"i32"` designator. SYNC-PLUGIN-DRIFT
-        // arose from this loader previously mapping `"integer"` to i64, which
-        // disagreed with what `register_plugin_bridge_imports` actually emits.
+    fn wasm_shape_integer_is_i64_per_spec() {
+        // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit,
+        // so a bridge `"integer"` lowers to WASM i64, the same as `"i64"`
+        // and what `register_plugin_bridge_imports` emits. `"i32"` stays the
+        // raw 32-bit designator.
         let integer_shape = params_to_wasm_shape(&["integer".into()], false);
-        let i32_shape = params_to_wasm_shape(&["i32".into()], true);
-        assert_eq!(integer_shape, i32_shape);
-        assert_eq!(integer_shape, vec!["i32"]);
-
-        // Real 64-bit integer ABI is opt-in via the explicit `"i64"` designator
-        // (used by `print_integer`, `_server_sleep`, `_time_now`).
         let i64_shape = params_to_wasm_shape(&["i64".into()], false);
-        assert_eq!(i64_shape, vec!["i64"]);
-        assert_ne!(integer_shape, i64_shape);
+        assert_eq!(integer_shape, i64_shape);
+        assert_eq!(integer_shape, vec!["i64"]);
+
+        let i32_shape = params_to_wasm_shape(&["i32".into()], true);
+        assert_eq!(i32_shape, vec!["i32"]);
+        assert_ne!(integer_shape, i32_shape);
+        assert_eq!(normalize_return("integer"), "i64");
+        assert_eq!(normalize_return("i32"), "i32");
     }
 
     #[test]

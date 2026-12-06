@@ -88,9 +88,27 @@ impl MirCodeGenerator<'_> {
                 // the i32 side is sign-extended (integer widening, SEM001).
                 let left_is_i64 = self.is_i64_operand(left);
                 let right_is_i64 = self.is_i64_operand(right);
+                // Arithmetic whose result is a plain (64-bit) `integer` runs
+                // in i64 even when both operands are 32-bit (decision 2.9).
+                let arithmetic = matches!(
+                    op,
+                    MirBinaryOp::Add
+                        | MirBinaryOp::Sub
+                        | MirBinaryOp::Mul
+                        | MirBinaryOp::Div
+                        | MirBinaryOp::Rem
+                        | MirBinaryOp::CheckedAdd
+                        | MirBinaryOp::CheckedSub
+                        | MirBinaryOp::CheckedMul
+                );
+                let dest_is_i64 = arithmetic
+                    && instruction
+                        .dest
+                        .and_then(|dest| self.get_value_type(dest))
+                        .is_some_and(|t| t == MirType::I64);
                 let use_i64 = !left_is_float
                     && !right_is_float
-                    && (left_is_i64 || right_is_i64)
+                    && (left_is_i64 || right_is_i64 || dest_is_i64)
                     && !self.is_string_operand(left)
                     && !self.is_string_operand(right);
                 // `integer:32u` / `integer:64u` operands: unsigned
@@ -230,8 +248,30 @@ impl MirCodeGenerator<'_> {
                     // Normal unary operation — need the operand MIR type so we
                     // can emit the correct i32/f64 instructions (E0Xx avoids
                     // mismatches when negating a `number`).
-                    let operand_type = self.get_operand_mir_type(operand);
+                    let mut operand_type = self.get_operand_mir_type(operand);
                     self.load_operand(operand)?;
+                    // `-x` of a 32-bit value whose result is a plain (64-bit)
+                    // `integer`: widen first, then negate in i64.
+                    let dest_type = instruction.dest.and_then(|d| self.get_value_type(d));
+                    if matches!(op, MirUnaryOp::Neg)
+                        && dest_type == Some(MirType::I64)
+                        && matches!(
+                            operand_type,
+                            Some(
+                                MirType::I32
+                                    | MirType::I8
+                                    | MirType::I16
+                                    | MirType::U8
+                                    | MirType::U16
+                                    | MirType::U32
+                            )
+                        )
+                    {
+                        if let Some(source) = operand_type.as_ref() {
+                            self.emit_numeric_coercion(source, &MirType::I64);
+                        }
+                        operand_type = Some(MirType::I64);
+                    }
                     self.generate_unary_operation(op, operand_type.as_ref())?;
                     if let Some(dest) = instruction.dest {
                         self.store_to_local(dest)?;
@@ -560,8 +600,8 @@ impl MirCodeGenerator<'_> {
                 // The boxed `any` (`__json_get_index` checks its tag).
                 self.load_operand(array)?;
 
-                // Load the integer index
-                self.load_operand(index)?;
+                // Load the integer index (an `integer` is narrowed, saturating)
+                self.load_index_operand(index)?;
 
                 // Call __json_get_index(any_ptr: i32, index: i32) -> i32
                 let json_get_index_idx = self.get_or_register_json_get_index()?;
@@ -965,6 +1005,18 @@ impl MirCodeGenerator<'_> {
 
         debug_mir!(function_name = ?function_name, "Function name resolved");
 
+        // The WASM signature of the import or runtime helper the call
+        // reaches (MIR functions are not recorded): the values on the stack
+        // must have exactly these types. A Clean `integer` is an i64, while a
+        // runtime function or `"i32"` bridge counts in i32 (decision 2.9).
+        let callee_types = self
+            .peek_call_index(function, function_name.as_deref())
+            .and_then(|index| {
+                self.wasm_generator
+                    .function_types_by_index(index)
+                    .or_else(|| self.mir_function_wasm_types.get(&index).cloned())
+            });
+
         // NOTE: String expansion should only happen for built-in functions
         // User-defined functions receive string pointers (to [len|content] structure)
         // Functions that need string arguments expanded to (content_ptr, len)
@@ -1105,6 +1157,20 @@ impl MirCodeGenerator<'_> {
                 // Check if this is a bridge function call with handler parameters
                 let bridge_handler_params = self.get_bridge_handler_params(function_name.as_deref());
 
+                // A runtime function or import has no MIR signature: its
+                // registered WASM parameter types decide the conversions
+                // (an `integer` is an i64, a runtime index or count an i32).
+                let native_params = callee_types
+                    .as_ref()
+                    .map(|(params, _)| params.clone())
+                    .or_else(|| {
+                        if param_types.is_none() {
+                            self.native_param_types(function_name.as_deref())
+                        } else {
+                            None
+                        }
+                    });
+
                 for (i, arg) in arguments.iter().enumerate() {
                     debug_mir!(" CALL ARGS:   Arg[{}]: {:?}", i, arg);
 
@@ -1145,6 +1211,51 @@ impl MirCodeGenerator<'_> {
                     );
 
                     self.load_operand(arg)?;
+
+                    // The callee's own WASM parameter type decides a numeric
+                    // conversion (integer width, integer ↔ number). An `any`
+                    // parameter is boxed by the signature path below.
+                    let expects_any = param_types
+                        .and_then(|params| params.get(i))
+                        .is_some_and(|p| matches!(p.param_type, MirType::Any));
+                    if !expects_any {
+                        if let (Some(param), Some(src)) = (
+                            native_params.as_ref().and_then(|params| params.get(i)),
+                            self.get_operand_mir_type(arg),
+                        ) {
+                            let dst = match param {
+                                crate::types::WasmType::I64 => Some(MirType::I64),
+                                crate::types::WasmType::F64 => Some(MirType::F64),
+                                crate::types::WasmType::I32 => Some(MirType::I32),
+                                _ => None,
+                            };
+                            let numeric = |t: &MirType| {
+                                matches!(
+                                    t,
+                                    MirType::I32
+                                        | MirType::I8
+                                        | MirType::I16
+                                        | MirType::U8
+                                        | MirType::U16
+                                        | MirType::U32
+                                        | MirType::I64
+                                        | MirType::U64
+                                        | MirType::F64
+                                        | MirType::Bool
+                                )
+                            };
+                            if let Some(dst) = dst {
+                                if numeric(&src) {
+                                    let unsigned_32_to_i32 =
+                                        src == MirType::U32 && dst == MirType::I32;
+                                    if !unsigned_32_to_i32 {
+                                        self.emit_numeric_coercion(&src, &dst);
+                                    }
+                                    continue;
+                                }
+                            }
+                        }
+                    }
 
                     // Automatic type conversion: if parameter expects f64 but we have i32, convert
                     if let Some(params) = param_types {
@@ -1209,13 +1320,12 @@ impl MirCodeGenerator<'_> {
                             // is boxed here as a number.
                             if matches!(expected_param.param_type, MirType::Any) {
                                 if let Some(
-                                    source @ (MirType::F64
-                                    | MirType::F32
-                                    | MirType::I64
-                                    | MirType::U64),
+                                    source @ (MirType::F64 | MirType::F32 | MirType::U64),
                                 ) = arg_type.as_ref()
                                 {
                                     self.emit_box_value(AnyTypeTag::Number, source)?;
+                                } else if let Some(source @ MirType::I64) = arg_type.as_ref() {
+                                    self.emit_box_value(AnyTypeTag::Integer, source)?;
                                 }
                             }
                         }
@@ -1593,6 +1703,23 @@ impl MirCodeGenerator<'_> {
             instruction.dest.is_some()
         );
 
+        // The type the callee leaves on the stack: its WASM result type when
+        // it is an import or runtime helper, otherwise the declared one.
+        let actual_result = |declared: MirType| -> MirType {
+            let Some((_, results)) = callee_types.as_ref() else {
+                return declared;
+            };
+            match (results.first(), &declared) {
+                (Some(crate::types::WasmType::I32), MirType::I64 | MirType::F64 | MirType::F32) => {
+                    MirType::I32
+                }
+                (Some(crate::types::WasmType::I64), MirType::U64) => declared,
+                (Some(crate::types::WasmType::I64), _) => MirType::I64,
+                (Some(crate::types::WasmType::F64), _) => MirType::F64,
+                _ => declared,
+            }
+        };
+
         if let Some(dest) = instruction.dest {
             debug_mir!(" CALL DEST: Processing call with dest={:?}", dest);
             debug_mir!(" CALL DEST: function_name={:?}", function_name);
@@ -1661,7 +1788,7 @@ impl MirCodeGenerator<'_> {
                             // NOTE: Pass return type for automatic f64->i32 conversion
                             self.store_to_local_with_conversion(
                                 dest,
-                                Some(signature.return_type.clone()),
+                                Some(actual_result(signature.return_type.clone())),
                             )?;
                         }
                     }
@@ -1669,9 +1796,21 @@ impl MirCodeGenerator<'_> {
             } else {
                 // Fallback: no signature available from SymbolId lookup
                 // NOTE: Try looking up return type by function name for stdlib functions
-                let stdlib_return_type = function_name
-                    .as_ref()
-                    .and_then(|name| self.get_stdlib_return_type(name));
+                // The registered WASM result type of the function the call
+                // reaches is what is on the stack: it decides between an i32
+                // and an i64 integer result.
+                let stdlib_return_type = function_name.as_ref().and_then(|name| {
+                    let registered = self.get_stdlib_return_type(name)?;
+                    let actual = match self.wasm_generator.get_wasm_return_type(name) {
+                        Some(Some(crate::types::WasmType::I32)) => Some(MirType::I32),
+                        Some(Some(crate::types::WasmType::I64)) => Some(MirType::I64),
+                        _ => None,
+                    };
+                    Some(match (&registered, actual) {
+                        (MirType::I32 | MirType::I64, Some(actual)) => actual,
+                        _ => registered,
+                    })
+                });
 
                 if let Some(return_type) = stdlib_return_type {
                     // Found stdlib return type - use it for type conversion
@@ -1681,7 +1820,10 @@ impl MirCodeGenerator<'_> {
                             return_type,
                             function_name
                         );
-                        self.store_to_local_with_conversion(dest, Some(return_type))?;
+                        self.store_to_local_with_conversion(
+                            dest,
+                            Some(actual_result(return_type)),
+                        )?;
                     }
                     // Void functions don't store anything
                 } else {
@@ -1694,14 +1836,26 @@ impl MirCodeGenerator<'_> {
                     // result stored into an f64 local (or vice versa) skips coercion
                     // and produces "type mismatch: expected f64, found i32" at WASM
                     // validation time (CODEGEN_F64 / fp 1a20405b).
-                    let wasm_return_mir = function_name.as_ref().and_then(|name| {
-                        match self.wasm_generator.get_wasm_return_type(name) {
-                            Some(Some(crate::types::WasmType::I32)) => Some(MirType::I32),
-                            Some(Some(crate::types::WasmType::I64)) => Some(MirType::I64),
-                            Some(Some(crate::types::WasmType::F32)) => Some(MirType::F32),
-                            Some(Some(crate::types::WasmType::F64)) => Some(MirType::F64),
-                            _ => None,
-                        }
+                    let callee_return =
+                        callee_types
+                            .as_ref()
+                            .and_then(|(_, results)| match results.first() {
+                                Some(crate::types::WasmType::I32) => Some(MirType::I32),
+                                Some(crate::types::WasmType::I64) => Some(MirType::I64),
+                                Some(crate::types::WasmType::F32) => Some(MirType::F32),
+                                Some(crate::types::WasmType::F64) => Some(MirType::F64),
+                                _ => None,
+                            });
+                    let wasm_return_mir = callee_return.or_else(|| {
+                        function_name.as_ref().and_then(|name| {
+                            match self.wasm_generator.get_wasm_return_type(name) {
+                                Some(Some(crate::types::WasmType::I32)) => Some(MirType::I32),
+                                Some(Some(crate::types::WasmType::I64)) => Some(MirType::I64),
+                                Some(Some(crate::types::WasmType::F32)) => Some(MirType::F32),
+                                Some(Some(crate::types::WasmType::F64)) => Some(MirType::F64),
+                                _ => None,
+                            }
+                        })
                     });
 
                     if let Some(dest_type) = self.value_to_type.get(&dest) {
@@ -2857,6 +3011,118 @@ impl MirCodeGenerator<'_> {
         Ok(())
     }
 
+    /// The function index a call of `function` (named `function_name` after
+    /// the reverse lookup) reaches, resolved the same way the call is
+    /// emitted, without emitting anything.
+    fn peek_call_index(&self, function: &MirOperand, function_name: Option<&str>) -> Option<u32> {
+        let map = &self.wasm_generator.function_map;
+        let by_helper = |name: &str| {
+            self.language_to_helper_map
+                .get(name)
+                .and_then(|helper| map.get(helper).copied())
+        };
+        let by_bridge = |name: &str| {
+            self.language_to_bridge_map
+                .get(name)
+                .and_then(|bridge| map.get(bridge).copied())
+        };
+        match function {
+            MirOperand::Function(symbol_id) => {
+                if let Some(&index) = self.symbol_to_function_index.get(symbol_id) {
+                    return Some(index);
+                }
+                let name = function_name?;
+                if let Some(index) = by_helper(name).or_else(|| map.get(name).copied()) {
+                    return Some(index);
+                }
+                let alt_name = if name.contains('_') {
+                    name.replace('_', ".")
+                } else if name.contains('.') {
+                    name.replace('.', "_")
+                } else {
+                    String::new()
+                };
+                if !alt_name.is_empty() {
+                    if let Some(&index) = map.get(&alt_name) {
+                        return Some(index);
+                    }
+                }
+                [
+                    "math",
+                    "string",
+                    "list",
+                    "file",
+                    "http",
+                    "compare",
+                    "conditional",
+                    "time",
+                ]
+                .iter()
+                .find_map(|ns| map.get(&format!("{}.{}", ns, name)).copied())
+                .or_else(|| by_bridge(name))
+            }
+            MirOperand::NamedFunction { name, .. } => {
+                if let Some(index) = by_helper(name).or_else(|| map.get(name).copied()) {
+                    return Some(index);
+                }
+                let alt_name = if name.contains('.') {
+                    name.replace('.', "_")
+                } else if name.contains('_') {
+                    name.replace('_', ".")
+                } else {
+                    String::new()
+                };
+                if !alt_name.is_empty() {
+                    if let Some(&index) = map.get(&alt_name) {
+                        return Some(index);
+                    }
+                }
+                name.find('.')
+                    .and_then(|dot| map.get(&name[dot + 1..]).copied())
+                    .or_else(|| by_bridge(name))
+            }
+            _ => None,
+        }
+    }
+
+    /// Load an index operand as an i32. An `integer` (i64) index is
+    /// narrowed with saturation, so an index beyond the 32-bit range stays
+    /// out of range (RUN006) instead of wrapping onto a valid element.
+    pub(super) fn load_index_operand(&mut self, index: &MirOperand) -> Result<(), CompilerError> {
+        let index_type = self.get_operand_mir_type(index);
+        self.load_operand(index)?;
+        if let Some(source @ (MirType::I64 | MirType::U64)) = index_type {
+            self.emit_numeric_coercion(&source, &MirType::I32);
+        }
+        Ok(())
+    }
+
+    /// The WASM parameter types of the runtime function, import or bridge
+    /// wrapper a call by `name` reaches, looked up by the names the call
+    /// itself tries (helper, exact name, `_`/`.` swapped, bridge alias).
+    fn native_param_types(&self, name: Option<&str>) -> Option<Vec<crate::types::WasmType>> {
+        let name = name?;
+        if let Some(helper) = self.language_to_helper_map.get(name) {
+            if let Some(params) = self.wasm_generator.function_param_types(helper) {
+                return Some(params);
+            }
+        }
+        if let Some(params) = self.wasm_generator.function_param_types(name) {
+            return Some(params);
+        }
+        let alt_name = if name.contains('.') {
+            name.replace('.', "_")
+        } else {
+            name.replace('_', ".")
+        };
+        if let Some(params) = self.wasm_generator.function_param_types(&alt_name) {
+            return Some(params);
+        }
+        self.language_to_bridge_map
+            .get(name)
+            .and_then(|bridge| self.wasm_generator.function_param_types(bridge))
+    }
+
     /// The instructions that raise the catchable error `message`
     /// (`__err_raise`; `onError` catches it, otherwise the program stops
     /// with the message) and leave the zero of `wide` on the stack.
@@ -2884,6 +3150,31 @@ impl MirCodeGenerator<'_> {
             } else {
                 Instruction::I32Const(0)
             },
+        ])
+    }
+
+    /// The instructions that stop the program with "integer overflow": an
+    /// integer result outside its type is a program bug, not catchable by
+    /// `onError` (decision 2.1). `unreachable` leaves the stack valid for
+    /// whatever result type the enclosing block expects.
+    fn overflow_trap(&mut self) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let fatal = self
+            .wasm_generator
+            .get_function_index("__err_fatal")
+            .ok_or_else(|| {
+                CompilerError::codegen_error(
+                    "integer overflow requires __err_fatal, which was not registered".to_string(),
+                    None,
+                    None,
+                )
+            })?;
+        let message = self
+            .wasm_generator
+            .get_or_create_string_offset("integer overflow")?;
+        Ok(vec![
+            Instruction::I32Const(message as i32),
+            Instruction::Call(fatal),
+            Instruction::Unreachable,
         ])
     }
 
@@ -2922,7 +3213,7 @@ impl MirCodeGenerator<'_> {
             return Ok(());
         }
         let division_by_zero = self.raise_with_zero("division by zero", wide)?;
-        let overflow = self.raise_with_zero("integer overflow", wide)?;
+        let overflow = self.overflow_trap()?;
         let (val_type, is_zero, minimum, minus_one, eq) = if wide {
             (
                 ValType::I64,
@@ -2989,7 +3280,7 @@ impl MirCodeGenerator<'_> {
         wide: bool,
         unsigned: bool,
     ) -> Result<(), CompilerError> {
-        let overflow = self.raise_with_zero("integer overflow", wide)?;
+        let overflow = self.overflow_trap()?;
         if unsigned {
             return self.emit_checked_unsigned_arithmetic(op, wide, overflow);
         }
@@ -3186,7 +3477,7 @@ impl MirCodeGenerator<'_> {
     /// `-x` of an integer on the stack (i64 when `wide`): `-MIN` raises
     /// "integer overflow" and gives 0.
     fn emit_checked_negation(&mut self, wide: bool, unsigned: bool) -> Result<(), CompilerError> {
-        let overflow = self.raise_with_zero("integer overflow", wide)?;
+        let overflow = self.overflow_trap()?;
         if unsigned {
             // `-x` of an unsigned value is below 0 unless x is 0.
             let is_zero = if wide {
@@ -3392,7 +3683,7 @@ impl MirCodeGenerator<'_> {
         let index_local = self.alloc_temp_local(ValType::I32);
         self.current_instructions
             .push(Instruction::LocalTee(list_local));
-        self.load_operand(index)?;
+        self.load_index_operand(index)?;
         self.current_instructions
             .push(Instruction::LocalSet(index_local));
         let index_error = self
@@ -3472,10 +3763,10 @@ impl MirCodeGenerator<'_> {
     ) -> Result<(), CompilerError> {
         debug_mir!(?tag, ?source_type, "Boxing value to any type");
 
-        // The box payload is an i32, an i64 or an f64. `integer:64` and
-        // `number:32` values are stored as a `number` (tag 3), the same as a
-        // JSON number — unless the caller asks for an `integer` box, which
-        // holds the full i64 (BOXED_ANY_ABI §2; class JSON values).
+        // The box payload is an i32, an i64 or an f64. An `integer` box
+        // holds the full i64 (BOXED_ANY_ABI §2); `integer:64u` and
+        // `number:32` values, and an i64 the caller boxes as a number, are
+        // stored as a `number` (tag 3).
         let widened = match source_type {
             MirType::I64 if tag == AnyTypeTag::Integer => None,
             MirType::I64 => Some(Instruction::F64ConvertI64S),

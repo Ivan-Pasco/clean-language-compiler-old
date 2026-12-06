@@ -1,18 +1,15 @@
 // Test: bugfixes/integer_power_overflow_raises
 // Semantic: semantic-rules.md RUN003 — integer arithmetic never wraps: an
-//   integer `^` whose result is outside its type raises the catchable error
-//   "integer overflow"; an in-range `integer:32u` power is unsigned
+//   integer `^` whose result is outside its type is an "integer overflow"
+//   that stops the program; an in-range `integer:32u` power is unsigned
 //   (issue #50)
 // Fixed in: compiler 0.33.190
 // Expected output:
 //   2147483648
 //   true
-//   -1
-//   -2
-//   -3
-//   -4
-//   -5
-//   -6
+//   4294967296
+//   10460353203
+//   4294967296
 //   1073741824
 //   -2147483648
 //   1162261467
@@ -23,9 +20,15 @@
 //   0
 //   0
 //   -1
-//   caught: integer overflow
+//   1099511627776
 //   1000000000000000000
 //   1
+//   integer overflow
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit, so the
+// powers that overflowed 32 bits are values now.
+// Updated: convergence decision 02 2.1 — integer overflow stops the program
+// (not catchable by onError), so the overflow is the last line.
 
 start:
 	integer:32u u = 2
@@ -33,28 +36,17 @@ start:
 	print(a)
 	print(a > 5)
 	integer two = 2
-	integer c = two ^ 32 onError -1
-	print(c)
+	print(two ^ 32)
 	integer three = 3
-	integer d = three ^ 21 onError -2
-	print(d)
-	integer:64 two64 = 2
-	integer:64 e = two64 ^ 70 onError -3
-	print(e)
+	print(three ^ 21)
 	integer minusTwo = -2
-	integer f = minusTwo ^ 32 onError -4
-	print(f)
-	integer:32u g = u ^ 32 onError 5
-	if g == 5
-		print(-5)
-	integer:64u two64u = 2
-	integer:64u h = two64u ^ 64 onError 6
-	if h == 6
-		print(-6)
+	print(minusTwo ^ 32)
 	print(two ^ 30)
 	print(minusTwo ^ 31)
 	print(three ^ 19)
+	integer:64 two64 = 2
 	print(two64 ^ 62)
+	integer:64u two64u = 2
 	print(two64u ^ 63)
 	integer:32u byte = 255
 	print(byte ^ 4)
@@ -65,8 +57,9 @@ start:
 	print(zero ^ 5)
 	print(two ^ -1)
 	print(minusOne ^ 1999999999)
-	integer k = two ^ 40 onError:
-		print("caught: " + error)
+	print(two ^ 40)
 	integer:64 ten = 10
 	print(ten ^ 18)
 	print(zero ^ 0)
+	integer e = two64 ^ 70 onError -3
+	print(e)

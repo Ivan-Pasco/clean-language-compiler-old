@@ -15,9 +15,12 @@
 //
 // Regression: the conversion to the declared type ran after the onError
 // region of a block handler, so the handler was skipped.
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit and holds
+// 5000000000, so the field that does not fit is past 2^63.
 
 start:
-	any data = json.textToData("{\"n\": \"abc\", \"big\": 5000000000, \"huge\": 1e300, \"ok\": 7}")
+	any data = json.textToData("{\"n\": \"abc\", \"big\": 30000000000000000000, \"huge\": 1e300, \"ok\": 7}")
 	integer x = data.n onError:
 		print("caught")
 		x = -1

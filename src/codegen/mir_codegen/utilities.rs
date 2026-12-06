@@ -505,6 +505,17 @@ impl MirCodeGenerator<'_> {
 
         self.function_return_types
             .insert("math.pow.i64".to_string(), MirType::I64);
+        // `.toInteger()` of text or a number gives a plain (64-bit) `integer`.
+        for name in [
+            "string.toInteger",
+            "number.toInteger",
+            "math.abs.i64",
+            "math.max.i64",
+            "math.min.i64",
+        ] {
+            self.function_return_types
+                .insert(name.to_string(), MirType::I64);
+        }
         self.function_return_types
             .insert("math.pow.u64".to_string(), MirType::U64);
         self.function_return_types
@@ -520,8 +531,6 @@ impl MirCodeGenerator<'_> {
             "math.max.i32",
             "math.min.i32",
             "math.pow.i32",
-            "string.toInteger",
-            "number.toInteger",
             "boolean.toInteger",
             "string.toBoolean",
             "integer.toBoolean",
@@ -2213,7 +2222,11 @@ impl MirCodeGenerator<'_> {
             // bridge call, causing "type mismatch: nothing on stack" at WASM validation time.
             let mir_return = match &return_type {
                 BuiltinType::Void => MirType::Void,
-                BuiltinType::Integer | BuiltinType::Boolean => MirType::I32,
+                // An `"integer"` / `"i64"` result is an i64 (decision 2.9);
+                // `"i32"` stays a 32-bit value (a status, a count, a flag).
+                BuiltinType::Integer if func.return_is_i64() => MirType::I64,
+                BuiltinType::Integer => MirType::I32,
+                BuiltinType::Boolean => MirType::I32,
                 BuiltinType::Number => MirType::F64,
                 BuiltinType::String => MirType::Ptr(Box::new(MirType::I8)),
                 // Bridge returns Any → runtime type is a boxed pointer.
@@ -2283,72 +2296,61 @@ impl MirCodeGenerator<'_> {
                 continue;
             }
 
-            let needs_wrapper =
+            // The import takes what the host registers: each slot's width
+            // comes from its designator (`"integer"` / `"i64"` → i64,
+            // decision 2.9; `"i32"` / `"boolean"` / `"handler"` / pointers →
+            // i32; a string with `expand_strings` → a (ptr, len) pair). The
+            // call site converts a Clean value to the slot's width
+            // (`generate_call_instruction`), so a wrapper is needed only to
+            // expand strings.
+            let raw_ptr_param_indices: Vec<usize> = (0..func.params.len())
+                .filter(|&i| func.param_is_raw_ptr(i))
+                .collect();
+            let expands_strings =
                 func.expand_strings && param_types.iter().any(|t| matches!(t, BuiltinType::String));
+            let slot = |idx: usize, param_type: &BuiltinType| -> WasmType {
+                if func.param_is_i64(idx) {
+                    WasmType::I64
+                } else if matches!(param_type, BuiltinType::Integer) {
+                    WasmType::I32
+                } else {
+                    Self::builtin_type_to_wasm_type(param_type)
+                }
+            };
+            let face_params: Vec<WasmType> = param_types
+                .iter()
+                .enumerate()
+                .map(|(idx, param_type)| slot(idx, param_type))
+                .collect();
+            let mut raw_wasm_params = Vec::new();
+            for (idx, param_type) in param_types.iter().enumerate() {
+                if expands_strings
+                    && matches!(param_type, BuiltinType::String)
+                    && !raw_ptr_param_indices.contains(&idx)
+                {
+                    raw_wasm_params.push(WasmType::I32); // ptr
+                    raw_wasm_params.push(WasmType::I32); // len
+                } else {
+                    raw_wasm_params.push(face_params[idx]);
+                }
+            }
+            let raw_wasm_return = match &return_type {
+                BuiltinType::Void => None,
+                _ if func.return_is_i64() => Some(WasmType::I64),
+                BuiltinType::Integer => Some(WasmType::I32),
+                _ => Some(Self::builtin_type_to_wasm_type(&return_type)),
+            };
+            let face_return = raw_wasm_return;
+            let needs_wrapper = expands_strings;
 
             if needs_wrapper {
-                // Detect param positions whose raw ABI is i64 (declared in the
-                // plugin/registry via "i64" / "long" / "integer:i64"). The
-                // wrapper still presents an i32 face to Clean callers; the
-                // widening is `i64.extend_i32_s` inserted pre-call. Reading
-                // from the plugin's own declaration keeps codegen free of
-                // plugin-name hardcodes (Principle 26 / architecture
-                // boundary).
-                let extend_i32_to_i64_param_indices: Vec<usize> = (0..func.params.len())
-                    .filter(|&i| func.param_is_i64(i))
-                    .collect();
-
-                // Build expanded signature for raw import (strings → ptr, len pairs).
-                // Widen slots listed in `extend_i32_to_i64_param_indices` to i64.
-                //
-                // `raw_ptr` params (declared as `"ptr"` in the plugin/registry)
-                // parse to `BuiltinType::String` for language typing but must
-                // NOT be expanded into (ptr, len) pairs — the caller passes a
-                // single opaque handle (byte-handle from `_req_body_bytes`,
-                // etc.). Recognize them here so the raw import shape stays
-                // 1 slot and the wrapper body skips the +4/i32.load unpack.
-                let raw_ptr_param_indices: Vec<usize> = (0..func.params.len())
-                    .filter(|&i| func.param_is_raw_ptr(i))
-                    .collect();
-
-                let mut raw_wasm_params = Vec::new();
-                for (idx, param_type) in param_types.iter().enumerate() {
-                    if matches!(param_type, BuiltinType::String)
-                        && !raw_ptr_param_indices.contains(&idx)
-                    {
-                        raw_wasm_params.push(WasmType::I32); // ptr
-                        raw_wasm_params.push(WasmType::I32); // len
-                    } else if extend_i32_to_i64_param_indices.contains(&idx) {
-                        raw_wasm_params.push(WasmType::I64);
-                    } else if raw_ptr_param_indices.contains(&idx) {
-                        // Opaque handle — pass single i32 pointer.
-                        raw_wasm_params.push(WasmType::I32);
-                    } else {
-                        raw_wasm_params.push(Self::builtin_type_to_wasm_type(param_type));
-                    }
-                }
-
-                let raw_wasm_return = if func.return_is_i64() {
-                    Some(WasmType::I64)
-                } else {
-                    match &return_type {
-                        BuiltinType::Void => None,
-                        _ => Some(Self::builtin_type_to_wasm_type(&return_type)),
-                    }
-                };
-                let wasm_return = match &return_type {
-                    BuiltinType::Void => None,
-                    _ => Some(Self::builtin_type_to_wasm_type(&return_type)),
-                };
-
                 tracing::debug!(
                     name = %func.name,
                     module = %module,
                     params = ?raw_wasm_params,
                     raw_return = ?raw_wasm_return,
-                    wrapper_return = ?wasm_return,
-                    widen = ?extend_i32_to_i64_param_indices,
-                    "Registering plugin bridge import (expand_strings)"
+                    wrapper_return = ?face_return,
+                    "Registering plugin bridge import with a wrapper"
                 );
 
                 // A tree-shaken import (Import Minimality Rule,
@@ -2368,188 +2370,52 @@ impl MirCodeGenerator<'_> {
                     continue;
                 };
 
-                let wrapper_params: Vec<WasmType> = param_types
-                    .iter()
-                    .map(Self::builtin_type_to_wasm_type)
-                    .collect();
-
-                tracing::debug!(
-                    name = %func.name,
-                    raw_func_index = raw_func_index,
-                    "Deferring wrapper function registration until after all imports"
-                );
-
                 self.pending_bridge_wrappers.push(PendingBridgeWrapper {
                     name: func.name.clone(),
-                    params: wrapper_params,
-                    wasm_return,
+                    params: face_params,
+                    wasm_return: face_return,
                     raw_func_index,
                     param_types: param_types.clone(),
-                    wrap_i64: func.return_is_i64(),
-                    extend_i32_to_i64_param_indices,
+                    wrap_i64: false,
+                    extend_i32_to_i64_param_indices: Vec::new(),
                     raw_ptr_param_indices,
+                    expands_strings,
                 });
-            } else if func.name == "_time_now" {
-                // _time_now is a special case: the host bridge contract specifies () -> i64
-                // (Unix timestamp), but Clean's integer type is i32. Register the import with
-                // the correct i64 return type, then defer a wrapper that applies i32.wrap_i64
-                // so callers receive a Clean integer. This mirrors register_time_builtin_imports
-                // + register_time_builtin_wrappers but handles the plugin-bridge code path
-                // where language_to_bridge_map already maps "time.now" → "_time_now".
-                let Some(raw_index) = self.wasm_generator.register_import_function(
-                    module,
-                    "_time_now",
-                    &[],
-                    Some(WasmType::I64),
-                )?
-                else {
-                    continue;
-                };
+                continue;
+            }
 
-                tracing::debug!(
-                    raw_index = raw_index,
-                    "Registered _time_now as () -> i64 via plugin bridge path; deferring i32.wrap_i64 wrapper"
-                );
+            tracing::debug!(
+                name = %func.name,
+                module = %module,
+                params = ?raw_wasm_params,
+                returns = ?raw_wasm_return,
+                "Registering plugin bridge function as direct WASM import"
+            );
 
-                // Defer a wrapper: () -> i32, body = [call _time_now, i32.wrap_i64].
-                // The wrapper is registered as "time.now" after all imports, and the
-                // language alias is set to the wrapper index (not the raw import).
-                self.pending_bridge_wrappers.push(
-                    crate::codegen::mir_codegen::PendingBridgeWrapper {
-                        name: func.name.clone(), // "_time_now" — wrapper phase maps alias to this
-                        params: vec![],
-                        wasm_return: Some(WasmType::I32),
-                        raw_func_index: raw_index,
-                        param_types: vec![],
-                        wrap_i64: true,
-                        extend_i32_to_i64_param_indices: Vec::new(),
-                        raw_ptr_param_indices: Vec::new(),
-                    },
-                );
-            } else {
-                // Bridges without string params but whose declared ABI needs
-                // i32↔i64 width adjustment (e.g. `_auth_create_reset_token`
-                // params ["i64","i64"], `_auth_consume_reset_token` returns
-                // "i64"). Same pattern as the `expand_strings` branch above,
-                // but no string-expansion wrapper — just widen/wrap where the
-                // declaration says so. Info still reads from the bridge's own
-                // fields (`param_is_i64`, `return_is_i64`), no plugin-name
-                // knowledge here.
-                let extend_i32_to_i64_param_indices: Vec<usize> = (0..func.params.len())
-                    .filter(|&i| func.param_is_i64(i))
-                    .collect();
-                let needs_wrap_i64_return = func.return_is_i64();
+            // A tree-shaken import (EXECUTION_LAYERS.md Import Minimality
+            // Rule) gets no language-level aliases.
+            let Some(import_index) = self.wasm_generator.register_import_function(
+                module,
+                &func.name,
+                &raw_wasm_params,
+                raw_wasm_return,
+            )?
+            else {
+                continue;
+            };
 
-                if !extend_i32_to_i64_param_indices.is_empty() || needs_wrap_i64_return {
-                    // Register the raw import with adjusted widths, then defer a
-                    // wrapper that presents Clean-i32-facing params/return.
-                    let mut raw_wasm_params = Vec::new();
-                    for (idx, param_type) in param_types.iter().enumerate() {
-                        if extend_i32_to_i64_param_indices.contains(&idx) {
-                            raw_wasm_params.push(WasmType::I64);
-                        } else {
-                            raw_wasm_params.push(Self::builtin_type_to_wasm_type(param_type));
-                        }
-                    }
-
-                    let raw_wasm_return = if needs_wrap_i64_return {
-                        Some(WasmType::I64)
-                    } else {
-                        match &return_type {
-                            BuiltinType::Void => None,
-                            _ => Some(Self::builtin_type_to_wasm_type(&return_type)),
-                        }
-                    };
-
-                    let Some(raw_func_index) = self.wasm_generator.register_import_function(
-                        module,
-                        &func.name,
-                        &raw_wasm_params,
-                        raw_wasm_return,
-                    )?
-                    else {
-                        continue;
-                    };
-
-                    let wrapper_params: Vec<WasmType> = param_types
-                        .iter()
-                        .map(Self::builtin_type_to_wasm_type)
-                        .collect();
-                    let wrapper_return = match &return_type {
-                        BuiltinType::Void => None,
-                        _ => Some(Self::builtin_type_to_wasm_type(&return_type)),
-                    };
-
+            // Register language-name aliases
+            for (lang_name, bridge_name) in &self.language_to_bridge_map {
+                if bridge_name == &func.name {
                     tracing::debug!(
-                        name = %func.name,
-                        raw_index = raw_func_index,
-                        widen = ?extend_i32_to_i64_param_indices,
-                        wrap_return = needs_wrap_i64_return,
-                        "Registered i64-ABI bridge; deferring wrapper"
+                        lang_name = %lang_name,
+                        bridge_name = %bridge_name,
+                        wasm_index = import_index,
+                        "Registering language-name alias for direct bridge import"
                     );
-
-                    self.pending_bridge_wrappers.push(PendingBridgeWrapper {
-                        name: func.name.clone(),
-                        params: wrapper_params,
-                        wasm_return: wrapper_return,
-                        raw_func_index,
-                        param_types: param_types.clone(),
-                        wrap_i64: needs_wrap_i64_return,
-                        extend_i32_to_i64_param_indices,
-                        // This branch handles bridges without expand_strings
-                        // (or where no param is String), so no `ptr`-designator
-                        // param can be a "second-slot" expansion target. Still
-                        // populate the field to keep the invariant.
-                        raw_ptr_param_indices: (0..func.params.len())
-                            .filter(|&i| func.param_is_raw_ptr(i))
-                            .collect(),
-                    });
-                    continue;
-                }
-
-                let wasm_params: Vec<WasmType> = param_types
-                    .iter()
-                    .map(Self::builtin_type_to_wasm_type)
-                    .collect();
-
-                let wasm_return = match &return_type {
-                    BuiltinType::Void => None,
-                    _ => Some(Self::builtin_type_to_wasm_type(&return_type)),
-                };
-
-                tracing::debug!(
-                    name = %func.name,
-                    module = %module,
-                    params = ?wasm_params,
-                    returns = ?wasm_return,
-                    "Registering plugin bridge function as direct WASM import"
-                );
-
-                // A tree-shaken import (EXECUTION_LAYERS.md Import Minimality
-                // Rule) gets no language-level aliases.
-                let Some(import_index) = self.wasm_generator.register_import_function(
-                    module,
-                    &func.name,
-                    &wasm_params,
-                    wasm_return,
-                )?
-                else {
-                    continue;
-                };
-
-                // Register language-name aliases
-                for (lang_name, bridge_name) in &self.language_to_bridge_map {
-                    if bridge_name == &func.name {
-                        tracing::debug!(
-                            lang_name = %lang_name,
-                            bridge_name = %bridge_name,
-                            wasm_index = import_index,
-                            "Registering language-name alias for direct bridge import"
-                        );
-                        self.wasm_generator
-                            .function_map
-                            .insert(lang_name.clone(), import_index);
-                    }
+                    self.wasm_generator
+                        .function_map
+                        .insert(lang_name.clone(), import_index);
                 }
             }
         }
@@ -2575,7 +2441,8 @@ impl MirCodeGenerator<'_> {
             let mut local_idx = 0u32;
 
             for (idx, param_type) in wrapper.param_types.iter().enumerate() {
-                if matches!(param_type, BuiltinType::String)
+                if wrapper.expands_strings
+                    && matches!(param_type, BuiltinType::String)
                     && !wrapper.raw_ptr_param_indices.contains(&idx)
                 {
                     // Expand Clean string (ptr → [len][content]) to (ptr+4, len)
@@ -2670,10 +2537,12 @@ impl MirCodeGenerator<'_> {
             // (bridge name + public name + language aliases) so the
             // `resolves_to_expand_strings_wrapper` predicate is O(1) at
             // call-site inspection time.
-            self.expand_strings_wrapper_names
-                .insert(wrapper.name.clone());
-            self.expand_strings_wrapper_names
-                .insert(public_name.clone());
+            if wrapper.expands_strings {
+                self.expand_strings_wrapper_names
+                    .insert(wrapper.name.clone());
+                self.expand_strings_wrapper_names
+                    .insert(public_name.clone());
+            }
 
             // Register language-name aliases for the wrapper
             if let Some(&wrapper_index) = self.wasm_generator.function_map.get(&public_name) {
@@ -2688,7 +2557,9 @@ impl MirCodeGenerator<'_> {
                         self.wasm_generator
                             .function_map
                             .insert(lang_name.clone(), wrapper_index);
-                        self.expand_strings_wrapper_names.insert(lang_name.clone());
+                        if wrapper.expands_strings {
+                            self.expand_strings_wrapper_names.insert(lang_name.clone());
+                        }
                     }
                 }
                 // now() is a bare alias for time.now() used by frame.data plugin-generated
@@ -2791,7 +2662,8 @@ impl MirCodeGenerator<'_> {
         use crate::types::WasmType;
 
         match bt {
-            BuiltinType::Integer => WasmType::I32,
+            // A Clean `integer` is an i64 (decision 2.9).
+            BuiltinType::Integer => WasmType::I64,
             BuiltinType::Number => WasmType::F64,
             BuiltinType::String => WasmType::I32,
             BuiltinType::Boolean => WasmType::I32,

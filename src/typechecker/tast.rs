@@ -47,6 +47,15 @@ pub const TYPE_TEST_CORE_TYPES: [&str; 6] =
 /// to it.
 pub const LIST_WIDEN_F64: &str = "__list_widen_f64";
 
+/// The native runtime function that copies a `list<integer:32>` (4-byte
+/// elements: the results of runtime functions) into a new `list<integer>`
+/// (8-byte elements, decision 2.9).
+pub const LIST_WIDEN_I64: &str = "__list_widen_i64";
+
+/// The native runtime function that copies a `list<integer>` (8-byte i64
+/// elements) into a new `list<number>`.
+pub const LIST_WIDEN_I64_F64: &str = "__list_widen_i64_f64";
+
 /// The native runtime functions that copy a list of plain elements into a new
 /// `list<any>` whose elements are boxed (`src/stdlib/list_class.rs`). The
 /// type checker wraps a `list<integer>`, `list<boolean>`, `list<string>`,
@@ -601,6 +610,35 @@ pub enum Visibility {
 }
 
 impl ConcreteType {
+    /// Plain `integer`: a 64-bit signed integer (type-system.md §2,
+    /// convergence decision 2.9). `integer:64` is the same type.
+    /// `ConcreteType::Integer` is the explicit 32-bit form (`integer:32`,
+    /// and `integer:8`/`integer:16`, which share its representation); the
+    /// compiler also gives it to literals that fit in 32 bits and to the
+    /// results of runtime functions that count in 32 bits (`length()`,
+    /// `indexOf()`), which widen to `integer` wherever they meet one.
+    pub const INTEGER: ConcreteType = ConcreteType::IntegerSized {
+        bits: 64,
+        unsigned: false,
+    };
+
+    /// True for plain `integer` (`integer:64`).
+    pub fn is_integer64(&self) -> bool {
+        matches!(
+            self,
+            ConcreteType::IntegerSized {
+                bits: 64,
+                unsigned: false
+            }
+        )
+    }
+
+    /// True for every signed integer the language treats as `integer`
+    /// in a value position: plain `integer` and the 32-bit form.
+    pub fn is_signed_integer(&self) -> bool {
+        matches!(self, ConcreteType::Integer) || self.is_integer64()
+    }
+
     /// Check if this type is assignable to another type
     pub fn is_assignable_to(&self, other: &ConcreteType) -> bool {
         match (self, other) {
@@ -609,6 +647,12 @@ impl ConcreteType {
 
             // Integer can be assigned to Number (implicit widening)
             (ConcreteType::Integer, ConcreteType::Number) => true,
+
+            // Plain `integer` (64-bit) and every sized integer convert to
+            // each other; a value that may not fit is checked at run time
+            // (`__integer_fit_<type>`, type-system.md §6).
+            (t, ConcreteType::IntegerSized { .. }) if t.is_integer64() => true,
+            (ConcreteType::IntegerSized { .. }, t) if t.is_integer64() => true,
 
             // Sized integers assignable to base Integer and Number
             (ConcreteType::IntegerSized { .. }, ConcreteType::Integer) => true,
@@ -882,6 +926,11 @@ impl std::fmt::Display for ConcreteType {
         match self {
             ConcreteType::Integer => write!(f, "integer"),
             ConcreteType::Number => write!(f, "number"),
+            // Plain `integer` is 64-bit; `integer:64` names the same type.
+            ConcreteType::IntegerSized {
+                bits: 64,
+                unsigned: false,
+            } => write!(f, "integer"),
             ConcreteType::IntegerSized { bits, unsigned } => {
                 if *unsigned {
                     write!(f, "integer:{}u", bits)

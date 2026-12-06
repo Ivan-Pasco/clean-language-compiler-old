@@ -1226,11 +1226,13 @@ Integer `/` and `%` (any integer size) with a zero divisor raise the error
 Number (decimal) division does not raise: it follows IEEE 754 (`1.0 / 0.0` is
 infinity, `0.0 / 0.0` is NaN).
 
-Integer arithmetic never wraps. On `integer`, `integer:64`, `integer:32u` and `integer:64u`, `+`, `-`, `*`,
-unary `-` whose result is outside the type (for the unsigned types, also below
-`0`), and `MIN / -1`, raise the catchable error `"integer overflow"`. Arithmetic
-on the 8- and 16-bit types is computed in 32 bits; storing a result outside the
-type raises the "does not fit" error below.
+Integer arithmetic never wraps. On `integer` (64-bit, convergence decision 2.9),
+`integer:32u` and `integer:64u`, `+`, `-`, `*`, `^`, unary `-` and `math.abs`
+whose result is outside the type (for the unsigned types, also below `0`), and
+`MIN / -1`, print `"integer overflow"` and stop the program: it is a program
+bug, and `onError` does not catch it (convergence decision 2.1). Arithmetic on
+the 8- to 32-bit signed types is computed in `integer`; storing a result outside
+the type raises the "does not fit" error below.
 Number arithmetic follows IEEE 754 and never raises.
 
 A run-time value stored into an integer type it does not fit (declaration,
@@ -1240,7 +1242,7 @@ catchable error `"<value> does not fit in <type>"`, e.g.
 
 When the value is a compile-time constant, both cases are compile-time errors
 (SEM001): `300 does not fit in integer:8 (-128 to 127)` and
-`integer overflow: this constant expression is outside integer (-2147483648 to 2147483647)`.
+`integer overflow: this constant expression is outside integer (-9223372036854775808 to 9223372036854775807)`.
 
 ### RUN004 — Reference Error
 A none or invalid reference was accessed at runtime (e.g. `value!` when `value` is none).

@@ -5,8 +5,11 @@
 // Fixed in: compiler 0.33.190
 // Expected output:
 // Expected error:
-//   integer overflow: this constant expression is outside integer (-2147483648 to 2147483647)
+//   integer overflow: this constant expression is outside integer (-9223372036854775808 to 9223372036854775807)
+//
+// Updated: convergence decision 02 2.9 — plain `integer` is 64-bit: 2 ^ 31
+// fits, 2 ^ 63 does not.
 
 start:
-	integer a = 2 ^ 31
+	integer a = 2 ^ 63
 	print(a)

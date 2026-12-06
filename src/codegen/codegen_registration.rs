@@ -714,12 +714,13 @@ impl super::CodeGenerator {
         let integer_errors = ConversionErrors {
             raise,
             invalid: self.get_or_create_string_offset("' is not a valid integer")?,
+            too_large: self.get_or_create_string_offset("' is too large for integer:32")?,
+            too_small: self.get_or_create_string_offset("' is too small for integer:32")?,
+        };
+        // Plain `integer` is 64-bit (decision 2.9).
+        let integer64_errors = ConversionErrors {
             too_large: self.get_or_create_string_offset("' is too large for integer")?,
             too_small: self.get_or_create_string_offset("' is too small for integer")?,
-        };
-        let integer64_errors = ConversionErrors {
-            too_large: self.get_or_create_string_offset("' is too large for integer:64")?,
-            too_small: self.get_or_create_string_offset("' is too small for integer:64")?,
             ..integer_errors
         };
         let integer_locals = [
@@ -739,14 +740,15 @@ impl super::CodeGenerator {
             &gen_string_to_integer(false, false, integer_errors),
         )?;
         self.add_function_alias("string_to_int", to_int);
-        self.add_function_alias("string.toInteger", to_int);
-        self.register_function_with_locals(
+        // `text.toInteger()` gives a plain (64-bit) `integer`.
+        let to_int64 = self.register_function_with_locals(
             "__string_to_int64",
             &[WasmType::I32],
             Some(WasmType::I64),
             &integer_locals,
             &gen_string_to_integer(true, false, integer64_errors),
         )?;
+        self.add_function_alias("string.toInteger", to_int64);
         for (name, wide, type_name) in [
             (
                 crate::typechecker::tast::STRING_TO_U32,
@@ -809,8 +811,8 @@ impl super::CodeGenerator {
         // "<value> does not fit in <type>" instead of saturating.
         let float_to_string_idx = required(self, "float_to_string")?;
         for (name, wide, type_name) in [
-            ("__number_to_integer", false, "integer"),
-            ("__number_to_integer64", true, "integer:64"),
+            ("__number_to_integer", false, "integer:32"),
+            ("__number_to_integer64", true, "integer"),
         ] {
             let message =
                 self.get_or_create_string_offset(&format!(" does not fit in {type_name}"))?;
@@ -826,7 +828,7 @@ impl super::CodeGenerator {
                     message,
                 ),
             )?;
-            if !wide {
+            if wide {
                 self.add_function_alias("number.toInteger", idx);
             }
         }
@@ -852,7 +854,9 @@ impl super::CodeGenerator {
                 } else {
                     format!("__integer_fit_{suffix}")
                 };
-                let always = suffix == "integer" && !unsigned_source;
+                // `any` → `integer:32` conversions call `__integer_fit_32`
+                // (`emit_any_unbox`).
+                let always = matches!(suffix, "integer" | "32") && !unsigned_source;
                 if !always && !self.has_reachable_prefix(&name) {
                     continue;
                 }

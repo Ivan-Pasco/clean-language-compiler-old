@@ -63,12 +63,13 @@ fn push_past_capacity_keeps_every_element() {
         .instantiate(&mut store, &module)
         .expect("instantiate");
 
-    // Function parameters and returns of type integer compile to i32 here.
+    // Updated: convergence decision 02 2.9 — function parameters and
+    // returns of type integer compile to i64.
     let checksum = instance
-        .get_typed_func::<i32, i32>(&mut store, "checksum")
+        .get_typed_func::<i64, i64>(&mut store, "checksum")
         .expect("checksum export");
 
-    for n in [0i32, 1, 8, 9, 16, 17, 100, 400] {
+    for n in [0i64, 1, 8, 9, 16, 17, 100, 400] {
         let got = checksum.call(&mut store, n).expect("checksum call");
         let expected = (n * (n - 1) / 2) * 1000 + n + n * 1_000_000;
         assert_eq!(
