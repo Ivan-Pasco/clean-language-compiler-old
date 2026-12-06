@@ -1,0 +1,122 @@
+//! Bridges that carry a Clean `integer` pass it as i64 (decision 02 2.9).
+//!
+//! - `input.range(prompt, min, max)`: `input_range(prompt_ptr, prompt_len,
+//!   min: i64, max: i64) -> i64`.
+//! - endpoint tests: `_test_response_status(handle) -> i64` (the handle is
+//!   an opaque i32, like a pointer).
+//! - `crypto.randomHex(n)` / `crypto.randomBytes(n)` and the bridge names
+//!   `_crypto_random_hex(n)` / `_crypto_random_bytes(n)`: `(n: i64) -> i32`
+//!   (string pointer). The framework once saw an i32/i64 mismatch here; the
+//!   module must validate with every call form.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::process::Command;
+use wasmparser::{Parser, Payload, TypeRef, ValType};
+
+fn compile(dir: &Path, name: &str, source: &str) -> Vec<u8> {
+    let file = dir.join(format!("{name}.cln"));
+    let wasm = dir.join(format!("{name}.wasm"));
+    std::fs::write(&file, source).expect("write source");
+    let out = Command::new(env!("CARGO_BIN_EXE_cln"))
+        .arg("compile")
+        .arg(&file)
+        .arg("-o")
+        .arg(&wasm)
+        .env("CLEAN_PLUGIN_REGISTRY_VALIDATION", "off")
+        .output()
+        .expect("run cln");
+    assert!(
+        out.status.success(),
+        "{name} must compile to valid WebAssembly:\n{source}\n{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    std::fs::read(&wasm).expect("read wasm")
+}
+
+/// The (params, results) of every imported function, by field name.
+fn import_signatures(wasm: &[u8]) -> HashMap<String, (Vec<ValType>, Vec<ValType>)> {
+    wasmparser::validate(wasm).expect("the module validates");
+    let mut types = Vec::new();
+    let mut imports = HashMap::new();
+    for payload in Parser::new(0).parse_all(wasm) {
+        match payload.expect("valid payload") {
+            Payload::TypeSection(reader) => {
+                for group in reader {
+                    for sub in group.expect("type").into_types() {
+                        let func = sub.unwrap_func().clone();
+                        types.push((func.params().to_vec(), func.results().to_vec()));
+                    }
+                }
+            }
+            Payload::ImportSection(reader) => {
+                for import in reader {
+                    let import = import.expect("import");
+                    if let TypeRef::Func(index) = import.ty {
+                        imports.insert(import.name.to_string(), types[index as usize].clone());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    imports
+}
+
+#[test]
+fn input_range_takes_and_returns_integers() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let wasm = compile(
+        dir.path(),
+        "input_range",
+        "start:\n\tinteger low = 1\n\tinteger x = input.range(\"pick\", low, 3000000000)\n\tprint(x)\n",
+    );
+    let imports = import_signatures(&wasm);
+    assert_eq!(
+        imports.get("input_range"),
+        Some(&(
+            vec![ValType::I32, ValType::I32, ValType::I64, ValType::I64],
+            vec![ValType::I64]
+        ))
+    );
+}
+
+#[test]
+fn endpoint_test_status_is_an_integer() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let wasm = compile(
+        dir.path(),
+        "endpoint_status",
+        "start:\n\tprint(\"x\")\n\ntests:\n\ttest \"health\"\n\t\tGET \"/api/health\"\n\t\tstatus = 200\n",
+    );
+    let imports = import_signatures(&wasm);
+    assert_eq!(
+        imports.get("_test_response_status"),
+        Some(&(vec![ValType::I32], vec![ValType::I64]))
+    );
+}
+
+#[test]
+fn crypto_random_takes_an_integer_count() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let wasm = compile(
+        dir.path(),
+        "crypto_random",
+        "start:\n\
+         \tstring a = crypto.randomHex(16)\n\
+         \tinteger n = 8\n\
+         \tstring b = crypto.randomBytes(n)\n\
+         \tstring c = _crypto_random_hex(16)\n\
+         \tstring d = _crypto_random_bytes(n + 1)\n\
+         \tprint(a.length() + b.length() + c.length() + d.length())\n",
+    );
+    let imports = import_signatures(&wasm);
+    for name in ["_crypto_random_hex", "_crypto_random_bytes"] {
+        assert_eq!(
+            imports.get(name),
+            Some(&(vec![ValType::I64], vec![ValType::I32])),
+            "{name}"
+        );
+    }
+}

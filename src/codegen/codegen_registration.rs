@@ -118,6 +118,18 @@ impl super::CodeGenerator {
     /// Register native memory allocation operations for standalone WASM execution
     /// These functions run entirely in WASM without host imports
     pub fn register_memory_operations(&mut self) -> Result<(), CompilerError> {
+        use wasm_encoder::Instruction;
+        // NATIVE: __text_forget(lo, hi) - drop the text position cache
+        // entries (decision 2.13, `native_stdlib/text_cache.rs`) of texts in
+        // a reused memory range. Registered first: every function below
+        // that moves an allocation pointer back calls it.
+        let text_forget_idx = self.register_function(
+            native_stdlib::text_cache::TEXT_FORGET,
+            &[WasmType::I32, WasmType::I32],
+            None,
+            &native_stdlib::text_cache::gen_text_forget(),
+        )?;
+
         // NATIVE: malloc - bump allocator for memory allocation
         // Uses global 0 (HEAP_PTR_GLOBAL) as heap pointer
         // Parameters: size (i32)
@@ -163,7 +175,13 @@ impl super::CodeGenerator {
         // NATIVE: scope_pop - resets __heap_ptr to the supplied save-point.
         // Pairs with scope_push. Caller must not retain references into the
         // reclaimed region.
-        let scope_pop_instructions = native_stdlib::memory::gen_scope_pop();
+        // The texts at or above the save-point are gone.
+        let mut scope_pop_instructions = vec![
+            Instruction::LocalGet(0),
+            Instruction::I32Const(-1),
+            Instruction::Call(text_forget_idx),
+        ];
+        scope_pop_instructions.extend(native_stdlib::memory::gen_scope_pop());
         let scope_pop_idx = self.register_function(
             "__scope_pop",
             &[WasmType::I32],
@@ -177,7 +195,14 @@ impl super::CodeGenerator {
         // outer-loop accumulator rewrite to keep the finalized accumulator
         // alive while reclaiming all per-iter growth stages. See
         // `src/codegen/native_stdlib/memory.rs::gen_scope_pop_keeping`.
-        let scope_pop_keeping_instructions = native_stdlib::memory::gen_scope_pop_keeping();
+        // Everything at or above the save-point is reused (the keeper is
+        // copied down to it).
+        let mut scope_pop_keeping_instructions = vec![
+            Instruction::LocalGet(0),
+            Instruction::I32Const(-1),
+            Instruction::Call(text_forget_idx),
+        ];
+        scope_pop_keeping_instructions.extend(native_stdlib::memory::gen_scope_pop_keeping());
         let scope_pop_keeping_idx = self.register_function_with_locals(
             "__scope_pop_keeping",
             &[WasmType::I32, WasmType::I32], // saved_ptr, keeper_ptr (Clean string)
@@ -290,8 +315,17 @@ impl super::CodeGenerator {
         )?;
         self.add_function_alias("transient_scope_enter", transient_enter_idx);
 
-        let transient_exit_instructions =
+        // After the pointer moves back, the pool from the mark to its end
+        // is reused (a mark of 0 returns early: nothing was reset).
+        let mut transient_exit_instructions =
             native_stdlib::transient_arena::gen_transient_scope_exit();
+        transient_exit_instructions.extend([
+            Instruction::LocalGet(0),
+            Instruction::GlobalGet(native_stdlib::TRANSIENT_BASE_GLOBAL),
+            Instruction::I32Const(native_stdlib::transient_arena::TRANSIENT_POOL_SIZE),
+            Instruction::I32Add,
+            Instruction::Call(text_forget_idx),
+        ]);
         let transient_exit_idx = self.register_function(
             "__transient_scope_exit",
             &[WasmType::I32], // mark
@@ -339,7 +373,20 @@ impl super::CodeGenerator {
         )?;
         self.add_function_alias("carryover_pool_new", carryover_pool_new_idx);
 
-        let carryover_copy_instructions = native_stdlib::carryover::gen_carryover_copy(malloc_idx);
+        // The slot is rewritten in place: forget the text it held before
+        // returning the copy (the body ends with `local.get dst`).
+        let mut carryover_copy_instructions =
+            native_stdlib::carryover::gen_carryover_copy(malloc_idx);
+        let carryover_result = carryover_copy_instructions.pop();
+        debug_assert!(matches!(carryover_result, Some(Instruction::LocalGet(6))));
+        carryover_copy_instructions.extend([
+            Instruction::LocalGet(6),
+            Instruction::LocalGet(6),
+            Instruction::LocalGet(4),
+            Instruction::I32Add,
+            Instruction::Call(text_forget_idx),
+            Instruction::LocalGet(6),
+        ]);
         let carryover_copy_idx = self.register_function_with_locals(
             "__carryover_copy",
             &[WasmType::I32, WasmType::I32, WasmType::I32], // (src_str_ptr, slot, pool)
@@ -676,6 +723,44 @@ impl super::CodeGenerator {
             self.add_function_alias("array_push", lpu_idx);
         }
 
+        self.wrap_rewinding_imports(text_forget_idx)?;
+
+        Ok(())
+    }
+
+    /// Route the host imports that may move `__heap_ptr` back through a
+    /// wrapper that forgets the text position cache entries above the new
+    /// heap top afterwards (`native_stdlib/text_cache.rs`). Program code
+    /// calls them by name, so the name is re-pointed at the wrapper; the
+    /// import itself is unchanged. Imports are all registered before
+    /// `register_memory_operations`.
+    fn wrap_rewinding_imports(&mut self, text_forget_idx: u32) -> Result<(), CompilerError> {
+        use wasm_encoder::Instruction;
+        for name in ["_arena_scope_pop", "mem_scope_pop", "_state_reset_all"] {
+            if !self.imported_functions.contains(name) {
+                continue;
+            }
+            let Some(import_idx) = self.get_function_index(name) else {
+                continue;
+            };
+            let Some((params, results)) = self.function_types_by_index(import_idx) else {
+                continue;
+            };
+            let mut body: Vec<Instruction> = (0..params.len() as u32)
+                .map(Instruction::LocalGet)
+                .collect();
+            body.push(Instruction::Call(import_idx));
+            body.extend(native_stdlib::text_cache::forget_above_heap(
+                text_forget_idx,
+            ));
+            let wrapper = self.register_function(
+                &format!("__rewind_{name}"),
+                &params,
+                results.first().copied(),
+                &body,
+            )?;
+            self.add_function_alias(name, wrapper);
+        }
         Ok(())
     }
 
@@ -1200,7 +1285,7 @@ impl super::CodeGenerator {
 
     /// Register raw imports for the endpoint-test bridge functions (imports phase only).
     /// `_test_http_request`:    10 x i32 (5 str ptr+len pairs) -> i32 handle
-    /// `_test_response_status`: (handle: i32) -> i32
+    /// `_test_response_status`: (handle: i32) -> integer status (i64, decision 2.9)
     /// `_test_response_body`:   (handle: i32) -> i32 (string structure ptr)
     /// Call `register_test_bridge_wrappers()` AFTER all imports.
     pub fn register_test_bridge_imports(&mut self) -> Result<(), CompilerError> {
@@ -1226,7 +1311,7 @@ impl super::CodeGenerator {
             "env",
             "_test_response_status",
             &[WasmType::I32],
-            Some(WasmType::I32),
+            Some(WasmType::I64),
         )?;
         self.register_import_function(
             "env",

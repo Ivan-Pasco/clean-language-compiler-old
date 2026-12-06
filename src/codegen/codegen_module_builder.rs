@@ -1714,10 +1714,11 @@ impl super::CodeGenerator {
                 self.function_count += 1;
             }
 
-            // input_range(prompt_ptr: i32, prompt_len: i32, min: i32, max: i32) -> integer: i32
+            // input_range(prompt_ptr: i32, prompt_len: i32, min: i64, max: i64)
+            // -> integer: i64 (decision 2.9)
             let input_range_type = self.add_function_type(
-                &[WasmType::I32, WasmType::I32, WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
+                &[WasmType::I32, WasmType::I32, WasmType::I64, WasmType::I64],
+                Some(WasmType::I64),
             )?;
             if self.emit_import(
                 "env",

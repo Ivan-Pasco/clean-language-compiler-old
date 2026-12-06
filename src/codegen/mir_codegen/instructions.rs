@@ -1091,9 +1091,12 @@ impl MirCodeGenerator<'_> {
                 // Only expand the first argument (prompt string)
                 if !arguments.is_empty() {
                     self.load_string_argument_for_print(&arguments[0])?;
-                    // Load remaining arguments normally (min, max)
+                    // min and max are integers (i64, decision 2.9)
                     for arg in &arguments[1..] {
                         self.load_operand(arg)?;
+                        if let Some(src) = self.get_operand_mir_type(arg) {
+                            self.emit_numeric_coercion(&src, &MirType::I64);
+                        }
                     }
                 }
             }

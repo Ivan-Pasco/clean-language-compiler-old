@@ -8277,6 +8277,11 @@ impl<'a> TypeInference<'a> {
                 validate_arg_count(1, arg_count, &full_method_name)?;
                 Ok(ConcreteType::Boolean)
             }
+            // input.range(prompt, min, max) -> integer (64-bit, decision 2.9)
+            ("input", "range") => {
+                validate_arg_count(3, arg_count, &full_method_name)?;
+                Ok(ConcreteType::Integer)
+            }
 
             // JSON static methods
             ("json", "textToData") => {

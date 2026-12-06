@@ -7,18 +7,24 @@
 //! `lastIndexOf()`, `padStart()` / `padEnd()`, `split("")`, `iterate ch in
 //! text` and `string.fromCharCode()`.
 //!
-//! The helpers turn character positions into byte offsets and back. Text
-//! that is plain ASCII up to the position needed takes a fast path that reads
-//! eight bytes at a time, so ASCII text pays no walk per character.
+//! The helpers turn character positions into byte offsets and back, eight
+//! bytes at a time. A text of 64 bytes or more keeps an entry in the text
+//! position cache (`codegen/native_stdlib/text_cache.rs`): its character
+//! count (an ASCII text has as many characters as bytes, so its positions
+//! are bytes, O(1)) and a checkpoint the next lookup walks from, so a
+//! left-to-right or right-to-left scan of any text runs in linear time.
 //!
 //! A character position outside the text is the trap RUN022 (decisions 2.1
 //! and STD-12): `charAt`, `charCodeAt` and `substring` print "index <i> is
 //! outside a text of length <n>" and stop the program; `onError` never sees
 //! it. `substring` with its end before its start stops the same way.
 //!
-//! A plugin build (`--target=plugin`) keeps byte positions (see
-//! `register_text_functions`); the traps are the same.
+//! Every build target counts the same way, plugin builds included.
 
+use crate::codegen::native_stdlib::text_cache::{
+    field, ENTRY_COUNT, ENTRY_CP, ENTRY_LEN, ENTRY_OFF, ENTRY_PTR, ENTRY_STAMP, TEXT_CACHE_CLOCK,
+    TEXT_CACHE_END, TEXT_CACHE_ENTRIES, TEXT_CACHE_ENTRY_SIZE, TEXT_CACHE_MIN_BYTES,
+};
 use crate::codegen::CodeGenerator;
 use crate::error::CompilerError;
 use crate::stdlib::list_class::{emit_alloc_fresh, missing};
@@ -32,7 +38,10 @@ type Code = Vec<I<'static>>;
 /// `iterate ch in text` walks and what `text.split("")` gives.
 pub const TEXT_CHARS: &str = "__text_chars";
 
-const ASCII_PREFIX: &str = "__text_ascii_prefix";
+const COUNT_RANGE: &str = "__text_count_range";
+const ENTRY: &str = "__text_entry";
+const SEEK: &str = "__text_seek";
+const SEEK_BACK: &str = "__text_seek_back";
 const COUNT: &str = "__text_count";
 const OFFSET: &str = "__text_offset";
 const INDEX_AT: &str = "__text_index_at";
@@ -101,33 +110,203 @@ fn while_below(i: u32, limit: u32, body: Code) -> Code {
     v
 }
 
-/// `__text_ascii_prefix(text, n)`: whether the first `n` bytes of the text
-/// are all ASCII. Eight bytes at a time, then byte by byte. Local 2 = i.
-fn gen_ascii_prefix() -> Code {
-    let mut v = vec![
-        I::I32Const(0),
-        set(2),
+/// Push the number of characters that start in the eight content bytes at
+/// byte offset `off` of text `t` (bytes that are not UTF-8 continuation
+/// bytes `10xxxxxx`). `w` is an i64 scratch local.
+fn starts_in_word(t: u32, off: u32, w: u32) -> Code {
+    vec![
+        get(t),
+        get(off),
+        I::I32Add,
+        I::I64Load(byte_at(0)),
+        I::LocalTee(w),
+        // continuation bytes: bit 7 set and bit 6 clear
+        get(w),
+        I::I64Const(1),
+        I::I64Shl,
+        I::I64Const(-1),
+        I::I64Xor,
+        I::I64And,
+        I::I64Const(0x8080_8080_8080_8080_u64 as i64),
+        I::I64And,
+        I::I64Popcnt,
+        I::I32WrapI64,
+        set(w + 1),
+        I::I32Const(8),
+        get(w + 1),
+        I::I32Sub,
+    ]
+}
+
+/// `__text_count_range(text, from, to)`: the number of characters that
+/// start in the bytes `[from, to)`, eight bytes at a time. Locals 3 =
+/// count, 4 = word (i64), 5 = scratch.
+fn gen_count_range() -> Code {
+    let mut v = vec![I::I32Const(0), set(3)];
+    // while from + 8 <= to: count += starts in the word
+    let mut words = vec![
         I::Block(BlockType::Empty),
         I::Loop(BlockType::Empty),
-        // while i + 8 <= n
+        get(1),
+        I::I32Const(8),
+        I::I32Add,
+        get(2),
+        I::I32GtU,
+        I::BrIf(1),
+        get(3),
+    ];
+    words.extend(starts_in_word(0, 1, 4));
+    words.extend([
+        I::I32Add,
+        set(3),
+        get(1),
+        I::I32Const(8),
+        I::I32Add,
+        set(1),
+        I::Br(0),
+        I::End,
+        I::End,
+    ]);
+    v.extend(words);
+    let mut tail = starts_char(0, 1);
+    tail.push(I::If(BlockType::Empty));
+    tail.extend(inc(3));
+    tail.push(I::End);
+    tail.extend(inc(1));
+    v.extend(while_below(1, 2, tail));
+    v.push(get(3));
+    v
+}
+
+/// `__text_entry(text)`: the cache entry of a text of at least
+/// `TEXT_CACHE_MIN_BYTES` bytes (`native_stdlib/text_cache.rs`), made on a
+/// miss in the least recently used slot. Locals 1 = n, 2 = entry,
+/// 3 = best, 4 = best stamp, 5 = clock.
+fn gen_entry(count_range: u32) -> Code {
+    let load = |local: u32, offset: u64| vec![get(local), I::I32Load(field(offset))];
+    let mut v = vec![
+        get(0),
+        I::I32Load(word()),
+        set(1),
+        I::I32Const(TEXT_CACHE_CLOCK),
+        I::I32Const(TEXT_CACHE_CLOCK),
+        I::I32Load(field(0)),
+        I::I32Const(1),
+        I::I32Add,
+        I::LocalTee(5),
+        I::I32Store(field(0)),
+        I::I32Const(TEXT_CACHE_ENTRIES),
+        I::LocalTee(2),
+        set(3),
+        I::I32Const(-1),
+        set(4),
+        I::Block(BlockType::Empty),
+        I::Loop(BlockType::Empty),
+        get(2),
+        I::I32Const(TEXT_CACHE_END),
+        I::I32GeU,
+        I::BrIf(1),
+    ];
+    // a hit: same address and byte length
+    v.extend(load(2, ENTRY_PTR));
+    v.extend([get(0), I::I32Eq]);
+    v.extend(load(2, ENTRY_LEN));
+    v.extend([
+        get(1),
+        I::I32Eq,
+        I::I32And,
+        I::If(BlockType::Empty),
+        get(2),
+        get(5),
+        I::I32Store(field(ENTRY_STAMP)),
+        get(2),
+        I::Return,
+        I::End,
+    ]);
+    // the least recently used slot so far
+    v.extend(load(2, ENTRY_STAMP));
+    v.extend([get(4), I::I32LtU, I::If(BlockType::Empty), get(2), set(3)]);
+    v.extend(load(2, ENTRY_STAMP));
+    v.extend([
+        set(4),
+        I::End,
+        get(2),
+        I::I32Const(TEXT_CACHE_ENTRY_SIZE),
+        I::I32Add,
+        set(2),
+        I::Br(0),
+        I::End,
+        I::End,
+    ]);
+    // fill the slot
+    let store = |offset: u64, value: Code| {
+        let mut s = vec![get(3)];
+        s.extend(value);
+        s.push(I::I32Store(field(offset)));
+        s
+    };
+    v.extend(store(ENTRY_PTR, vec![get(0)]));
+    v.extend(store(ENTRY_LEN, vec![get(1)]));
+    v.extend(store(
+        ENTRY_COUNT,
+        vec![get(0), I::I32Const(0), get(1), I::Call(count_range)],
+    ));
+    v.extend(store(ENTRY_CP, vec![I::I32Const(0)]));
+    v.extend(store(ENTRY_OFF, vec![I::I32Const(0)]));
+    v.extend(store(ENTRY_STAMP, vec![get(5)]));
+    v.push(get(3));
+    v
+}
+
+/// `__text_count(text)`: the number of characters. Local 1 = n.
+fn gen_count(count_range: u32, entry: u32) -> Code {
+    vec![
+        get(0),
+        I::I32Load(word()),
+        I::LocalTee(1),
+        I::I32Const(TEXT_CACHE_MIN_BYTES),
+        I::I32LtU,
+        I::If(BlockType::Empty),
+        get(0),
+        I::I32Const(0),
+        get(1),
+        I::Call(count_range),
+        I::Return,
+        I::End,
+        get(0),
+        I::Call(entry),
+        I::I32Load(field(ENTRY_COUNT)),
+    ]
+}
+
+/// `__text_seek(text, cp, off, index, n)`: walking forward from character
+/// `cp`, which starts at byte `off`, the byte offset where character
+/// `index` starts (`n`, the byte length, for the end of the text), or -1
+/// past the end. Whole words are skipped while the character is not in
+/// them. Locals 5 = word (i64), 6 = scratch, 7 = starts in the word.
+fn gen_seek() -> Code {
+    let mut v = vec![
+        I::Block(BlockType::Empty),
+        I::Loop(BlockType::Empty),
         get(2),
         I::I32Const(8),
         I::I32Add,
-        get(1),
+        get(4),
         I::I32GtU,
         I::BrIf(1),
-        get(0),
-        get(2),
+    ];
+    v.extend(starts_in_word(0, 2, 5));
+    v.extend([
+        I::LocalTee(7),
+        get(1),
         I::I32Add,
-        I::I64Load(byte_at(0)),
-        I::I64Const(0x8080_8080_8080_8080_u64 as i64),
-        I::I64And,
-        I::I64Eqz,
-        I::I32Eqz,
-        I::If(BlockType::Empty),
-        I::I32Const(0),
-        I::Return,
-        I::End,
+        get(3),
+        I::I32GtS,
+        I::BrIf(1),
+        get(1),
+        get(7),
+        I::I32Add,
+        set(1),
         get(2),
         I::I32Const(8),
         I::I32Add,
@@ -135,55 +314,74 @@ fn gen_ascii_prefix() -> Code {
         I::Br(0),
         I::End,
         I::End,
-    ];
-    let mut tail = vec![
-        get(0),
-        get(2),
-        I::I32Add,
-        I::I32Load8U(byte_at(0)),
-        I::I32Const(0x80),
-        I::I32And,
+    ]);
+    let mut body = starts_char(0, 2);
+    body.extend([
         I::If(BlockType::Empty),
-        I::I32Const(0),
+        get(1),
+        get(3),
+        I::I32Eq,
+        I::If(BlockType::Empty),
+        get(2),
         I::Return,
         I::End,
-    ];
-    tail.extend(inc(2));
-    v.extend(while_below(2, 1, tail));
-    v.push(I::I32Const(1));
+    ]);
+    body.extend(inc(1));
+    body.push(I::End);
+    body.extend(inc(2));
+    v.extend(while_below(2, 4, body));
+    v.extend([
+        get(1),
+        get(3),
+        I::I32Eq,
+        I::If(BlockType::Empty),
+        get(4),
+        I::Return,
+        I::End,
+        I::I32Const(-1),
+    ]);
     v
 }
 
-/// `__text_count(text)`: the number of characters. Locals 1 = n (bytes),
-/// 2 = i, 3 = count.
-fn gen_count(ascii_prefix: u32) -> Code {
+/// `__text_seek_back(text, cp, off, index)`: walking backward from
+/// character `cp`, which starts at byte `off` (`index < cp`), the byte
+/// offset where character `index` starts.
+fn gen_seek_back() -> Code {
     let mut v = vec![
-        get(0),
-        I::I32Load(word()),
-        set(1),
-        get(0),
+        I::Block(BlockType::Empty),
+        I::Loop(BlockType::Empty),
         get(1),
-        I::Call(ascii_prefix),
+        get(3),
+        I::I32LeS,
+        I::BrIf(1),
+        get(2),
+        I::I32Const(1),
+        I::I32Sub,
+        set(2),
+    ];
+    v.extend(starts_char(0, 2));
+    v.extend([
         I::If(BlockType::Empty),
         get(1),
-        I::Return,
+        I::I32Const(1),
+        I::I32Sub,
+        set(1),
         I::End,
-    ];
-    let mut body = starts_char(0, 2);
-    body.push(I::If(BlockType::Empty));
-    body.extend(inc(3));
-    body.push(I::End);
-    body.extend(inc(2));
-    v.extend(while_below(2, 1, body));
-    v.push(get(3));
+        I::Br(0),
+        I::End,
+        I::End,
+        get(2),
+    ]);
     v
 }
 
 /// `__text_offset(text, index)`: the byte offset where character `index`
 /// starts (the byte length for `index == count`), or -1 when `index` is
-/// below 0 or past the end. Locals 2 = n, 3 = i, 4 = count.
-fn gen_offset(ascii_prefix: u32) -> Code {
-    let mut v = vec![
+/// below 0 or past the end. A cached text answers in O(1) when it is ASCII
+/// and otherwise walks from its checkpoint, which then moves to `index`.
+/// Locals 2 = n, 3 = entry, 4 = count, 5 = checkpoint position, 6 = result.
+fn gen_offset(entry: u32, seek: u32, seek_back: u32) -> Code {
+    vec![
         get(1),
         I::I32Const(0),
         I::I32LtS,
@@ -193,69 +391,184 @@ fn gen_offset(ascii_prefix: u32) -> Code {
         I::End,
         get(0),
         I::I32Load(word()),
-        set(2),
-        // An ASCII prefix up to `index`: the character starts at byte `index`.
-        get(1),
-        get(2),
-        I::I32LeU,
+        I::LocalTee(2),
+        I::I32Const(TEXT_CACHE_MIN_BYTES),
+        I::I32LtU,
         I::If(BlockType::Empty),
         get(0),
+        I::I32Const(0),
+        I::I32Const(0),
         get(1),
-        I::Call(ascii_prefix),
-        I::If(BlockType::Empty),
-        get(1),
+        get(2),
+        I::Call(seek),
         I::Return,
         I::End,
-        I::End,
-    ];
-    let mut body = starts_char(0, 3);
-    body.extend([
-        I::If(BlockType::Empty),
-        get(4),
+        get(0),
+        I::Call(entry),
+        I::LocalTee(3),
+        I::I32Load(field(ENTRY_COUNT)),
+        I::LocalTee(4),
         get(1),
+        I::I32LtS,
+        I::If(BlockType::Empty),
+        I::I32Const(-1),
+        I::Return,
+        I::End,
+        // ASCII: one byte per character
+        get(4),
+        get(2),
         I::I32Eq,
         I::If(BlockType::Empty),
-        get(3),
+        get(1),
         I::Return,
         I::End,
-    ]);
-    body.extend(inc(4));
-    body.push(I::End);
-    body.extend(inc(3));
-    v.extend(while_below(3, 2, body));
-    v.extend([
-        get(4),
         get(1),
+        get(4),
         I::I32Eq,
         I::If(BlockType::Empty),
         get(2),
         I::Return,
         I::End,
-        I::I32Const(-1),
-    ]);
-    v
+        get(3),
+        I::I32Load(field(ENTRY_CP)),
+        set(5),
+        get(1),
+        get(5),
+        I::I32GeS,
+        I::If(BlockType::Result(wasm_encoder::ValType::I32)),
+        get(0),
+        get(5),
+        get(3),
+        I::I32Load(field(ENTRY_OFF)),
+        get(1),
+        get(2),
+        I::Call(seek),
+        I::Else,
+        // closer to the checkpoint than to the start: walk back
+        get(5),
+        get(1),
+        I::I32Sub,
+        get(1),
+        I::I32LtS,
+        I::If(BlockType::Result(wasm_encoder::ValType::I32)),
+        get(0),
+        get(5),
+        get(3),
+        I::I32Load(field(ENTRY_OFF)),
+        get(1),
+        I::Call(seek_back),
+        I::Else,
+        get(0),
+        I::I32Const(0),
+        I::I32Const(0),
+        get(1),
+        get(2),
+        I::Call(seek),
+        I::End,
+        I::End,
+        set(6),
+        get(3),
+        get(1),
+        I::I32Store(field(ENTRY_CP)),
+        get(3),
+        get(6),
+        I::I32Store(field(ENTRY_OFF)),
+        get(6),
+    ]
 }
 
 /// `__text_index_at(text, offset)`: the character position of the byte
-/// offset `offset` (the number of characters before it). Locals 2 = i,
-/// 3 = count.
-fn gen_index_at(ascii_prefix: u32) -> Code {
+/// offset `offset` (the number of characters before it). A cached text
+/// answers in O(1) when it is ASCII and otherwise counts from its
+/// checkpoint, which moves to `offset` when a character starts there.
+/// Locals 2 = n, 3 = entry, 4 = checkpoint position, 5 = checkpoint
+/// offset, 6 = result.
+fn gen_index_at(count_range: u32, entry: u32) -> Code {
     let mut v = vec![
         get(0),
+        I::I32Load(word()),
+        I::LocalTee(2),
+        I::I32Const(TEXT_CACHE_MIN_BYTES),
+        I::I32LtU,
+        I::If(BlockType::Empty),
+        get(0),
+        I::I32Const(0),
         get(1),
-        I::Call(ascii_prefix),
+        I::Call(count_range),
+        I::Return,
+        I::End,
+        get(0),
+        I::Call(entry),
+        I::LocalTee(3),
+        I::I32Load(field(ENTRY_COUNT)),
+        get(2),
+        I::I32Eq,
         I::If(BlockType::Empty),
         get(1),
         I::Return,
         I::End,
+        get(3),
+        I::I32Load(field(ENTRY_CP)),
+        set(4),
+        get(3),
+        I::I32Load(field(ENTRY_OFF)),
+        set(5),
+        get(1),
+        get(5),
+        I::I32GeU,
+        I::If(BlockType::Result(wasm_encoder::ValType::I32)),
+        get(4),
+        get(0),
+        get(5),
+        get(1),
+        I::Call(count_range),
+        I::I32Add,
+        I::Else,
+        get(5),
+        get(1),
+        I::I32Sub,
+        get(1),
+        I::I32LtU,
+        I::If(BlockType::Result(wasm_encoder::ValType::I32)),
+        get(4),
+        get(0),
+        get(1),
+        get(5),
+        I::Call(count_range),
+        I::I32Sub,
+        I::Else,
+        get(0),
+        I::I32Const(0),
+        get(1),
+        I::Call(count_range),
+        I::End,
+        I::End,
+        set(6),
+        // move the checkpoint when a character starts at `offset`
+        get(1),
+        get(2),
+        I::I32GeU,
     ];
-    let mut body = starts_char(0, 2);
-    body.push(I::If(BlockType::Empty));
-    body.extend(inc(3));
-    body.push(I::End);
-    body.extend(inc(2));
-    v.extend(while_below(2, 1, body));
-    v.push(get(3));
+    // starts_char reads the byte at `offset`; only when offset < n (the
+    // `or` above is evaluated eagerly, so test it inside).
+    v.extend([
+        I::If(BlockType::Result(wasm_encoder::ValType::I32)),
+        I::I32Const(1),
+        I::Else,
+    ]);
+    v.extend(starts_char(0, 1));
+    v.extend([
+        I::End,
+        I::If(BlockType::Empty),
+        get(3),
+        get(6),
+        I::I32Store(field(ENTRY_CP)),
+        get(3),
+        get(1),
+        I::I32Store(field(ENTRY_OFF)),
+        I::End,
+        get(6),
+    ]);
     v
 }
 
@@ -391,38 +704,41 @@ pub fn register_text_functions(codegen: &mut CodeGenerator) -> Result<(), Compil
     let i32x = |n: usize| vec![WasmType::I32; n];
     let one = Some(WasmType::I32);
 
-    // A plugin build (`--target=plugin`) keeps byte positions: plugin code
-    // scans source text with the compile-time plugin ABI, written for bytes,
-    // and a character walk per position would make its scan loops
-    // quadratic. Every text counts as ASCII there, so a position is a byte.
-    let bytes = crate::plugin_abi_version_override().is_some();
-    let ascii_prefix = register_stdlib_function(
+    let count_range = register_stdlib_function_with_locals(
         codegen,
-        ASCII_PREFIX,
+        COUNT_RANGE,
+        &i32x(3),
+        one,
+        &[WasmType::I32, WasmType::I64, WasmType::I32],
+        gen_count_range(),
+    )?;
+    let entry = register_stdlib_function(codegen, ENTRY, &i32x(1), one, gen_entry(count_range))?;
+    let seek = register_stdlib_function_with_locals(
+        codegen,
+        SEEK,
+        &i32x(5),
+        one,
+        &[WasmType::I64, WasmType::I32, WasmType::I32],
+        gen_seek(),
+    )?;
+    let seek_back = register_stdlib_function(codegen, SEEK_BACK, &i32x(4), one, gen_seek_back())?;
+    let count =
+        register_stdlib_function(codegen, COUNT, &i32x(1), one, gen_count(count_range, entry))?;
+    let offset = register_stdlib_function(
+        codegen,
+        OFFSET,
         &i32x(2),
         one,
-        if bytes {
-            vec![I::I32Const(1)]
-        } else {
-            gen_ascii_prefix()
-        },
+        gen_offset(entry, seek, seek_back),
     )?;
-    let count = register_stdlib_function(codegen, COUNT, &i32x(1), one, gen_count(ascii_prefix))?;
-    let offset =
-        register_stdlib_function(codegen, OFFSET, &i32x(2), one, gen_offset(ascii_prefix))?;
-    let index_at =
-        register_stdlib_function(codegen, INDEX_AT, &i32x(2), one, gen_index_at(ascii_prefix))?;
-    let char_end = register_stdlib_function(
+    let index_at = register_stdlib_function(
         codegen,
-        CHAR_END,
+        INDEX_AT,
         &i32x(2),
         one,
-        if bytes {
-            vec![get(1), I::I32Const(1), I::I32Add]
-        } else {
-            gen_char_end()
-        },
+        gen_index_at(count_range, entry),
     )?;
+    let char_end = register_stdlib_function(codegen, CHAR_END, &i32x(2), one, gen_char_end())?;
     let fatal = register_stdlib_function(
         codegen,
         FATAL,
@@ -480,9 +796,6 @@ pub fn register_text_functions(codegen: &mut CodeGenerator) -> Result<(), Compil
         v
     };
     code_at.extend(byte(0));
-    if bytes {
-        code_at.push(I::Return);
-    }
     code_at.extend([
         I::LocalTee(3),
         I::I32Const(0x80),

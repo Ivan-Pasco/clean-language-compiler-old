@@ -1,9 +1,13 @@
 //! HYDRATE_AUTO end-to-end regression test.
 //!
-//! Reproduces the splice-not-happening symptom from
-//! `compiler-frame-ui-v2-client-init-output-not-spliced.md` and asserts that
-//! frame.ui's `emit_ui_client_init` output reaches `frontend.wasm`'s `_start`
-//! body.
+//! Originally reproduced the splice-not-happening symptom from
+//! `compiler-frame-ui-v2-client-init-output-not-spliced.md` (frame.ui's
+//! `client_init` output never reached `frontend.wasm`'s `_start`). Since the
+//! convergence decisions UI-06, UI-13 and UI-25 the browser runtime hydrates
+//! each element itself, so the test now asserts that the client build
+//! carries frame.ui's per-element hydration exports (`<tag>_mount`,
+//! `<tag>_select`, `<tag>_mounted`) and that they reach the component's
+//! render and `onMount`.
 //!
 //! Layout (built in a temp dir under /tmp), matching the current frame.ui
 //! plugin contract (manifest declares `owns = ["app/ui/web", ...]`):
@@ -12,10 +16,7 @@
 //!   app/ui/web/components/MyToolbar.cln     — component declaration
 //!
 //! Drives `compile_multi_file_client_mode` directly (the same path the
-//! `[[artifacts]]` orchestrator uses to produce `frontend.wasm`) and asserts
-//! the resulting WASM module contains a call to `MyToolbar` and its
-//! `onMount` method somewhere reachable from `_start`. RED before the
-//! snapshot-the-build-state fix, GREEN after.
+//! `[[artifacts]]` orchestrator uses to produce `frontend.wasm`).
 //!
 //! Plugin discovery: probes `$CLEAN_FRAME_UI_PATH` first, then
 //! `$HOME/.cleen/plugins/frame.ui/<.active-version>/plugin.wasm`, then any
@@ -251,8 +252,16 @@ fn all_exported_function_names(wasm: &[u8]) -> std::collections::HashSet<String>
     names
 }
 
+// Updated: convergence decision 04-libraries UI-06, UI-13, UI-25 (gaps/lib-ui.md).
+// frame.ui no longer splices one module-level `MyToolbar()` + `onMount()`
+// per tag into `_start` (every element shared one instance and every client
+// mode ran at start). The browser runtime hydrates each element itself
+// through per-element exports, so `client_init` emits no statements and
+// `_start` reaches no component code. The hydration path the client build
+// must carry is now: `<tag>_mount` constructs a new instance for one element
+// (and returns its render), `<tag>_mounted` runs that instance's `onMount()`.
 #[test]
-fn client_init_splice_reaches_start_body() {
+fn client_build_carries_per_element_hydration_exports() {
     if !frame_ui_available() {
         eprintln!(
             "skipping: frame.ui plugin not found. Searched `$CLEAN_FRAME_UI_PATH` and \
@@ -283,43 +292,38 @@ fn client_init_splice_reaches_start_body() {
         wasm.len()
     );
 
-    let reachable = calls_reachable_from(&wasm, "_start");
     let names = export_names(&wasm);
+    let exported = all_exported_function_names(&wasm);
+    // `my-toolbar` → `mytoolbar_*` (frame.ui island_exports).
+    for export in ["mytoolbar_mount", "mytoolbar_select", "mytoolbar_mounted"] {
+        assert!(
+            exported.contains(export),
+            "BUG (HYDRATE_AUTO): the client build has no `{export}` export, so the \
+             browser runtime cannot hydrate <my-toolbar>. Exported: {exported:?}"
+        );
+    }
 
-    // The spliced statements emitted by frame.ui's emit_ui_client_init for the
-    // MyToolbar component are:
-    //   MyToolbar instance_my_toolbar = MyToolbar()
-    //   instance_my_toolbar.onMount()
-    //
-    // After splice + lower, the constructor call resolves to MyToolbar's
-    // constructor export (named "MyToolbar" or "MyToolbar.constructor"
-    // depending on emitter convention) and the onMount call resolves to the
-    // method export.
-    //
-    // We accept any reachable function whose export name mentions "MyToolbar"
-    // or "onMount" as evidence the splice took effect. The negative case
-    // (the bug) reaches only the synthetic empty body — function 228 in the
-    // shipped repro — and no MyToolbar-related export.
-    let reachable_export_names: Vec<&str> = reachable
-        .iter()
-        .filter_map(|f| names.get(f).map(String::as_str))
-        .collect();
-
-    let mentions_toolbar = reachable_export_names
-        .iter()
-        .any(|n| n.contains("MyToolbar") || n.contains("onMount"));
-
+    let reachable_names = |export: &str| -> Vec<String> {
+        calls_reachable_from(&wasm, export)
+            .iter()
+            .filter_map(|f| names.get(f).cloned())
+            .collect()
+    };
+    // `mytoolbar_mount` builds the element's own MyToolbar instance (the
+    // automatic constructor is inlined) and returns its render().
+    let mount = reachable_names("mytoolbar_mount");
     assert!(
-        mentions_toolbar,
-        "BUG (HYDRATE_AUTO): _start reaches {} functions but none are the spliced \
-         MyToolbar instantiation / onMount call. Reachable exported names: {:?}. \
-         The frame.ui `client_init` slot produced no statements because the BuildContext \
-         passed to emit_ui_client_init had an empty `build_state` map — \
-         PluginRegistry::invoke_lifecycle_slot never snapshots the shared build_state \
-         Arc into the context before dispatching. Plumbing exists \
-         (BuildContext::snapshot_build_state) but is only called from tests.",
-        reachable.len(),
-        reachable_export_names
+        mount.iter().any(|n| n == "render"),
+        "BUG (HYDRATE_AUTO): mytoolbar_mount does not render a MyToolbar instance. \
+         Reachable exported names: {mount:?}"
+    );
+    // `mytoolbar_mounted` runs that instance's onMount(), which wires the
+    // click handler.
+    let mounted = reachable_names("mytoolbar_mounted");
+    assert!(
+        mounted.iter().any(|n| n.contains("onMount")),
+        "BUG (HYDRATE_AUTO): mytoolbar_mounted does not reach MyToolbar.onMount(). \
+         Reachable exported names: {mounted:?}"
     );
 }
 

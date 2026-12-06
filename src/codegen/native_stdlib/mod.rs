@@ -19,6 +19,7 @@ pub mod memory;
 pub mod pairs_ops;
 pub mod string_builder;
 pub mod string_ops;
+pub mod text_cache;
 pub mod transient_arena;
 pub mod type_conversions;
 

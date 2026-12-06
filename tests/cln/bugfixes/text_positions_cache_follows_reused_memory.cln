@@ -1,0 +1,49 @@
+// Test: bugfixes/text_positions_cache_follows_reused_memory
+// Grammar: while_statement, method_call
+// Semantic: decision 02 2.13 — text positions count characters. Texts of 64
+//   bytes or more keep a position cache keyed by their address; a loop that
+//   rebuilds a text of the same byte length at the same address every
+//   iteration (the per-iteration memory of an accumulator loop) must never
+//   read the cache of the previous text. Each line is 72 bytes: 3k "a", one
+//   "é" and 70 - 3k "b". charAt(3k) is the "é", charAt(3k + 1) a "b",
+//   indexOf("é") is 3k and charAt(3k + 2) a "b" again. The three loops
+//   reuse memory three ways: a function's accumulator loop, the start
+//   block's, and a loop with two accumulators (host arena scopes).
+// Fixed in: compiler 0.33.205
+// Expected output:
+//   é b 0 b;é b 3 b;é b 6 b;é b 9 b;é b 12 b;é b 15 b;é b 18 b;é b 21 b;
+//   é b 0 b;é b 3 b;é b 6 b;é b 9 b;é b 12 b;é b 15 b;é b 18 b;é b 21 b;
+//   é b;é b;é b;é b;é b;é b;é b;é b;
+//   0b;3b;6b;9b;12b;15b;18b;21b;
+
+start:
+	string as = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	string bs = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	print(scan(as, bs))
+	string again = ""
+	integer k = 0
+	while k < 8
+		string line = as.substring(0, k * 3) + "é" + bs.substring(0, 70 - k * 3)
+		again = again + line.charAt(k * 3) + " " + line.charAt(k * 3 + 1) + " " + line.indexOf("é").toString() + " " + line.charAt(k * 3 + 2) + ";"
+		k = k + 1
+	print(again)
+	string first = ""
+	string second = ""
+	k = 0
+	while k < 8
+		string line = as.substring(0, k * 3) + "é" + bs.substring(0, 70 - k * 3)
+		first = first + line.charAt(k * 3) + " " + line.charAt(k * 3 + 1) + ";"
+		second = second + line.indexOf("é").toString() + line.charAt(k * 3 + 2) + ";"
+		k = k + 1
+	print(first)
+	print(second)
+
+functions:
+	string scan(string as, string bs)
+		string out = ""
+		integer k = 0
+		while k < 8
+			string line = as.substring(0, k * 3) + "é" + bs.substring(0, 70 - k * 3)
+			out = out + line.charAt(k * 3) + " " + line.charAt(k * 3 + 1) + " " + line.indexOf("é").toString() + " " + line.charAt(k * 3 + 2) + ";"
+			k = k + 1
+		return out

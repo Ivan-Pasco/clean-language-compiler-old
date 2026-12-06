@@ -1103,16 +1103,18 @@ impl WasmPluginAdapter {
             |_: Caller<'_, PluginState>, _prompt_ptr: i32| -> i32 { 0 },
         )?;
 
-        // env.input_range - Read range input (stub - returns min value)
+        // env.input_range - Read range input (stub - returns min value).
+        // (prompt_ptr, prompt_len, min, max): the bounds and the result are
+        // integers (i64, decision 2.9).
         linker.func_wrap(
             "env",
             "input_range",
             |_: Caller<'_, PluginState>,
              _prompt_ptr: i32,
-             min: i32,
-             _max: i32,
-             _default: i32|
-             -> i32 { min },
+             _prompt_len: i32,
+             min: i64,
+             _max: i64|
+             -> i64 { min },
         )?;
 
         // env.int_to_string - Convert integer to string
@@ -1572,7 +1574,7 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "_test_response_status",
-            |_caller: Caller<'_, PluginState>, _: i32| -> i32 { 0 },
+            |_caller: Caller<'_, PluginState>, _: i32| -> i64 { 0 },
         )?;
         linker.func_wrap(
             "env",

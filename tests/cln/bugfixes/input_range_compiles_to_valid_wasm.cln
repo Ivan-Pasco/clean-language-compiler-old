@@ -1,7 +1,10 @@
 // Test: bugfixes/input_range_compiles_to_valid_wasm
 // Grammar: function_call (input.range)
 // Semantic: HOST_BRIDGE — `input.range(prompt, min, max)` lowers to the
-//   `input_range(prompt_ptr, prompt_len, min, max) -> i32` bridge import
+//   `input_range(prompt_ptr, prompt_len, min: i64, max: i64) -> i64` bridge
+//   import (min, max and the result are integers)
+// Updated: convergence decision 02-types-functions-modules 2.9 (integer is
+//   64-bit; the bridge was i32 until compiler 0.33.205).
 // Fixed in: compiler 0.33.195
 // Expected compile: success
 // Expected output:

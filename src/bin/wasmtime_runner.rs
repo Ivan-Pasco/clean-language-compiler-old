@@ -473,7 +473,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "input_range",
-        |_: i32, _: i32, _: i32, _: i32| -> Result<i32> { Err(unavailable("input_range")) },
+        |_: i32, _: i32, _: i64, _: i64| -> Result<i64> { Err(unavailable("input_range")) },
     )?;
 
     // HTTP imports with headers
@@ -1238,7 +1238,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          _: i32|
          -> Result<i32> { Err(unavailable("_test_http_request")) },
     )?;
-    linker.func_wrap("env", "_test_response_status", |_: i32| -> Result<i32> {
+    linker.func_wrap("env", "_test_response_status", |_: i32| -> Result<i64> {
         Err(unavailable("_test_response_status"))
     })?;
     linker.func_wrap("env", "_test_response_body", |_: i32| -> Result<i32> {

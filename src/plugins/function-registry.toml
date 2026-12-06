@@ -281,8 +281,8 @@ name        = "input_range"
 layer       = 2
 category    = "console"
 module      = "env"
-params      = ["i32", "i32", "i32", "i32"]
-returns     = "i32"
+params      = ["i32", "i32", "integer", "integer"]
+returns     = "integer"
 aliases     = []
 hosts       = ["all"]
 description = "Prompt user for integer in [min, max] range with step; prompt is length-prefixed pointer; in server context returns min"
@@ -3150,10 +3150,10 @@ layer       = 3
 category    = "test"
 module      = "env"
 params      = ["i32"]
-returns     = "i32"
+returns     = "integer"
 aliases     = ["test.response_status"]
 hosts       = ["all"]
-description = "Return the HTTP status code from a prior _test_http_request call. Param: handle (i32). Returns the status code (e.g. 200, 404), or -1 if the handle is unknown."
+description = "Return the HTTP status code from a prior _test_http_request call. Param: handle (i32, an opaque handle). Returns the status code as an integer (i64, decision 2.9; e.g. 200, 404), or -1 if the handle is unknown."
 
 [[functions]]
 name        = "_test_response_body"
