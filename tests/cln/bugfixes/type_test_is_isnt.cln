@@ -28,6 +28,10 @@
 //
 // Regression: `isnt` was SYN001, `data is string` was "Undefined variable",
 // and a `T?` needed `x!` even right after a none test.
+//
+// Updated: convergence decision 02 TYP-13 — narrowing applies to a variable,
+// not a field path: `data.a` is copied into an `any` variable before the
+// `is list` test.
 
 start:
 	any text = "hi"
@@ -44,8 +48,9 @@ start:
 	if shape is Square
 		print(shape.side * 2)
 	any data = json.textToData("{\"a\": [1, 2]}")
-	if data.a is list
-		print(data.a.length())
+	any a = data.a
+	if a is list
+		print(a.length())
 	if count is integer
 		print(count + 1)
 	describe("abc")

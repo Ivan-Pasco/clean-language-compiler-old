@@ -29,13 +29,15 @@ use wasmparser::{Operator, Parser as WasmParser, Payload};
 
 use clean_language_compiler::MemoryTier;
 
+// Updated: convergence decision 02 TYP-13 — an `any` is converted with
+// `asInteger()` before it is compared; the unbox still precedes the compare.
 const REPRO: &str = r#"start:
 	any data = get_data()
-	if data.count == 0
+	if data.count.asInteger() == 0
 		print("BRANCH_ZERO\n")
-	if data.count == 1
+	if data.count.asInteger() == 1
 		print("BRANCH_ONE\n")
-	if data.count != 0
+	if data.count.asInteger() != 0
 		print("BRANCH_NOT_ZERO\n")
 
 functions:

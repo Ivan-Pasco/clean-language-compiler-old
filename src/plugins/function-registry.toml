@@ -19,7 +19,11 @@
 #                                  "i32" slot at the call site.
 #   "number"  -> WASM (f64)        64-bit float
 #   "boolean" -> WASM (i32)        0 = false, 1 = true
-#   "i32"     -> WASM (i32)        raw 32-bit int (port, count, handler index)
+#   "i32"     -> WASM (i32)        raw 32-bit plumbing: pointers, handles,
+#                                  handler/table indexes, status flags.
+#                                  A value a Clean program sees as an
+#                                  `integer` (id, count, port, status code,
+#                                  duration, size) uses "integer" instead.
 #   "i64"     -> WASM (i64)        raw 64-bit int
 #   "ptr"     -> WASM (i32)        return only: length-prefixed string pointer
 #                                  format: [4-byte LE length][UTF-8 data]
@@ -245,7 +249,7 @@ layer       = 2
 category    = "console"
 module      = "env"
 params      = ["i32"]
-returns     = "i32"
+returns     = "integer"
 aliases     = []
 hosts       = ["all"]
 description = "Prompt user for integer input; prompt is length-prefixed pointer; in server context returns 0"
@@ -877,7 +881,7 @@ layer       = 2
 category    = "database"
 module      = "env"
 params      = ["string", "string"]
-returns     = "i32"
+returns     = "integer"
 aliases     = ["db.execute"]
 hosts       = ["server"]
 description = "Execute INSERT/UPDATE/DELETE with JSON params; returns affected row count or -1 on error"
@@ -1003,7 +1007,7 @@ layer       = 2
 category    = "database"
 module      = "env"
 params      = []
-returns     = "i32"
+returns     = "integer"
 aliases     = ["db.run_migrations"]
 hosts       = ["server"]
 description = "Run all pending registered migrations in version order; returns count of migrations applied or -1 on error"
@@ -1318,7 +1322,7 @@ name        = "http_set_timeout"
 layer       = 2
 category    = "http_client"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "void"
 aliases     = []
 hosts       = ["all"]
@@ -1329,7 +1333,7 @@ name        = "http_set_max_redirects"
 layer       = 2
 category    = "http_client"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "void"
 aliases     = []
 hosts       = ["all"]
@@ -1352,7 +1356,7 @@ layer       = 2
 category    = "http_client"
 module      = "env"
 params      = []
-returns     = "i32"
+returns     = "integer"
 aliases     = []
 hosts       = ["all"]
 description = "Get the HTTP status code of the last response; returns 200 by default"
@@ -1443,7 +1447,7 @@ name        = "_crypto_random_bytes"
 layer       = 2
 category    = "crypto"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "ptr"
 aliases     = ["crypto.random_bytes"]
 hosts       = ["all"]
@@ -1454,7 +1458,7 @@ name        = "_crypto_random_hex"
 layer       = 2
 category    = "crypto"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "ptr"
 aliases     = ["crypto.random_hex"]
 hosts       = ["all"]
@@ -1620,7 +1624,7 @@ name        = "_time_add"
 layer       = 2
 category    = "time"
 module      = "env"
-params      = ["number", "i32", "string"]
+params      = ["number", "integer", "string"]
 returns     = "number"
 aliases     = ["time.add"]
 hosts       = ["all"]
@@ -1755,7 +1759,7 @@ name        = "_http_listen"
 layer       = 3
 category    = "http_server"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "i32"
 aliases     = ["http.listen"]
 hosts       = ["server"]
@@ -1777,11 +1781,11 @@ name        = "_http_redirect_route"
 layer       = 3
 category    = "http_server"
 module      = "env"
-params      = ["string", "string", "string", "i32"]
+params      = ["string", "string", "string", "integer"]
 returns     = "i32"
 aliases     = ["http.redirect_route"]
 hosts       = ["server"]
-description = "Register a static redirect: method (ptr+len), from-path (ptr+len), to-path (ptr+len), HTTP status (i32: 301/302/…); returns 0 on success. No WASM handler needed."
+description = "Register a static redirect: method (ptr+len), from-path (ptr+len), to-path (ptr+len), HTTP status (integer: 301/302/…; outside 100..=599 returns -1); returns 0 on success. No WASM handler needed."
 
 [[functions]]
 name        = "_http_route_protected"
@@ -1828,33 +1832,33 @@ name        = "_http_listen_on"
 layer       = 3
 category    = "http_server"
 module      = "env"
-params      = ["string", "i32"]
+params      = ["string", "integer"]
 returns     = "i32"
 aliases     = ["http.listen_on"]
 hosts       = ["server"]
-description = "Configure HTTP server to bind host (ptr+len) and port (i32, 1..=65535); supersedes _http_listen when the `server: host:` field is declared. Returns 0 on success, -1 on invalid host or out-of-range port."
+description = "Configure HTTP server to bind host (ptr+len) and port (integer, 1..=65535); supersedes _http_listen when the `server: host:` field is declared. Returns 0 on success, -1 on invalid host or out-of-range port."
 
 [[functions]]
 name        = "_cors_configure"
 layer       = 3
 category    = "http_server"
 module      = "env"
-params      = ["string", "string", "string", "i32", "boolean"]
+params      = ["string", "string", "string", "integer", "boolean"]
 returns     = "i32"
 aliases     = ["cors.configure"]
 hosts       = ["server"]
-description = "Configure CORS: allowed_origins (ptr+len, comma-separated or '*'), allowed_methods, allowed_headers, max_age_secs (i32, 0=no Max-Age), allow_credentials (boolean). Returns 0 on success, -1 if max_age_secs is negative."
+description = "Configure CORS: allowed_origins (ptr+len, comma-separated or '*'), allowed_methods, allowed_headers, max_age_secs (integer, 0=no Max-Age), allow_credentials (boolean). Returns 0 on success, -1 if max_age_secs is negative."
 
 [[functions]]
 name        = "_rate_limit_configure"
 layer       = 3
 category    = "http_server"
 module      = "env"
-params      = ["i32", "i32", "string"]
+params      = ["integer", "integer", "string"]
 returns     = "i32"
 aliases     = ["rate.limit_configure"]
 hosts       = ["server"]
-description = "Configure fixed-window rate limiting: per_window (i32, > 0), window_secs (i32, > 0), strategy (ptr+len: 'ip' or 'user'; defaults to 'ip'). Returns 0 on success, -1 on non-positive values."
+description = "Configure fixed-window rate limiting: per_window (integer, > 0), window_secs (integer, > 0), strategy (ptr+len: 'ip' or 'user'; defaults to 'ip'). Returns 0 on success, -1 on non-positive values."
 
 [[functions]]
 name        = "_http_set_global_error_handler"
@@ -1888,10 +1892,10 @@ layer       = 3
 category    = "request"
 module      = "env"
 params      = ["string"]
-returns     = "i32"
+returns     = "integer"
 aliases     = ["req.param_int"]
 hosts       = ["server"]
-description = "Get URL path parameter by name (ptr+len) parsed as i32; returns 0 if missing or not parseable"
+description = "Get URL path parameter by name (ptr+len) parsed as a 64-bit integer; returns 0 if missing or not parseable"
 
 [[functions]]
 name        = "_req_query"
@@ -2139,7 +2143,7 @@ name        = "_job_register"
 layer       = 3
 category    = "jobs"
 module      = "env"
-params      = ["string", "string", "i32", "string", "i32", "i32", "string"]
+params      = ["string", "string", "integer", "string", "integer", "integer", "string"]
 returns     = "void"
 aliases     = ["job.register"]
 hosts       = ["server"]
@@ -2228,7 +2232,7 @@ layer       = 3
 category    = "jobs"
 module      = "env"
 params      = []
-returns     = "i32"
+returns     = "integer"
 aliases     = ["job.currentAttempt"]
 hosts       = ["server"]
 description = "Get the current job's attempt number (1-based); only valid inside a job handler"
@@ -2238,7 +2242,7 @@ name        = "_job_retry_after"
 layer       = 3
 category    = "jobs"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "void"
 aliases     = ["job.retryAfter"]
 hosts       = ["server"]
@@ -2403,7 +2407,7 @@ name        = "_session_store"
 layer       = 3
 category    = "session"
 module      = "env"
-params      = ["i32", "i32", "i32", "i32", "i32"]
+params      = ["i32", "i32", "i32", "integer", "i32"]
 returns     = "boolean"
 aliases     = ["session.store"]
 hosts       = ["server"]
@@ -2562,10 +2566,10 @@ layer       = 3
 category    = "auth"
 module      = "env"
 params      = []
-returns     = "i32"
+returns     = "integer"
 aliases     = ["auth.user_id"]
 hosts       = ["server"]
-description = "Get current authenticated user ID as i32; returns 0 if not authenticated"
+description = "Get current authenticated user ID as a 64-bit integer; returns 0 if not authenticated"
 
 [[functions]]
 name        = "_auth_user_role"
@@ -2666,7 +2670,7 @@ name        = "_http_respond"
 layer       = 3
 category    = "response"
 module      = "env"
-params      = ["i32", "string", "string"]
+params      = ["integer", "string", "string"]
 returns     = "ptr"
 aliases     = ["http.respond"]
 hosts       = ["server"]
@@ -2677,7 +2681,7 @@ name        = "_http_redirect"
 layer       = 3
 category    = "response"
 module      = "env"
-params      = ["i32", "string"]
+params      = ["integer", "string"]
 returns     = "ptr"
 aliases     = ["http.redirect"]
 hosts       = ["server"]
@@ -2710,7 +2714,7 @@ name        = "_res_redirect"
 layer       = 3
 category    = "response"
 module      = "env"
-params      = ["string", "i32"]
+params      = ["string", "integer"]
 returns     = "boolean"
 aliases     = ["res.redirect"]
 hosts       = ["server"]
@@ -2721,7 +2725,7 @@ name        = "_res_status"
 layer       = 3
 category    = "response"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "void"
 aliases     = ["res.status"]
 hosts       = ["server"]
@@ -2754,7 +2758,7 @@ name        = "_http_set_cache"
 layer       = 3
 category    = "response"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "boolean"
 aliases     = ["http.set_cache"]
 hosts       = ["server"]
@@ -3057,7 +3061,7 @@ name        = "_mcp_http_serve"
 layer       = 3
 category    = "mcp"
 module      = "env"
-params      = ["i32", "string"]
+params      = ["integer", "string"]
 returns     = "i32"
 aliases     = ["mcp.http_serve"]
 hosts       = ["server"]
@@ -3215,7 +3219,7 @@ name        = "_sse_retry"
 layer       = 3
 category    = "sse"
 module      = "env"
-params      = ["i32"]
+params      = ["integer"]
 returns     = "i32"
 aliases     = ["sse.retry"]
 hosts       = ["server"]

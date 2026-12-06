@@ -108,19 +108,14 @@ impl TokenParser {
         Ok(expr)
     }
 
+    /// Equality: `==`, `!=`, `is`, `isnt`. One level below the ordering
+    /// comparisons, so `a == b < c` is `a == (b < c)` (decision 1.2, EXP-02).
     pub(super) fn parse_comparison(&mut self) -> Result<Expression, CompilerError> {
-        let mut expr = self.parse_term()?;
+        let mut expr = self.parse_relational()?;
 
         while matches!(
             self.current_kind(),
-            TokenKind::Equal
-                | TokenKind::NotEqual
-                | TokenKind::Less
-                | TokenKind::Greater
-                | TokenKind::LessEqual
-                | TokenKind::GreaterEqual
-                | TokenKind::Is
-                | TokenKind::Isnt
+            TokenKind::Equal | TokenKind::NotEqual | TokenKind::Is | TokenKind::Isnt
         ) {
             let op_token = self.bump();
             self.skip_whitespace();
@@ -140,7 +135,7 @@ impl TokenParser {
             // `a isnt b` is `not (a is b)` (expressions.md, decision 1.3):
             // the same identity comparison or type test, negated.
             if op_token.kind == TokenKind::Isnt {
-                let right = self.parse_term()?;
+                let right = self.parse_relational()?;
                 expr = Expression::Unary(
                     crate::ast::UnaryOperator::Not,
                     Box::new(Expression::Binary(
@@ -155,14 +150,34 @@ impl TokenParser {
             let op = match &op_token.kind {
                 TokenKind::Equal => BinaryOperator::Equal,
                 TokenKind::NotEqual => BinaryOperator::NotEqual,
-                TokenKind::Less => BinaryOperator::Less,
-                TokenKind::Greater => BinaryOperator::Greater,
-                TokenKind::LessEqual => BinaryOperator::LessEqual,
-                TokenKind::GreaterEqual => BinaryOperator::GreaterEqual,
                 TokenKind::Is => BinaryOperator::Is,
                 _ => unreachable!(),
             };
 
+            let right = self.parse_relational()?;
+            expr = Expression::Binary(Box::new(expr), op, Box::new(right));
+        }
+
+        Ok(expr)
+    }
+
+    /// Ordering comparisons: `<`, `>`, `<=`, `>=` (one level above equality).
+    fn parse_relational(&mut self) -> Result<Expression, CompilerError> {
+        let mut expr = self.parse_term()?;
+
+        while matches!(
+            self.current_kind(),
+            TokenKind::Less | TokenKind::Greater | TokenKind::LessEqual | TokenKind::GreaterEqual
+        ) {
+            let op_token = self.bump();
+            self.skip_whitespace();
+            let op = match &op_token.kind {
+                TokenKind::Less => BinaryOperator::Less,
+                TokenKind::Greater => BinaryOperator::Greater,
+                TokenKind::LessEqual => BinaryOperator::LessEqual,
+                TokenKind::GreaterEqual => BinaryOperator::GreaterEqual,
+                _ => unreachable!(),
+            };
             let right = self.parse_term()?;
             expr = Expression::Binary(Box::new(expr), op, Box::new(right));
         }
@@ -191,7 +206,7 @@ impl TokenParser {
     }
 
     pub(super) fn parse_factor(&mut self) -> Result<Expression, CompilerError> {
-        let mut expr = self.parse_power()?;
+        let mut expr = self.parse_unary()?;
 
         while matches!(
             self.current_kind(),
@@ -199,7 +214,7 @@ impl TokenParser {
         ) {
             let op_token = self.bump();
             self.skip_whitespace();
-            let right = self.parse_power()?;
+            let right = self.parse_unary()?;
 
             let op = match &op_token.kind {
                 TokenKind::Multiply => BinaryOperator::Multiply,
@@ -214,14 +229,17 @@ impl TokenParser {
         Ok(expr)
     }
 
+    /// `^` binds tighter than unary minus and `not`: `-2 ^ 2` is `-(2 ^ 2)`,
+    /// -4 (decision 1.1, EXP-01). Right associative; the exponent may itself
+    /// be negated (`2 ^ -1`).
     pub(super) fn parse_power(&mut self) -> Result<Expression, CompilerError> {
-        let expr = self.parse_unary()?;
+        let expr = self.parse_postfix()?;
 
         if self.check(&TokenKind::Power) {
             let _op_token = self.bump();
             self.skip_whitespace();
             // Right associative - recursively parse the right side
-            let right = self.parse_power()?;
+            let right = self.parse_unary()?;
             return Ok(Expression::Binary(
                 Box::new(expr),
                 BinaryOperator::Power,
@@ -257,6 +275,7 @@ impl TokenParser {
                                 | TokenKind::LeftParen
                                 | TokenKind::LeftBracket
                                 | TokenKind::Bang
+                                | TokenKind::Power
                         )
                     )
                 {
@@ -286,7 +305,7 @@ impl TokenParser {
                     ),
                 })
             }
-            _ => self.parse_postfix(),
+            _ => self.parse_power(),
         }
     }
 

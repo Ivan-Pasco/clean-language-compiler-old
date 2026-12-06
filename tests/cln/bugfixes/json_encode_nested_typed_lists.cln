@@ -14,6 +14,10 @@
 //
 // json.encode(list<list<integer>>) gave [[null,null],[null]]: the inner
 // lists were boxed as raw Clean lists, not as JSON arrays.
+//
+// Updated: convergence decision 02 TYP-13/TYP-14 — an `any` is not assigned
+// back to a typed list (SEM023); the boxed list is read with `asList()` and
+// its elements with `asList()` / `asInteger()`.
 
 start:
 	list<list<integer>> xs = [[1, 2], [3]]
@@ -31,8 +35,10 @@ start:
 	printl(json.encode(g.cells))
 	printl(json.encode(g))
 	any boxed = xs
-	list<list<integer>> back = boxed
-	printl(back[1][0].toString())
+	list<any> back = boxed.asList() onError []
+	list<any> second = back[1].asList() onError []
+	integer value = second[0].asInteger() onError -1
+	printl(value.toString())
 
 class Cell
 	public:

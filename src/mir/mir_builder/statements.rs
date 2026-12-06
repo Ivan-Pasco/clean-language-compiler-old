@@ -1429,11 +1429,23 @@ impl MirBuilder {
                 // JSON array its elements (`__any_iterable`).
                 let iterable_value = self.build_expression(context, iterable)?;
                 let iterable_is_any = matches!(iterable.expr_type, ConcreteType::Any);
-                // A string is walked byte by byte, like `.length()` and
-                // `.charAt(i)` count it: its length sits at offset 0 like a
-                // list's, and each step binds `string.charAt(text, i)`.
-                let iterable_is_string = matches!(iterable.expr_type, ConcreteType::String);
-                let iterable_value = if iterable_is_any {
+                // A string is walked character by character (one Unicode
+                // code point each, decision 2.13), like `.length()` and
+                // `.charAt(i)` count it: the loop walks the list of its
+                // one-character strings (`__text_chars`), made once before
+                // the first pass.
+                let iterable_value = if matches!(iterable.expr_type, ConcreteType::String) {
+                    let list_type = self.convert_concrete_type(&ConcreteType::Array(Box::new(
+                        ConcreteType::String,
+                    )));
+                    self.emit_named_call(
+                        context,
+                        crate::stdlib::text::TEXT_CHARS,
+                        vec![MirOperand::Value(iterable_value)],
+                        list_type,
+                        location,
+                    )
+                } else if iterable_is_any {
                     let list_type = self
                         .convert_concrete_type(&ConcreteType::Array(Box::new(ConcreteType::Any)));
                     self.emit_named_call(
@@ -1444,7 +1456,20 @@ impl MirBuilder {
                         location,
                     )
                 } else {
-                    iterable_value
+                    // The list is worked out once (gap CF-04): a copy of the
+                    // reference, so assigning the variable in the body does
+                    // not change what the loop walks.
+                    let list_type = context
+                        .function
+                        .locals
+                        .get(&iterable_value)
+                        .map(|l| l.local_type.clone());
+                    match list_type {
+                        Some(list_type) => {
+                            self.snapshot_value(context, iterable_value, &list_type, location)
+                        }
+                        None => iterable_value,
+                    }
                 };
 
                 // Create loop blocks
@@ -1557,6 +1582,24 @@ impl MirBuilder {
                     .locals
                     .insert(iterator_value_id, iterator_local);
 
+                // The length is read once, before the first pass (gap
+                // CF-04): items the body adds are not visited.
+                let length_value_id = ValueId(context.function.next_value_id);
+                context.function.next_value_id += 1;
+
+                // NOTE: Register length ValueId as a local
+                self.register_temp_local(context, length_value_id, MirType::I32, location.clone());
+
+                // Load array length directly from memory (length is at offset 0)
+                let length_instruction = MirInstruction {
+                    dest: Some(length_value_id),
+                    operation: MirOperation::Load {
+                        source: MirOperand::Value(iterable_value),
+                    },
+                    location: location.clone(),
+                };
+                self.add_instruction(context, length_instruction);
+
                 // Jump to header block
                 self.set_block_terminator(
                     context,
@@ -1583,24 +1626,7 @@ impl MirBuilder {
                 };
                 self.add_instruction(context, phi_instruction);
 
-                // Get array length (for bounds checking)
-                let length_value_id = ValueId(context.function.next_value_id);
-                context.function.next_value_id += 1;
-
-                // NOTE: Register length ValueId as a local
-                self.register_temp_local(context, length_value_id, MirType::I32, location.clone());
-
-                // Load array length directly from memory (length is at offset 0)
-                let length_instruction = MirInstruction {
-                    dest: Some(length_value_id),
-                    operation: MirOperation::Load {
-                        source: MirOperand::Value(iterable_value),
-                    },
-                    location: location.clone(),
-                };
-                self.add_instruction(context, length_instruction);
-
-                // Compare index < length (use the reloaded current_index_value_id)
+                // Compare index < length
                 let condition_value_id = ValueId(context.function.next_value_id);
                 context.function.next_value_id += 1;
 
@@ -1663,23 +1689,7 @@ impl MirBuilder {
                     self.emit_mem_scope_push(context, location.clone());
                 }
 
-                if iterable_is_string {
-                    let char_at = self.builtin_symbol("string.charAt", location)?;
-                    self.add_instruction(
-                        context,
-                        MirInstruction {
-                            dest: Some(iterator_value_id),
-                            operation: MirOperation::Call {
-                                function: MirOperand::Function(char_at),
-                                arguments: vec![
-                                    MirOperand::Value(iterable_value),
-                                    MirOperand::Value(current_index_value_id),
-                                ],
-                            },
-                            location: location.clone(),
-                        },
-                    );
-                } else {
+                {
                     // NOTE: Get the address of the element, then LOAD the value
                     // GetElementPtr returns a pointer, not the value itself!
 
@@ -2193,9 +2203,47 @@ impl MirBuilder {
             _ => MirConstant::Integer(value),
         };
         let start_value_id = self.widen_range_value(context, start_value_id, &counter_type);
+        // The end and the step are worked out once, before the first pass
+        // (gap CF-04): a copy, so the body changing a variable they were
+        // read from does not change the loop.
         let end_value_id = self.widen_range_value(context, end_value_id, &counter_type);
+        let end_value_id = self.snapshot_value(context, end_value_id, &counter_type, location);
         let step_value_id = match step_value_id {
-            Some(id) => self.widen_range_value(context, id, &counter_type),
+            Some(id) => {
+                let id = self.widen_range_value(context, id, &counter_type);
+                let id = self.snapshot_value(context, id, &counter_type, location);
+                // A step that is 0 at run time stops the program instead of
+                // looping forever (gap CF-05; a literal 0 is SEM004).
+                let is_constant = matches!(
+                    step.map(|s| &s.kind),
+                    Some(TastExpressionKind::Literal { .. })
+                );
+                if !is_constant {
+                    let non_zero = ValueId(context.function.next_value_id);
+                    context.function.next_value_id += 1;
+                    self.register_temp_local(context, non_zero, MirType::Bool, location.clone());
+                    self.add_instruction(
+                        context,
+                        MirInstruction {
+                            dest: Some(non_zero),
+                            operation: MirOperation::BinaryOp {
+                                op: MirBinaryOp::Ne,
+                                left: MirOperand::Value(id),
+                                right: MirOperand::Constant(counter_constant(0)),
+                            },
+                            location: location.clone(),
+                        },
+                    );
+                    self.emit_fatal_check(
+                        context,
+                        non_zero,
+                        "range_step",
+                        super::helpers::FatalReport::Text("range step is 0".to_string()),
+                        location,
+                    )?;
+                }
+                id
+            }
             None => {
                 // Default step is 1
                 let default_step_id = ValueId(context.function.next_value_id);
@@ -2657,6 +2705,30 @@ impl MirBuilder {
 
     /// Widen a range bound or step to the counter type (`integer` →
     /// `integer:64`); a value of that type is returned unchanged.
+    /// A copy of `value_id` in a fresh local of `value_type`.
+    fn snapshot_value(
+        &mut self,
+        context: &mut FunctionBuildContext,
+        value_id: ValueId,
+        value_type: &MirType,
+        location: &SourceLocation,
+    ) -> ValueId {
+        let copy = ValueId(context.function.next_value_id);
+        context.function.next_value_id += 1;
+        self.register_temp_local(context, copy, value_type.clone(), location.clone());
+        self.add_instruction(
+            context,
+            MirInstruction {
+                dest: Some(copy),
+                operation: MirOperation::Copy {
+                    source: MirOperand::Value(value_id),
+                },
+                location: location.clone(),
+            },
+        );
+        copy
+    }
+
     fn widen_range_value(
         &mut self,
         context: &mut FunctionBuildContext,

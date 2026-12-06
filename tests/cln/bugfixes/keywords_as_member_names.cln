@@ -13,12 +13,15 @@
 // member_name): `d.require`, `d.state`, `d.start`, ... Before, a keyword
 // after the dot was a syntax error, so plugin functions such as frame.auth's
 // `auth.tenant.require()` could not be called.
+//
+// Updated: convergence decision 02 TYP-13 — `.toString()` on an `any` is
+// SEM023; the fields are printed directly (printing an `any` is allowed).
 
 start:
 	any d = json.textToData("{\"require\":1,\"state\":\"s\",\"type\":\"t\",\"start\":true,\"error\":\"e\",\"input\":3}")
-	printl(d.require.toString())
-	printl(d.state.toString())
-	printl(d.type.toString())
-	printl(d.start.toString())
-	printl(d.error.toString())
-	printl(d.input.toString())
+	printl(d.require)
+	printl(d.state)
+	printl(d.type)
+	printl(d.start)
+	printl(d.error)
+	printl(d.input)

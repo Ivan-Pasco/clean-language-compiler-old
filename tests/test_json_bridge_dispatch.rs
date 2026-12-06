@@ -29,12 +29,14 @@ use clean_language_compiler::MemoryTier;
 /// We call the aliases (`json.encode` / `json.decode`) rather than the
 /// long-form names so the test also validates the alias resolution path
 /// through `language_to_bridge_map` (GEN004 branch).
+// Updated: convergence decision 02 TYP-13 — `json.get` gives an `any`,
+// converted with `asString()` before it is stored in a `string`.
 const REPRO: &str = r#"start:
 	string encoded = json.encode("hello")
 	printl(encoded)
 	any decoded = json.decode("{\"a\": 1}")
 	printl(json.dataToText(decoded))
-	string name = json.get("{\"n\": \"x\"}", "n")
+	string name = json.get("{\"n\": \"x\"}", "n").asString() onError ""
 	printl(name)
 "#;
 

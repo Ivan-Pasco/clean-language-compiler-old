@@ -67,6 +67,8 @@ pub struct NameResolver {
     /// `import: Module.fn as alias` → `fn`: the name a single imported
     /// function is also called by.
     import_item_aliases: std::collections::HashMap<String, String>,
+    /// The names `iterate` binds: read-only in the loop body (gap CF-06).
+    loop_variables: std::collections::HashSet<SymbolId>,
 }
 
 impl NameResolver {
@@ -90,6 +92,7 @@ impl NameResolver {
             language_fn_defaults: std::collections::HashMap::new(),
             module_namespaces: std::collections::HashMap::new(),
             import_item_aliases: std::collections::HashMap::new(),
+            loop_variables: std::collections::HashSet::new(),
         }
     }
 
@@ -2302,11 +2305,14 @@ impl NameResolver {
                             id: 0,
                             location: location.clone(),
                         },
-                        is_mutable: true, // Loop variables are mutable
+                        // The loop header sets the name; the body only
+                        // reads it (SCOPE007, gap CF-06).
+                        is_mutable: true,
                     },
                     loop_scope,
                     location.clone(),
                 );
+                self.loop_variables.insert(var_symbol_id);
 
                 let resolved_body = self.resolve_block(body)?;
 
@@ -4407,8 +4413,26 @@ impl NameResolver {
                         .get_symbol(symbol_id)
                         .is_some_and(|s| matches!(s.kind, SymbolKind::Variable { .. }))
                     {
+                        // The loop name is set by the loop header alone
+                        // (gap CF-06): SCOPE007.
+                        if self.loop_variables.contains(&symbol_id) {
+                            self.error_with_help(
+                                &format!(
+                                    "Cannot assign to the loop name '{}': the loop header sets it",
+                                    name
+                                ),
+                                Some(
+                                    "The loop counts by its header alone: use another variable \
+                                     for a value that changes, or `while` for a loop that skips \
+                                     values"
+                                        .to_string(),
+                                ),
+                                location.clone(),
+                                "SCOPE007",
+                            );
+                        }
                         // A `constant:` value is never assignable
-                        // (decision 3.1, APB-06/07): SCOPE006.
+                        // (decision 3.1, APB-06/07): SCOPE007.
                         if self.symbol_table.get_symbol(symbol_id).is_some_and(|s| {
                             matches!(
                                 s.kind,
@@ -4426,7 +4450,7 @@ impl NameResolver {
                                         .to_string(),
                                 ),
                                 location.clone(),
-                                "SCOPE006",
+                                "SCOPE007",
                             );
                         }
                         return Ok(ResolvedHirLValue::Variable {

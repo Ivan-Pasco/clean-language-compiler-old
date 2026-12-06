@@ -461,7 +461,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap("env", "input", |_: i32| -> Result<i32> {
         Err(unavailable("input"))
     })?;
-    linker.func_wrap("env", "input_integer", |_: i32| -> Result<i32> {
+    linker.func_wrap("env", "input_integer", |_: i32| -> Result<i64> {
         Err(unavailable("input_integer"))
     })?;
     linker.func_wrap("env", "input_float", |_: i32| -> Result<f64> {
@@ -516,16 +516,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "http_set_user_agent",
         |_: i32, _: i32| -> Result<()> { Err(unavailable("http_set_user_agent")) },
     )?;
-    linker.func_wrap("env", "http_set_timeout", |_: i32| -> Result<()> {
+    linker.func_wrap("env", "http_set_timeout", |_: i64| -> Result<()> {
         Err(unavailable("http_set_timeout"))
     })?;
-    linker.func_wrap("env", "http_set_max_redirects", |_: i32| -> Result<()> {
+    linker.func_wrap("env", "http_set_max_redirects", |_: i64| -> Result<()> {
         Err(unavailable("http_set_max_redirects"))
     })?;
     linker.func_wrap("env", "http_enable_cookies", |_: i32| -> Result<()> {
         Err(unavailable("http_enable_cookies"))
     })?;
-    linker.func_wrap("env", "http_get_response_code", || -> Result<i32> {
+    linker.func_wrap("env", "http_get_response_code", || -> Result<i64> {
         Err(unavailable("http_get_response_code"))
     })?;
     linker.func_wrap("env", "http_get_response_headers", || -> Result<i32> {
@@ -546,7 +546,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "_http_route",
         |_: i32, _: i32, _: i32, _: i32, _: i32| -> Result<i32> { Err(unavailable("_http_route")) },
     )?;
-    linker.func_wrap("env", "_http_listen", |_: i32| -> Result<i32> {
+    linker.func_wrap("env", "_http_listen", |_: i64| -> Result<i32> {
         Err(unavailable("_http_listen"))
     })?;
     linker.func_wrap("env", "_dev_snapshot", || -> Result<i32> {
@@ -671,7 +671,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "_session_store",
-        |_: i32, _: i32, _: i32, _: i32, _: i32| -> Result<i32> {
+        |_: i32, _: i32, _: i32, _: i64, _: i32| -> Result<i32> {
             Err(unavailable("_session_store"))
         },
     )?;

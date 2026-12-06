@@ -12,12 +12,16 @@
 // address where the `string` parameter expected a string, so the callee
 // read the any-struct header as text. Assigning the result to a `string`
 // local first worked, because declarations unbox and call arguments did not.
+//
+// Updated: convergence decision 02 TYP-13 — an `any` argument is converted
+// with `asString()` before it is passed; the converted string still flows
+// through the call-site argument path this pin guards.
 
 start:
 	string rows = "{\"data\":{\"rows\":[{\"id\":\"7\",\"title\":\"Hello\",\"who\":\"\"},{\"id\":\"8\",\"title\":\"Second\",\"who\":\"Ann\"}],\"count\":2}}"
 	print(column(rows)) +
 	string pair = "{\"x\":\"ex\"}"
-	printl(Card().two(json.get(pair, "x"), "q"))
+	printl(Card().two(json.get(pair, "x").asString() onError "", "q"))
 	printl(json.get(pair, "x"))
 
 class Card
@@ -36,9 +40,9 @@ class Card
 
 functions:
 	string column(string rows)
-		integer count = json.get(rows, "data.count").toInteger()
+		integer count = json.get(rows, "data.count").asInteger() onError 0
 		string items = ""
 		iterate i in 0 to count - 1
 			string prefix = "data.rows." + i.toString()
-			items = items + Card().row(json.get(rows, prefix + ".id"), json.get(rows, prefix + ".title"), json.get(rows, prefix + ".who")) + "\n"
+			items = items + Card().row((json.get(rows, prefix + ".id").asString() onError ""), (json.get(rows, prefix + ".title").asString() onError ""), (json.get(rows, prefix + ".who").asString() onError "")) + "\n"
 		return items

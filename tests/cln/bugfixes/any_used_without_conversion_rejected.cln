@@ -1,0 +1,21 @@
+// Test: bugfixes/any_used_without_conversion_rejected
+// Grammar: variable_declaration
+// Semantic: semantic-rules.md SEM023 — an `any` value is converted
+//   (asInteger(), asString(), ...) before it is used as a typed value
+//   (gaps TYP-13, TYP-15; issues #90, #133)
+// Fixed in: compiler 0.33.204
+// Expected output:
+// Expected error:
+//   error[SEM023]
+//   `data.count` is `any`; convert it before using it as `integer`
+//   `data.count` is `any`; convert it before using it as `number`
+//
+// Regression: `integer n = data.count` compiled and parsed text silently
+// ("42" became 42, 3.7 became 3), and `data.count + 1` on an `any` gave
+// garbage (`42 + 1` printed 421).
+
+start:
+	any data = json.textToData("{\"count\": \"42\"}")
+	integer n = data.count
+	print(data.count + 1)
+	print(n)

@@ -28,15 +28,19 @@
 // Expected output:
 //   9
 //   [a][b][c]
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
+// is taken out with `.asString() onError ""` (a missing element gives "",
+// which still ends the loop), so the reassigned string variables remain.
 
 start:
 	string itemsJson = "[\"a\",\"b\",\"c\"]"
 	string acc = ""
 	integer i = 0
-	string head = json.get(itemsJson, "0")
+	string head = json.get(itemsJson, "0").asString() onError ""
 	while head != ""
 		acc = acc + "[" + head + "]"
 		i = i + 1
-		head = json.get(itemsJson, i.toString())
+		head = json.get(itemsJson, i.toString()).asString() onError ""
 	printl(acc.length().toString())
 	printl(acc)

@@ -1,0 +1,42 @@
+// Test: bugfixes/text_counts_unicode_code_points
+// Grammar: method_call, iterate_statement
+// Semantic: stdlib core "Characters": one character is one Unicode code point
+//   for length(), charAt(), charCodeAt(), substring(), indexOf(),
+//   lastIndexOf(), padStart(), padEnd(), split("") and `iterate ch in text`
+//   (decision 02 2.13, gaps CF-03, STD-11)
+// Fixed in: compiler 0.33.204
+// Expected output:
+//   5
+//   h
+//   é
+//   l
+//   l
+//   o
+//   é
+//   233
+//   éll
+//   3
+//   2
+//   üüé
+//   3
+//   ñ
+//   é
+//
+// Regression: text was counted in bytes: "héllo".length() was 6, `iterate`
+// split é into two broken one-byte strings and charAt(1) gave half of é.
+
+start:
+	string word = "héllo"
+	print(word.length())
+	iterate ch in word
+		print(ch)
+	print(word.charAt(1))
+	print(word.charCodeAt(1))
+	print(word.substring(1, 4))
+	print(word.lastIndexOf("l"))
+	print(word.indexOf("l"))
+	print("é".padStart(3, "ü"))
+	list<string> parts = "añb".split("")
+	print(parts.length())
+	print(parts[1])
+	print(string.fromCharCode(233))

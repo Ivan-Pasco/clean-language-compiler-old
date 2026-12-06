@@ -23,13 +23,17 @@
 //   3000000000
 //   -7
 //   -8
-//   3
+//   -10
 //   -3
 //   3
 //
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit: the
 // numbers that do not fit are outside ±2^63, and the former 32-bit edges
 // convert.
+// Updated: convergence decision 02 TYP-13/TYP-15 — an `any` is converted
+// with `asInteger()`, which raises for a number outside the range or NaN
+// and never cuts decimals: an `any` holding 3.7 now fails (-10); a plain
+// number still truncates with `.toInteger()`.
 
 start:
 	number big = nid(30000000000000000000.0)
@@ -40,7 +44,7 @@ start:
 	integer b = nan.toInteger() onError -1
 	print(b)
 	any v = nid(30000000000000000000.0)
-	integer c = v onError -1
+	integer c = v.asInteger() onError -1
 	print(c)
 	integer d = big.toInteger() onError:
 		print("caught: " + error)
@@ -70,18 +74,18 @@ start:
 	integer:8 small = three.toInteger() onError:
 		print("caught: " + error)
 	any wide = nid(3000000000.0)
-	integer:64 w = wide
+	integer:64 w = wide.asInteger() onError 0
 	print(w)
 	any huge64 = nid(1.0e30)
-	integer:64 hw = huge64 onError -7
+	integer:64 hw = huge64.asInteger() onError -7
 	print(hw)
 	any nanAny = nan
-	integer na = nanAny onError -8
+	integer na = nanAny.asInteger() onError -8
 	print(na)
 
-	// Numbers that fit still convert.
+	// Numbers that fit still convert; asInteger() never cuts decimals.
 	any fits = nid(3.7)
-	integer f = fits
+	integer f = fits.asInteger() onError -10
 	print(f)
 	integer neg = nid(-3.7).toInteger() onError -9
 	print(neg)

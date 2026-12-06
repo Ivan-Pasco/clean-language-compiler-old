@@ -35,13 +35,15 @@ use wasmparser::{Operator, Parser as WasmParser, Payload};
 
 use clean_language_compiler::MemoryTier;
 
+// Updated: convergence decision 02 TYP-13 — an `any` is converted with
+// `asString()` before it is compared.
 const REPRO: &str = r#"start:
 	any data = get_data()
-	if data.kind == "user"
+	if data.kind.asString() == "user"
 		print("BRANCH_USER\n")
-	if data.kind == "admin"
+	if data.kind.asString() == "admin"
 		print("BRANCH_ADMIN\n")
-	if data.kind != "user"
+	if data.kind.asString() != "user"
 		print("BRANCH_NOT_USER\n")
 
 functions:

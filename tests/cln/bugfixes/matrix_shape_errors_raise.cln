@@ -1,15 +1,13 @@
 // Test: bugfixes/matrix_shape_errors_raise
 // Grammar: binary_expression, method_call, on_error_block
-// Semantic: 14-error-handling.md (catchable runtime errors)
+// Semantic: 14-error-handling.md — a singular inverse is a catchable error;
+//   wrong matrix sizes stop the program
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   matrix sizes do not match
-//   matrix sizes do not match
-//   matrix is not square
 //   matrix is singular
 //   [[4000000000,0],[0,4000000000]]
 //   after
-//   integer overflow
+//   matrix sizes do not match
 //
 // Regression: wrong-sized operands trapped or read outside the matrix; a
 // singular inverse produced garbage.
@@ -17,26 +15,25 @@
 // Updated: convergence decision 02 2.9 — `matrix<integer>` holds 64-bit
 // integers, so `big + big` is a value; decision 2.1 — integer overflow stops
 // the program (not catchable), so the 64-bit overflow is the last line.
+// Updated: convergence decision 02 2.1 and 03 (matrix size mismatch traps)
+// — wrong sizes, a non-square determinant and ragged rows stop the program
+// (not catchable); a singular inverse stays catchable. The catchable case
+// runs first and the size mismatch (with `onError:`) is the last line run;
+// the not-square and overflow shapes stop the same way and cannot follow
+// a stop in one program (overflow is pinned by
+// integer_power_overflow_raises.cln).
 
 start:
 	matrix<integer> a = [[1, 2], [3, 4]]
 	matrix<integer> b = [[1, 2, 3]]
-	matrix<number> n1 = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
 	matrix<number> sing = [[1.0, 2.0], [2.0, 4.0]]
 	matrix<integer> big = [[2000000000, 0], [0, 2000000000]]
-	matrix<integer> sum = a + b onError:
-		printl(error)
-	matrix<integer> prod = b * b onError:
-		printl(error)
-	number d = n1.determinant() onError:
-		printl(error)
 	matrix<number> inv = sing.inverse() onError:
 		printl(error)
 	matrix<integer> doubled = big + big onError:
 		printl(error)
 	print(doubled)
 	printl("after")
-	matrix<integer> top = [[9223372036854775807]]
-	matrix<integer> over = top + top onError:
+	matrix<integer> sum = a + b onError:
 		printl(error)
-	print(over)
+	printl("not reached")

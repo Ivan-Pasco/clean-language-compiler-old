@@ -490,8 +490,8 @@ impl super::CodeGenerator {
             self.function_count += 1;
         }
 
-        // http_set_timeout(timeoutMs: i32) -> void
-        let set_timeout_type = self.add_function_type(&[WasmType::I32], None)?;
+        // http_set_timeout(timeoutMs: integer) -> void (i64, decision 2.9)
+        let set_timeout_type = self.add_function_type(&[WasmType::I64], None)?;
         if self.emit_import(
             "env",
             "http_set_timeout",
@@ -502,8 +502,8 @@ impl super::CodeGenerator {
             self.function_count += 1;
         }
 
-        // http_set_max_redirects(maxRedirects: i32) -> void
-        let set_redirects_type = self.add_function_type(&[WasmType::I32], None)?;
+        // http_set_max_redirects(maxRedirects: integer) -> void
+        let set_redirects_type = self.add_function_type(&[WasmType::I64], None)?;
         if self.emit_import(
             "env",
             "http_set_max_redirects",
@@ -528,8 +528,8 @@ impl super::CodeGenerator {
 
         // Response information methods
 
-        // http_get_response_code() -> i32
-        let get_code_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        // http_get_response_code() -> integer
+        let get_code_type = self.add_function_type(&[], Some(WasmType::I64))?;
         if self.emit_import(
             "env",
             "http_get_response_code",
@@ -644,8 +644,8 @@ impl super::CodeGenerator {
                 }
             }
 
-            // _http_listen(port: i32) -> i32
-            let listen_type = self.add_function_type(&[WasmType::I32], Some(WasmType::I32))?;
+            // _http_listen(port: integer) -> i32
+            let listen_type = self.add_function_type(&[WasmType::I64], Some(WasmType::I32))?;
             if self.emit_import(
                 "env",
                 "_http_listen",
@@ -817,14 +817,14 @@ impl super::CodeGenerator {
             // Session management functions
             // =========================================
 
-            // _session_store(user_id: i32, rolePtr: i32, roleLen: i32, claimsPtr: i32, claimsLen: i32) -> i32 (returns session_id string pointer)
+            // _session_store(sid_lp: i32, key_lp: i32, value_lp: i32, ttl: integer, flags: i32) -> i32
             let session_create_type = self.add_function_type(
                 &[
-                    WasmType::I32, // user_id (Clean Language integer = i32)
-                    WasmType::I32,
-                    WasmType::I32, // role
-                    WasmType::I32,
-                    WasmType::I32, // claims
+                    WasmType::I32, // session id (length-prefixed)
+                    WasmType::I32, // key
+                    WasmType::I32, // value
+                    WasmType::I64, // ttl seconds (integer, decision 2.9)
+                    WasmType::I32, // flags
                 ],
                 Some(WasmType::I32),
             )?;
@@ -975,9 +975,9 @@ impl super::CodeGenerator {
             // Response functions
             // =========================================
 
-            // _res_redirect(urlPtr: i32, urlLen: i32, status_code: i32) -> i32
+            // _res_redirect(urlPtr: i32, urlLen: i32, status_code: integer) -> i32
             let res_redirect_type = self.add_function_type(
-                &[WasmType::I32, WasmType::I32, WasmType::I32],
+                &[WasmType::I32, WasmType::I32, WasmType::I64],
                 Some(WasmType::I32),
             )?;
             if self.emit_import(
@@ -1009,8 +1009,8 @@ impl super::CodeGenerator {
                 self.function_count += 1;
             }
 
-            // _res_status(code: i32) -> void
-            let res_status_type = self.add_function_type(&[WasmType::I32], None)?;
+            // _res_status(code: integer) -> void
+            let res_status_type = self.add_function_type(&[WasmType::I64], None)?;
             if self.emit_import(
                 "env",
                 "_res_status",
@@ -1023,10 +1023,10 @@ impl super::CodeGenerator {
                 self.function_count += 1;
             }
 
-            // _http_respond(status: i32, content_typePtr: i32, content_typeLen: i32, bodyPtr: i32, bodyLen: i32) -> i32
+            // _http_respond(status: integer, content_typePtr: i32, content_typeLen: i32, bodyPtr: i32, bodyLen: i32) -> i32
             let http_respond_type = self.add_function_type(
                 &[
-                    WasmType::I32,
+                    WasmType::I64,
                     WasmType::I32,
                     WasmType::I32,
                     WasmType::I32,
@@ -1046,9 +1046,9 @@ impl super::CodeGenerator {
                 self.function_count += 1;
             }
 
-            // _http_redirect(status: i32, urlPtr: i32, urlLen: i32) -> i32
+            // _http_redirect(status: integer, urlPtr: i32, urlLen: i32) -> i32
             let http_redirect_type = self.add_function_type(
-                &[WasmType::I32, WasmType::I32, WasmType::I32],
+                &[WasmType::I64, WasmType::I32, WasmType::I32],
                 Some(WasmType::I32),
             )?;
             if self.emit_import(
@@ -1096,7 +1096,8 @@ impl super::CodeGenerator {
             "env",
             "_db_execute",
             &[WasmType::I32, WasmType::I32, WasmType::I32, WasmType::I32],
-            Some(WasmType::I32),
+            // affected rows: an integer (decision 2.9)
+            Some(WasmType::I64),
         )?;
         self.register_import_function("env", "_db_begin", &[], Some(WasmType::I32))?;
         self.register_import_function("env", "_db_commit", &[], Some(WasmType::I32))?;
@@ -1168,7 +1169,8 @@ impl super::CodeGenerator {
                 let wrap_idx = self.register_function(
                     "db.execute",
                     &[WasmType::I32, WasmType::I32],
-                    Some(WasmType::I32),
+                    // affected rows: an integer (i64, decision 2.9)
+                    Some(WasmType::I64),
                     &[
                         Instruction::LocalGet(0),
                         Instruction::I32Const(4),
@@ -1334,13 +1336,13 @@ impl super::CodeGenerator {
         self.register_import_function(
             "env",
             "_crypto_random_bytes",
-            &[WasmType::I32],
+            &[WasmType::I64],
             Some(WasmType::I32),
         )?;
         self.register_import_function(
             "env",
             "_crypto_random_hex",
-            &[WasmType::I32],
+            &[WasmType::I64],
             Some(WasmType::I32),
         )?;
         self.register_import_function(
@@ -1479,9 +1481,10 @@ impl super::CodeGenerator {
                 continue;
             }
             if let Some(raw_idx) = self.builtin_wrapper_source(raw_name, lang_name) {
+                // The count is an `integer` (i64, decision 2.9).
                 let wrap_idx = self.register_function(
                     lang_name,
-                    &[WasmType::I32],
+                    &[WasmType::I64],
                     Some(WasmType::I32),
                     &[Instruction::LocalGet(0), Instruction::Call(raw_idx)],
                 )?;
@@ -1673,9 +1676,9 @@ impl super::CodeGenerator {
             || self.has_reachable_prefix("input.range");
 
         if has_typed_input {
-            // input_integer(prompt_ptr: i32) -> integer: i32
+            // input_integer(prompt_ptr: i32) -> integer (i64, decision 2.9)
             let input_integer_type =
-                self.add_function_type(&[WasmType::I32], Some(WasmType::I32))?;
+                self.add_function_type(&[WasmType::I32], Some(WasmType::I64))?;
             if self.emit_import(
                 "env",
                 "input_integer",

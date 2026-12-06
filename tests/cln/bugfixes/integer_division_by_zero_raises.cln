@@ -6,14 +6,14 @@
 // Expected output:
 //   3
 //   1
-//   -1
-//   -2
-//   -3
-//   -4
-//   -5
-//   caught: division by zero
-//   -6
 //   2
+//   division by zero
+//
+// Updated: convergence decision 02 2.1 (ERR-01) — integer division by zero
+// stops the program with "division by zero"; `onError` does not catch it, so
+// the division with `onError -1` is the last line run. The other shapes
+// (`%`, `integer:64`, `integer:8`, inside a function) each stop the same way
+// and cannot follow a stop in one program.
 
 start:
 	integer ten = 10
@@ -21,26 +21,7 @@ start:
 	integer zero = 0
 	print(ten / three)
 	print(ten % three)
+	print(ten / 5)
 	integer a = ten / zero onError -1
 	print(a)
-	integer b = ten % zero onError -2
-	print(b)
-	integer:64 big = 10
-	integer:64 bigZero = 0
-	integer:64 c = big / bigZero onError -3
-	print(c)
-	integer:8 small = 10
-	integer:8 smallZero = 0
-	integer:8 d = small / smallZero onError -4
-	print(d)
-	integer e = divide(ten, zero) onError -5
-	print(e)
-	integer f = ten / zero onError:
-		print("caught: " + error)
-	integer g = ten / zero onError -6
-	print(g)
-	print(ten / 5)
-
-functions:
-	integer divide(integer a, integer b)
-		return a / b
+	print("not reached")

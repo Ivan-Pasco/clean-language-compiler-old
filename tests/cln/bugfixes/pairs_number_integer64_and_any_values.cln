@@ -23,6 +23,12 @@
 // WASM ("expected i32, found f64/i64"): a pairs entry holds 4 bytes and the
 // 8-byte values were stored and read unconverted. `pairs<string, any>`
 // values were stored unboxed.
+//
+// Updated: convergence decision 02 TYP-13/TYP-14 — an `any` is not assigned
+// to a typed pairs or turned into text with `.toString()` (SEM023): the
+// decoded object is read with `asPairs()` and its values with `asNumber()`
+// / `asInteger()`, which must still give the full 8-byte values; the `any`
+// value is printed directly.
 
 start:
 	pairs<string, number> p = {"a": 1.5}
@@ -42,16 +48,19 @@ start:
 	pa["s"] = "t"
 	pa.set("n", 2.5)
 	printl(json.encode(pa))
-	printl(pa["s"].toString())
+	printl(pa["s"])
 	any boxed = p
 	printl(json.encode(boxed))
 	Report r = Report()
 	printl(json.encode(r))
-	pairs<string, number> decoded = json.decode("{\"a\": 2, \"b\": 1.5}")
-	printl(decoded["a"].toString())
-	printl(decoded["b"].toString())
-	pairs<string, integer:64> wide = json.decode("{\"n\": 12345678901234}")
-	printl(wide["n"].toString())
+	pairs<string, any> decoded = json.decode("{\"a\": 2, \"b\": 1.5}").asPairs() onError {}
+	number da = decoded["a"].asNumber() onError -1.0
+	printl(da.toString())
+	number db = decoded["b"].asNumber() onError -1.0
+	printl(db.toString())
+	pairs<string, any> wide = json.decode("{\"n\": 12345678901234}").asPairs() onError {}
+	integer:64 wn = wide["n"].asInteger() onError -1
+	printl(wn.toString())
 
 class Report
 	public:

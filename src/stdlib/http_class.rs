@@ -285,7 +285,8 @@ impl HttpClass {
             register_stdlib_function(
                 codegen,
                 "http.setTimeout",
-                &[WasmType::I32],
+                // an integer (i64, decision 2.9)
+                &[WasmType::I64],
                 None,
                 self.generate_simple_host_call(codegen, "http_set_timeout")?,
             )?;
@@ -299,7 +300,8 @@ impl HttpClass {
             register_stdlib_function(
                 codegen,
                 "http.setMaxRedirects",
-                &[WasmType::I32],
+                // an integer (i64, decision 2.9)
+                &[WasmType::I64],
                 None,
                 self.generate_simple_host_call(codegen, "http_set_max_redirects")?,
             )?;
@@ -325,12 +327,17 @@ impl HttpClass {
             .get_http_import_index("http_get_response_code")
             .is_some()
         {
-            register_request(
+            // The host gives the status code as an i64 (decision 2.9); the
+            // program reads it as a runtime count (i32, KNOWLEDGE.md §28),
+            // and every HTTP status fits.
+            let mut body = self.generate_no_params_host_call(codegen, "http_get_response_code")?;
+            body.push(Instruction::I32WrapI64);
+            register_stdlib_function(
                 codegen,
                 "http.getResponseCode",
                 &[],
-                self.generate_no_params_host_call(codegen, "http_get_response_code")?,
-                "http_get_response_code",
+                Some(WasmType::I32),
+                body,
             )?;
             if let Some(idx) = codegen.get_function_index("http.getResponseCode") {
                 codegen.add_function_alias("http.responseCode", idx);

@@ -4,10 +4,13 @@
 // Fixed in: compiler 0.33.195
 // Expected output:
 //   begin
-//   index 5 is out of range for a list of length 2
+//   index 5 is outside a list of length 2
 //
 // Regression: dead-code elimination at -O2 removed the unused element read, so
 // the program printed end-reached and exited 0.
+//
+// Updated: convergence decision 02 2.1 (ERR-02, RUN022) — the message is now
+// "index <i> is outside a list of length <n>" and the read stops the program.
 
 start:
 	print("begin")

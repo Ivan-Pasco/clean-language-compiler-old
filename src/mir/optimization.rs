@@ -668,8 +668,8 @@ fn has_side_effects(operation: &MirOperation) -> bool {
             op: MirUnaryOp::Required,
             ..
         } => true,
-        // The address of a list element raises "index <i> is out of range
-        // ..." (RUN006) when the index is outside the list.
+        // The address of a list element stops the program ("index <i> is
+        // outside a list ...", RUN022) when the index is outside the list.
         MirOperation::GetElementPtr { is_array: true, .. } => true,
         // Reading an `any` as a primitive raises when it holds another kind of
         // value or one that does not fit (the same operations
@@ -695,7 +695,7 @@ fn has_side_effects(operation: &MirOperation) -> bool {
             op: MirUnaryOp::Neg,
             operand,
         } => !matches!(operand, MirOperand::Constant(_)),
-        // An integer division by zero raises "division by zero".
+        // An integer division by zero stops the program ("division by zero").
         MirOperation::BinaryOp {
             op: MirBinaryOp::Div | MirBinaryOp::Rem,
             right,

@@ -13,10 +13,11 @@
 //! `integer:64` and works on any element type (`.f64`, `.i64`, otherwise the
 //! 4-byte body).
 //!
-//! Errors are catchable runtime errors (`__err_raise`): sizes that do not
-//! match, a matrix that is not square, a singular matrix, rows of different
-//! length and `integer` overflow. After raising, a function returns zero at
-//! once; the MIR builder's `ErrorCheck` unwinds to the handler.
+//! A singular matrix is a catchable runtime error (`__err_raise`): after
+//! raising, the function returns zero at once and the MIR builder's
+//! `ErrorCheck` unwinds to the handler. Sizes that do not match, a matrix
+//! that is not square, rows of different length (RUN023) and `integer`
+//! overflow are traps (`__err_fatal`, decision 2.1): the program stops.
 //!
 //! `determinant()` and `inverse()` use fraction-free (Bareiss) elimination:
 //! for a matrix of whole numbers every intermediate value is a whole number,
@@ -197,8 +198,8 @@ fn length(list: u32) -> Code {
     vec![get(list), Instruction::I32Load(mem(0, 2))]
 }
 
-/// `dst = cols(matrix)`, raising "rows differ in length" for a ragged one.
-fn cols_checked(env: Env, matrix: u32, dst: u32, zero: Instruction<'static>) -> Code {
+/// `dst = cols(matrix)`, stopping with "rows differ in length" for a ragged one.
+fn cols_checked(env: Env, matrix: u32, dst: u32) -> Code {
     let mut code = vec![
         get(matrix),
         Instruction::Call(env.cols_checked),
@@ -207,9 +208,20 @@ fn cols_checked(env: Env, matrix: u32, dst: u32, zero: Instruction<'static>) -> 
         Instruction::I32LtS,
         Instruction::If(BlockType::Empty),
     ];
-    code.extend(raise_return(env.ragged, env.err_raise, zero));
+    code.extend(fatal(env, env.ragged));
     code.push(Instruction::End);
     code
+}
+
+/// Print `message` and stop the program: sizes that cannot be combined, a
+/// matrix that is not square or rows of different length are program bugs
+/// (the trap RUN023, decision 2.1, STD-22); `onError` never sees them.
+fn fatal(env: Env, message: u32) -> Code {
+    vec![
+        Instruction::I32Const(message as i32),
+        Instruction::Call(env.err_fatal),
+        Instruction::Unreachable,
+    ]
 }
 
 /// Stop the program with "integer overflow" (decision 2.1).
@@ -365,7 +377,7 @@ fn gen_transpose(env: Env, elem: Elem) -> (Frame, Code) {
         f.i32(),
         f.i32(),
     );
-    let mut code = cols_checked(env, 0, c, Instruction::I32Const(0));
+    let mut code = cols_checked(env, 0, c);
     code.extend(length(0));
     code.push(set(r));
     code.extend(emit_alloc_fresh(env.malloc, c, res, 4));
@@ -405,9 +417,8 @@ fn gen_add_sub(env: Env, elem: Elem, op: Op) -> (Frame, Code) {
     );
     let acc = (elem == Elem::I32).then(|| f.i64());
     let wide = (elem == Elem::I64).then(|| (f.i64(), f.i64(), f.i64()));
-    let zero = || Instruction::I32Const(0);
-    let mut code = cols_checked(env, 0, ca, zero());
-    code.extend(cols_checked(env, 1, cb, zero()));
+    let mut code = cols_checked(env, 0, ca);
+    code.extend(cols_checked(env, 1, cb));
     code.extend(length(0));
     code.push(set(r));
     code.extend([
@@ -421,7 +432,7 @@ fn gen_add_sub(env: Env, elem: Elem, op: Op) -> (Frame, Code) {
         Instruction::I32Or,
         Instruction::If(BlockType::Empty),
     ]);
-    code.extend(raise_return(env.sizes, env.err_raise, zero()));
+    code.extend(fatal(env, env.sizes));
     code.push(Instruction::End);
     code.extend(emit_alloc_fresh(env.malloc, r, res, 4));
 
@@ -493,7 +504,7 @@ fn gen_scale(env: Env, elem: Elem) -> (Frame, Code) {
     );
     let acc = (elem == Elem::I32).then(|| f.i64());
     let wide = (elem == Elem::I64).then(|| (f.i64(), f.i64()));
-    let mut code = cols_checked(env, 0, c, Instruction::I32Const(0));
+    let mut code = cols_checked(env, 0, c);
     code.extend(length(0));
     code.push(set(r));
     code.extend(emit_alloc_fresh(env.malloc, r, res, 4));
@@ -555,9 +566,8 @@ fn gen_mul(env: Env, elem: Elem) -> (Frame, Code) {
         f.f64()
     };
     let wide = (elem == Elem::I64).then(|| (f.i64(), f.i64(), f.i64()));
-    let zero = || Instruction::I32Const(0);
-    let mut code = cols_checked(env, 0, ca, zero());
-    code.extend(cols_checked(env, 1, cb, zero()));
+    let mut code = cols_checked(env, 0, ca);
+    code.extend(cols_checked(env, 1, cb));
     code.extend(length(0));
     code.push(set(ra));
     code.extend(length(1));
@@ -568,7 +578,7 @@ fn gen_mul(env: Env, elem: Elem) -> (Frame, Code) {
         Instruction::I32Ne,
         Instruction::If(BlockType::Empty),
     ]);
-    code.extend(raise_return(env.sizes, env.err_raise, zero()));
+    code.extend(fatal(env, env.sizes));
     code.push(Instruction::End);
     code.extend(emit_alloc_fresh(env.malloc, ra, res, 4));
 
@@ -689,7 +699,7 @@ fn gen_gauss(env: Env, elem: Elem, inverse: bool) -> (Frame, Code) {
         }
     };
 
-    let mut code = cols_checked(env, 0, c, zero());
+    let mut code = cols_checked(env, 0, c);
     code.extend(length(0));
     code.push(set(n));
     code.extend([
@@ -698,7 +708,7 @@ fn gen_gauss(env: Env, elem: Elem, inverse: bool) -> (Frame, Code) {
         Instruction::I32Ne,
         Instruction::If(BlockType::Empty),
     ]);
-    code.extend(raise_return(env.not_square, env.err_raise, zero()));
+    code.extend(fatal(env, env.not_square));
     code.push(Instruction::End);
 
     // The empty matrix: determinant 1, inverse `[]`.

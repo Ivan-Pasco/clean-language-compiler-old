@@ -1,7 +1,8 @@
 // Test: bugfixes/logical_operators_read_boolean_in_any
 // Grammar: logical_op ("and", "or"), unary_expression ("not")
-// Semantic: SEM004 — an `any` operand of `and`, `or` or `not` is the boolean
-//   it holds, checked at run time
+// Semantic: SEM004, SEM023 — an `any` is used with `and`, `or` or `not` only
+//   after `is boolean` narrows the variable; the operator then reads the
+//   boolean it holds
 // Fixed in: compiler 0.33.182
 // Expected output:
 //   true
@@ -12,12 +13,18 @@
 //
 // Regression (#39): the operators tested the box address of an `any`, which
 // is never 0, so an `any` holding false counted as true.
+//
+// Updated: convergence decision 02 TYP-13 — operators on an `any` are
+// SEM023; after `is boolean` the variables are booleans, and the operators
+// must read the held value, not the box address.
 
 start:
 	any yes = true
 	any no = false
-	print(no or true)
-	print(no and true)
-	print(not no)
-	print(not yes)
-	print(yes and not no)
+	if yes is boolean
+		if no is boolean
+			print(no or true)
+			print(no and true)
+			print(not no)
+			print(not yes)
+			print(yes and not no)

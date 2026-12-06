@@ -27,6 +27,10 @@
 // the instance's own class (a subclass held in a parent-typed variable
 // keeps its fields), and the boxed value still unboxes to the same
 // instance.
+//
+// Updated: convergence decision 02 TYP-13 — `== null` on an `any` and
+// assigning an `any` to a class variable are SEM023; the null test is
+// `is none` and `unwrap` gets the instance back with `is Post` narrowing.
 
 start:
 	Post p = Post("T", 3)
@@ -59,7 +63,8 @@ start:
 	printl("found=" + encode(lookup(true)))
 	printl("missing=" + encode(lookup(false)))
 	any boxedNull = lookup(false)
-	printl("isnull=" + (boxedNull == null).toString())
+	boolean isNull = boxedNull is none
+	printl("isnull=" + isNull.toString())
 	// Fixed: was `Post gone`; the none unwrap returns needs a Post?.
 	Post? gone = unwrap(boxedNull)
 	if gone == null
@@ -108,8 +113,9 @@ functions:
 		return value
 
 	Post? unwrap(any value)
-		Post post = value
-		return post
+		if value is Post
+			return value
+		return null
 
 	Post? lookup(boolean present)
 		if present

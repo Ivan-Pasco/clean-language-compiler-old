@@ -34,7 +34,8 @@ start:
 		circle2.toString()
 
 	// List operations with shapes
-	list<Shape> allShapes
+	// Updated: convergence decision 01 1.5 (STM-01, SCOPE006) — a variable is set before it is read
+	list<Shape> allShapes = []
 	allShapes.add(rect1)
 	allShapes.add(rect2)
 	allShapes.add(circle1)
@@ -56,7 +57,8 @@ start:
 	print(separator)
 
 	// Error handling demonstration
-	list<Shape> largeShapes = filterLargeShapes(allShapes, 25.0)
+	// Updated: convergence decision 02 TYP-13 — a `list<any>` result is not assigned to a `list<Shape>` (SEM023)
+	list<any> largeShapes = filterLargeShapes(allShapes, 25.0)
 	print("Shapes with area >= 25.0: " + largeShapes.length().toString() + " shapes")
 
 	// Advanced operations with precision modifiers

@@ -7,15 +7,15 @@
 // Expected output:
 //   10000000000
 //   10000000000
-//   1
-//   0
+//   -3
+//   -4
 //   -1
 //   -2
 //   -7
-//   true
-//   seven is true
-//   zero is false
-//   true
+//   false
+//   seven is not a boolean
+//   zero is not a boolean
+//   false
 //   yes is true
 //   0
 //   0
@@ -27,46 +27,57 @@
 // raises the catchable "<value> does not fit in integer", as the spec and the
 // developer decision of Nov 2026 require), `.toBoolean()` on an integer or number
 // returned false, and a boolean target parsed the string "true" as an integer.
+//
+// Updated: convergence decision 02 TYP-13/TYP-15 — an `any` is converted only
+// with `asX()`, which reads the tag and the full payload and never parses or
+// cuts: the i64 payload still comes out whole, a boolean read as a number, a
+// number or text read as a boolean, an out-of-range number read as an
+// integer and `none` all fail with RUN021, which `onError` catches.
 
 start:
 	string text = "{\"big\": 10000000000, \"yes\": true, \"no\": false, \"huge\": 1e300, \"tiny\": -1e300, \"neg\": -7, \"half\": 0.5, \"seven\": 7, \"flag\": \"true\", \"zero\": 0}"
 	any data = json.decode(text)
 
-	number big = data.big
+	number big = data.big.asNumber() onError 0.0
 	print(big)
-	integer:64 wide = data.big
+	integer:64 wide = data.big.asInteger() onError 0
 	print(wide)
 
-	number yes = data.yes
+	number yes = data.yes.asNumber() onError -3.0
 	print(yes)
-	number no = data.no
+	number no = data.no.asNumber() onError -4.0
 	print(no)
 
-	integer huge = data.huge onError -1
+	integer huge = data.huge.asInteger() onError -1
 	print(huge)
-	integer tiny = data.tiny onError -2
+	integer tiny = data.tiny.asInteger() onError -2
 	print(tiny)
-	integer neg = data.neg
+	integer neg = data.neg.asInteger() onError 0
 	print(neg)
 
-	boolean half = data.half
+	boolean half = data.half.asBoolean() onError false
 	print(half)
 	any seven = data.seven
-	if seven.toBoolean()
+	boolean sevenBool = seven.asBoolean() onError false
+	if sevenBool
 		print("seven is true")
+	else
+		print("seven is not a boolean")
 	any zero = data.zero
-	if zero.toBoolean()
-		print("zero is true")
+	boolean zeroBool = zero.asBoolean() onError true
+	if zeroBool
+		print("zero is not a boolean")
 	else
 		print("zero is false")
-	boolean flag = data.flag
+	boolean flag = data.flag.asBoolean() onError false
 	print(flag)
 	any yesAny = data.yes
-	if yesAny.toBoolean()
+	boolean yesBool = yesAny.asBoolean() onError false
+	if yesBool
 		print("yes is true")
 
 	any missing = data.missing
-	integer missingInt = missing
+	integer missingInt = missing.asInteger() onError 0
 	print(missingInt)
-	number missingNum = missing
+	number missingNum = missing.asNumber() onError 0.0
 	print(missingNum)

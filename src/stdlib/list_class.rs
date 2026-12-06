@@ -35,7 +35,7 @@ use wasm_encoder::{BlockType, Instruction, MemArg, ValType};
 /// Byte offset of the first element.
 pub(crate) const DATA: i32 = 16;
 
-/// The runtime function that raises RUN006 (`__list_index_error(list, index)`).
+/// The runtime function that stops the program with RUN022 (`__list_index_error(list, index)`).
 pub(crate) const LIST_INDEX_ERROR: &str = "__list_index_error";
 
 pub(crate) fn mem(offset: u64, align: u32) -> MemArg {
@@ -820,8 +820,8 @@ fn gen_insert(elem: Elem, list_add: u32) -> Vec<Instruction<'static>> {
 /// Which element a remove operation takes out of the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum RemoveAt {
-    /// `.remove(index)`: params (list, index). Raises RUN006 when `index` is
-    /// outside `0..length`.
+    /// `.remove(index)`: params (list, index). Traps (RUN022) when `index`
+    /// is outside `0..length`.
     Index,
     /// `.pop()` / `.removeLast()`: params (list). Halts on an empty list.
     Last,
@@ -925,7 +925,7 @@ fn gen_remove(elem: Elem, at: RemoveAt, index_error: u32) -> Vec<Instruction<'st
 }
 
 /// Trap unless `0 <= index < len`. Used where the spec says the operation
-/// halts (`.pop()` on an empty list), not where it raises RUN006.
+/// halts without a message (`.pop()` on an empty list).
 fn emit_halt_if_out_of_bounds(index_local: u32, len_local: u32) -> Vec<Instruction<'static>> {
     vec![
         Instruction::LocalGet(index_local),
@@ -946,11 +946,10 @@ fn zero_of(elem: Elem) -> Instruction<'static> {
     }
 }
 
-/// Raise RUN006 unless `0 <= index < len` (one unsigned compare covers a
-/// negative index): `__list_index_error(list, index)` raises "index <i> is
-/// out of range for a list of length <n>", then the function returns `zero`
-/// (nothing for `set`) and the caller's `ErrorCheck` unwinds to the handler.
-/// The list is parameter 0.
+/// Stop the program with RUN022 unless `0 <= index < len` (one unsigned
+/// compare covers a negative index): `__list_index_error(list, index)`
+/// prints "index <i> is outside a list of length <n>" and traps. The
+/// `zero` after it only keeps the WASM valid. The list is parameter 0.
 fn emit_raise_if_out_of_range(
     index_local: u32,
     len_local: u32,
@@ -971,14 +970,14 @@ fn emit_raise_if_out_of_range(
     v
 }
 
-/// `__list_index_error(list, index)`: raise RUN006, "index <i> is out of
-/// range for a list of length <n>" (14-error-handling.md "Errors Raised by
-/// the Language"). Out of line so the bounds check on a list access stays a
-/// compare and a branch.
+/// `__list_index_error(list, index)`: the trap RUN022, "index <i> is
+/// outside a list of length <n>": the message is printed and the program
+/// stops; `onError` never sees it (decision 2.1). Out of line so the bounds
+/// check on a list access stays a compare and a branch.
 pub(crate) fn gen_index_error(
     int64_to_string: u32,
     concat: u32,
-    err_raise: u32,
+    err_fatal: u32,
     prefix: u32,
     middle: u32,
 ) -> Vec<Instruction<'static>> {
@@ -995,11 +994,11 @@ pub(crate) fn gen_index_error(
         Instruction::I64ExtendI32S,
         Instruction::Call(int64_to_string),
         Instruction::Call(concat),
-        Instruction::Call(err_raise),
+        Instruction::Call(err_fatal),
     ]
 }
 
-/// `get(index)`: params (list, index); local 2 = len. Raises RUN006 when
+/// `get(index)`: params (list, index); local 2 = len. Traps (RUN022) when
 /// `index` is outside `0..length`.
 fn gen_get(elem: Elem, index_error: u32) -> Vec<Instruction<'static>> {
     let mut v = vec![
@@ -1019,7 +1018,7 @@ fn gen_get(elem: Elem, index_error: u32) -> Vec<Instruction<'static>> {
 }
 
 /// `set(index, value)`: params (list, index, value); local 3 = len. Stores
-/// in place; raises RUN006 when `index` is outside `0..length`.
+/// in place; traps (RUN022) when `index` is outside `0..length`.
 fn gen_set(elem: Elem, index_error: u32) -> Vec<Instruction<'static>> {
     let mut v = vec![
         Instruction::LocalGet(0),
@@ -1568,26 +1567,25 @@ impl ListClass {
             gen_str_cmp(),
         )?;
 
-        // RUN006: the out-of-line error `get`, `set`, `remove(index)` and
-        // the compiled `list[index]` access raise.
+        // RUN022: the out-of-line trap `get`, `set`, `remove(index)` and
+        // the compiled `list[index]` access stop the program with.
         let int64_to_string = codegen
             .get_function_index("__int64_to_string")
             .ok_or_else(|| missing("__int64_to_string"))?;
         let concat = codegen
             .get_function_index("__string_concat")
             .ok_or_else(|| missing("__string_concat"))?;
-        let err_raise = codegen
-            .get_function_index("__err_raise")
-            .ok_or_else(|| missing("__err_raise"))?;
+        let err_fatal = codegen
+            .get_function_index("__err_fatal")
+            .ok_or_else(|| missing("__err_fatal"))?;
         let prefix = codegen.get_or_create_string_offset("index ")?;
-        let middle =
-            codegen.get_or_create_string_offset(" is out of range for a list of length ")?;
+        let middle = codegen.get_or_create_string_offset(" is outside a list of length ")?;
         let index_error = register_stdlib_function(
             codegen,
             LIST_INDEX_ERROR,
             &i32x(2),
             None,
-            gen_index_error(int64_to_string, concat, err_raise, prefix, middle),
+            gen_index_error(int64_to_string, concat, err_fatal, prefix, middle),
         )?;
 
         // first / last

@@ -1,8 +1,6 @@
 //! `print` and `printl` in wasmtime_runner write a string's bytes to stdout
-//! unchanged. Strings are byte sequences (stdlib-reference.md §4: "Characters
-//! are bytes"), so printing one byte of a multi-byte UTF-8 character writes
-//! that byte; it is not an error. A range outside the module's memory still
-//! traps.
+//! unchanged: a multi-byte UTF-8 character is written as its bytes. A range
+//! outside the module's memory still traps.
 //!
 //! Regression: the runner decoded the bytes as UTF-8 and trapped with
 //! "incomplete utf-8 byte sequence" on `iterate ch in "héllo"` / `print(ch)`.
@@ -36,8 +34,11 @@ fn program_output(stdout: &[u8]) -> &[u8] {
     &stdout[start..end]
 }
 
+// Updated: convergence decision 02 2.13 — `iterate` walks characters (one
+// Unicode code point each), so `é` is printed whole; `print` still writes the
+// raw UTF-8 bytes of each character.
 #[test]
-fn printing_each_byte_of_a_multibyte_string_writes_the_bytes() {
+fn printing_each_character_of_a_multibyte_string_writes_its_bytes() {
     let dir = tempfile::tempdir().expect("tempdir");
     let source = dir.path().join("bytes.cln");
     let wasm = dir.path().join("bytes.wasm");
@@ -67,7 +68,7 @@ fn printing_each_byte_of_a_multibyte_string_writes_the_bytes() {
     );
     assert_eq!(
         program_output(&run.stdout),
-        b"h\n\xc3\n\xa9\nl\nl\no\ndone\n".as_slice()
+        b"h\n\xc3\xa9\nl\nl\no\ndone\n".as_slice()
     );
 }
 

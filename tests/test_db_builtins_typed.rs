@@ -107,7 +107,9 @@ fn db_builtins_keep_their_return_types_without_plugins() {
         .func_wrap(
             "env",
             "_db_execute",
-            |_: Caller<'_, Vec<String>>, _: i32, _: i32, _: i32, _: i32| -> i32 { 3 },
+            // Updated: convergence decision 02 2.9 — the affected-row count
+            // is an `integer` (i64; clean-server 1.9.135).
+            |_: Caller<'_, Vec<String>>, _: i32, _: i32, _: i32, _: i32| -> i64 { 3 },
         )
         .unwrap();
     for (name, result) in [("_db_begin", 1), ("_db_commit", 1), ("_db_rollback", 0)] {

@@ -1,18 +1,20 @@
 // Test: bugfixes/any_equality_compares_values
 // Grammar: equality_expression
-// Semantic: type-system.md §any — `==` on two `any` values compares the
-//   values they hold, not the addresses of their boxes.
+// Semantic: SEM023 — `==` and `!=` on `any` values are rejected; the values
+//   are converted with `asX()` first.
 // Fixed in: compiler 0.33.176
 // Expected output:
-//   same int: true
-//   diff int: false
-//   same text: true
-//   int vs text: false
-//   ne: true
-//   objects: true
+// Expected error:
+//   error[SEM023]: `a` is `any`
+//   any_equality_compares_values.cln:27:
+//   error[SEM023]: `o1` is `any`
 //
 // Regression: `any == any` compared the two box pointers, so two separately
 // decoded equal values were never equal.
+//
+// Updated: convergence decision 02 TYP-13 — operators on `any`, including
+// `==` and `!=`, are SEM023, so the box comparison can no longer be written;
+// the pin now checks that every comparison is rejected.
 
 start:
 	any a = json.decode("12")

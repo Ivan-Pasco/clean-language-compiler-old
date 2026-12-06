@@ -1,14 +1,17 @@
 // Test: bugfixes/range_iterate_includes_end
 // Grammar: range_iterate_statement (the "inclusive" contextual keyword)
-// Semantic: a range includes its end with or without the optional
-//   `inclusive` keyword (pinned when RangeIterate::inclusive was removed)
+// Semantic: a range always includes its end; the `inclusive` keyword is no
+//   longer part of a range and is a syntax error
 // Fixed in: compiler 0.33.176
 // Expected output:
-//   1
-//   2
-//   3
-//   0
-//   2
+// Expected error:
+//   error[SYN001]: `inclusive` is not part of a range: a range always includes its end
+//   range_iterate_includes_end.cln:17:
+//   help: Write `iterate i in 1 to 10`
+//
+// Updated: convergence decision 02 Group 1 loops (CF-02) — ranges always
+// include their end, so the optional `inclusive` keyword is removed and is
+// now a syntax error.
 
 start:
 	iterate i in 1 to 3 inclusive

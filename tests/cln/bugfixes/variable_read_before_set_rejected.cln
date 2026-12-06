@@ -1,0 +1,19 @@
+// Test: bugfixes/variable_read_before_set_rejected
+// Grammar: variable_declaration
+// Semantic: semantic-rules.md SCOPE006 — a variable declared without a value
+//   is set on every path before it is read (decision 01 1.5, gap STM-01)
+// Fixed in: compiler 0.33.204
+// Expected output:
+// Expected error:
+//   error[SCOPE006]
+//   `label` may be read here before it is set
+//
+// Regression: a variable declared without a value started at its type's zero
+// value, so a path that forgot to set it printed "" silently.
+
+start:
+	integer score = 30
+	string label
+	if score > 50
+		label = "pass"
+	print(label)

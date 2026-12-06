@@ -2,7 +2,7 @@
 
 **Authority:** This file is the master index of every diagnostic the compiler can emit.
 **Version:** 1.2.0
-**Date:** 2026-11-27
+**Date:** 2026-12-06
 
 Every diagnostic the compiler emits carries a unique code. This file provides a navigable index of all codes, their categories, severity levels, and cross-references. For full rule definitions — conditions, examples, and messages — see `spec/semantic-rules.md`.
 
@@ -64,10 +64,10 @@ Emitted during HIR validation, name resolution, and type checking.
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| SEM001 | `TypeMismatch` | Expression type does not match the required type (assignment, declaration initializer, return, argument, ...) | Error | semantic-rules.md §SEM001 |
+| SEM001 | `TypeMismatch` | Expression type does not match the required type (assignment, declaration initializer, return, argument, ...); a condition that is not `boolean` ("A condition must be true or false; this `if` condition is <type>"); a range bound that is not an integer | Error | semantic-rules.md §SEM001 |
 | SEM002 | `UndefinedSymbol` | Variable, function or class referenced but not declared | Error | semantic-rules.md §SEM002 |
 | SEM003 | `SymbolRedefinition` | Function, class, state, computed state or `external:` name declared twice, or a function named like the start function (files of one namespace count as one scope; modules imported by name do not). A variable redeclared in one scope is SCOPE002 | Error | semantic-rules.md §SEM003 |
-| SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type; a list type with both `.line` and `.pile` | Error | semantic-rules.md §SEM004 |
+| SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type; a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0` | Error | semantic-rules.md §SEM004 |
 | SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
 | SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` | Error | semantic-rules.md §SEM006 |
 | SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; a bad `validate` constraint argument; an unknown `validator.type` name; `onError` after a call that never raises (`fails_by_status`); another validation error with no specific code | Error | semantic-rules.md §SEM007 |
@@ -80,6 +80,7 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM014 | `CapabilityDefaultUnknownMember` | A capability default body uses a method that is not part of the same capability | Error | semantic-rules.md §SEM014 |
 | SEM015 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) | Error | semantic-rules.md §SEM015 |
 | SEM016 | `ConstantNotFixed` | A constant of the top-level `constant:` section has a value not known at build time (not literals, operators and earlier constants), overflows or divides by zero, or a type other than integer, number, string, boolean | Error | semantic-rules.md §SEM016 |
+| SEM023 | `AnyUsedWithoutConversion` | An `any` value used without a conversion: an operator, a condition, a method other than `typeName()` / `asX()`, a typed declaration, assignment, argument, return or list item, an index, a range bound, an `iterate` source (number taken from the new project) | Error | semantic-rules.md §SEM023 |
 
 ### Scope Codes (SCOPE)
 
@@ -92,7 +93,8 @@ Emitted by the resolver during name resolution.
 | SCOPE003 | `MaxScopeDepthExceeded` | Scope nesting depth exceeds implementation limit | Error | semantic-rules.md §SCOPE003 |
 | SCOPE004 | `WatchTargetNotState` | Watch block target does not reference a `state:` variable | Error | semantic-rules.md §SCOPE004 |
 | SCOPE005 | `ScreenStateAccess` | Screen-local state variable accessed outside its screen block | Error | semantic-rules.md §SCOPE005 |
-| SCOPE006 | `ConstantAssignment` | Assignment to a name declared in a `constant:` section or block | Error | semantic-rules.md §SCOPE006 |
+| SCOPE006 | `ReadBeforeSet` | A variable declared without a value is read where some path has not set it (was `ConstantAssignment` before compiler 0.33.204) | Error | semantic-rules.md §SCOPE006 |
+| SCOPE007 | `ReadOnlyAssignment` | Assignment to a constant (a `constant:` section or block) or to an `iterate` loop name inside its loop | Error | semantic-rules.md §SCOPE007 |
 
 ### Function Codes (FUNC)
 
@@ -232,11 +234,12 @@ Not emitted by the compiler. Raised during WASM execution by the host runtime.
 |------|------|-------------------|----------|------------|
 | RUN001 | `MemoryViolation` | WASM execution accessed memory outside allocated bounds | Runtime | semantic-rules.md §RUN001 |
 | RUN002 | `StackError` | WASM stack overflow or underflow during execution | Runtime | semantic-rules.md §RUN002 |
-| RUN003 | `ArithmeticError` | Integer `/` or `%` by zero ("division by zero") or a value that does not fit its integer type ("<v> does not fit in <type>") at runtime — catchable; integer overflow ("integer overflow") stops the program and is not catchable (decision 2.1); number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
+| RUN003 | `ArithmeticError` | Integer `/` or `%` by zero, or integer `^` with base 0 and a negative exponent ("division by zero"), and integer overflow ("integer overflow") stop the program and are not catchable (decision 2.1); a value that does not fit its integer type ("<v> does not fit in <type>") is a catchable failure; number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
 | RUN004 | `ReferenceError` | None or invalid reference accessed at runtime (raised by `expr!` on none) | Runtime | semantic-rules.md §RUN004 |
 | RUN005 | `AssertionFailure` | A contract was false at runtime: `before:` / `require`, `after:` / `ensure`, a class's or a state's `always:` (not catchable) | Runtime | semantic-rules.md §RUN005 |
-| RUN006 | `IndexOutOfRange` | A list index is outside `0` to `length() - 1` ("index <i> is out of range for a list of length <n>") — catchable | Runtime | semantic-rules.md §RUN006 |
 | RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable | Runtime | semantic-rules.md §RUN021 |
+| RUN022 | `IndexOutOfRange` | A list index outside `0` to `length() - 1` ("index <i> is outside a list of length <n>") or a text position outside the text for `charAt`, `charCodeAt`, `substring` ("index <i> is outside a text of length <n>", "substring end <e> is before its start <s>") — stops the program, not catchable (was RUN006) | Runtime | semantic-rules.md §RUN022 |
+| RUN023 | `MatrixSizeMismatch` | Matrix sizes that do not fit ("matrix sizes do not match", "matrix is not square", "matrix rows differ in length") — stops the program, not catchable; a singular matrix stays a catchable failure | Runtime | semantic-rules.md §RUN023 |
 
 ---
 
@@ -285,8 +288,8 @@ The following code numbers are reserved for future use. Do not assign them witho
 |-------|--------|
 | SYN009–SYN099 | Reserved |
 | SYN102–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
-| SEM017–SEM099 | Reserved |
-| SCOPE007–SCOPE099 | Reserved |
+| SEM017–SEM022, SEM024–SEM099 | Reserved (SEM023 takes the new project's number) |
+| SCOPE008–SCOPE099 | Reserved |
 | FUNC007 | Retired (now SEM001); never reassigned |
 | FUNC013–FUNC099 | Reserved |
 | CLASS013–CLASS099 | Reserved |
@@ -310,4 +313,5 @@ The following code numbers are reserved for future use. Do not assign them witho
 | CONC003–CONC099 | Reserved |
 | BLD002–BLD099 | Reserved |
 | COM007–COM099 | Reserved |
-| RUN007–RUN020, RUN022–RUN099 | Reserved (RUN021 takes the new project's number) |
+| RUN006 | Retired (was the catchable list index error, now RUN022); left for the new project's JSON codes |
+| RUN007–RUN020, RUN024–RUN099 | Reserved (RUN021–RUN023 take the new project's numbers) |

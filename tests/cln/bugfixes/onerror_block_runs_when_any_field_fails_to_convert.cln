@@ -1,8 +1,8 @@
 // Test: bugfixes/onerror_block_runs_when_any_field_fails_to_convert
 // Grammar: onerror_expression, variable_declaration
 // Semantic: 14-error-handling.md - `onError:` followed by an indented block runs
-//   the block when the expression raises, including the conversion of an `any`
-//   field to the declared type
+//   the block when the expression raises, including the `asInteger()`
+//   conversion of an `any` field
 // Fixed in: compiler 0.33.195
 // Expected output:
 //   caught
@@ -18,22 +18,25 @@
 //
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit and holds
 // 5000000000, so the field that does not fit is past 2^63.
+// Updated: convergence decision 02 TYP-13/TYP-15 — the field is converted
+// with `asInteger()` (text is never parsed, so "abc" fails like the
+// numbers that do not fit); the block handler must still run.
 
 start:
 	any data = json.textToData("{\"n\": \"abc\", \"big\": 30000000000000000000, \"huge\": 1e300, \"ok\": 7}")
-	integer x = data.n onError:
+	integer x = data.n.asInteger() onError:
 		print("caught")
 		x = -1
 	print(x)
-	integer y = data.big onError:
+	integer y = data.big.asInteger() onError:
 		print("caught")
 		y = -2
 	print(y)
-	integer z = data.huge onError:
+	integer z = data.huge.asInteger() onError:
 		print("caught")
 		z = -3
 	print(z)
-	integer w = data.ok onError:
+	integer w = data.ok.asInteger() onError:
 		print("never")
 		w = -4
 	print(w)

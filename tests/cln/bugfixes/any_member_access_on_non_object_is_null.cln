@@ -12,26 +12,30 @@
 //   5
 //   null
 //
-// `any.get("key")` on an `any` holding a string read the string as a JSON
+// `any["key"]` on an `any` holding a string read the string as a JSON
 // object and trapped with an out-of-bounds memory access.
+//
+// Updated: convergence decision 02 TYP-13 — `.get()`, `== null` and
+// `.toString()` on an `any` are SEM023; the reads use `["key"]` (the same
+// lookup), the test uses `is none` and the text is a `{placeholder}`.
 
 start:
 	any s = "hello"
-	any v = s.get("key")
+	any v = s["key"]
 	printl(describe(v))
 	any d = json.decode("\"text\"")
-	printl(describe(d.get("key")))
+	printl(describe(d["key"]))
 	printl(describe(d["key"]))
 	printl(describe(d[0]))
 	any n = 42
-	printl(describe(n.get("key")))
+	printl(describe(n["key"]))
 	any o = json.decode("{\"key\": 3, \"xs\": [4, 5]}")
-	printl(describe(o.get("key")))
+	printl(describe(o["key"]))
 	printl(describe(o.xs[1]))
 	printl(describe(o.key[0]))
 
 functions:
 	string describe(any value)
-		if value == null
+		if value is none
 			return "null"
-		return value.toString()
+		return "{value}"

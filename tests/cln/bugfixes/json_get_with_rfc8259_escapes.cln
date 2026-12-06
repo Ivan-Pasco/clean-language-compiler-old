@@ -11,12 +11,15 @@
 //   path\to\file
 //   line1
 //   line2
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
+// is taken out with `.asString() onError ""` before it is stored as `string`.
 
 start:
 	string j = "{\"q\":\"he said \\\"hi\\\"\",\"p\":\"path\\\\to\\\\file\",\"m\":\"line1\\nline2\"}"
-	string q = json.get(j, "q")
-	string p = json.get(j, "p")
-	string m = json.get(j, "m")
+	string q = json.get(j, "q").asString() onError ""
+	string p = json.get(j, "p").asString() onError ""
+	string m = json.get(j, "m").asString() onError ""
 	print(q)
 	print(p)
 	print(m)

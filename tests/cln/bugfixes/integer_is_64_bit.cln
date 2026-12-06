@@ -44,6 +44,9 @@
 // Before: `integer` was 32-bit, so a millisecond timestamp did not fit
 // (SEM001), `2147483647 + 1` overflowed, and JSON integers above 2^53 became
 // numbers.
+//
+// Updated: convergence decision 02 TYP-13 — the JSON integer is taken out
+// of `any` with `asInteger()`, which must give the full 64-bit value.
 
 start:
 	integer ms = 1733400000000
@@ -72,7 +75,7 @@ start:
 	integer back = (2.5 * 1000000000000.0).toInteger()
 	print(back)
 	any boxed = json.textToData("{\"id\": 9007199254740993, \"items\": [5000000000, -5000000000, 1]}")
-	integer id = boxed.id
+	integer id = boxed.id.asInteger() onError 0
 	print(id)
 	print(id == 9007199254740993)
 	print(json.dataToText(boxed))

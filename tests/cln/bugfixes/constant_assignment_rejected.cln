@@ -1,10 +1,12 @@
 // Test: bugfixes/constant_assignment_rejected
 // Grammar: constant_apply_block
-// Semantic: SCOPE006 - a constant is never assignable (decision 3.1)
+// Semantic: SCOPE007 - a constant is never assignable (decision 3.1)
 // Fixed in: compiler 0.33.199
+// Updated: convergence decision 01-core-syntax 1.10 (SCOPE006 is the new
+//   read-before-set code; constant assignment moved to SCOPE007)
 // Expected output:
 // Expected error:
-//   SCOPE006
+//   SCOPE007
 //   Cannot assign to constant 'MAX_SIZE'
 //
 // Regression (#100): the assignment compiled and the program printed 5.

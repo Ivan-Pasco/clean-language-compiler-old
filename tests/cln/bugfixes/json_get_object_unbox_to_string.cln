@@ -46,16 +46,21 @@
 //   3. The full SSR-style outer-loop pattern with class methods:
 //      iterate array of objects, call instance methods that re-read
 //      json fields, build HTML — should produce populated content.
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any` and is
+// not converted to `string` by assignment: an object is turned into JSON text
+// with `json.encode(...)` (a missing one is "null", which ends the loop),
+// text with `.asString() onError ""` (a missing one is "").
 
 start:
 	// Shape 1: direct index returns JSON text of the object
 	string data = "[{\"title\":\"Basics\"}]"
-	string s = json.get(data, "0")
+	string s = json.encode(json.get(data, "0"))
 	printl(s)
 	printl(s.length().toString())
 
 	// Shape 2: out-of-bounds returns empty
-	string oob = json.get(data, "5")
+	string oob = json.get(data, "5").asString() onError ""
 	if oob == ""
 		printl("oob-empty")
 	else
@@ -74,17 +79,17 @@ class Demo
 	functions:
 		public:
 			string serve()
-				string name = json.get(sectionJson, "title")
+				string name = json.get(sectionJson, "title").asString() onError ""
 				return "<h2>" + name + "</h2>"
 
 functions:
 	string build(string catJson)
 		string acc = ""
 		integer i = 0
-		string catJ = json.get(catJson, "0")
-		while catJ != ""
+		string catJ = json.encode(json.get(catJson, "0"))
+		while catJ != "null"
 			Demo d = Demo(catJ)
 			acc = acc + d.serve()
 			i = i + 1
-			catJ = json.get(catJson, i.toString())
+			catJ = json.encode(json.get(catJson, i.toString()))
 		return acc

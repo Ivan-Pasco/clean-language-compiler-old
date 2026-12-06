@@ -1,0 +1,43 @@
+// Test: bugfixes/loop_end_step_and_list_worked_out_once
+// Grammar: range_iterate_statement, iterate_statement
+// Semantic: control-flow "Range-based Loops", "Iterate Loop": the end, the
+//   step and the walked list are worked out once, before the first pass
+//   (gap CF-04)
+// Fixed in: compiler 0.33.204
+// Expected output:
+//   1
+//   2
+//   3
+//   1
+//   2
+//   3
+//   4
+//   5
+//   1
+//   2
+//   4
+//   7
+//   8
+//
+// Regression: the end and step were read again on every pass, so changing
+// `hi` inside `1 to hi` made the loop run to the new value, and items added
+// to a list inside its own loop were visited.
+
+start:
+	integer hi = 3
+	iterate i in 1 to hi
+		hi = 10
+		print(i)
+	integer st = 1
+	iterate j in 1 to 5 step st
+		st = 2
+		print(j)
+	list<integer> xs = [1, 2]
+	iterate x in xs
+		xs.add(x * 10)
+		print(x)
+	print(xs.length())
+	list<integer> ys = [7, 8]
+	iterate y in ys
+		ys = [1, 2, 3, 4]
+		print(y)

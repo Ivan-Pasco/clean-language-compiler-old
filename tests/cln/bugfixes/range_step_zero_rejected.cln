@@ -1,0 +1,15 @@
+// Test: bugfixes/range_step_zero_rejected
+// Grammar: range_iterate_statement
+// Semantic: semantic-rules.md SEM004 — a literal step of 0 never reaches the
+//   end; a step that is 0 at run time stops the program (gap CF-05)
+// Fixed in: compiler 0.33.204
+// Expected output:
+// Expected error:
+//   error[SEM004]
+//   A range step cannot be 0: the loop would never reach its end
+//
+// Regression: `step 0` compiled and the loop never ended.
+
+start:
+	iterate i in 1 to 5 step 0
+		print(i)

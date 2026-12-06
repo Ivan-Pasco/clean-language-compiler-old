@@ -13,11 +13,14 @@
 //   name:Alice
 //   age:30
 //   ok
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: the name
+// is taken out with `asString()` and the age with `asInteger()`.
 
 start:
 	string doc = "{\"name\":\"Alice\",\"age\":30}"
-	string n = json.get(doc, "name")
+	string n = json.get(doc, "name").asString() onError ""
 	printl("name:" + n)
-	string a = json.get(doc, "age")
-	printl("age:" + a)
+	integer a = json.get(doc, "age").asInteger() onError 0
+	printl("age:" + a.toString())
 	printl("ok")

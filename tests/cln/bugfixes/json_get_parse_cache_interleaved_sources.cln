@@ -33,6 +33,11 @@
 //   30
 //   1200
 //   OK
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: a row is
+// turned back into JSON text with `json.encode(...)` (a missing one is
+// "null") so the interleaved sources are still strings, text fields are taken
+// out with `asString()` and numbers with `asInteger()`.
 
 start:
 	// Build the outer JSON: 30 rows each carrying a JSON-encoded inner array.
@@ -56,20 +61,20 @@ start:
 	// the whole outer source. With the 4-entry LRU both stay hot.
 	string acc = ""
 	integer i = 0
-	string row = json.get(outer, i.toString())
-	while row != ""
-		string origin = json.get(row, "origin")
-		string components_json = json.get(row, "components")
+	string row = json.encode(json.get(outer, i.toString()))
+	while row != "null"
+		string origin = json.get(row, "origin").asString() onError ""
+		string components_json = json.get(row, "components").asString() onError ""
 
 		integer c = 0
-		string comp = json.get(components_json, c.toString())
+		string comp = json.get(components_json, c.toString()).asString() onError ""
 		while comp != ""
 			acc = acc + comp + ";"
 			c = c + 1
-			comp = json.get(components_json, c.toString())
+			comp = json.get(components_json, c.toString()).asString() onError ""
 
 		i = i + 1
-		row = json.get(outer, i.toString())
+		row = json.encode(json.get(outer, i.toString()))
 
 	printl(i.toString())
 	printl(acc.length().toString())
@@ -81,13 +86,13 @@ start:
 	string s2 = "{\"a\":2}"
 	string s3 = "{\"a\":3}"
 	string s4 = "{\"a\":4}"
-	string v1 = json.get(s1, "a")
-	string v2 = json.get(s2, "a")
-	string v3 = json.get(s3, "a")
-	string v4 = json.get(s4, "a")
+	integer v1 = json.get(s1, "a").asInteger() onError 0
+	integer v2 = json.get(s2, "a").asInteger() onError 0
+	integer v3 = json.get(s3, "a").asInteger() onError 0
+	integer v4 = json.get(s4, "a").asInteger() onError 0
 	// re-touch s1 (evicted by s4 if LRU had 3 slots; still cached with 4)
-	string v1b = json.get(s1, "a")
-	if v1 == "1" and v2 == "2" and v3 == "3" and v4 == "4" and v1b == "1"
+	integer v1b = json.get(s1, "a").asInteger() onError 0
+	if v1 == 1 and v2 == 2 and v3 == 3 and v4 == 4 and v1b == 1
 		printl("OK")
 	else
 		printl("FAIL")

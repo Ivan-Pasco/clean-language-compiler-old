@@ -185,6 +185,9 @@ impl<'a> TypeInference<'a> {
             .extend(super::instance_calls::check(&tast_program));
         self.errors
             .extend(super::contract_effects::check(&tast_program));
+        self.errors.extend(super::any_strict::check(&tast_program));
+        self.errors
+            .extend(super::definite_assignment::check(&tast_program));
 
         // `T?` is checked; from here on it is stored as `T`.
         let mut tast_program = tast_program;
@@ -2171,12 +2174,33 @@ impl<'a> TypeInference<'a> {
             ));
             return;
         }
-        if condition.expr_type != ConcreteType::Boolean {
-            self.add_constraint(TypeConstraint::Equality {
-                left: condition.expr_type.clone(),
-                right: ConcreteType::Boolean,
-                location: location.clone(),
-            });
+        match &condition.expr_type {
+            ConcreteType::Boolean => {}
+            // An `any` condition is SEM023 (`any_strict`).
+            ConcreteType::Any => {}
+            ConcreteType::Unknown | ConcreteType::Generic { .. } => {
+                self.add_constraint(TypeConstraint::Equality {
+                    left: condition.expr_type.clone(),
+                    right: ConcreteType::Boolean,
+                    location: location.clone(),
+                });
+            }
+            // One clear headline for every condition that is not a
+            // boolean (gap CF-08).
+            other => {
+                let name = other.source_name(Some(self.symbol_table));
+                self.errors.push(CompilerError::type_error(
+                    format!(
+                        "A condition must be true or false; this `{}` condition is {}",
+                        keyword, name
+                    ),
+                    Some(format!(
+                        "Compare the value to get a boolean, e.g. `{} value > 0` or `{} text != \"\"`",
+                        keyword, keyword
+                    )),
+                    Some(location.clone()),
+                ));
+            }
         }
     }
 
@@ -6360,7 +6384,7 @@ impl<'a> TypeInference<'a> {
         };
 
         // SEM001: a range counts in integers, so its bounds and step are
-        // integers (an `any` is checked at run time).
+        // integers (an `any` is SEM023, reported by `any_strict`).
         let bounds = [("start", Some(&tast_start)), ("end", Some(&tast_end))]
             .into_iter()
             .chain(std::iter::once(("step", tast_step.as_deref())));
@@ -6387,6 +6411,44 @@ impl<'a> TypeInference<'a> {
                     ),
                     Some(self.located(&Self::argument_location(bound, location))),
                 ));
+            }
+        }
+        // SEM004: a literal step of 0 never reaches the end (gap CF-05); a
+        // step that is 0 at run time stops the program.
+        if let Some(step) = tast_step.as_deref() {
+            let literal_zero = match &step.kind {
+                TastExpressionKind::Literal {
+                    value: TastLiteral::Integer(0),
+                } => true,
+                TastExpressionKind::UnaryOperation {
+                    operator: UnaryOperator::Negate,
+                    operand,
+                } => matches!(
+                    operand.kind,
+                    TastExpressionKind::Literal {
+                        value: TastLiteral::Integer(0)
+                    }
+                ),
+                _ => false,
+            };
+            if literal_zero {
+                errors.push(CompilerError::Validation {
+                    context: Box::new(
+                        crate::error::ErrorContext::new(
+                            "A range step cannot be 0: the loop would never reach its end"
+                                .to_string(),
+                            Some(
+                                "Use a positive step to count up (`step 2`) or a negative one \
+                                 to count down (`step -1`)"
+                                    .to_string(),
+                            ),
+                            crate::error::ErrorType::Validation,
+                            Some(self.located(&Self::argument_location(step, location))),
+                        )
+                        .with_severity(crate::error::ErrorSeverity::Error)
+                        .with_error_code("SEM004"),
+                    ),
+                });
             }
         }
         self.errors.extend(errors);

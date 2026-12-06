@@ -21,26 +21,11 @@ impl MirBuilder {
         // A call to a Clean function (or `error(...)`, a conversion or
         // `.length()` of an `any`, a text conversion, a value narrowed into a
         // sized integer, or
-        // `json.textToData`) and an integer division may raise: follow it
-        // with the `onError` unwinding check (removed again when the program
-        // has no `onError` region).
+        // `json.textToData`) may raise: follow it with the `onError`
+        // unwinding check (removed again when the program has no `onError`
+        // region). Integer overflow and division by zero are traps
+        // (decision 2.1): they stop the program and need no check.
         let may_raise = match &instruction.operation {
-            MirOperation::BinaryOp {
-                op: MirBinaryOp::Div | MirBinaryOp::Rem,
-                left,
-                right,
-            } => Self::may_divide_integer_by_zero(context, left, right),
-            MirOperation::BinaryOp {
-                op: MirBinaryOp::CheckedAdd | MirBinaryOp::CheckedSub | MirBinaryOp::CheckedMul,
-                left,
-                right,
-            } => {
-                !Self::is_number_operand(context, left) && !Self::is_number_operand(context, right)
-            }
-            MirOperation::UnaryOp {
-                op: MirUnaryOp::Neg,
-                operand,
-            } => !Self::is_number_operand(context, operand),
             MirOperation::UnboxAnyToI32 { .. }
             | MirOperation::UnboxAnyToI64 { .. }
             | MirOperation::UnboxAnyToF64 { .. }
@@ -76,18 +61,6 @@ impl MirBuilder {
                         | "__async_later_check"
                         // a watch handler that raised (STA-11)
                         | "__watch_notify"
-                        // RUN006: an index outside the list
-                        | "list.get"
-                        | "list_get"
-                        | "__list_get_f64"
-                        | "__list_get_i64"
-                        | "list.set"
-                        | "list_set"
-                        | "list.set.f64"
-                        | "list.set.i64"
-                        | "list.removeAt"
-                        | "__list_removeAt_f64"
-                        | "__list_removeAt_i64"
                         | crate::stdlib::json_class::JSON_TO_CLN_LIST
                         | crate::stdlib::json_class::ANY_ITERABLE
                         | crate::stdlib::json_class::ANY_LENGTH
@@ -127,58 +100,6 @@ impl MirBuilder {
                 },
                 location,
             });
-        }
-    }
-
-    /// Follow the instruction just added with the `onError` unwinding check
-    /// (removed again when the program has no `onError` region): for an
-    /// operation the instruction selector emits inline and that may raise,
-    /// such as the bounds check of `list[index]`.
-    pub(super) fn add_error_check(
-        &mut self,
-        context: &mut FunctionBuildContext,
-        location: &SourceLocation,
-    ) {
-        let region_exit = context.error_regions.last().map(|r| r.exit_block);
-        if let Some(block) = self
-            .current_block
-            .and_then(|id| context.function.blocks.get_mut(&id))
-        {
-            block.instructions.push(MirInstruction {
-                dest: None,
-                operation: MirOperation::ErrorCheck { region_exit },
-                location: location.clone(),
-            });
-        }
-    }
-
-    /// Whether `left / right` (or `%`) may divide an integer by zero, which
-    /// raises "division by zero" (codegen `emit_integer_division`): not for a
-    /// number operand (IEEE division) and not for a non-zero constant divisor.
-    fn may_divide_integer_by_zero(
-        context: &FunctionBuildContext,
-        left: &MirOperand,
-        right: &MirOperand,
-    ) -> bool {
-        let non_zero_constant = matches!(
-            right,
-            MirOperand::Constant(MirConstant::Integer(n) | MirConstant::Integer64(n)) if *n != 0
-        );
-        !non_zero_constant
-            && !Self::is_number_operand(context, left)
-            && !Self::is_number_operand(context, right)
-    }
-
-    /// Whether `operand` is a `number` (IEEE arithmetic, which never raises).
-    fn is_number_operand(context: &FunctionBuildContext, operand: &MirOperand) -> bool {
-        match operand {
-            MirOperand::Constant(MirConstant::Float(_)) => true,
-            MirOperand::Value(id) => context
-                .function
-                .locals
-                .get(id)
-                .is_some_and(|local| matches!(local.local_type, MirType::F64 | MirType::F32)),
-            _ => false,
         }
     }
 

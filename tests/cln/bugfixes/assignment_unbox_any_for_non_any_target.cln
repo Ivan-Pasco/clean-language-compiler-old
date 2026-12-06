@@ -23,21 +23,25 @@
 //   1 1 1 1
 //   3
 //   2
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; each
+// element is taken out with `.asString() onError ""` (a missing one gives "",
+// which still ends the loops), so the re-assigned string variables remain.
 
 start:
 	// Case 1: re-assignment of outer-scope `c` to json.get result.
 	// Each c.length() must be 1 (the inner string length), NOT 4 (the wrapper tag).
 	string j = "[\"a\",\"b\",\"c\",\"d\"]"
-	string c = json.get(j, "0")
+	string c = json.get(j, "0").asString() onError ""
 	print(c.length().toString())
 	print(" ")
-	c = json.get(j, "1")
+	c = json.get(j, "1").asString() onError ""
 	print(c.length().toString())
 	print(" ")
-	c = json.get(j, "2")
+	c = json.get(j, "2").asString() onError ""
 	print(c.length().toString())
 	print(" ")
-	c = json.get(j, "3")
+	c = json.get(j, "3").asString() onError ""
 	printl(c.length().toString())
 
 	// Case 2: while-loop driven by `c != ""` with `c = json.get` in body.
@@ -45,10 +49,10 @@ start:
 	// json.get(j2, "3") returns null/empty and the loop exits.
 	string j2 = "[\"x\",\"y\",\"z\"]"
 	integer iters = 0
-	string c2 = json.get(j2, "0")
+	string c2 = json.get(j2, "0").asString() onError ""
 	while c2 != ""
 		iters = iters + 1
-		c2 = json.get(j2, iters.toString())
+		c2 = json.get(j2, iters.toString()).asString() onError ""
 	printl(iters.toString())
 
 	// Case 3: SSR-style accumulator. Must run 2 iterations (matching the
@@ -57,9 +61,9 @@ start:
 	string j3 = "[\"a\",\"b\"]"
 	string acc = ""
 	integer i = 0
-	string c3 = json.get(j3, "0")
+	string c3 = json.get(j3, "0").asString() onError ""
 	while c3 != ""
 		acc = acc + "[X]"
 		i = i + 1
-		c3 = json.get(j3, i.toString())
+		c3 = json.get(j3, i.toString()).asString() onError ""
 	printl(i.toString())

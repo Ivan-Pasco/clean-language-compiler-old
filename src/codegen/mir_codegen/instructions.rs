@@ -3087,7 +3087,7 @@ impl MirCodeGenerator<'_> {
 
     /// Load an index operand as an i32. An `integer` (i64) index is
     /// narrowed with saturation, so an index beyond the 32-bit range stays
-    /// out of range (RUN006) instead of wrapping onto a valid element.
+    /// out of range (RUN022) instead of wrapping onto a valid element.
     pub(super) fn load_index_operand(&mut self, index: &MirOperand) -> Result<(), CompilerError> {
         let index_type = self.get_operand_mir_type(index);
         self.load_operand(index)?;
@@ -3123,54 +3123,29 @@ impl MirCodeGenerator<'_> {
             .and_then(|bridge| self.wasm_generator.function_param_types(bridge))
     }
 
-    /// The instructions that raise the catchable error `message`
-    /// (`__err_raise`; `onError` catches it, otherwise the program stops
-    /// with the message) and leave the zero of `wide` on the stack.
-    fn raise_with_zero(
-        &mut self,
-        message: &str,
-        wide: bool,
-    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
-        let err_raise = self
-            .wasm_generator
-            .get_function_index("__err_raise")
-            .ok_or_else(|| {
-                CompilerError::codegen_error(
-                    format!("raising \"{message}\" requires __err_raise, which was not registered"),
-                    None,
-                    None,
-                )
-            })?;
-        let message = self.wasm_generator.get_or_create_string_offset(message)?;
-        Ok(vec![
-            Instruction::I32Const(message as i32),
-            Instruction::Call(err_raise),
-            if wide {
-                Instruction::I64Const(0)
-            } else {
-                Instruction::I32Const(0)
-            },
-        ])
-    }
-
     /// The instructions that stop the program with "integer overflow": an
     /// integer result outside its type is a program bug, not catchable by
     /// `onError` (decision 2.1). `unreachable` leaves the stack valid for
     /// whatever result type the enclosing block expects.
     fn overflow_trap(&mut self) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        self.fatal_trap("integer overflow")
+    }
+
+    /// The instructions that print `message` and stop the program: a program
+    /// bug (integer overflow, integer division by zero) is a trap, never seen
+    /// by `onError` (decision 2.1).
+    fn fatal_trap(&mut self, message: &str) -> Result<Vec<Instruction<'static>>, CompilerError> {
         let fatal = self
             .wasm_generator
             .get_function_index("__err_fatal")
             .ok_or_else(|| {
                 CompilerError::codegen_error(
-                    "integer overflow requires __err_fatal, which was not registered".to_string(),
+                    format!("\"{message}\" requires __err_fatal, which was not registered"),
                     None,
                     None,
                 )
             })?;
-        let message = self
-            .wasm_generator
-            .get_or_create_string_offset("integer overflow")?;
+        let message = self.wasm_generator.get_or_create_string_offset(message)?;
         Ok(vec![
             Instruction::I32Const(message as i32),
             Instruction::Call(fatal),
@@ -3180,10 +3155,9 @@ impl MirCodeGenerator<'_> {
 
     /// Integer `/` or `%` with both operands on the stack (i64 when `wide`;
     /// `div_u` / `rem_u` when `unsigned`).
-    /// A zero divisor raises "division by zero" and `MIN / -1` raises
-    /// "integer overflow"; the result is then 0, and the `ErrorCheck` the
-    /// MIR builder put after the operation unwinds to the handler. A
-    /// constant divisor other than 0 and -1 needs no test.
+    /// A zero divisor stops the program with "division by zero" and
+    /// `MIN / -1` with "integer overflow" (traps, decision 2.1: `onError`
+    /// never sees them). A constant divisor other than 0 and -1 needs no test.
     fn emit_integer_division(
         &mut self,
         op: &MirBinaryOp,
@@ -3212,7 +3186,7 @@ impl MirCodeGenerator<'_> {
             self.current_instructions.push(operation);
             return Ok(());
         }
-        let division_by_zero = self.raise_with_zero("division by zero", wide)?;
+        let division_by_zero = self.fatal_trap("division by zero")?;
         let overflow = self.overflow_trap()?;
         let (val_type, is_zero, minimum, minus_one, eq) = if wide {
             (
@@ -3652,8 +3626,8 @@ impl MirCodeGenerator<'_> {
 
     /// Address of `list[index]`, with the list pointer on the stack.
     ///
-    /// Raises RUN006 when `index` is outside `0..length`, as `.get(index)`
-    /// does (14-error-handling.md "Errors Raised by the Language"). The list header is 16 bytes (size,
+    /// Stops the program (the trap RUN022) when `index` is outside
+    /// `0..length`, as `.get(index)` does (decision 2.1). The list header is 16 bytes (size,
     /// capacity, type_id, flags; `native_stdlib::LIST_DATA_OFFSET`) and the
     /// stride comes from the element type the MIR builder puts in the
     /// destination's `Ptr<T>`: 8 bytes for f64/i64 elements, 4 otherwise.
@@ -3698,9 +3672,8 @@ impl MirCodeGenerator<'_> {
                 )
             })?;
         // One unsigned compare covers `index < 0 || index >= length`. Out of
-        // range, the error is raised (RUN006) and the access is pointed at
-        // the list header, which is always readable: the `ErrorCheck` after
-        // the access unwinds before the loaded value is used.
+        // range, the trap (RUN022) stops the program; the access pointed at
+        // the list header after it only keeps the WASM valid.
         let to_header = -(crate::codegen::native_stdlib::LIST_DATA_OFFSET as i32 / element_stride);
         self.current_instructions.extend([
             Instruction::LocalGet(index_local),

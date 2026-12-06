@@ -11,11 +11,16 @@
 //   encode after get: "Alice"
 //   encode integer: 30
 //   get nested from string: 42
+//
+// Updated: convergence decision 02 TYP-13 — `.toString()`, `==` and typed
+// assignment on an `any` are SEM023: text is taken out with
+// `.asString() onError ""`, a number is shown with a `{placeholder}`, and
+// absence is tested with `is none`.
 
 start:
 	string raw = "{\"name\": \"Alice\", \"age\": 30}"
 	any nameVal = json.get(raw, "name")
-	string nameStr = nameVal.toString()
+	string nameStr = nameVal.asString() onError ""
 	print("get from string: " + nameStr) +
 
 	string encoded = json.encode(nameVal)
@@ -28,5 +33,5 @@ start:
 	string nested = "{\"user\": {\"score\": 42}}"
 	any userVal = json.get(nested, "user")
 	any scoreVal = json.get(userVal, "score")
-	string scoreStr = scoreVal.toString()
+	string scoreStr = "{scoreVal}"
 	print("get nested from string: " + scoreStr) +

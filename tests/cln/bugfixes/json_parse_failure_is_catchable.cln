@@ -13,17 +13,25 @@
 // `unreachable`, which stopped the program: `onError` never ran. The parse
 // failure now raises the error "JSON parse failure", which an `onError`
 // handler catches (and which still stops a program that has none).
+//
+// Updated: convergence decision 02 TYP-13 — `== null` and `.toString()` on an
+// `any` are SEM023: absence is tested with `is none`, the field is taken out
+// with `asInteger()`, and the parsed value is turned into text with
+// `json.encode`.
 
 start:
 	any data = json.textToData("not json") onError null
-	printl("fallback=" + (data == null).toString())
+	boolean dataMissing = data is none
+	printl("fallback=" + dataMissing.toString())
 	any other = json.decode("[1,") onError null
-	printl("decode=" + (other == null).toString())
+	boolean otherMissing = other is none
+	printl("decode=" + otherMissing.toString())
 	printl("caught=" + messageOf("nope"))
 	string inner = parseOrMessage("[") onError "caught in caller"
 	printl("inner=" + inner)
 	any good = json.textToData("{\"a\": 1}") onError null
-	printl("valid=" + good.a.toString())
+	integer a = good.a.asInteger() onError -1
+	printl("valid=" + a.toString())
 
 functions:
 	string messageOf(string text)
@@ -35,4 +43,4 @@ functions:
 
 	string parseOrMessage(string text)
 		any value = json.textToData(text)
-		return value.toString()
+		return json.encode(value)

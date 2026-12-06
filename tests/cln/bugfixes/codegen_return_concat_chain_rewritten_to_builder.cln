@@ -25,6 +25,10 @@
 // Fixed in: compiler 0.33.57
 // Expected output:
 //   85500
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`, so each
+// text field is taken out with `.asString() onError ""` before it is stored
+// in a `string` local; the string codegen shape this pin guards is unchanged.
 
 start:
 	string fixture = "{\"data\":{\"rows\":[{\"id\":\"1\",\"origin\":\"error\",\"title\":\"one\",\"status\":\"open\",\"priority\":\"50\",\"components_json\":\"[]\",\"last_activity_at\":\"2026-07-12\",\"event_count\":\"1\"}]}}"
@@ -33,14 +37,14 @@ start:
 
 functions:
 	string render_row(string list_result, string idx)
-		string r_id = json.get(list_result, "data.rows." + idx + ".id")
-		string r_origin = json.get(list_result, "data.rows." + idx + ".origin")
-		string r_title = json.get(list_result, "data.rows." + idx + ".title")
-		string r_status = json.get(list_result, "data.rows." + idx + ".status")
-		string r_prio = json.get(list_result, "data.rows." + idx + ".priority")
-		string r_comps = json.get(list_result, "data.rows." + idx + ".components_json")
-		string r_activity = json.get(list_result, "data.rows." + idx + ".last_activity_at")
-		string r_evc = json.get(list_result, "data.rows." + idx + ".event_count")
+		string r_id = json.get(list_result, "data.rows." + idx + ".id").asString() onError ""
+		string r_origin = json.get(list_result, "data.rows." + idx + ".origin").asString() onError ""
+		string r_title = json.get(list_result, "data.rows." + idx + ".title").asString() onError ""
+		string r_status = json.get(list_result, "data.rows." + idx + ".status").asString() onError ""
+		string r_prio = json.get(list_result, "data.rows." + idx + ".priority").asString() onError ""
+		string r_comps = json.get(list_result, "data.rows." + idx + ".components_json").asString() onError ""
+		string r_activity = json.get(list_result, "data.rows." + idx + ".last_activity_at").asString() onError ""
+		string r_evc = json.get(list_result, "data.rows." + idx + ".event_count").asString() onError ""
 		return ("<tr>"
 			+ "<td>#" + r_id + "</td>"
 			+ "<td>" + r_origin + "</td>"

@@ -11,6 +11,9 @@
 //   alpha:1
 //   beta:2
 //   gamma:3
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
+// is taken out with `.asString() onError ""` before it is stored as `string`.
 
 start:
 	string source = "[{\"name\":\"alpha\",\"v\":\"1\"},{\"name\":\"beta\",\"v\":\"2\"},{\"name\":\"gamma\",\"v\":\"3\"}]"
@@ -22,7 +25,7 @@ start:
 	integer i = 0
 	while i < 3
 		string idx = i.toString()
-		string n = json.get(back, idx + ".name")
-		string v = json.get(back, idx + ".v")
+		string n = json.get(back, idx + ".name").asString() onError ""
+		string v = json.get(back, idx + ".v").asString() onError ""
 		print(n + ":" + v) +
 		i = i + 1

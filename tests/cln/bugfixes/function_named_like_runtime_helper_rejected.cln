@@ -6,17 +6,21 @@
 // Expected output:
 // Expected error:
 //   error[SEM003]: function name 'string_to_int' is reserved
-//   function_named_like_runtime_helper_rejected.cln:23:
+//   function_named_like_runtime_helper_rejected.cln:27:
 //   help: rename the function
 //
 // Program functions and the compiler's runtime helpers share one function
 // namespace, and runtime code calls its helpers by name. This function
 // silently replaced the helper that parses a string held in `any`, so
 // `integer n = data.n` returned 99.
+//
+// Updated: convergence decision 02 TYP-13/TYP-15 — an `any` no longer
+// converts by assignment; the text is taken out with `asString()` and
+// parsed by `toInteger()`, which calls the same runtime helper.
 
 start:
 	any data = json.decode("{\"n\": \"5\"}")
-	integer n = data.n
+	integer n = data.n.asString().toInteger() onError -1
 	print(n)
 
 functions:

@@ -339,6 +339,10 @@ impl WasmPluginAdapter {
             // plugin error. This is the line that actually closes the
             // hang reported as COMPILER-PLUGIN-ASSEMBLE-HANGS-ON-PAGE-PROJECTS.
             store.epoch_deadline_trap();
+        } else {
+            // The engine interrupts on epochs; a store whose deadline is
+            // never set traps at the first tick. `0` means no deadline.
+            store.set_epoch_deadline(u64::MAX / 2);
         }
         store
     }
@@ -1082,7 +1086,7 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "input_integer",
-            |_: Caller<'_, PluginState>, _prompt_ptr: i32| -> i32 { 0 },
+            |_: Caller<'_, PluginState>, _prompt_ptr: i32| -> i64 { 0 },
         )?;
 
         // env.input_float - Read float input (stub - returns 0.0)
@@ -2471,14 +2475,14 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "http_set_timeout",
-            |_: Caller<'_, PluginState>, _timeout_ms: i32| {},
+            |_: Caller<'_, PluginState>, _timeout_ms: i64| {},
         )?;
 
         // env.http_set_max_redirects
         linker.func_wrap(
             "env",
             "http_set_max_redirects",
-            |_: Caller<'_, PluginState>, _max: i32| {},
+            |_: Caller<'_, PluginState>, _max: i64| {},
         )?;
 
         // env.http_enable_cookies
@@ -2492,7 +2496,7 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "http_get_response_code",
-            |_: Caller<'_, PluginState>| -> i32 { 0 },
+            |_: Caller<'_, PluginState>| -> i64 { 0 },
         )?;
 
         // env.http_get_response_headers
@@ -2557,7 +2561,7 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "_http_listen",
-            |_: Caller<'_, PluginState>, _port: i32| -> i32 {
+            |_: Caller<'_, PluginState>, _port: i64| -> i32 {
                 0 // Success (stub - plugins don't actually start servers)
             },
         )?;
@@ -2961,12 +2965,12 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "_http_respond",
-            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32, _: i32, _: i32| -> i32 { 0 },
+            |_: Caller<'_, PluginState>, _: i64, _: i32, _: i32, _: i32, _: i32| -> i32 { 0 },
         )?;
         linker.func_wrap(
             "env",
             "_http_redirect",
-            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32| -> i32 { 0 },
+            |_: Caller<'_, PluginState>, _: i64, _: i32, _: i32| -> i32 { 0 },
         )?;
         linker.func_wrap(
             "env",
@@ -2979,7 +2983,7 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "_session_store",
-            |mut caller: Caller<'_, PluginState>, _: i32, _: i32, _: i32, _: i32, _: i32| -> i32 {
+            |mut caller: Caller<'_, PluginState>, _: i32, _: i32, _: i32, _: i64, _: i32| -> i32 {
                 write_clean_string(&mut caller, b"")
             },
         )?;
@@ -3047,13 +3051,13 @@ impl WasmPluginAdapter {
         linker.func_wrap(
             "env",
             "_res_redirect",
-            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32| -> i32 { 0 },
+            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i64| -> i32 { 0 },
         )?;
-        // _res_status: (code: i32) -> void
+        // _res_status: (code: integer) -> void
         linker.func_wrap(
             "env",
             "_res_status",
-            |_: Caller<'_, PluginState>, _: i32| {},
+            |_: Caller<'_, PluginState>, _: i64| {},
         )?;
 
         // Auth stubs - Raw imports use (ptr, len) pairs for strings

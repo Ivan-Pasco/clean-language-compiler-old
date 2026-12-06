@@ -1,11 +1,13 @@
 // Test: bugfixes/top_level_constant_is_not_assignable
 // Grammar: constant_section
-// Semantic: semantic-rules.md SCOPE006 (decision 3.1): a constant is never
+// Semantic: semantic-rules.md SCOPE007 (decision 3.1): a constant is never
 //   assigned, in `start:` or in a function.
 // Fixed in: compiler 0.33.202
+// Updated: convergence decision 01-core-syntax 1.10 (SCOPE006 is the new
+//   read-before-set code; constant assignment moved to SCOPE007)
 // Expected output:
 // Expected error:
-//   error[SCOPE006]
+//   error[SCOPE007]
 //   Cannot assign to constant 'LIMIT'
 
 start:

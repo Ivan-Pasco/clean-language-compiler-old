@@ -23,7 +23,8 @@ functions:
 	void testQueueBehavior()
 		print("=== Testing Queue (FIFO) Behavior ===")
 		// Fixed: was list<string> taskQueue + taskQueue.type = "line", spec requires list<string>.line taskQueue
-		list<string>.line taskQueue
+		// Updated: convergence decision 01 1.5 (STM-01, SCOPE006) — a variable is set before it is read
+		list<string>.line taskQueue = []
 
 		taskQueue.add("Task 1")
 		taskQueue.add("Task 2")
@@ -46,7 +47,8 @@ functions:
 	void testStackBehavior()
 		print("=== Testing Stack (LIFO) Behavior ===")
 		// Fixed: was list<string> undoStack + undoStack.type = "pile", spec requires list<string>.pile undoStack
-		list<string>.pile undoStack
+		// Updated: convergence decision 01 1.5 (STM-01, SCOPE006) — a variable is set before it is read
+		list<string>.pile undoStack = []
 
 		undoStack.add("Operation 1")
 		undoStack.add("Operation 2")
@@ -68,7 +70,8 @@ functions:
 	void testUniqueBehavior()
 		print("=== Testing Unique (Set) Behavior ===")
 		// Fixed: was list<integer> uniqueNumbers + uniqueNumbers.type = "unique", spec requires list<integer>.unique uniqueNumbers
-		list<integer>.unique uniqueNumbers
+		// Updated: convergence decision 01 1.5 (STM-01, SCOPE006) — a variable is set before it is read
+		list<integer>.unique uniqueNumbers = []
 
 		uniqueNumbers.add(5)
 		uniqueNumbers.add(10)
@@ -90,7 +93,8 @@ functions:
 		print("=== Testing Combined Behaviors ===")
 
 		// Fixed: was list<string> uniqueQueue + uniqueQueue.type = "line-unique", spec requires list<string>.line.unique uniqueQueue
-		list<string>.line.unique uniqueQueue
+		// Updated: convergence decision 01 1.5 (STM-01, SCOPE006) — a variable is set before it is read
+		list<string>.line.unique uniqueQueue = []
 
 		uniqueQueue.add("First")
 		uniqueQueue.add("Second")
@@ -103,7 +107,8 @@ functions:
 
 	void testUtilityMethods()
 		print("=== Testing Utility Methods ===")
-		list<integer> numbers
+		// Updated: convergence decision 01 1.5 (STM-01, SCOPE006) — a variable is set before it is read
+		list<integer> numbers = []
 
 		boolean empty = numbers.isEmpty()
 		print("Empty list isEmpty: " + empty.toString())

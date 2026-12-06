@@ -10,14 +10,20 @@
 // Fixed in: compiler 0.33.157
 // Expected output:
 //   alpha,beta,gamma,delta,omega,
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: the
+// element is turned back into JSON text with `json.encode(...)` (a missing
+// one is "null") so the reassigned source is still a string, and the name is
+// taken out with `asString()`.
 
 start:
 	string list = "[{\"name\":\"alpha\",\"n\":1},{\"name\":\"beta\",\"n\":2},{\"name\":\"gamma\",\"n\":3},{\"name\":\"delta\",\"n\":4},{\"name\":\"omega\",\"n\":5}]"
 	string acc = ""
 	integer i = 0
-	string item = json.get(list, "0")
-	while item != ""
-		acc = acc + json.get(item, "name") + ","
+	string item = json.encode(json.get(list, "0"))
+	while item != "null"
+		string name = json.get(item, "name").asString() onError ""
+		acc = acc + name + ","
 		i = i + 1
-		item = json.get(list, i.toString())
+		item = json.encode(json.get(list, i.toString()))
 	print(acc)

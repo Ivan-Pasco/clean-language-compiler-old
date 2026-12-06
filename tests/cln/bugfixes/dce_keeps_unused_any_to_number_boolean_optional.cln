@@ -11,19 +11,23 @@
 //
 // Regression: dead-code elimination at -O2 removed the unused conversion
 // instructions, so the handlers never ran.
+//
+// Updated: convergence decision 02 TYP-13/TYP-15 — an `any` is converted
+// only with `asNumber()` / `asBoolean()` / `asInteger()`; each fails on a
+// string (RUN021) and the handler must still run when the result is unused.
 
 start:
 	any a = "x"
 	number n = 0.0
-	n = a onError:
+	n = a.asNumber() onError:
 		print("number caught")
 		n = 1.0
 	boolean b = false
-	b = a onError:
+	b = a.asBoolean() onError:
 		print("boolean caught")
 		b = true
 	integer? o = none
-	o = a onError:
+	o = a.asInteger() onError:
 		print("optional caught")
 		o = none
 	print("done")

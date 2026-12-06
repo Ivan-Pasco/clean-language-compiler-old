@@ -1,38 +1,46 @@
 // Test: bugfixes/any_to_class_checks_the_class
-// Grammar: variable_declaration, on_error_block, class_definition
+// Grammar: if_statement, type_test, class_definition
 // Semantic: an `any` converts to a class only when it holds an instance of that class or a subclass
 // Fixed in: compiler 0.33.177
 // Expected output:
 //   value is not a Dog
-//   true
+//   false
 //   rex
 //   4
 //   animal ok
 //   circle
-//   value is not a Draw
+//   value is not a Circle
 //
 // An `any` holding an instance of another class converted to the target
 // class unchecked, so `Dog d = anyHoldingACat` read the Cat as a Dog.
+//
+// Updated: convergence decision 02 TYP-13 — assigning an `any` to a class
+// variable is SEM023; the class check is now `value is ClassName`, which
+// narrows the variable inside the branch. It must still be false for an
+// instance of an unrelated class and true for a subclass instance.
 
 start:
 	any a = Cat(1)
-	Dog d = a onError:
-		printl(error)
-	printl(d == null)
+	if a is Dog
+		printl("value is a Dog")
+	else
+		printl("value is not a Dog")
+	boolean catIsDog = a is Dog
+	printl(catIsDog)
 	any p = Puppy("rex")
-	Dog e = p
-	printl(e.name)
+	if p is Dog
+		printl(p.name)
 	Animal x = Cat(4)
 	any ax = x
-	Cat back = ax
-	printl(back.c.toString())
-	Animal y = ax
-	printl("animal ok")
+	if ax is Cat
+		printl(ax.c.toString())
+	if ax is Animal
+		printl("animal ok")
 	any shape = Circle()
-	Draw drawable = shape
-	drawable.draw()
-	Draw notDrawable = ax onError:
-		printl(error)
+	if shape is Circle
+		shape.draw()
+	if ax isnt Circle
+		printl("value is not a Circle")
 
 can Draw:
 	draw()

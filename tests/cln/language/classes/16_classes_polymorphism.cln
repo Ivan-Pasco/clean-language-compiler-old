@@ -15,7 +15,8 @@ start:
 	demonstratePolymorphism(sidecarBike)
 
 	// Create array of vehicles (polymorphic collection)
-	list<Vehicle> fleet
+	// Updated: convergence decision 01 1.5 (STM-01, SCOPE006) — a variable is set before it is read
+	list<Vehicle> fleet = []
 	fleet.add(tesla)
 	fleet.add(honda)
 	fleet.add(harley)

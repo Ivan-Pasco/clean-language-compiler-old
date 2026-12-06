@@ -1,25 +1,28 @@
 // Spec Section: 5.3 - Generic Functions with `any`
 // Tests: Generic function return types using any
+//
+// Updated: convergence decision 02 TYP-13 — `.toString()` and `+` on an `any`
+// are SEM023; the values are shown with `{placeholder}`s.
 
 start:
 	// Test 1: Generic return with integer
 	any result1 = wrap(42)
-	print("Wrapped integer: " + result1.toString())
+	print("Wrapped integer: {result1}")
 
 	// Test 2: Generic return with string
 	any result2 = wrap("hello world")
-	print("Wrapped string: " + result2)
+	print("Wrapped string: {result2}")
 
 	// Test 3: Generic return with integer (number limitation pending boxing implementation)
 	any result3 = wrap(314159)
-	print("Wrapped integer (was number): " + result3.toString())
+	print("Wrapped integer (was number): {result3}")
 
 	// Test 4: Conditional return with same type
 	any selected1 = selectValue(true, 100, 200)
-	print("Selected (true condition): " + selected1.toString())
+	print("Selected (true condition): {selected1}")
 
 	any selected2 = selectValue(false, "yes", "no")
-	print("Selected (false condition): " + selected2)
+	print("Selected (false condition): {selected2}")
 
 	// Test 5: Get element from mixed list (integer only - f64 limitation pending)
 	list<any> mixed = []
@@ -31,9 +34,9 @@ start:
 	any elem1 = getElement(mixed, 1)
 	any elem2 = getElement(mixed, 2)
 
-	print("Element 0: " + elem0.toString())
-	print("Element 1: " + elem1)
-	print("Element 2: " + elem2.toString())
+	print("Element 0: {elem0}")
+	print("Element 1: {elem1}")
+	print("Element 2: {elem2}")
 
 	print("Generic return type tests completed")
 

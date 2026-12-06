@@ -36,6 +36,10 @@
 //   CGE-003 transient-scope routing
 // Expected output:
 //   ok
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: the count
+// is taken out with `asInteger()`, text fields with `asString()`, and the
+// row id stays `any` (tested with `is none`, shown with a `{placeholder}`).
 
 plugins:
 	frame.data
@@ -57,7 +61,7 @@ functions:
 			params_arr = "[" + "\"" + origin_filter + "\"" + "]"
 		string cnt_sql = "SELECT COUNT(*) as cnt FROM tasks WHERE " + where_clause
 		string cnt_result = db.query(cnt_sql, params_arr)
-		integer total = json.get(cnt_result, "data.rows.0.cnt").toInteger()
+		integer total = json.get(cnt_result, "data.rows.0.cnt").asInteger() onError 0
 		string list_sql = ("SELECT task_id, origin, title FROM tasks WHERE " + where_clause
 			+ " ORDER BY task_id DESC LIMIT 5")
 		string list_result = db.query(list_sql, params_arr)
@@ -65,12 +69,12 @@ functions:
 		integer i = 0
 		while i < 5
 			string idx = i.toString()
-			string r_id = json.get(list_result, "data.rows." + idx + ".task_id")
-			if r_id == ""
+			any r_id = json.get(list_result, "data.rows." + idx + ".task_id")
+			if r_id is none
 				i = 5
 			else
-				string r_origin = json.get(list_result, "data.rows." + idx + ".origin")
-				string r_title = json.get(list_result, "data.rows." + idx + ".title")
-				rows_html = rows_html + "<tr><td>" + r_id + "</td><td>" + r_origin + "</td><td>" + r_title + "</td></tr>"
+				string r_origin = json.get(list_result, "data.rows." + idx + ".origin").asString() onError ""
+				string r_title = json.get(list_result, "data.rows." + idx + ".title").asString() onError ""
+				rows_html = rows_html + "<tr><td>{r_id}</td><td>" + r_origin + "</td><td>" + r_title + "</td></tr>"
 				i = i + 1
 		return "<p>total: " + total.toString() + "</p><table>" + rows_html + "</table>"

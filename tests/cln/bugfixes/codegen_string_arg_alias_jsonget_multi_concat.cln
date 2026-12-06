@@ -1,4 +1,6 @@
 // Test: bugfixes/codegen_string_arg_alias_jsonget_multi_concat
+// Semantic: string locals passed to `json.get` and concatenated keep their
+//   values across several calls
 // Regression: CODEGEN-STRING-ARG-ALIAS-JSONGET, fingerprint 3957fce40e09,
 //   compiler 0.33.9-0.33.54 (open until 0.33.55). The reporter's
 //   `tasks_list_page` handler built several +-concatenated string
@@ -43,6 +45,10 @@
 //   first_id=[T-1]
 //   first_title=[first]
 //   cnt=[7]
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`, so each
+// text field is taken out with `.asString() onError ""` before it is stored
+// in a `string` local; the string codegen shape this pin guards is unchanged.
 
 start:
 	string filter_val = "error"
@@ -59,9 +65,9 @@ start:
 	string list_result = "{\"data\": {\"rows\": [{\"task_id\": \"T-1\", \"title\": \"first\"}]}}"
 	string cnt_result = "{\"data\": {\"rows\": [{\"cnt\": \"7\"}]}}"
 
-	string first_id = json.get(list_result, "data.rows.0.task_id")
-	string first_title = json.get(list_result, "data.rows.0.title")
-	string cnt_val = json.get(cnt_result, "data.rows.0.cnt")
+	string first_id = json.get(list_result, "data.rows.0.task_id").asString() onError ""
+	string first_title = json.get(list_result, "data.rows.0.title").asString() onError ""
+	string cnt_val = json.get(cnt_result, "data.rows.0.cnt").asString() onError ""
 
 	print("first_id=[" + first_id + "]")
 	print("first_title=[" + first_title + "]")

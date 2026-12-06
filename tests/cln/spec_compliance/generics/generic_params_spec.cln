@@ -2,23 +2,27 @@
 // Tests: Generic function parameters using any type
 // NOTE: Full any type polymorphism with mixed types requires runtime boxing (future work)
 // This test covers same-type generic function usage
+//
+// Updated: convergence decision 02 TYP-13 — an `any` result is taken out with
+// `asInteger()` / `asString()` (assigning it to a typed variable is SEM023),
+// and an `any` is shown with a `{placeholder}` instead of `.toString()`.
 
 start:
 	// Test 1: Identity function with integer
-	integer intResult = identityInt(42)
+	integer intResult = identityInt(42).asInteger() onError 0
 	print("identityInt(42): " + intResult.toString())
 
 	// Test 2: Identity function with string
-	string strResult = identityStr("hello")
+	string strResult = identityStr("hello").asString() onError ""
 	print("identityStr(hello): " + strResult)
 
 	// Test 3: getFirst with integer list
 	list<integer> intList = [10, 20, 30]
-	integer firstInt = getFirstInt(intList)
+	integer firstInt = getFirstInt(intList).asInteger() onError 0
 	print("First of [10, 20, 30]: " + firstInt.toString())
 
 	// Test 4: getLast function
-	integer lastInt = getLastInt(intList)
+	integer lastInt = getLastInt(intList).asInteger() onError 0
 	print("Last of [10, 20, 30]: " + lastInt.toString())
 
 	// Test 5: printAny with integer
@@ -43,4 +47,4 @@ functions:
 		return items.get(lastIndex)
 
 	void printAnyInt(any value)
-		print("Value: " + value.toString())
+		print("Value: {value}")

@@ -2,7 +2,7 @@
 
 **Authority:** This file is the single source of truth for semantic rules (Principle 3).
 **Version:** 1.3.0
-**Date:** 2026-11-27
+**Date:** 2026-12-06
 
 Every rule has a numbered code. When the compiler rejects code for a semantic reason, the error message must include the rule code. A diagnostic without a code is incomplete (Principle 4).
 
@@ -15,8 +15,8 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | Codes | Category | Phase |
 |-------|----------|-------|
 | SYN001–SYN008, SYN100–SYN101 | Syntax (parser) | Parsing |
-| SEM001–SEM016 | Semantic (type, scope, access, capabilities, constants) | HIR validation, resolver, type checker |
-| SCOPE001–SCOPE005 | Scope rules | Resolver |
+| SEM001–SEM016, SEM023 | Semantic (type, scope, access, capabilities, constants, `any`) | HIR validation, resolver, type checker |
+| SCOPE001–SCOPE007 | Scope rules | Resolver, type checker |
 | FUNC001–FUNC012 | Function rules | HIR validation, resolver |
 | CLASS001–CLASS012 | Class and contract rules | Parser, HIR validation, type checker |
 | IDX001–IDX004 | Index access rules | Type checker |
@@ -26,7 +26,7 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | COM001–COM006 | Compilation (codegen, module) | Code generation |
 | BLD001 | Build configuration (`build:` block) | HIR validation |
 | BLD-LAYOUT, BLD-MANIFEST | Build (multi-file) | Project layout discovery |
-| RUN001–RUN006, RUN021 | Runtime (execution) | WASM execution |
+| RUN001–RUN005, RUN021–RUN023 | Runtime (execution) | WASM execution |
 
 ---
 
@@ -200,7 +200,9 @@ The type of an expression does not match what the context requires.
 - A `T?` used as a `T`: stored into a plain `T`, or its field read, method called or element indexed without `!` / `default`
 - The result of a call to a `void` function used as a value ("returns nothing (void)")
 - `return <value>` in `start:`, in a `void` function or in a `void` method ("A void function cannot return a value (got <type>)"). A bare `return` is fine. (This replaces the retired warning FUNC007.)
-- The two sides of `==`, `!=` or `is` have unrelated types — the same check as for `<`, `>`, `<=`, `>=`. Compatible pairs are: the same type; types with an implicit conversion between them (`integer` and `number`, a child class and its parent, a class and a capability it claims); `T?` and `T`; `T?` and `none`; and `any` with anything. `true == 1`, `"5" == 5` and `[1] == 1` are SEM001 ("Cannot unify types: boolean and integer")
+- The two sides of `==`, `!=` or `is` have unrelated types — the same check as for `<`, `>`, `<=`, `>=`. Compatible pairs are: the same type; types with an implicit conversion between them (`integer` and `number`, a child class and its parent, a class and a capability it claims); `T?` and `T`; and `T?` and `none`. `true == 1`, `"5" == 5` and `[1] == 1` are SEM001 ("Cannot unify types: boolean and integer"). An `any` operand is SEM023, not SEM001
+- The condition of `if`, `else if` or `while` is not `boolean` — `"A condition must be true or false; this `if` condition is {type}"` (`while` for a `while` condition) (decision 02 Group 1, CF-08). An `any` condition is SEM023
+- A range bound or step is not an integer — `"The start of a range must be an integer, not number"` (CF-07)
 
 **Example (passes):**
 ```clean
@@ -263,10 +265,16 @@ Also SEM004: a list type with both the `.line` and `.pile` behavior suffixes, in
 
 Also SEM004: a type test (`value is T`, `value isnt T`) on a value that is not `any` — "Only an `any` value or an optional value can be type-tested" — or on an optional value against a type other than `none` — "An optional value can only be tested with `is none` or `isnt none`" (decision 1.3).
 
+Also SEM004: `iterate` over a source that is not a list or a string — `"Cannot iterate over a value of type {type}"` (CF-09); an `any` source is SEM023.
+
+Also SEM004: a range whose `step` is the literal `0` (or `-0`) — `"A range step cannot be 0: the loop would never reach its end"` (CF-05). A step that is 0 at run time stops the program with `"range step is 0"`.
+
 **Example (fails — SEM004):**
 ```clean
 string result = "hello" - "world"    // subtraction not valid for strings
 list<integer>.line.pile jobs = []    // .line and .pile cannot be combined
+iterate i in 1 to 10 step 0          // a step of 0 never reaches the end
+    print(i)
 ```
 
 ### SEM005 — Access Violation
@@ -572,7 +580,24 @@ constant:
 
 **Message:** `"Constant '{name}' must be fixed at build time: {reason}"`
 
-A constant's name is used by no parameter, variable, loop variable, field or state variable of the same file (SEM003, `"Variable 'LIMIT' has the name of a constant of this file"`), and a constant is never assigned (SCOPE006).
+A constant's name is used by no parameter, variable, loop variable, field or state variable of the same file (SEM003, `"Variable 'LIMIT' has the name of a constant of this file"`), and a constant is never assigned (SCOPE007).
+
+### SEM023 — `any` Used Without Conversion
+
+An `any` value is used where a typed value is needed (gaps TYP-13, TYP-14, TYP-15; type-system.md §9). The number is the new project's.
+
+**Allowed on an `any` value as it is:** storing it in an `any` variable, field or element (`list<any>`, `pairs<string, any>`); passing it to an `any` parameter; returning it from an `any` function; reading a field or element (`d.x`, `d["k"]`, `d[0]`, which is `any`, `none` when missing); a fallback with `default` (which is `any`); a type test `is T`, `is none`, `isnt none` (the tested variable is narrowed in the branch); `typeName()`; printing it with `print` or a `{placeholder}`; and the conversions `asBoolean()`, `asInteger()`, `asNumber()`, `asString()`, `asList()`, `asPairs()` and `ClassName.fromData(value)`.
+
+**Condition (SEM023):** every other use — an operator (arithmetic, `<` `>` `<=` `>=`, `==`, `!=`, `and`, `or`, `not`, `+` with text); a condition of `if` / `while`; any other method call (`toString()`, `toInteger()`, `length()`, `get()`, `isEmpty()`, ...); a typed declaration, assignment, argument, return value or list item; an index; a range bound or step; the source of `iterate`.
+
+**Messages:** ``"`{expr}` is `any`; convert it before using it as `{type}`"``, ``"`{expr}` is `any`; convert it before calling `{method}()` on it"``, ``"`{expr}` is `any`; it cannot be used with `==` or `!=`"`` (help: ``"Test an `any` for absence with `{expr} is none`"``).
+
+**Example (fails — SEM023):**
+```clean
+any data = json.textToData("\{\"age\": 34}")
+integer age = data.age                      // SEM023: convert it first
+integer ok = data.age.asInteger() onError 0 // fine
+```
 
 ---
 
@@ -648,8 +673,27 @@ start:
 
 ---
 
-### SCOPE006 — Constant Assignment
-A name declared in a `constant:` block — the file's top-level `constant:` section, or (old form) a `constant:` block inside a body — keeps its value: assigning it is an error — `"Cannot assign to constant '{name}'"`.
+### SCOPE006 — Variable Read Before It Is Set
+A variable declared without a value (`string label`) holds nothing until it is set. A read that some path from the declaration reaches without setting it is an error — ``"`{name}` may be read here before it is set"`` (decision 1.5, gaps STM-01, TYP-24). There is no zero value for such a variable; an optional variable follows the same rule.
+
+- An `if` sets the variable when both branches set it; an `if` without `else` does not. A branch that ends in `return`, `break`, `continue` or `error(...)` never reaches the code after the `if`, so only the other branches count.
+- A loop body may run zero times: what it sets counts inside the body only. A `while true` loop counts what was set at each of its `break`s.
+
+**Example (fails — SCOPE006):**
+```clean
+string label
+if score > 50
+    label = "pass"
+print(label)        // no value when score <= 50
+```
+
+### SCOPE007 — Read-Only Assignment
+A read-only name is assigned (decision 1.10):
+
+- a name declared in a `constant:` block — the file's top-level `constant:` section, or (old form) a `constant:` block inside a body — `"Cannot assign to constant '{name}'"`;
+- the loop name of `iterate`, inside the loop body — `"Cannot assign to the loop name '{name}': the loop header sets it"` (gap CF-06).
+
+Before compiler 0.33.204 constant assignment was SCOPE006.
 
 ## Function Rules
 
@@ -1220,9 +1264,10 @@ WASM stack overflow or underflow during execution.
 ### RUN003 — Arithmetic Error
 Division by zero or other invalid arithmetic operation at runtime.
 
-Integer `/` and `%` (any integer size) with a zero divisor raise the error
-`"division by zero"`. It is an ordinary catchable error: `onError` handles it
-(`integer q = a / b onError 0`); uncaught, it stops the program like an uncaught `error(...)`.
+Integer `/` and `%` (any integer size) with a zero divisor, and integer `^`
+with base 0 and a negative exponent, print `"division by zero"` and stop the
+program: it is a trap, and `onError` does not catch it (convergence decision
+2.1, gap ERR-01).
 Number (decimal) division does not raise: it follows IEEE 754 (`1.0 / 0.0` is
 infinity, `0.0 / 0.0` is NaN).
 
@@ -1252,10 +1297,8 @@ A contract was false at runtime: a `before:` line (or `require`) when the functi
 
 **Messages:** `"Contract violation: before failed at {function}:{line}"` / `"after failed at {function}:{line}"` (the file line of the condition), `"always failed in {Class} before|after {method}"` (`after constructor`), `"always failed in state after {name} changed"`; then `"  Expression: {condition}"`.
 
-### RUN006 — List Index Out of Range
-A list was read, written or shrunk at an index outside `0` to `length() - 1`: `items[i]`, `items[i] = v`, `items.get(i)`, `items.set(i, v)` or `items.remove(i)`. It is an ordinary catchable error: `onError` handles it (`integer e = xs[5] onError -1`); uncaught, it stops the program like an uncaught `error(...)`.
-
-**Message:** `"index {i} is out of range for a list of length {n}"`
+### RUN006 — Retired
+Was the catchable list index error; since compiler 0.33.204 an index out of range is the trap RUN022. The number is left for the new project's JSON codes.
 
 ### RUN021 — `any` Conversion Failed
 A conversion out of `any` found a type tag it does not accept: `asInteger()`, `asNumber()`, `asString()`, `asBoolean()`, `asList()`, `asPairs()`, or `ClassName.fromData(value)` (type-system.md §9 "Conversions out of `any`"). It is an ordinary catchable error: `onError` handles it.
@@ -1267,3 +1310,23 @@ A conversion out of `any` found a type tag it does not accept: `asInteger()`, `a
 any data = json.textToData("{\"name\": \"Ana\"}")
 integer n = data.name.asInteger() onError -1     // RUN021: expected integer, got string
 ```
+
+### RUN022 — Index Out of Range
+A position is outside its list or text (convergence decision 2.1, gaps ERR-02, TYP-06, STD-12). It is a trap: the program prints the message and stops, and `onError` does not catch it.
+
+- A list read, written or shrunk at an index outside `0` to `length() - 1`: `items[i]`, `items[i] = v`, `items.get(i)`, `items.set(i, v)`, `items.remove(i)` — `"index {i} is outside a list of length {n}"`.
+- A text position outside the text: `charAt(i)` and `charCodeAt(i)` need `0 <= i < length()`, `substring(start, end)` needs `0 <= start <= end <= length()` (positions count characters, stdlib-reference.md §String) — `"index {i} is outside a text of length {n}"`, or `"substring end {e} is before its start {s}"`. Nothing is clamped.
+
+Was RUN006 (catchable) before compiler 0.33.204.
+
+### RUN023 — Matrix Size Mismatch
+A matrix operation got sizes that do not fit (convergence decision 2.1, gap STD-22). It is a trap; `onError` does not catch it.
+
+**Messages:** `"matrix sizes do not match"` (`+`, `-`, `*`), `"matrix is not square"` (`determinant()`, `inverse()`), `"matrix rows differ in length"`.
+
+A square matrix with no inverse is not RUN023: `inverse()` raises the catchable failure `"matrix is singular"`.
+
+### Other traps without a code
+
+- A range `step` that is 0 when the loop starts: `"range step is 0"` (CF-05).
+- `string.fromCharCode(code)` with a code below 0, above 1114111, or from 55296 to 57343: `"character code {c} is not a Unicode character: character codes are 0 to 1114111, without 55296 to 57343"`.

@@ -375,20 +375,13 @@ impl MathClass {
     /// `math.pow.u32`, `math.pow.i64` and `math.pow.u64` (the MIR builder
     /// calls these for `^` on integer operands).
     ///
-    /// They raise through `__err_raise`, so they are registered once the
-    /// error-handling runtime exists (`register_error_handling_operations`).
+    /// They stop the program through `__err_fatal`, so they are registered
+    /// once the error-handling runtime exists (`register_error_handling_operations`).
     pub fn register_checked_integer_functions(
         &self,
         codegen: &mut CodeGenerator,
     ) -> Result<(), CompilerError> {
-        let err_raise = codegen.get_function_index("__err_raise").ok_or_else(|| {
-            CompilerError::codegen_error(
-                "checked integer math requires __err_raise, which was not registered".to_string(),
-                None,
-                None,
-            )
-        })?;
-        // Integer overflow is a program bug: it stops the program
+        // Integer overflow and division by zero are program bugs: they stop the program
         // (`__err_fatal`, not catchable; decision 2.1).
         let err_fatal = codegen.get_function_index("__err_fatal").ok_or_else(|| {
             CompilerError::codegen_error(
@@ -486,24 +479,17 @@ impl MathClass {
                 Some(ty),
                 // 2: result, 3: the 64-bit product
                 &[ty, WasmType::I64],
-                Self::generate_integer_pow(
-                    wide,
-                    unsigned,
-                    overflow,
-                    division_by_zero,
-                    err_raise,
-                    err_fatal,
-                ),
+                Self::generate_integer_pow(wide, unsigned, overflow, division_by_zero, err_fatal),
             )?;
         }
         Ok(())
     }
 
     /// `base ^ exponent` on i32 (`wide == false`) or i64 operands, exact:
-    /// a result outside the type (`unsigned`: `0..=MAX`) raises "integer
-    /// overflow" and gives 0. A negative exponent (signed types) gives the
+    /// a result outside the type (`unsigned`: `0..=MAX`) stops the program
+    /// with "integer overflow". A negative exponent (signed types) gives the
     /// integer part of `1 / base^-exponent`: 1 for base 1, ±1 for base -1, 0
-    /// otherwise, and "division by zero" for base 0, as `1 / 0` does.
+    /// otherwise, and stops with "division by zero" for base 0, as `1 / 0` does.
     ///
     /// The bases 0, 1 and -1 have closed forms. Any other base leaves the
     /// type within 64 multiplications, so the loop multiplies once per
@@ -517,7 +503,6 @@ impl MathClass {
         unsigned: bool,
         overflow: i32,
         division_by_zero: i32,
-        err_raise: u32,
         err_fatal: u32,
     ) -> Vec<Instruction<'static>> {
         use wasm_encoder::BlockType;
@@ -535,23 +520,13 @@ impl MathClass {
                 narrow
             }
         };
-        // Overflow stops the program (decision 2.1); division by zero is
-        // still the catchable error.
+        // Overflow and division by zero stop the program (decision 2.1).
         let raise = |message: i32| {
-            if message == overflow {
-                vec![
-                    Instruction::I32Const(message),
-                    Instruction::Call(err_fatal),
-                    Instruction::Unreachable,
-                ]
-            } else {
-                vec![
-                    Instruction::I32Const(message),
-                    Instruction::Call(err_raise),
-                    c(0),
-                    Instruction::Return,
-                ]
-            }
+            vec![
+                Instruction::I32Const(message),
+                Instruction::Call(err_fatal),
+                Instruction::Unreachable,
+            ]
         };
         let lt_s = pick(Instruction::I32LtS, Instruction::I64LtS);
         let eq = pick(Instruction::I32Eq, Instruction::I64Eq);

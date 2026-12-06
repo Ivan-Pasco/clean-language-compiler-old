@@ -1,4 +1,6 @@
 // Test: bugfixes/codegen_substring_clamps_invalid_indices
+// Semantic: stdlib-reference.md — `.substring(start, end)` with a position
+//   outside the text stops the program (decision 03 STD-22)
 // Regression: CODEGEN000 fingerprint 74837f51f68b (compiler 0.33.48+).
 //   Reported as a WASM runtime trap at wasm function 207 offset 0x3ea9 —
 //   the substring/slice helper — inside frame.ui's `assemble_typed()`
@@ -36,36 +38,27 @@
 // Fixed in: compiler 0.33.52
 //
 // Expected output:
-//   [0]
-//   [0]
-//   [0]
 //   [hello]
 //   [ello]
-//   done
+//   index 6 is outside a text of length 0
+//
+// Updated: convergence decision 03 STD-22 — `substring` no longer clamps:
+// a position outside the text stops the program with "index <i> is
+// outside a text of length <n>" (and an end before the start with
+// "substring end <b> is before its start <a>"). The in-range cases still
+// run, and the frame.ui failure shape (case 1) now stops with the message
+// instead of trapping in memory or returning an empty string.
 
 start:
-	// Case 1: start > end on empty string. Was trap.
-	string s0 = ""
-	string x0 = s0.substring(6, s0.length() - 4)
-	print("[" + x0.length().toString() + "]")
-
-	// Case 2: start beyond str_len. Was trap.
-	string s1 = "hi"
-	string x1 = s1.substring(50, 60)
-	print("[" + x1.length().toString() + "]")
-
-	// Case 3: negative end. Was trap.
-	string s2 = "hello"
-	string x2 = s2.substring(0, -3)
-	print("[" + x2.length().toString() + "]")
-
-	// Case 4: end past str_len — must clamp to str_len, not trap.
-	string s3 = "hello"
-	string x3 = s3.substring(0, 999)
-	print("[" + x3 + "]")
-
 	// Case 5: normal in-range still works (regression guard).
+	string s3 = "hello"
+	string x3 = s3.substring(0, 5)
+	print("[" + x3 + "]")
 	string x4 = s3.substring(1, 5)
 	print("[" + x4 + "]")
 
+	// Case 1: start > end on empty string. Was a memory trap, then clamped.
+	string s0 = ""
+	string x0 = s0.substring(6, s0.length() - 4)
+	print("[" + x0.length().toString() + "]")
 	print("done")

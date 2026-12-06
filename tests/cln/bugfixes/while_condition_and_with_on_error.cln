@@ -7,11 +7,18 @@
 //   1
 //   2
 //   end i=3
+//
+// Updated: convergence decision 02 2.1 (ERR-01) — integer division by zero
+// now stops the program and `onError` cannot catch it, so the condition's
+// own failing-then-caught expression parses text instead:
+// `words[i].toInteger() onError -1` fails (catchably) on "x", which ends
+// the loop at the same point.
 
 start:
 	print("begin")
+	list<string> words = ["5", "4", "3", "x", "1"]
 	integer i = 0
-	while i < 5 and (100 / (3 - i) onError -1) > 0
+	while i < 5 and (words[i].toInteger() onError -1) > 0
 		print(i)
 		i = i + 1
 	print("end i=" + i.toString())

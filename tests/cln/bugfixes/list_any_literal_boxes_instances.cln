@@ -11,6 +11,10 @@
 // `list<any> xs = [instance]` kept the raw instance pointers (the literal
 // was built as a `list<Box>`), so `json.encode(xs)` failed with an
 // invalid boxed-Any tag; `xs.add(instance)` boxed correctly.
+//
+// Updated: convergence decision 02 TYP-13 — an `any` element is not assigned
+// to a class variable (SEM023); the instance is reached with `is Box`
+// narrowing.
 
 start:
 	Box bo = Box(7)
@@ -20,8 +24,9 @@ start:
 	printl(json.encode(ys))
 	ys = [(Box(8))]
 	printl(json.encode(ys))
-	Box back = xs[0]
-	printl(back.v.toString())
+	any back = xs[0]
+	if back is Box
+		printl(back.v.toString())
 
 class Box
 	public:

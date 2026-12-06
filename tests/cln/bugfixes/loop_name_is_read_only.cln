@@ -1,0 +1,17 @@
+// Test: bugfixes/loop_name_is_read_only
+// Grammar: range_iterate_statement
+// Semantic: semantic-rules.md SCOPE007 — the loop name is set by the loop
+//   header alone; assigning it in the body is an error (gap CF-06)
+// Fixed in: compiler 0.33.204
+// Expected output:
+// Expected error:
+//   error[SCOPE007]
+//   Cannot assign to the loop name 'i': the loop header sets it
+//
+// Regression: `i = i + 1` inside `iterate i in 1 to 5` changed the count
+// (the loop printed 2, 4, 6).
+
+start:
+	iterate i in 1 to 5
+		i = i + 1
+		print(i)

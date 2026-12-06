@@ -15,8 +15,10 @@ use crate::error::CompilerError;
 use crate::resolver::*;
 use std::collections::{HashMap, HashSet};
 
+mod any_strict;
 pub mod constraint_solver;
 mod contract_effects;
+mod definite_assignment;
 mod erase_optional;
 pub(crate) mod instance_calls;
 #[cfg(test)]

@@ -11,6 +11,12 @@
 //   inner 0
 //   inner 1
 //   end
+//
+// Updated: convergence decision 02 2.1 (ERR-01) — integer division by zero
+// now stops the program and `onError` cannot catch it, so the condition's
+// own failing-then-caught expression parses text instead:
+// `pair[b].toInteger() onError -1` fails (catchably) on "x", which ends
+// the inner loop at the same point.
 
 start:
 	integer i = 0
@@ -25,7 +31,8 @@ start:
 	integer a = 0
 	while (if a < 2 then true else false)
 		integer b = 0
-		while (10 / (2 - b) onError -1) > 0
+		list<string> pair = ["10", "10", "x"]
+		while (pair[b].toInteger() onError -1) > 0
 			print("inner " + b.toString())
 			b = b + 1
 		a = a + 1

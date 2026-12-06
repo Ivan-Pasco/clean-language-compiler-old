@@ -1,0 +1,29 @@
+// Test: bugfixes/operator_precedence_power_and_comparison
+// Grammar: power_expression, unary_expression, comparison_expression,
+//   equality_expression
+// Semantic: expressions "Operator Precedence": `^` binds tighter than a
+//   leading minus (`-2 ^ 2` is -4) and `<`, `>`, `<=`, `>=` bind tighter
+//   than `==`, `!=`, `is`, `isnt` (decisions 01 1.1, 1.2; gaps EXP-01, EXP-02)
+// Fixed in: compiler 0.33.204
+// Expected output:
+//   -4
+//   -9
+//   4
+//   0
+//   512
+//   true
+//   true
+//
+// Regression: unary minus bound tighter than `^` (`-2 ^ 2` was 4), and
+// comparison and equality shared one level, so `true == 1 < 2` was
+// `(true == 1) < 2`, a type error.
+
+start:
+	print(-2 ^ 2)
+	integer n = 3
+	print(-n ^ 2)
+	print((-2) ^ 2)
+	print(2 ^ -1)
+	print(2 ^ 3 ^ 2)
+	print(true == 1 < 2)
+	print(3 > 2 == 2 > 1)

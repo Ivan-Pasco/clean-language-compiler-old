@@ -23,6 +23,9 @@
 // Expected output:
 //   Basics
 //   6
+//
+// Updated: convergence decision 02 TYP-13 — returning an `any` from a `string`
+// function is SEM023; the text is taken out with `.asString() onError ""`.
 
 start:
 	Demo d = Demo("{\"title\":\"Basics\"}")
@@ -37,4 +40,4 @@ class Demo
 	functions:
 		public:
 			string slug()
-				return json.get(sectionJson, "title")
+				return json.get(sectionJson, "title").asString() onError ""

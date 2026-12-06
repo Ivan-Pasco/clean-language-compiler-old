@@ -11,6 +11,7 @@ pub mod matrix_class;
 pub mod method_style;
 pub mod patterns;
 pub mod string_class;
+pub mod text;
 pub mod validator;
 
 pub use json_class::JsonClass;

@@ -1,7 +1,7 @@
 // Test: bugfixes/string_to_boolean_raises_on_invalid_text
 // Semantic: stdlib-reference.md §3 — .toBoolean() of a string accepts
 //   "true", "false", "1" and "0"; other text raises an error that onError
-//   catches, also when an `any` holding text is converted to boolean
+//   catches, also for text taken out of an `any` with `asString()`
 //   (developer decision, compiler 0.33.184)
 // Fixed in: compiler 0.33.184
 // Expected output:
@@ -15,6 +15,10 @@
 //   caught: 'yes' is not a valid boolean
 //   true
 //   fallback 4
+//
+// Updated: convergence decision 02 TYP-13/TYP-15 — methods on an `any` are
+// SEM023 and `asBoolean()` never parses text, so the text is taken out with
+// `asString()` and parsed by the string's `toBoolean()`.
 
 start:
 	print("true".toBoolean())
@@ -34,7 +38,7 @@ start:
 	boolean d = text.toBoolean() onError:
 		print("caught: " + error)
 	any data = json.textToData("{\"on\": \"true\", \"word\": \"maybe\"}")
-	print(data.on.toBoolean())
-	boolean e = data.word.toBoolean() onError false
+	print(data.on.asString().toBoolean())
+	boolean e = data.word.asString().toBoolean() onError false
 	if not e
 		print("fallback 4")

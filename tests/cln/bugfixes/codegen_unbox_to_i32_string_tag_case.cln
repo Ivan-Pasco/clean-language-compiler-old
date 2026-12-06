@@ -1,12 +1,19 @@
 // Test: bugfixes/codegen_unbox_to_i32_string_tag_case
-// Grammar: SEMANTIC/FUNC (implicit Any->Integer/Number/Boolean unbox on .toX())
+// Grammar: SEMANTIC/FUNC (Any->Integer/Number/Boolean conversion with .asX())
 // Semantic: unbox from Any must handle tag=String (4) by parsing the LP-string
 // Fixed in: compiler 0.33.59
 // Expected output:
 // 7 11 22
 // 1.5 2.5 3.5
 // true false true
+// -1 -1 false
 //
+// Updated: convergence decision 02 TYP-13/TYP-15 — methods on `any` are
+// SEM023 and `asX()` never parses text. The text held in the `any` is taken
+// out with `asString()` and parsed by the string's own `toInteger()` /
+// `toNumber()` / `toBoolean()`; the last line pins that `asInteger()`,
+// `asNumber()` and `asBoolean()` on a string tag fail (RUN021) instead of
+// parsing or reading the string pointer.
 // Regression: CODEGEN-UNBOX-TO-I32-MISSING-STRING-TAG-CASE (#0ccc47714523)
 // Also closes: BRIDGE-JSON-GET-INTEGER-RETURNS-POINTER-AGGREGATE-QUERY (#61ef80a34ec6)
 //   (node-server-side symptom of the same compiler bug)
@@ -42,9 +49,9 @@ start:
 	any ra = json.get(nblob, "a")
 	any rb = json.get(nblob, "b")
 	any rc = json.get(nblob, "c")
-	number na = ra.toNumber()
-	number nb = rb.toNumber()
-	number nc = rc.toNumber()
+	number na = ra.asString().toNumber()
+	number nb = rb.asString().toNumber()
+	number nc = rc.asString().toNumber()
 	printl(na.toString() + " " + nb.toString() + " " + nc.toString())
 
 	// boolean via .toBoolean() on Any-typed local
@@ -52,11 +59,17 @@ start:
 	any bra = json.get(bblob, "a")
 	any brb = json.get(bblob, "b")
 	any brc = json.get(bblob, "c")
-	boolean ba = bra.toBoolean()
-	boolean bb = brb.toBoolean()
-	boolean bc = brc.toBoolean()
+	boolean ba = bra.asString().toBoolean()
+	boolean bb = brb.asString().toBoolean()
+	boolean bc = brc.asString().toBoolean()
 	printl(ba.toString() + " " + bb.toString() + " " + bc.toString())
+
+	// the string tag never unboxes as another type
+	integer ia = json.get(blob, "a").asInteger() onError -1
+	number nn = ra.asNumber() onError -1.0
+	boolean bt = bra.asBoolean() onError false
+	printl(ia.toString() + " " + nn.toString() + " " + bt.toString())
 
 functions:
 	integer digits_of(string blob, string key)
-		return json.get(blob, key).toInteger()
+		return json.get(blob, key).asString().toInteger()

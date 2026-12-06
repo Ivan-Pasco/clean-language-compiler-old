@@ -10,6 +10,10 @@
 // and back (`Post? latest()` returning a query result): boxing must keep the
 // instance, not convert it to a JSON object, or the unboxed record reads
 // garbage.
+//
+// Updated: convergence decision 02 TYP-13 — assigning an `any` to a class
+// variable is SEM023; `unwrap` gets the instance back with `is Post`
+// narrowing, which must still see the same instance.
 
 start:
 	Post p = Post("C", 3)
@@ -31,5 +35,6 @@ functions:
 		return value
 
 	Post unwrap(any value)
-		Post post = value
-		return post
+		if value is Post
+			return value
+		return Post("not a Post", 0)

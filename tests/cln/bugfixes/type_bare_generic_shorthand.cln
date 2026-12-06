@@ -24,13 +24,17 @@
 //   matrix_bare_ok
 //   list_explicit_ok
 //   pairs_explicit_ok
+//
+// Updated: convergence decision 02 TYP-13/TYP-14 — an `any` is not assigned
+// to a pairs variable (SEM023); the object is taken out with `asPairs()`,
+// whose result is the bare `pairs` (= `pairs<string, any>`).
 
 start:
 	list xs = [1, 2, 3]
 	xs.add(4)
 	printl("list_bare_ok")
 
-	pairs row = json.textToData("{\"a\":1}")
+	pairs row = json.textToData("{\"a\":1}").asPairs() onError {}
 	printl("pairs_bare_ok")
 
 	matrix m = [[1, 2], [3, 4]]

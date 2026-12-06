@@ -4,25 +4,28 @@
 // Expected output: (see inline comments per test)
 // NOTE: Full any type with mixed concrete types requires runtime boxing (future work)
 // This test covers same-type any usage which works with current implementation
+//
+// Updated: convergence decision 02 TYP-13 — `.toString()` and `+` on an `any`
+// are SEM023; the values are shown with `{placeholder}`s.
 
 start:
 	// Test 1: any in variable assignment - integer
 	any intValue = 42
-	print("any with integer: " + intValue.toString())
+	print("any with integer: {intValue}")
 
 	// Test 2: any in variable assignment - string
 	any strValue = "hello"
-	print("any with string: " + strValue)
+	print("any with string: {strValue}")
 
 	// Test 3: any in variable assignment - boolean
 	any boolValue = true
-	print("any with boolean: " + boolValue.toString())
+	print("any with boolean: {boolValue}")
 
 	// Test 4: any reassignment to same type
 	any flexible = 10
-	print("flexible as integer: " + flexible.toString())
+	print("flexible as integer: {flexible}")
 	flexible = 20
-	print("flexible updated: " + flexible.toString())
+	print("flexible updated: {flexible}")
 
 	// Test 5: any in list with same type elements
 	list<any> intList = []

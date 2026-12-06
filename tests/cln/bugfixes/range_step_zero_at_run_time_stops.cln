@@ -1,0 +1,17 @@
+// Test: bugfixes/range_step_zero_at_run_time_stops
+// Grammar: range_iterate_statement
+// Semantic: control-flow "Range-based Loops": a step that is 0 at run time
+//   stops the program (gap CF-05); onError does not catch it
+// Fixed in: compiler 0.33.204
+// Expected output:
+//   begin
+//   range step is 0
+//
+// Regression: a variable step of 0 looped forever.
+
+start:
+	print("begin")
+	integer s = 0
+	iterate i in 1 to 3 step s
+		print(i)
+	print("end")

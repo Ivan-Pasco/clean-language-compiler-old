@@ -17,6 +17,9 @@
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit and
 // `integer:64` is the same type, so the narrowing that can fail is into the
 // explicit 32-bit form `integer:32`; `integer` holds 5000000000.
+// Updated: convergence decision 02 TYP-13 — the `any` field is converted
+// with `asInteger()` (the full 64-bit value) and then narrowed to
+// `integer:32`, which raises when it does not fit.
 
 start:
 	integer small = 123
@@ -30,15 +33,15 @@ start:
 	integer:32 d = takeInteger32(big) onError -3
 	print(d)
 	any data = json.textToData("{\"n\": 5000000000, \"m\": 77}")
-	integer:32 e = data.n.toInteger() onError -4
+	integer:32 e = data.n.asInteger() onError -4
 	print(e)
 	integer:32 f = big onError:
 		print("caught: " + error)
-	integer:32 g = data.m
+	integer:32 g = data.m.asInteger() onError 0
 	print(g)
-	integer:32 h = data.n onError -5
+	integer:32 h = data.n.asInteger() onError -5
 	print(h)
-	integer wide = data.n
+	integer wide = data.n.asInteger() onError 0
 	print(wide)
 
 functions:

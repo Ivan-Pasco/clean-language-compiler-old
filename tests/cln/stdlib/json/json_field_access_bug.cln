@@ -1,3 +1,7 @@
+// Updated: convergence decision 02 TYP-13 — `.toString()`, `==` and typed
+// assignment on an `any` are SEM023: text is taken out with
+// `.asString() onError ""`, a number is shown with a `{placeholder}`, and
+// absence is tested with `is none`.
 start:
 	print("=== JSON Field Access Bug Test ===") +
 	print("") +
@@ -23,12 +27,12 @@ functions:
 		string jsonStr = "{\"count\":4}"
 		any parsed = json.tryTextToData(jsonStr)
 
-		if parsed == null
+		if parsed is none
 			return "FAIL: JSON parsing returned null for simple object"
 
 		// This should work but currently returns 0
 		any countField = parsed.count
-		string countValue = countField.toString()
+		string countValue = "{countField}"
 
 		if countValue == "4"
 			return "PASS: Field access works correctly"
@@ -40,15 +44,15 @@ functions:
 		string jsonStr = "{\"data\":{\"count\":4,\"name\":\"test\"}}"
 		any parsed = json.tryTextToData(jsonStr)
 
-		if parsed == null
+		if parsed is none
 			return "FAIL: JSON parsing returned null for nested object"
 
 		any dataField = parsed.data
-		if dataField == null
+		if dataField is none
 			return "FAIL: Nested object field is null"
 
 		any countField = dataField.count
-		string countValue = countField.toString()
+		string countValue = "{countField}"
 
 		if countValue == "4"
 			return "PASS: Nested field access works"

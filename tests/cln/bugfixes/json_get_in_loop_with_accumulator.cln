@@ -15,6 +15,9 @@
 //
 // Expected output:
 //   a0:b0|a1:b1|a2:b2|a3:b3|a4:b4|a5:b5
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
+// is taken out with `.asString() onError ""`.
 
 start:
 	string j = "[{\"a\":\"a0\",\"b\":\"b0\"},{\"a\":\"a1\",\"b\":\"b1\"},{\"a\":\"a2\",\"b\":\"b2\"},{\"a\":\"a3\",\"b\":\"b3\"},{\"a\":\"a4\",\"b\":\"b4\"},{\"a\":\"a5\",\"b\":\"b5\"}]"
@@ -22,8 +25,8 @@ start:
 	integer i = 0
 	while i < 6
 		string idx = i.toString()
-		string av = json.get(j, idx + ".a")
-		string bv = json.get(j, idx + ".b")
+		string av = json.get(j, idx + ".a").asString() onError ""
+		string bv = json.get(j, idx + ".b").asString() onError ""
 		if i > 0
 			acc = acc + "|"
 		acc = acc + av + ":" + bv

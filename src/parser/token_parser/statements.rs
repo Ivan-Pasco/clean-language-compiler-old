@@ -778,17 +778,27 @@ impl TokenParser {
         let is_range = self.check(&TokenKind::To);
 
         if is_range {
-            // Range iteration: iterate i in start to end [inclusive] [step stepValue]
+            // Range iteration: iterate i in start to end [step stepValue]
             self.bump(); // consume "to"
             self.skip_whitespace();
 
             let end = self.parse_expression()?;
             self.skip_whitespace();
 
-            // Optional "inclusive" contextual keyword (grammar.ebnf: not
-            // reserved, lexed as an identifier). Ranges always include the
-            // end; the keyword only exists for readability.
+            // A range always includes its end; the word `inclusive`, which
+            // changed nothing, is not part of the form (gap CF-02).
+            // The error is recorded and the word skipped, so the loop body
+            // still parses (no follow-on errors).
             if matches!(self.current_kind(), TokenKind::Identifier(s) if s == "inclusive") {
+                self.errors.push(CompilerError::parse_error(
+                    "`inclusive` is not part of a range: a range always includes its end"
+                        .to_string(),
+                    Some(self.current().location.clone()),
+                    Some(
+                        "Write `iterate i in 1 to 10` (it counts 1 to 10, both included)."
+                            .to_string(),
+                    ),
+                ));
                 self.bump();
                 self.skip_whitespace();
             }

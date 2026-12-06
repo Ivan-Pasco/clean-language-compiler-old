@@ -2436,7 +2436,7 @@ impl HirBuilder {
                                     .to_string(),
                             ),
                             Some(loc),
-                            "SCOPE006",
+                            "SCOPE007",
                         ));
                     }
                 }

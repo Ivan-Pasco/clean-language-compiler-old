@@ -59,7 +59,7 @@ impl MirBuilder {
         }
         let (expected, target) = match method_name {
             "typeName" => return Some(self.emit_any_type_name(context, receiver_id, location)),
-            "asInteger" => ("integer", ConcreteType::Integer),
+            "asInteger" => ("integer", ConcreteType::INTEGER),
             "asNumber" => ("number", ConcreteType::Number),
             "asString" => ("string", ConcreteType::String),
             "asBoolean" => ("boolean", ConcreteType::Boolean),

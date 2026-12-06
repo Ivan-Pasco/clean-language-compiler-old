@@ -11,7 +11,7 @@
 //
 // The canonical shape:
 //
-//   string item = json.get(arrJson, "0")
+//   string item = json.get(arrJson, "0").asString() onError ""
 //   while item != ""
 //       acc = acc + "row-" + item + ";"
 //       i = i + 1
@@ -47,18 +47,22 @@
 //
 // Expected output:
 //   21000
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
+// is taken out with `.asString() onError ""` before it is stored in the
+// reassigned string variable.
 
 start:
 	string arrJson = "[\"r0\",\"r1\",\"r2\",\"r3\",\"r4\",\"r5\",\"r6\",\"r7\",\"r8\",\"r9\"]"
 	string acc = ""
 	integer i = 0
-	string item = json.get(arrJson, "0")
+	string item = json.get(arrJson, "0").asString() onError ""
 	integer total = 0
 	while total < 3000
 		acc = acc + "row-" + item + ";"
 		i = i + 1
 		if i >= 10
 			i = 0
-		item = json.get(arrJson, i.toString())
+		item = json.get(arrJson, i.toString()).asString() onError ""
 		total = total + 1
 	printl(acc.length().toString())

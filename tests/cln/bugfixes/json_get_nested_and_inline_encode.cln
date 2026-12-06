@@ -14,15 +14,23 @@
 // inner call from its context), so the bridge received a pointer to the box
 // instead of the JSON value: the nested lookup returned an empty result and
 // json.encode printed a heap address.
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: the
+// intermediate values are `any` locals (not JSON text in strings), the count
+// is taken out with `asInteger()`, and the nested `json.get(json.get(...))`
+// calls and the inline `json.encode(json.get(...))` keep the shape this pin
+// guards.
 
 start:
 	string doc = "{\"data\":{\"rows\":[{\"count\":7}]}}"
-	string d = json.get(doc, "data")
-	string r = json.get(d, "rows")
-	string row = json.get(r, "0")
-	printl("via var: " + json.get(row, "count"))
-	string nrow = json.get(json.get(json.get(doc, "data"), "rows"), "0")
-	printl("nested:  " + json.get(nrow, "count"))
+	any d = json.get(doc, "data")
+	any r = json.get(d, "rows")
+	any row = json.get(r, "0")
+	integer viaVar = json.get(row, "count").asInteger() onError -1
+	printl("via var: " + viaVar.toString())
+	any nrow = json.get(json.get(json.get(doc, "data"), "rows"), "0")
+	integer nested = json.get(nrow, "count").asInteger() onError -1
+	printl("nested:  " + nested.toString())
 	any data = json.textToData("{\"i\":3}")
 	printl("inline=[" + json.encode(json.get(data, "i")) + "]")
 	any v = json.get(data, "i")

@@ -1,6 +1,6 @@
 // Test: bugfixes/json_any_to_typed_list_and_pairs
 // Grammar: variable_declaration, assignment, function_call, return_statement, on_error_expression
-// Semantic: type-system.md §9 (`any` can be assigned to any type); stdlib-reference.md §8 (a JSON array is a list, an object a `pairs<string, any>`)
+// Semantic: type-system.md §9 (`asList()` / `asPairs()` take a JSON array / object out of an `any`); stdlib-reference.md §8 (a JSON array is a list, an object a `pairs<string, any>`)
 // Fixed in: compiler 0.33.176
 // Expected output:
 //   scores=1.5 2 0
@@ -28,50 +28,77 @@
 // Clean layout (declaration, assignment, argument and return); a null
 // element converts to null (0, "" for a string), and an element or value
 // of another type raises an error that `onError` catches.
+//
+// Updated: convergence decision 02 TYP-13/TYP-14 — an `any` is no longer
+// assigned or passed to a typed list or pairs place (SEM023). The array or
+// object is taken out with `asList()` / `asPairs()`, which must still build
+// a real Clean `list<any>` / `pairs<string, any>` (the layout bug), and each
+// element is converted with `asX()`; a null element or an element of
+// another type fails (RUN021), which `onError` catches.
 
 start:
 	any data = json.textToData("{\"ids\": [1, 2, 3], \"scores\": [1.5, 2, null], \"flags\": [true, false], \"grid\": [[1, 2], [3]], \"big\": [9007199254740991], \"rows\": [{\"a\": \"x\"}, {\"a\": \"y\"}], \"m\": {\"k\": [4, 5]}, \"mixed\": [1, \"two\"], \"names\": [\"p\", null]}")
-	list<number> scores = data.scores
-	printl("scores=" + scores.get(0).toString() + " " + scores.get(1).toString() + " " + scores.get(2).toString())
-	list<boolean> flags = data.flags
-	printl("flags=" + flags.get(0).toString() + " " + flags.get(1).toString())
-	list<list<integer>> grid = data.grid
-	printl("grid=" + grid.get(0).get(1).toString() + " " + grid.get(1).get(0).toString() + " " + grid.length().toString())
-	list<integer:64> big = data.big
-	printl("big=" + big.get(0).toString())
-	list<pairs<string, string>> rows = data.rows
-	printl("rows=" + rows.get(1).get("a"))
-	pairs<string, list<integer>> m = data.m
-	printl("m=" + m.get("k").get(1).toString())
-	pairs<string, any> whole = data
-	any ids = whole.get("ids")
+	list<any> scores = data.scores.asList() onError []
+	number s0 = scores[0].asNumber() onError -1.0
+	number s1 = scores[1].asNumber() onError -1.0
+	number s2 = scores[2].asNumber() onError 0.0
+	printl("scores=" + s0.toString() + " " + s1.toString() + " " + s2.toString())
+	list<any> flags = data.flags.asList() onError []
+	boolean f0 = flags[0].asBoolean() onError false
+	boolean f1 = flags[1].asBoolean() onError true
+	printl("flags=" + f0.toString() + " " + f1.toString())
+	list<any> grid = data.grid.asList() onError []
+	list<any> row0 = grid[0].asList() onError []
+	list<any> row1 = grid[1].asList() onError []
+	integer g01 = row0[1].asInteger() onError -1
+	integer g10 = row1[0].asInteger() onError -1
+	printl("grid=" + g01.toString() + " " + g10.toString() + " " + grid.length().toString())
+	list<any> big = data.big.asList() onError []
+	integer:64 big0 = big[0].asInteger() onError -1
+	printl("big=" + big0.toString())
+	list<any> rows = data.rows.asList() onError []
+	pairs<string, any> secondRow = rows[1].asPairs() onError {}
+	string rowA = secondRow["a"].asString() onError ""
+	printl("rows=" + rowA)
+	pairs<string, any> m = data.m.asPairs() onError {}
+	list<any> k = m["k"].asList() onError []
+	integer k1 = k[1].asInteger() onError -1
+	printl("m=" + k1.toString())
+	pairs<string, any> whole = data.asPairs() onError {}
+	list<any> ids = whole["ids"].asList() onError []
 	printl("whole=" + ids.length().toString())
-	list<string> names = data.names
-	printl("names=" + names.get(0) + "|" + names.get(1) + "|")
-	printl("param=" + total(data.ids).toString())
-	list<integer> back = idsOf(data)
-	printl("return=" + back.get(2).toString())
-	list<integer> assigned = [9]
-	assigned = data.ids
+	list<any> names = data.names.asList() onError []
+	string n0 = names[0].asString() onError "?"
+	string n1 = names[1].asString() onError ""
+	printl("names=" + n0 + "|" + n1 + "|")
+	integer param = total(data.ids.asList()) onError -9
+	printl("param=" + param.toString())
+	list<any> back = idsOf(data) onError []
+	integer back2 = back[2].asInteger() onError -1
+	printl("return=" + back2.toString())
+	list<any> assigned = [9]
+	assigned = data.ids.asList() onError []
 	printl("assigned=" + assigned.length().toString())
-	integer bad = total(data.mixed) onError -1
+	integer bad = total(data.mixed.asList()) onError -1
 	printl("mixed=" + bad.toString())
-	integer notList = total(data.m) onError -2
+	integer notList = total(data.m.asList()) onError -2
 	printl("notList=" + notList.toString())
-	integer notObject = keyCount(data.ids) onError -3
+	integer notObject = keyCount(data.ids.asPairs()) onError -3
 	printl("notObject=" + notObject.toString())
 	scores.add(7.5)
-	printl("added=" + scores.get(3).toString())
+	number added = scores[3].asNumber() onError -1.0
+	printl("added=" + added.toString())
 
 functions:
-	integer total(list<integer> values)
+	integer total(list<any> values)
 		integer sum = 0
 		iterate v in values
-			sum = sum + v
+			integer n = v.asInteger()
+			sum = sum + n
 		return sum
 
-	list<integer> idsOf(any d)
-		return d.ids
+	list<any> idsOf(any d)
+		return d.ids.asList()
 
 	integer keyCount(pairs<string, any> p)
 		return p.size()

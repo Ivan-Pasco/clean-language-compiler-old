@@ -1,26 +1,29 @@
 // Spec Section: 9.2 - Generic Classes with `any`
 // Tests: Classes with generic fields using any type
+//
+// Updated: convergence decision 02 TYP-13 — `.toString()` and `+` on an `any`
+// are SEM023; the values (read into `any` variables first) are shown with `{placeholder}`s.
 
 start:
 	// Test 1: Container with integer
 	Container intContainer = Container(42)
 	any intVal = intContainer.get()
-	print("Integer container: " + intVal.toString())
+	print("Integer container: {intVal}")
 
 	// Test 2: Container with string
 	Container strContainer = Container("hello")
 	any strVal = strContainer.get()
-	print("String container: " + strVal)
+	print("String container: {strVal}")
 
 	// Test 3: Container with number
 	Container numContainer = Container(3.14)
 	any numVal = numContainer.get()
-	print("Number container: " + numVal.toString())
+	print("Number container: {numVal}")
 
 	// Test 4: Update container value
 	intContainer.set(100)
 	any updatedVal = intContainer.get()
-	print("Updated container: " + updatedVal.toString())
+	print("Updated container: {updatedVal}")
 
 	// Test 5: Wrapper with integer
 	Wrapper intWrapper = Wrapper(42, "Age")
@@ -34,9 +37,11 @@ start:
 
 	// Test 7: Container reassignment to different type
 	Container flexible = Container(10)
-	print("Initial: " + flexible.get().toString())
+	any initial = flexible.get()
+	print("Initial: {initial}")
 	flexible.set("now a string")
-	print("After change: " + flexible.get())
+	any changed = flexible.get()
+	print("After change: {changed}")
 
 	print("Generic fields tests completed")
 
@@ -65,4 +70,4 @@ class Wrapper
 	functions:
 		public:
 			string describe()
-				return label + ": " + data.toString()
+				return "{label}: {data}"

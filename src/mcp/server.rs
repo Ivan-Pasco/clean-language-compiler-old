@@ -2035,7 +2035,7 @@ iterate k in 10 to 1 step -2
 iterate item in myList
 	print(item.toString())
 
-// Iterate over a string (one 1-character string per byte, as .length() counts)
+// Iterate over a string (one 1-character string per character = Unicode code point, as .length() counts)
 iterate ch in "Clean"
 	print(ch)
 
@@ -2443,8 +2443,13 @@ functions:
 
 start:
 	integer result = divide(10, 0) onError 0
+	// Program bugs are traps, not failures: integer division by zero, an index
+	// outside a list or text, matrix sizes that do not fit and integer overflow
+	// stop the program; onError never sees them. Check first:
 	integer count = 0
-	integer average = 10 / count onError 0  // integer division by zero raises "division by zero"
+	integer average = 0
+	if count != 0
+		average = 10 / count
 ```
 
 ## Computed Properties (on classes)
@@ -2467,8 +2472,10 @@ any parsed = json.textToData(jsonStr)
 any safe = json.tryTextToData(maybeJson)
 
 // Reading an `any`: test it, ask its tag, or convert it (never parses text)
-if parsed.age is integer
-	print(parsed.age + 1)                         // a plain integer inside the test
+// Any other use of an `any` (operators, conditions, methods, typed places) is SEM023
+any age = parsed.age
+if age is integer
+	print(age + 1)                                // a tested variable is a plain integer
 string kind = parsed.typeName()                    // "pairs", "string", "integer", ...
 integer age = parsed.age.asInteger() onError 0     // RUN021 "expected integer, got string"
 User user = User.fromData(parsed) onError:         // whole object; error names the field path
@@ -2654,12 +2661,12 @@ Never repeat a SQL query that another function in the same file already performs
 string get_user_display_name(integer id)
     string sql = "SELECT first_name, last_name FROM users WHERE id = ?"
     string row = db.query(sql, id.toString())
-    return json.get(row, "first_name") + " " + json.get(row, "last_name")
+    return json.get(row, "first_name").asString() + " " + json.get(row, "last_name").asString()
 
 // CORRECT — reuse the existing function, transform the result
 string get_user_display_name(integer id)
     string row = get_user(id)
-    return json.get(row, "first_name") + " " + json.get(row, "last_name")
+    return json.get(row, "first_name").asString() + " " + json.get(row, "last_name").asString()
 ```
 
 ### Rule C — One resource per endpoints file (frame.server)
@@ -2749,14 +2756,14 @@ For sections with repeating items (cards, lists, grids):
 
 2. Query count:
     string count_sql = "SELECT CAST(COUNT(*) AS CHAR) as cnt FROM ... JSON_TABLE(...)"
-    integer count = json.get(db.query(count_sql, params), "cnt").toInteger()
+    integer count = json.get(db.query(count_sql, params), "cnt").asString().toInteger()
 
 3. Iterate and render:
     string items_html = ""
-    iterate i in 0 to count
+    iterate i in 0 to count - 1
         string idx = i.toString()
-        string title = json.get(items, idx + ".title")
-        string desc = json.get(items, idx + ".description")
+        string title = json.get(items, idx + ".title").asString() onError ""
+        string desc = json.get(items, idx + ".description").asString() onError ""
         items_html = items_html + render_card(title, desc)
 
 4. Insert into page template:

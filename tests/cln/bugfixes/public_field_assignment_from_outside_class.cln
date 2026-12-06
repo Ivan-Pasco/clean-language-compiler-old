@@ -10,6 +10,10 @@
 //   9
 //   renamed
 //   zed
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
+// is taken out with `.asString() onError ""` before it is stored in the
+// typed field.
 
 start:
 	Box b = Box(7)
@@ -19,7 +23,7 @@ start:
 	b.label = "renamed"
 	printl(b.label)
 	string payload = "\{\"name\":\"zed\"\}"
-	b.label = json.get(payload, "name")
+	b.label = json.get(payload, "name").asString() onError ""
 	printl(b.label)
 
 class Box

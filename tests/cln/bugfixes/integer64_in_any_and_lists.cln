@@ -31,16 +31,19 @@
 //
 // Updated: convergence decision 02 2.9 — an `integer` in an `any` is an
 // integer (tag 1 with the full i64), so its JSON text has no `.0`.
+// Updated: convergence decision 02 TYP-13 — an `any` is converted with
+// `asInteger()` (not by assignment or `.toString()`), which must give back
+// the full i64.
 
 start:
 	integer:64 big = 5000000000
 	any a = big
 	print(a)
-	print("a=" + a.toString())
-	integer:64 back = a
+	integer:64 back = a.asInteger() onError 0
+	print("a=" + back.toString())
 	print(back)
 	any small = -12
-	integer:64 wide = small
+	integer:64 wide = small.asInteger() onError 0
 	print(wide)
 
 	list<integer:64> xs = [3, (0 - 1), big]

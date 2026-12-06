@@ -24,6 +24,10 @@
 //   with a real byte copy, or the per-iter transient_scope shape changed
 //   in a way that dangles the transient bytes before the append reads them.
 //   Any of those would be a compiler-side regression, catchable here.
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`, so each
+// text field is taken out with `.asString() onError ""` before it is stored
+// in a `string` local; the string codegen shape this pin guards is unchanged.
 
 start:
 	string fixture = "{\"data\":{\"rows\":[{\"id\":\"1\",\"origin\":\"error\",\"title\":\"row1\",\"status\":\"open\",\"priority\":\"56\",\"comps\":\"[]\",\"activity\":\"2026-07-11\",\"evc\":\"1\"}]}}"
@@ -54,17 +58,17 @@ functions:
 		integer i = 0
 		while i < per_page
 			string idx = i.toString()
-			string r_id = json.get(fixture, "data.rows." + idx + ".id")
+			string r_id = json.get(fixture, "data.rows." + idx + ".id").asString() onError ""
 			if r_id == ""
 				i = per_page
 			else
-				string r_origin = json.get(fixture, "data.rows." + idx + ".origin")
-				string r_title = json.get(fixture, "data.rows." + idx + ".title")
-				string r_status = json.get(fixture, "data.rows." + idx + ".status")
-				string r_prio = json.get(fixture, "data.rows." + idx + ".priority")
-				string r_comps = json.get(fixture, "data.rows." + idx + ".comps")
-				string r_activity = json.get(fixture, "data.rows." + idx + ".activity")
-				string r_evc = json.get(fixture, "data.rows." + idx + ".evc")
+				string r_origin = json.get(fixture, "data.rows." + idx + ".origin").asString() onError ""
+				string r_title = json.get(fixture, "data.rows." + idx + ".title").asString() onError ""
+				string r_status = json.get(fixture, "data.rows." + idx + ".status").asString() onError ""
+				string r_prio = json.get(fixture, "data.rows." + idx + ".priority").asString() onError ""
+				string r_comps = json.get(fixture, "data.rows." + idx + ".comps").asString() onError ""
+				string r_activity = json.get(fixture, "data.rows." + idx + ".activity").asString() onError ""
+				string r_evc = json.get(fixture, "data.rows." + idx + ".evc").asString() onError ""
 				string r_title_safe = title_shortener(r_title)
 				string r_comp_strip = comp_strip_for(r_comps, r_status)
 				string r_status_class = status_class(r_status)

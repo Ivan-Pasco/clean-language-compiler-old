@@ -9,14 +9,22 @@
 //   -1
 //   -2
 //   12345678901
+//   -3
+//
+// Updated: convergence decision 02 TYP-13/TYP-15 — `asInteger()` never parses
+// text, so the text is taken out with `asString()` and parsed with
+// `toInteger()` / `toNumber()`, which still raise on invalid text; the last
+// line pins that `asInteger()` on a text fails (RUN021).
 
 start:
 	any data = json.textToData("{\"a\": \"12\", \"b\": \"2.5\", \"c\": \"x\", \"d\": \"12345678901\"}")
-	print(data.a.toInteger())
-	print(data.b.toNumber())
-	integer c = data.c.toInteger() onError -1
+	print(data.a.asString().toInteger())
+	print(data.b.asString().toNumber())
+	integer c = data.c.asString().toInteger() onError -1
 	print(c)
-	number n = data.c.toNumber() onError -2.0
+	number n = data.c.asString().toNumber() onError -2.0
 	print(n)
-	integer:64 big = data.d
+	integer:64 big = data.d.asString().toInteger()
 	print(big)
+	integer p = data.a.asInteger() onError -3
+	print(p)

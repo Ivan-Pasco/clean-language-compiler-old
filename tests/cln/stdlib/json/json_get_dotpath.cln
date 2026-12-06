@@ -12,11 +12,16 @@
 //   missing_key_returns_empty
 //   missing_index_returns_empty
 //   string_array_index:second
+//
+// Updated: convergence decision 02 TYP-13 — `.toString()`, `==` and typed
+// assignment on an `any` are SEM023: text is taken out with
+// `.asString() onError ""`, a number is shown with a `{placeholder}`, and
+// absence is tested with `is none`.
 
 start:
 	// (1) The exact spec example must work.
 	string j = "{\"data\":{\"rows\":[{\"name\":\"Welcome\"}]}}"
-	string spec_example = json.get(j, "data.rows.0.name")
+	string spec_example = json.get(j, "data.rows.0.name").asString() onError ""
 	print("spec_example:" + spec_example) +
 
 	// (2) Single-segment access must still work (back-compat with pre-fix wrapper).
@@ -24,18 +29,18 @@ start:
 	any data = json.get(decoded, "data")
 	any rows = json.get(data, "rows")
 	any first_row = json.get(rows, "0")
-	string single_segment = json.get(first_row, "name").toString()
+	string single_segment = json.get(first_row, "name").asString() onError ""
 	print("single_segment:" + single_segment) +
 
 	// (3) Missing key in a real path must return null (spec: never raises).
-	string missing_key = json.get(j, "data.rows.0.missing")
+	string missing_key = json.get(j, "data.rows.0.missing").asString() onError ""
 	if missing_key == ""
 		print("missing_key_returns_empty") +
 	else
 		print("missing_key:[" + missing_key + "]") +
 
 	// (4) Out-of-bounds array index must return null.
-	string missing_index = json.get(j, "data.rows.99.name")
+	string missing_index = json.get(j, "data.rows.99.name").asString() onError ""
 	if missing_index == ""
 		print("missing_index_returns_empty") +
 	else
@@ -43,5 +48,5 @@ start:
 
 	// (5) Array of primitives must index correctly past zero.
 	string strarr = "{\"items\":[\"first\",\"second\",\"third\"]}"
-	string string_array_index = json.get(strarr, "items.1")
+	string string_array_index = json.get(strarr, "items.1").asString() onError ""
 	print("string_array_index:" + string_array_index) +

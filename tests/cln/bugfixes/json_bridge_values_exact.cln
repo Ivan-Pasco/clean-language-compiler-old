@@ -23,6 +23,11 @@
 //   missing is null
 //   [Ann]
 //   {"name":"Ann","age":-41,"admin":true,"score":2.5,"tags":["x","y"],"home":{"city":"Oslo","zip":123}}
+//
+// Updated: convergence decision 02 TYP-13/TYP-15 — an `any` is taken out
+// with `asInteger()` / `asString()` (no text conversion by assignment) and
+// tested with `is none` (no `== null`); the decoded integers must still
+// come back whole.
 
 start:
 	integer n = -5
@@ -35,25 +40,25 @@ start:
 	printl(json.encode(ordered))
 
 	any d = json.decode("{\"big\":1730000000000,\"neg\":-3,\"none\":null,\"user\":{\"name\":\"Ann\",\"age\":41}}")
-	string big = d.big
+	integer big = d.big.asInteger() onError 0
 	printl(big)
-	string neg = d.neg
+	integer neg = d.neg.asInteger() onError 0
 	printl(neg)
 	any empty = d.empty
-	if empty == null
+	if empty is none
 		printl("null member is null")
 	else
 		printl("null member is not null")
-	string emptyText = d.empty
+	string emptyText = d.empty.asString() onError ""
 	printl("[" + emptyText + "]")
-	string age = json.get(d, "user.age")
+	integer age = json.get(d, "user.age").asInteger() onError 0
 	printl(age)
 	any missing = json.get(d, "user.missing")
-	if missing == null
+	if missing is none
 		printl("missing is null")
 	else
 		printl("missing is not null")
-	string name = json.get(d, "user.name")
+	string name = json.get(d, "user.name").asString() onError ""
 	printl("[" + name + "]")
 
 	Person p = Person("Ann", -41)

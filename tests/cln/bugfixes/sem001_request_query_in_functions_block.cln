@@ -13,6 +13,9 @@
 //      runs, so the resolver and type-checker see Request with its fields.
 //
 // Compile-check: must succeed without SEM001 "Field 'query' not found" error.
+//
+// Updated: convergence decision 02 TYP-13 — `req.query` is `any`; the text is
+// taken out with `.asString() onError ""`.
 
 plugins:
 	frame.server
@@ -22,5 +25,5 @@ start:
 
 functions:
 	string get_search(Request req)
-		string q = req.query
+		string q = req.query.asString() onError ""
 		return q

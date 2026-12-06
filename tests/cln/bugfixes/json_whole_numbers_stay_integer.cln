@@ -1,0 +1,39 @@
+// Test: bugfixes/json_whole_numbers_stay_integer
+// Grammar: method_call
+// Semantic: stdlib core "JSON Type Mapping": a JSON number without a dot or
+//   exponent reads as `integer`, others as `number`, and a round trip keeps
+//   the text (decision 03 3.5, gap STD-45); list, pairs and JSON object text
+//   is exactly json.encode's text (decision 01 2.11, gap STM-08)
+// Fixed in: compiler 0.33.204
+// Expected output:
+//   integer
+//   number
+//   number
+//   integer
+//   {"count":42,"price":2.5,"e":1000.0,"big":9007199254740993}
+//   [1,2,3]
+//   [1,2,3]
+//   [1.0,2.5]
+//   {"a":1}
+//   {"a":1}
+//   ["a","b\"c"]
+//   {"count":42,"price":2.5,"e":1000.0,"big":9007199254740993}
+
+start:
+	any d = json.textToData("{\"count\":42,\"price\":2.5,\"e\":1e3,\"big\":9007199254740993}")
+	print(d.count.typeName())
+	print(d.price.typeName())
+	print(d.e.typeName())
+	print(d.big.typeName())
+	print(json.encode(d))
+	list<integer> xs = [1, 2, 3]
+	print(xs)
+	print(json.encode(xs))
+	list<number> ns = [1.0, 2.5]
+	print(ns)
+	pairs<string, integer> p = {"a": 1}
+	print(p)
+	print(json.encode(p))
+	list<string> ss = ["a", "b\"c"]
+	print(ss)
+	print(d)

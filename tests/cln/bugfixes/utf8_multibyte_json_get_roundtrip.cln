@@ -23,6 +23,10 @@
 //
 // Expected output: 30 lines, each exactly "Item N — entry → with 你好",
 // followed by "DONE".
+//
+// Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
+// is taken out with `.asString() onError ""` (a missing element gives "",
+// which still ends the loop), so the reassigned string variables remain.
 
 start:
 	string body = "{\"rows\":["
@@ -36,7 +40,7 @@ start:
 	integer i = 0
 	while i < 30
 		string path = "rows." + i.toString() + ".title"
-		string val = json.get(body, path)
+		string val = json.get(body, path).asString() onError ""
 		print(val)
 		i = i + 1
 	print("DONE")
