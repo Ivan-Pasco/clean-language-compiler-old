@@ -23,7 +23,9 @@ class Calculator
 				value = value + x
 				return value
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"one": 1 + 1 = 2
-	"calculator addition": Calculator(10).add(5) = 15
-	"after the methods": Calculator(0).add(3) = 3
+	"one": 1 + 1 == 2
+	"calculator addition": Calculator(10).add(5) == 15
+	"after the methods": Calculator(0).add(3) == 3

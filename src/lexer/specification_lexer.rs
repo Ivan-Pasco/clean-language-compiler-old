@@ -740,7 +740,7 @@ impl<'a> SpecificationLexer<'a> {
             '(' | '[' | ',' | '+' | '-' | '*' | '/' | '%' | '=' | '<' | '>' | '!' | '^'
         ) || matches!(
             word,
-            "and" | "or" | "not" | "is" | "default" | "onError" | "then" | "else"
+            "and" | "or" | "not" | "is" | "isnt" | "default" | "onError" | "then" | "else"
         )
     }
 

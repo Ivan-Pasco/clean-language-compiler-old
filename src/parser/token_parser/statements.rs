@@ -17,6 +17,38 @@ impl TokenParser {
         self.skip_whitespace();
 
         match self.current_kind() {
+            // `assert <expression>` (testing.md, TST-02): a test body line.
+            // Parsed as a call no source can write; the HIR builder accepts
+            // it only inside a test body. `assert(...)` with no space is
+            // still a call of a function named `assert` (`assert` becomes a
+            // reserved word with the other new keywords, decision 2.7).
+            TokenKind::Identifier(name)
+                if name == "assert"
+                    && !matches!(
+                        self.peek_kind(),
+                        None | Some(
+                            TokenKind::Assign
+                                | TokenKind::Dot
+                                | TokenKind::LeftBracket
+                                | TokenKind::Colon
+                                | TokenKind::Newline
+                                | TokenKind::Eof
+                        )
+                    )
+                    && !(matches!(self.peek_kind(), Some(TokenKind::LeftParen)) && {
+                        let here = &self.current().location;
+                        let next = &self.look_ahead(1).location;
+                        next.line == here.line && next.column == here.column + name.len()
+                    }) =>
+            {
+                let location = self.current().location.clone();
+                self.bump();
+                let condition = self.parse_expression()?;
+                Ok(Statement::Expression {
+                    expr: Expression::Call(crate::ast::ASSERT_CALL.to_string(), vec![condition]),
+                    location: Some(location),
+                })
+            }
             TokenKind::Return => self.parse_return(),
             TokenKind::If => self.parse_if(),
             TokenKind::While => self.parse_while(),

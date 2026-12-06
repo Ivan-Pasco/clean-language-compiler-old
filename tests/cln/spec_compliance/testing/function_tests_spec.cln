@@ -24,10 +24,12 @@ functions:
 	boolean isPositive(integer n)
 		return n > 0
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"add returns sum": add(2, 3) = 5
-	"add zero": add(0, 5) = 5
-	"multiply returns product": multiply(4, 5) = 20
-	"multiply by zero": multiply(10, 0) = 0
-	"multiply by one": multiply(7, 1) = 7
+	"add returns sum": add(2, 3) == 5
+	"add zero": add(0, 5) == 5
+	"multiply returns product": multiply(4, 5) == 20
+	"multiply by zero": multiply(10, 0) == 0
+	"multiply by one": multiply(7, 1) == 7
 

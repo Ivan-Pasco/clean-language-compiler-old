@@ -20,12 +20,14 @@ functions:
 	boolean negate(boolean b)
 		return not b
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"integer equality": 1 = 1
-	"string equality": "hello" = "hello"
-	"boolean true": true = true
-	"addition": add(3, 4) = 7
-	"subtraction": add(10, -3) = 7
-	"multiplication": 2 * 6 = 12
-	"negation": negate(false) = true
-	1 + 1 = 2
+	"integer equality": 1 == 1
+	"string equality": "hello" == "hello"
+	"boolean true": true == true
+	"addition": add(3, 4) == 7
+	"subtraction": add(10, -3) == 7
+	"multiplication": 2 * 6 == 12
+	"negation": negate(false) == true
+	1 + 1 == 2

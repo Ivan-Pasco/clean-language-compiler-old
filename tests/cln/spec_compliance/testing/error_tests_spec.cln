@@ -44,8 +44,10 @@ functions:
 			error("Negative not allowed")
 		return x * 2
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"division works": 10 / 2 = 5
-	"safe division": 20 / 4 = 5
-	"zero handling": 0 / 5 = 0
+	"division works": 10 / 2 == 5
+	"safe division": 20 / 4 == 5
+	"zero handling": 0 / 5 == 0
 

@@ -184,6 +184,37 @@ impl HttpClass {
             )?;
         }
 
+        // http.putWithHeaders / http.patchWithHeaders(string url, string data,
+        // string headersJson) and http.deleteWithHeaders(string url, string
+        // headersJson): what `http.put(url, body, headers)` and its siblings
+        // call (decision 3.7).
+        for (name, host_name) in [
+            ("http.putWithHeaders", "http_put_with_headers"),
+            ("http.patchWithHeaders", "http_patch_with_headers"),
+        ] {
+            if codegen.get_http_import_index(host_name).is_some() {
+                register_request(
+                    codegen,
+                    name,
+                    &[WasmType::I32, WasmType::I32, WasmType::I32],
+                    self.generate_post_with_headers_host_call(codegen, host_name)?,
+                    host_name,
+                )?;
+            }
+        }
+        if codegen
+            .get_http_import_index("http_delete_with_headers")
+            .is_some()
+        {
+            register_request(
+                codegen,
+                "http.deleteWithHeaders",
+                &[WasmType::I32, WasmType::I32],
+                self.generate_post_with_host_call(codegen, "http_delete_with_headers")?,
+                "http_delete_with_headers",
+            )?;
+        }
+
         // http.postJson(string url, string jsonData) -> string
         if codegen.get_http_import_index("http_post_json").is_some() {
             register_request(

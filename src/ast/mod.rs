@@ -1283,14 +1283,21 @@ pub struct EndpointTest {
 /// The two kinds of test case inside a `tests:` block.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub enum TestCaseKind {
-    /// `"desc": expr = expected`  or  `expr = expected`
+    /// `"desc": expr == expected`  or  `expr == expected`
     Expression {
         test_expression: Expression,
         expected_value: Expression,
     },
     /// `test "name"\n    METHOD "path"\n    assertions…`
     Endpoint(EndpointTest),
+    /// `"name":` followed by an indented body of statements with `assert`
+    /// lines (testing.md "Test Block Syntax", TST-02).
+    Body { statements: Vec<Statement> },
 }
+
+/// The function name an `assert <expression>` line is parsed into (a call
+/// statement no source can write): only a test body may contain one.
+pub const ASSERT_CALL: &str = "<assert>";
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TestCase {

@@ -2060,9 +2060,11 @@ repeat
 string? nickname = none
 User? found = findUser(42)
 
-// Test for none
-if found == none
+// Test for none: `is none` / `isnt none`; inside `isnt none` the value is a plain T
+if found is none
 	print("no user")
+if nickname isnt none
+	print(nickname.length())     // no `!` needed here
 
 // Fallback with 'default' (the result is a plain T)
 string username = nickname default "Guest"
@@ -2309,10 +2311,22 @@ watch (firstName, lastName):
 ### Expression tests (unit / pure-function)
 ```
 tests:
-	"adds numbers": add(2, 3) = 5
-	"squares a number": square(4) = 16
-	"hi".toUpperCase() = "HI"
-	math.abs(-42) = 42
+	"adds numbers": add(2, 3) == 5
+	"squares a number": square(4) == 16
+	"hi".toUpperCase() == "HI"
+	math.abs(-42) == 42
+	"fails": safeDivide(1, 0) == error("Division by zero")
+```
+
+### Body tests (setup and several checks)
+```
+tests:
+	"a queue serves in order":
+		list<integer> queue = [1, 2]
+		queue.add(3)
+		assert queue.length() == 3
+		assert queue == [1, 2, 3]
+		assert safeDivide(1, 0) == error("Division by zero")
 ```
 
 ### Endpoint tests (HTTP — requires live server via `cln serve <file.cln>`)
@@ -2429,6 +2443,18 @@ class Circle
 string jsonStr = json.dataToText(data)
 any parsed = json.textToData(jsonStr)
 any safe = json.tryTextToData(maybeJson)
+
+// Reading an `any`: test it, ask its tag, or convert it (never parses text)
+if parsed.age is integer
+	print(parsed.age + 1)                         // a plain integer inside the test
+string kind = parsed.typeName()                    // "pairs", "string", "integer", ...
+integer age = parsed.age.asInteger() onError 0     // RUN021 "expected integer, got string"
+User user = User.fromData(parsed) onError:         // whole object; error names the field path
+	print(error)
+	return
+
+// == on lists and pairs compares contents; `is` is the same object
+boolean same = [1, 2] == [1, 2]                    // true
 ```
 
 ## Description (documentation)

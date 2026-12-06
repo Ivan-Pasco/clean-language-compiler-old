@@ -1,0 +1,14 @@
+// Test: bugfixes/pairs_literal_duplicate_key
+// Grammar: pairs_literal
+// Semantic: SEM003 (EXP-13) - a key written twice in one pairs literal is an error
+// Fixed in: compiler 0.33.201
+// Expected output:
+// Expected error:
+//   SEM003
+//   The key 'a' is written twice in this pairs literal
+//
+// Regression: `{a: 1, a: 2}` was accepted and kept the last value.
+
+start:
+	pairs<string, integer> p = {a: 1, a: 2}
+	print(p)

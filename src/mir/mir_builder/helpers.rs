@@ -92,6 +92,8 @@ impl MirBuilder {
                         | crate::stdlib::json_class::ANY_ITERABLE
                         | crate::stdlib::json_class::ANY_LENGTH
                         | crate::stdlib::json_class::ANY_CONVERT
+                        | crate::stdlib::json_class::ANY_EXPECT
+                        | crate::stdlib::json_class::ANY_MISSING_AT
                 ) || name.starts_with("__any_to_instance")
                     // a host function that failed (HOST_BRIDGE.md "Host function failures")
                     || crate::stdlib::host_failure_message(name).is_some()

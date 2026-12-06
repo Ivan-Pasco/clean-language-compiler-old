@@ -94,7 +94,7 @@ fn every_assertion_of_an_endpoint_test_is_kept() {
 #[test]
 fn endpoint_tests_are_marked_so_cln_test_leaves_them_out() {
     let ast = parse_to_ast(
-        "tests:\n\t\"one\": 1 = 1\n\ttest \"health\"\n\t\tGET \"/api/health\"\n\t\tstatus = 200\n",
+        "tests:\n\t\"one\": 1 == 1\n\ttest \"health\"\n\t\tGET \"/api/health\"\n\t\tstatus = 200\n",
         "endpoint_test.cln",
     )
     .expect("parse");
@@ -114,7 +114,7 @@ fn an_unparseable_assertion_is_an_error_not_dropped() {
 
 #[test]
 fn an_unparseable_line_in_tests_is_an_error_not_dropped() {
-    let source = "tests:\n\t\"one\": 1 = 1\n\t1 +\n";
+    let source = "tests:\n\t\"one\": 1 == 1\n\t1 +\n";
     assert!(
         parse_to_ast(source, "endpoint_test.cln").is_err(),
         "a line in tests: that does not parse must be reported"

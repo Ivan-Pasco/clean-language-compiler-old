@@ -26,7 +26,7 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | COM001–COM006 | Compilation (codegen, module) | Code generation |
 | BLD001 | Build configuration (`build:` block) | HIR validation |
 | BLD-LAYOUT, BLD-MANIFEST | Build (multi-file) | Project layout discovery |
-| RUN001–RUN006 | Runtime (execution) | WASM execution |
+| RUN001–RUN006, RUN021 | Runtime (execution) | WASM execution |
 
 ---
 
@@ -242,6 +242,7 @@ A symbol (variable, function, class) is declared more than once in the same scop
 - State variable or computed state declared twice, or with the name of another top-level symbol — `"State variable '{name}' conflicts with existing symbol"`, `"Computed state '{name}' conflicts with existing symbol"`
 - An `external:` function with the name of a declared (non-built-in) symbol — `"External function '{name}' conflicts with existing symbol"`
 - A function named like the start function — `"Function '{name}' conflicts with start function"`
+- A key written twice in one pairs literal — `"The key '{key}' is written twice in this pairs literal"` (EXP-13)
 - A top-level user function with the name of a function a plugin block emits (for example a frame.ui `events:` handler export). The error names the plugin and the block: `"Function '{name}' is already defined at {location}; plugin '{plugin}' also emits a function '{name}' for the '{block}:' block"`, with the help `Rename your function '{name}': the plugin's function keeps its name because the plugin's generated code calls it`.
 
 A variable declared twice in the same scope is SCOPE002, and an item given twice in one import list is IMPORT004.
@@ -259,6 +260,8 @@ functions:
 An operator or operation is applied to a type that does not support it.
 
 Also SEM004: a list type with both the `.line` and `.pile` behavior suffixes, in any order and with or without `.unique` ("A list cannot be both .line and .pile"). A list gives up either its oldest or its newest element, not both (type-system.md §List Behavior Modes).
+
+Also SEM004: a type test (`value is T`, `value isnt T`) on a value that is not `any` — "Only an `any` value or an optional value can be type-tested" — or on an optional value against a type other than `none` — "An optional value can only be tested with `is none` or `isnt none`" (decision 1.3).
 
 **Example (fails — SEM004):**
 ```clean
@@ -1247,3 +1250,14 @@ A contract was false at runtime: a `require` when the function was called, an `e
 A list was read, written or shrunk at an index outside `0` to `length() - 1`: `items[i]`, `items[i] = v`, `items.get(i)`, `items.set(i, v)` or `items.remove(i)`. It is an ordinary catchable error: `onError` handles it (`integer e = xs[5] onError -1`); uncaught, it stops the program like an uncaught `error(...)`.
 
 **Message:** `"index {i} is out of range for a list of length {n}"`
+
+### RUN021 — `any` Conversion Failed
+A conversion out of `any` found a type tag it does not accept: `asInteger()`, `asNumber()`, `asString()`, `asBoolean()`, `asList()`, `asPairs()`, or `ClassName.fromData(value)` (type-system.md §9 "Conversions out of `any`"). It is an ordinary catchable error: `onError` handles it.
+
+**Message:** `"expected {type}, got {tag}"`; from `fromData`, prefixed with the path of the failing field (`"tags[2]: expected string, got integer"`), or `"{path}: missing"` for a required field that is absent or none.
+
+**Example:**
+```clean
+any data = json.textToData("{\"name\": \"Ana\"}")
+integer n = data.name.asInteger() onError -1     // RUN021: expected integer, got string
+```

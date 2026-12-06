@@ -1,0 +1,30 @@
+// Test: bugfixes/matrix_times_number
+// Grammar: multiplicative_expression, matrix_literal
+// Semantic: EXP-10 - `A * s` multiplies every element by the number `s`;
+//   LEX-16 - `[[]]` is an empty matrix
+// Fixed in: compiler 0.33.201
+// Expected output:
+//   [[2.5,5.0],[7.5,10.0]]
+//   [[2.0,4.0],[6.0,8.0]]
+//   [[3,6],[9,12]]
+//   integer overflow
+//   [[]]
+//   1
+//   0
+//
+// Regression: `A * 2.0` was SEM004 and `matrix<integer> m = [[]]` was
+// SEM001.
+
+start:
+	matrix<number> m = [[1.0, 2.0], [3.0, 4.0]]
+	print(m * 2.5)
+	print(m * 2)
+	matrix<integer> k = [[1, 2], [3, 4]]
+	print(k * 3)
+	matrix<integer> big = k * 2000000000 onError:
+		print(error)
+		k
+	matrix<integer> e = [[]]
+	print(e)
+	print(e.rows())
+	print(e.cols())

@@ -1146,7 +1146,7 @@ impl MirBuilder {
 
     /// Collect all fields for a class, traversing the hierarchy root-first so
     /// field byte offsets match what the constructor and field-access codegen compute.
-    fn collect_serializer_fields<'a>(
+    pub(super) fn collect_serializer_fields<'a>(
         &self,
         class: &'a crate::typechecker::tast::TastClass,
         all_classes: &'a [crate::typechecker::tast::TastClass],

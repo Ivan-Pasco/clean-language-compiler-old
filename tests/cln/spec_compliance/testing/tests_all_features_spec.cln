@@ -49,26 +49,28 @@ functions:
 	boolean isPositive(integer n)
 		return n > 0
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
 	// Arithmetic operations
-	"addition": add(5, 3) = 8
-	"factorial 5": factorial(5) = 120
-	"positive check": isPositive(10) = true
-	"negative check": isPositive(-5) = false
+	"addition": add(5, 3) == 8
+	"factorial 5": factorial(5) == 120
+	"positive check": isPositive(10) == true
+	"negative check": isPositive(-5) == false
 
 	// Math library
-	"absolute value": math.abs(-42) = 42
-	"maximum": math.max(10, 20) = 20
-	"minimum": math.min(10, 20) = 10
+	"absolute value": math.abs(-42) == 42
+	"maximum": math.max(10, 20) == 20
+	"minimum": math.min(10, 20) == 10
 
 	// Boolean logic
-	"and operation": (true and true) = true
-	"or operation": (false or true) = true
-	"not operation": not false = true
+	"and operation": (true and true) == true
+	"or operation": (false or true) == true
+	"not operation": (not false) == true
 
 	// Comparisons
-	"equality": 5 == 5 = true
-	"inequality": 5 != 3 = true
-	"greater than": 10 > 5 = true
-	"less than": 3 < 7 = true
+	"equality": (5 == 5) == true
+	"inequality": (5 != 3) == true
+	"greater than": (10 > 5) == true
+	"less than": (3 < 7) == true
 

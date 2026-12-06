@@ -56,6 +56,11 @@ pub struct TypeInference<'a> {
     /// Class → Interface unification rule.
     class_conformance: HashMap<SymbolId, std::collections::HashSet<SymbolId>>,
 
+    /// Variables narrowed by the condition of the branch being checked
+    /// (expressions.md, decisions 1.3 / 1.4): a `T?` after `isnt none` reads
+    /// as `T`, an `any` after `is T` reads as `T`.
+    narrowed: HashMap<SymbolId, ConcreteType>,
+
     /// Files of plugin-injected modules; their code may call private
     /// functions of user modules (SEM005).
     plugin_generated_files: std::collections::HashSet<String>,
@@ -123,6 +128,7 @@ impl<'a> TypeInference<'a> {
             errors: Vec::new(),
             warnings: Vec::new(),
             recursion_depth: 0,
+            narrowed: HashMap::new(),
             statement_location: None,
         }
     }
@@ -1057,7 +1063,7 @@ impl<'a> TypeInference<'a> {
 
     /// SEM001: the expected value of a test has the type of the tested
     /// expression (12-testing.md, Test Syntax Rules 4). The HIR builder
-    /// lowers `expr = expected` to `__test_ok = expr == expected`; `==` itself
+    /// lowers `expr == expected` to `__test_ok = expr == expected`; `==` itself
     /// compares any two types, so the test checks the two sides here. Only
     /// the plain kinds (numbers, strings, booleans) are compared: a number
     /// type matches any other number type.
@@ -1692,6 +1698,41 @@ impl<'a> TypeInference<'a> {
                 ConcreteType::Matrix(row_element),
             ) => {
                 let row_target = ConcreteType::Array(row_element.clone());
+                // Rows of a matrix literal have one length (expressions.md
+                // "List Literals", EXP-16).
+                let lengths: Vec<usize> = elements
+                    .iter()
+                    .filter_map(|row| match &row.kind {
+                        TastExpressionKind::ArrayLiteral { elements, .. } => Some(elements.len()),
+                        _ => None,
+                    })
+                    .collect();
+                if lengths.len() == elements.len() {
+                    if let Some(index) = lengths.iter().position(|n| *n != lengths[0]) {
+                        self.errors.push(CompilerError::semantic_error_with_code(
+                            format!(
+                                "The rows of a matrix have one length: row 0 has {} items, row {} has {}",
+                                lengths[0], index, lengths[index]
+                            ),
+                            Some("Give every row the same number of items".to_string()),
+                            Some(elements[index].location.clone()),
+                            "SEM001",
+                        ));
+                    }
+                }
+                // `[[]]`: an empty row takes the matrix's row type (LEX-16).
+                for row in elements.iter_mut() {
+                    if let TastExpressionKind::ArrayLiteral {
+                        elements: items,
+                        element_type: row_type,
+                    } = &mut row.kind
+                    {
+                        if items.is_empty() {
+                            *row_type = (**row_element).clone();
+                            row.expr_type = row_target.clone();
+                        }
+                    }
+                }
                 self.fit_literal_rows(elements, element_type, &row_target, &mut value.expr_type);
             }
             (TastExpressionKind::ObjectLiteral { fields }, ConcreteType::Pairs(_, value_type)) => {
@@ -3666,12 +3707,25 @@ impl<'a> TypeInference<'a> {
                 let tast_condition = self.infer_expression(condition)?;
                 self.require_condition("if", &tast_condition, location);
 
+                // A branch where a type test or `isnt none` holds reads the
+                // tested variable as the narrower type, unless the branch
+                // assigns the variable (decisions 1.3 / 1.4).
+                let saved_narrowed = self.narrowed.clone();
+                let then_narrowed = self.condition_narrowings(condition, true);
+                self.apply_narrowings(then_narrowed, then_branch);
+
                 // Infer then branch
-                let tast_then_block = self.infer_block(then_branch)?;
+                let then_result = self.infer_block(then_branch);
+                self.narrowed = saved_narrowed.clone();
+                let tast_then_block = then_result?;
 
                 // Infer else branch if present
                 let tast_else_block = if let Some(else_block) = else_branch {
-                    Some(self.infer_block(else_block)?)
+                    let else_narrowed = self.condition_narrowings(condition, false);
+                    self.apply_narrowings(else_narrowed, else_block);
+                    let else_result = self.infer_block(else_block);
+                    self.narrowed = saved_narrowed;
+                    Some(else_result?)
                 } else {
                     None
                 };
@@ -4453,11 +4507,25 @@ impl<'a> TypeInference<'a> {
         location: &SourceLocation,
     ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
         let mut tast_fields = Vec::with_capacity(fields.len());
+        let mut seen_keys = std::collections::HashSet::new();
         for (key_val, value_expr) in fields {
             let key = match key_val {
                 crate::ast::Value::String(s) => s.clone(),
                 other => format!("{}", other),
             };
+            // A key written twice in one literal (expressions.md "Pairs
+            // Literals", EXP-13).
+            if !seen_keys.insert(key.clone()) {
+                self.errors.push(CompilerError::semantic_error_with_code(
+                    format!("The key '{}' is written twice in this pairs literal", key),
+                    Some(
+                        "Each key appears once in a pairs literal; remove the repeated one"
+                            .to_string(),
+                    ),
+                    Some(value_expr.location().clone()),
+                    "SEM003",
+                ));
+            }
             let value_tast = self.infer_expression(value_expr)?;
             tast_fields.push(TastObjectField {
                 key,
@@ -4470,6 +4538,221 @@ impl<'a> TypeInference<'a> {
                 fields: tast_fields,
             },
             ConcreteType::Any,
+            location.clone(),
+        ))
+    }
+
+    /// The variables `condition` narrows when it is `when_true`
+    /// (decisions 1.3 / 1.4): `x isnt none` narrows a `T?` variable to `T`,
+    /// `x is T` an `any` variable to `T`; `not` flips, `and` (true) and `or`
+    /// (false) combine both sides.
+    fn condition_narrowings(
+        &self,
+        condition: &ResolvedHirExpression,
+        when_true: bool,
+    ) -> Vec<(SymbolId, ConcreteType)> {
+        match condition {
+            ResolvedHirExpression::UnaryOp {
+                op: HirUnaryOp::Not,
+                operand,
+                ..
+            } => self.condition_narrowings(operand, !when_true),
+            ResolvedHirExpression::BinaryOp {
+                left,
+                op: HirBinaryOp::And,
+                right,
+                ..
+            } if when_true => {
+                let mut out = self.condition_narrowings(left, true);
+                out.extend(self.condition_narrowings(right, true));
+                out
+            }
+            ResolvedHirExpression::BinaryOp {
+                left,
+                op: HirBinaryOp::Or,
+                right,
+                ..
+            } if !when_true => {
+                let mut out = self.condition_narrowings(left, false);
+                out.extend(self.condition_narrowings(right, false));
+                out
+            }
+            ResolvedHirExpression::BinaryOp {
+                left,
+                op: HirBinaryOp::Is,
+                right,
+                ..
+            } if !when_true => {
+                let (
+                    ResolvedHirExpression::Variable { symbol_id, .. },
+                    ResolvedHirExpression::Literal {
+                        value: crate::ast::Value::None,
+                        ..
+                    },
+                ) = (&**left, &**right)
+                else {
+                    return Vec::new();
+                };
+                if self.narrowed.contains_key(symbol_id) {
+                    return Vec::new();
+                }
+                match self.type_env.get(symbol_id) {
+                    Some(ConcreteType::Optional(inner)) => vec![(*symbol_id, (**inner).clone())],
+                    _ => Vec::new(),
+                }
+            }
+            ResolvedHirExpression::MethodCall {
+                receiver,
+                method,
+                arguments,
+                ..
+            } if when_true && method == super::tast::TYPE_TEST_METHOD => {
+                let (
+                    ResolvedHirExpression::Variable { symbol_id, .. },
+                    Some(ResolvedHirExpression::Literal {
+                        value: crate::ast::Value::String(type_name),
+                        ..
+                    }),
+                ) = (&**receiver, arguments.first())
+                else {
+                    return Vec::new();
+                };
+                if self.narrowed.contains_key(symbol_id)
+                    || !matches!(self.type_env.get(symbol_id), Some(ConcreteType::Any))
+                {
+                    return Vec::new();
+                }
+                self.type_test_type(type_name)
+                    .map(|t| vec![(*symbol_id, t)])
+                    .unwrap_or_default()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Narrow the variables of `narrowings` for `block`, except a variable
+    /// the block assigns (narrowing lasts only while the variable keeps the
+    /// tested value).
+    fn apply_narrowings(
+        &mut self,
+        narrowings: Vec<(SymbolId, ConcreteType)>,
+        block: &ResolvedHirBlock,
+    ) {
+        for (symbol_id, narrow_type) in narrowings {
+            if !Self::block_assigns(&block.statements, symbol_id) {
+                self.narrowed.insert(symbol_id, narrow_type);
+            }
+        }
+    }
+
+    /// Whether any statement in `statements`, at any depth, assigns the
+    /// variable `symbol_id`.
+    fn block_assigns(statements: &[ResolvedHirStatement], symbol_id: SymbolId) -> bool {
+        statements.iter().any(|statement| match statement {
+            ResolvedHirStatement::Assignment {
+                target: ResolvedHirLValue::Variable { symbol_id: id, .. },
+                ..
+            }
+            | ResolvedHirStatement::LaterAssignment { symbol_id: id, .. } => *id == symbol_id,
+            ResolvedHirStatement::If {
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                Self::block_assigns(&then_branch.statements, symbol_id)
+                    || else_branch
+                        .as_ref()
+                        .is_some_and(|b| Self::block_assigns(&b.statements, symbol_id))
+            }
+            ResolvedHirStatement::For { body, .. } | ResolvedHirStatement::While { body, .. } => {
+                Self::block_assigns(&body.statements, symbol_id)
+            }
+            _ => false,
+        })
+    }
+
+    /// The type a type test names: a core type or a class.
+    fn type_test_type(&self, type_name: &str) -> Option<ConcreteType> {
+        Some(match type_name {
+            "integer" => ConcreteType::Integer,
+            "number" => ConcreteType::Number,
+            "string" => ConcreteType::String,
+            "boolean" => ConcreteType::Boolean,
+            "list" => ConcreteType::Array(Box::new(ConcreteType::Any)),
+            "pairs" => {
+                ConcreteType::Pairs(Box::new(ConcreteType::String), Box::new(ConcreteType::Any))
+            }
+            class_name => {
+                let symbol_id = self.symbol_table.lookup_symbol(class_name)?;
+                let symbol = self.symbol_table.get_symbol(symbol_id)?;
+                if !matches!(symbol.kind, SymbolKind::Class { .. }) {
+                    return None;
+                }
+                ConcreteType::Class {
+                    symbol_id,
+                    type_args: Vec::new(),
+                }
+            }
+        })
+    }
+
+    /// `value is T` (expressions.md, decision 1.3): a type test on an `any`
+    /// value. An optional value is tested only against `none` (`is none`,
+    /// a value comparison); any other value has a fixed type (SEM004).
+    fn infer_type_test_expression(
+        &mut self,
+        receiver: &ResolvedHirExpression,
+        arguments: &[ResolvedHirExpression],
+        location: &SourceLocation,
+    ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
+        let tast_receiver = self.infer_expression(receiver)?;
+        let type_name = match arguments.first() {
+            Some(ResolvedHirExpression::Literal {
+                value: crate::ast::Value::String(name),
+                ..
+            }) => name.clone(),
+            _ => String::new(),
+        };
+        match &tast_receiver.expr_type {
+            ConcreteType::Any | ConcreteType::Unknown => {}
+            ConcreteType::Optional(_) => {
+                self.errors.push(CompilerError::semantic_error_with_code(
+                    format!(
+                        "An optional value can only be tested with `is none` or `isnt none`, not `is {}`",
+                        type_name
+                    ),
+                    Some("Test `value isnt none`; inside that branch the value is its plain type".to_string()),
+                    Some(location.clone()),
+                    "SEM004",
+                ));
+            }
+            other => {
+                self.errors.push(CompilerError::semantic_error_with_code(
+                    format!(
+                        "Only an `any` value or an optional value can be type-tested; this value is always {}",
+                        other.source_name(Some(self.symbol_table))
+                    ),
+                    Some("A typed value's type is known at compile time: remove the test".to_string()),
+                    Some(location.clone()),
+                    "SEM004",
+                ));
+            }
+        }
+        Ok((
+            TastExpressionKind::MethodCall {
+                receiver: Box::new(tast_receiver),
+                method_name: super::tast::TYPE_TEST_METHOD.to_string(),
+                method_symbol: SymbolId(0),
+                arguments: vec![TastExpression {
+                    kind: TastExpressionKind::Literal {
+                        value: TastLiteral::String(type_name),
+                    },
+                    expr_type: ConcreteType::String,
+                    location: location.clone(),
+                }],
+                type_args: Vec::new(),
+            },
+            ConcreteType::Boolean,
             location.clone(),
         ))
     }
@@ -4490,6 +4773,35 @@ impl<'a> TypeInference<'a> {
             ));
             ConcreteType::Unknown
         });
+
+        // A narrowed variable reads as its narrower type: a `T?` through
+        // `!` (it is not none here), an `any` through the conversion its
+        // type test proved will succeed.
+        if let Some(narrow_type) = self.narrowed.get(symbol_id).cloned() {
+            let variable = TastExpression {
+                kind: TastExpressionKind::Variable {
+                    symbol_id: *symbol_id,
+                    name: name.to_string(),
+                },
+                expr_type: var_type.clone(),
+                location: location.clone(),
+            };
+            let kind = if matches!(var_type, ConcreteType::Optional(_)) {
+                TastExpressionKind::UnaryOperation {
+                    operator: UnaryOperator::Required,
+                    operand: Box::new(variable),
+                }
+            } else {
+                TastExpressionKind::MethodCall {
+                    receiver: Box::new(variable),
+                    method_name: super::tast::NARROW_METHOD.to_string(),
+                    method_symbol: SymbolId(0),
+                    arguments: Vec::new(),
+                    type_args: Vec::new(),
+                }
+            };
+            return Ok((kind, narrow_type, location.clone()));
+        }
 
         Ok((
             TastExpressionKind::Variable {
@@ -4535,7 +4847,21 @@ impl<'a> TypeInference<'a> {
         location: &SourceLocation,
     ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
         let mut tast_left = self.infer_expression(left)?;
-        let mut tast_right = self.infer_expression(right)?;
+        // The right side of `and` runs only when the left is true, the right
+        // side of `or` only when it is false: it sees the left side's
+        // narrowing (`x isnt none and x > 3`).
+        let narrowings = match op {
+            HirBinaryOp::And => self.condition_narrowings(left, true),
+            HirBinaryOp::Or => self.condition_narrowings(left, false),
+            _ => Vec::new(),
+        };
+        let saved_narrowed = (!narrowings.is_empty()).then(|| self.narrowed.clone());
+        self.narrowed.extend(narrowings);
+        let right_result = self.infer_expression(right);
+        if let Some(saved) = saved_narrowed {
+            self.narrowed = saved;
+        }
+        let mut tast_right = right_result?;
 
         // An integer literal beside an unsigned operand takes the operand's
         // type when it fits (`u > 3000000000` with `integer:32u u`), as a
@@ -5098,6 +5424,9 @@ impl<'a> TypeInference<'a> {
         argument_labels: &[Option<String>],
         location: &SourceLocation,
     ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
+        if method == super::tast::TYPE_TEST_METHOD {
+            return self.infer_type_test_expression(receiver, arguments, location);
+        }
         let tast_receiver = self.infer_expression(receiver)?;
         self.reject_optional_receiver(
             &tast_receiver.expr_type,
@@ -5381,6 +5710,51 @@ impl<'a> TypeInference<'a> {
         let mut tast_arguments = Vec::new();
         for arg in arguments {
             tast_arguments.push(self.infer_expression(arg)?);
+        }
+
+        // `ClassName.fromData(value)`: every class converts a whole `any`
+        // object into an instance (type-system.md "Whole objects:
+        // `fromData`", TYP-18 / CLS-10), unless it declares its own
+        // `fromData`.
+        if namespace.is_empty() && method == "fromData" {
+            let class_id = self.symbol_table.lookup_symbol(class_name).filter(|id| {
+                matches!(
+                    self.symbol_table.get_symbol(*id).map(|s| &s.kind),
+                    Some(SymbolKind::Class { .. })
+                )
+            });
+            if let Some(class_id) = class_id.filter(|id| {
+                self.symbol_table
+                    .lookup_class_method(*id, "fromData")
+                    .is_none()
+            }) {
+                if tast_arguments.len() != 1 {
+                    return Err(CompilerError::semantic_error_with_code(
+                        format!(
+                            "{}.fromData takes one value, got {} arguments",
+                            class_name,
+                            tast_arguments.len()
+                        ),
+                        Some(format!("Write `{}.fromData(value)`", class_name)),
+                        Some(location.clone()),
+                        "FUNC002",
+                    ));
+                }
+                return Ok((
+                    TastExpressionKind::StaticMethodCall {
+                        class_name: class_name.to_string(),
+                        method_name: method.to_string(),
+                        method_symbol: SymbolId(0),
+                        arguments: tast_arguments,
+                        type_args: Vec::new(),
+                    },
+                    ConcreteType::Class {
+                        symbol_id: class_id,
+                        type_args: Vec::new(),
+                    },
+                    location.clone(),
+                ));
+            }
         }
 
         // Handle namespace.class.method() calls
@@ -6566,6 +6940,24 @@ impl<'a> TypeInference<'a> {
                         return Ok(left_type.clone());
                     }
                 }
+                // `A * s`: every element times the number `s` (stdlib
+                // core.md "Matrices", EXP-10). An integer matrix takes an
+                // integer, a number matrix a number or an integer.
+                if let (HirBinaryOp::Multiply, ConcreteType::Matrix(element)) =
+                    (operator, left_type)
+                {
+                    let scalar_fits = matches!(
+                        (&**element, right_type),
+                        (ConcreteType::Integer, ConcreteType::Integer)
+                            | (
+                                ConcreteType::Number,
+                                ConcreteType::Number | ConcreteType::Integer
+                            )
+                    );
+                    if scalar_fits {
+                        return Ok(left_type.clone());
+                    }
+                }
             }
             self.errors.push(CompilerError::Validation {
                 context: Box::new(
@@ -6822,12 +7214,33 @@ impl<'a> TypeInference<'a> {
                 return_type,
                 ..
             } => {
+                let declared_count = parameters.len();
+                // `http.get/post/put/patch/delete` take an optional last
+                // `headers` argument (stdlib core.md, decision 3.7).
+                let with_headers;
+                let parameters = if self
+                    .symbol_table
+                    .get_symbol(function_symbol_id)
+                    .is_some_and(|s| Self::is_http_verb(&s.name))
+                {
+                    with_headers = parameters
+                        .iter()
+                        .cloned()
+                        .chain(std::iter::once(ConcreteType::Pairs(
+                            Box::new(ConcreteType::String),
+                            Box::new(ConcreteType::String),
+                        )))
+                        .collect::<Vec<_>>();
+                    &with_headers
+                } else {
+                    parameters
+                };
                 // Check if function has default parameters
                 let required_count = self
                     .required_param_counts
                     .get(&function_symbol_id)
                     .copied()
-                    .unwrap_or(parameters.len());
+                    .unwrap_or(declared_count);
 
                 // Validate argument count against required parameters (not total parameters)
                 if arguments.len() < required_count {
@@ -6914,6 +7327,14 @@ impl<'a> TypeInference<'a> {
         }
     }
 
+    /// The http request functions that take an optional `headers` argument.
+    pub(crate) fn is_http_verb(name: &str) -> bool {
+        matches!(
+            name,
+            "http.get" | "http.post" | "http.put" | "http.patch" | "http.delete"
+        )
+    }
+
     /// Argument checks for the `list.` namespace functions whose element type
     /// is generic (stdlib-reference.md §5): `range` takes two integers, `fill`
     /// takes an integer size, `join` takes a `list<string>` and a string
@@ -6990,7 +7411,11 @@ impl<'a> TypeInference<'a> {
         // pointer and OOB on the toString path. Fingerprints 95c8a7cd
         // (TIME-TOSTRING-001), ba77c082 (CODEGEN-I64-TOSTRING-OOB),
         // 97d07985 (COD001).
-        if function_name == "time.now" || function_name == "time_now" || function_name == "now" {
+        if function_name == "time.now"
+            || function_name == "time.unixSeconds"
+            || function_name == "time_now"
+            || function_name == "now"
+        {
             return Ok(ConcreteType::Integer);
         }
 
@@ -7144,7 +7569,8 @@ impl<'a> TypeInference<'a> {
 
             (
                 T::String,
-                "toString" | "toUpperCase" | "toLowerCase" | "trim" | "trimStart" | "trimEnd",
+                "toString" | "toUpperCase" | "toLowerCase" | "trim" | "trimStart" | "trimEnd"
+                | "encodeUrl" | "decodeUrl",
             ) => none(T::String),
             (T::String, "length" | "size" | "toInteger") => none(T::Integer),
             (T::String, "toNumber") => none(T::Number),
@@ -7236,7 +7662,14 @@ impl<'a> TypeInference<'a> {
     /// The methods an `any` value has, with their argument count. Each one
     /// dispatches on the type the value holds at run time; any other method
     /// has no meaning for an unknown value (FUNC001).
-    const ANY_METHODS: [(&'static str, usize); 10] = [
+    const ANY_METHODS: [(&'static str, usize); 17] = [
+        ("typeName", 0),
+        ("asInteger", 0),
+        ("asNumber", 0),
+        ("asString", 0),
+        ("asBoolean", 0),
+        ("asList", 0),
+        ("asPairs", 0),
         ("toString", 0),
         ("toInteger", 0),
         ("toNumber", 0),
@@ -7463,6 +7896,18 @@ impl<'a> TypeInference<'a> {
             (ConcreteType::Any, "isDefined" | "isNotDefined" | "isEmpty" | "isNotEmpty") => {
                 Ok(ConcreteType::Boolean)
             }
+            // The type tag as text and the conversions out of `any`
+            // (type-system.md "The `any` type", TYP-14 / TYP-17).
+            (ConcreteType::Any, "typeName") => Ok(ConcreteType::String),
+            (ConcreteType::Any, "asInteger") => Ok(ConcreteType::Integer),
+            (ConcreteType::Any, "asNumber") => Ok(ConcreteType::Number),
+            (ConcreteType::Any, "asString") => Ok(ConcreteType::String),
+            (ConcreteType::Any, "asBoolean") => Ok(ConcreteType::Boolean),
+            (ConcreteType::Any, "asList") => Ok(ConcreteType::Array(Box::new(ConcreteType::Any))),
+            (ConcreteType::Any, "asPairs") => Ok(ConcreteType::Pairs(
+                Box::new(ConcreteType::String),
+                Box::new(ConcreteType::Any),
+            )),
 
             // Capability-typed receiver (`Draw thing; thing.draw()`).
             // Method resolution goes through the capability's method contract,

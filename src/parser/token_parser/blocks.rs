@@ -12,9 +12,9 @@
 
 use super::TokenParser;
 use crate::ast::{
-    ConstantAssignment, EndpointTest, Expression, FrameworkAttribute, HttpComparisonOp, HttpMethod,
-    HttpTestAssertion, HttpTestRequest, Statement, TestCase, TestCaseKind, Type, Value,
-    VariableAssignment,
+    BinaryOperator, ConstantAssignment, EndpointTest, Expression, FrameworkAttribute,
+    HttpComparisonOp, HttpMethod, HttpTestAssertion, HttpTestRequest, Statement, TestCase,
+    TestCaseKind, Type, Value, VariableAssignment,
 };
 use crate::error::{CompilerError, ErrorContext, ErrorType};
 use crate::lexer::specification_token::TokenKind;
@@ -1325,10 +1325,10 @@ impl TokenParser {
 
             trace!(token = ?self.current_kind(), "About to parse test");
 
-            // Parse test case using the "description": expr = expected format
+            // Parse test case using the "description": expr == expected format
             // A line that is not a test is an error: dropping it would
             // silently leave a test the author wrote out of the run.
-            let test = self.parse_test_case_in_block()?;
+            let test = self.parse_test_case_in_block(tests_indent_level)?;
             trace!(description = ?test.description, "Parsed test case");
             tests.push(test);
         }
@@ -1337,13 +1337,18 @@ impl TokenParser {
         Ok(tests)
     }
 
-    /// Parse a test case in a `tests:` block.
+    /// Parse a test case in a `tests:` block (testing.md "Test Syntax
+    /// Rules").
     ///
-    /// Supports three formats:
+    /// Supports four formats:
     /// - Endpoint:  `test "name"\n    METHOD "path"\n    assertions…`
-    /// - Named:     `"description": expr = expected`
-    /// - Anonymous: `expr = expected`
-    pub(super) fn parse_test_case_in_block(&mut self) -> Result<TestCase, CompilerError> {
+    /// - Named:     `"description": expr == expected`
+    /// - Anonymous: `expr == expected`
+    /// - Body:      `"description":` + an indented body with `assert` lines
+    pub(super) fn parse_test_case_in_block(
+        &mut self,
+        tests_indent_level: usize,
+    ) -> Result<TestCase, CompilerError> {
         let start_location = self.current().location.clone();
 
         // If the line starts with `test`, parse as an endpoint test.
@@ -1371,21 +1376,45 @@ impl TokenParser {
             None
         };
 
-        let test_expression = self.parse_expression()?;
+        // The body form: the description, then an indented block.
+        if description.is_some()
+            && matches!(self.current_kind(), TokenKind::Indent(level) if *level > tests_indent_level)
+        {
+            let statements = self.parse_block(tests_indent_level)?;
+            return Ok(TestCase {
+                description,
+                kind: TestCaseKind::Body { statements },
+                location: Some(start_location),
+            });
+        }
+
+        // The one-line form: `expression == expected`, split at the
+        // outermost `==` (testing.md, TST-01).
+        let line = self.parse_expression()?;
         self.skip_whitespace();
 
-        if !self.check(&TokenKind::Assign) {
+        if self.check(&TokenKind::Assign) {
             return Err(CompilerError::syntax_error_with_code(
-                "Expected '=' in test assertion (format: expr = expected)",
-                Some("Use 'expr = expected_value' syntax in tests: block".to_string()),
+                "A one-line test compares with `==`, not `=`",
+                Some("Write `expression == expected`, e.g. `\"adds\": add(2, 3) == 5`".to_string()),
                 Some(start_location),
                 "SYN002",
             ));
         }
-        self.bump(); // consume '='
-        self.skip_whitespace();
-
-        let expected_value = self.parse_expression()?;
+        let Expression::Binary(test_expression, BinaryOperator::Equal, expected_value) = line
+        else {
+            return Err(CompilerError::syntax_error_with_code(
+                "A one-line test is `expression == expected`",
+                Some(
+                    "Compare the tested expression with its expected value: `add(2, 3) == 5`; \
+                     a test with setup or several checks uses the body form with `assert` lines"
+                        .to_string(),
+                ),
+                Some(start_location),
+                "SYN002",
+            ));
+        };
+        let (test_expression, expected_value) = (*test_expression, *expected_value);
 
         Ok(TestCase {
             description,

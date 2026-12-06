@@ -29,8 +29,10 @@ use crate::typechecker::tast::{
 use std::collections::{HashMap, HashSet};
 use tracing::{debug, trace, warn};
 
+mod any_methods;
 mod async_tasks;
 mod expressions;
+mod from_data;
 mod functions;
 mod helpers;
 mod optional;
@@ -132,6 +134,13 @@ pub struct MirBuilder {
 
     /// Counter for synthetic SymbolIds for class serializer functions (starts at 5000).
     pub(super) next_serializer_symbol_id: usize,
+
+    /// Class name → SymbolId of its `__from_data_ClassName` function
+    /// (`ClassName.fromData`, from_data.rs), registered on first use.
+    pub(super) from_data_ids: HashMap<String, SymbolId>,
+
+    /// `fromData` functions registered but not yet built.
+    pub(super) from_data_pending: Vec<String>,
 
     /// Runtime class-id assigned to each user class. Written into every
     /// instance's object header at construction, and used by dynamic
@@ -309,6 +318,8 @@ impl MirBuilder {
             class_json_tree_ids: HashMap::new(),
             class_json_list_ids: HashMap::new(),
             next_serializer_symbol_id: SYM_CLASS_SERIALIZER_BASE,
+            from_data_ids: HashMap::new(),
+            from_data_pending: Vec::new(),
             class_ids: HashMap::new(),
             next_class_id: 1, // 0 reserved for "unset"
             pending_class_invariants: Vec::new(),
@@ -1220,6 +1231,9 @@ impl MirBuilder {
                 );
             }
         }
+
+        // The `ClassName.fromData` functions the code above calls.
+        self.build_pending_from_data(&mut mir_program, &mut lowering_errors);
 
         // Build the task functions of the `background` / `later` call sites
         // lowered above. They are built after every other function (their

@@ -24,6 +24,23 @@ pub fn string_match_pattern_error(name: &str) -> String {
     )
 }
 
+/// The method a type test `value is T` is resolved to (expressions.md,
+/// decision 1.3): a call on `value` whose one argument is the type name as a
+/// string literal (`integer`, `number`, `string`, `boolean`, `list`,
+/// `pairs`, or a class name). Not a valid identifier, so no source call can
+/// name it.
+pub const TYPE_TEST_METHOD: &str = "<is>";
+
+/// The method a read of a narrowed `any` variable is lowered to: the
+/// conversion to the expression's type that the variable's type test
+/// proved will succeed (type-system.md "Testing: `is`").
+pub const NARROW_METHOD: &str = "<as>";
+
+/// The core type names a type test may name (expressions.md "Comparison
+/// Operators"; type-system.md "Testing: `is`").
+pub const TYPE_TEST_CORE_TYPES: [&str; 6] =
+    ["integer", "number", "string", "boolean", "list", "pairs"];
+
 /// The native runtime function that copies a `list<integer>` into a new
 /// `list<number>` (`src/stdlib/list_class.rs`). The type checker wraps a
 /// `list<integer>` value stored where a `list<number>` is expected in a call

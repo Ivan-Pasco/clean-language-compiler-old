@@ -8,8 +8,12 @@
 //
 // Regression: `matrix * 2` and other undocumented matrix operations were
 // accepted and produced garbage; only matrix + - * matrix is documented.
+//
+// Updated: convergence decision 01-core-syntax 1.9 (EXP-10) makes `A * s`
+// a matrix operation (tests/cln/bugfixes/matrix_times_number.cln); the
+// scalar on the left, `2 * a`, stays undocumented.
 
 start:
 	matrix<integer> a = [[1, 2], [3, 4]]
-	matrix<integer> b = a * 2
+	matrix<integer> b = 2 * a
 	print(b)

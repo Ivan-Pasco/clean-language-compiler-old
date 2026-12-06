@@ -58,6 +58,47 @@ const NO_LENGTH_MESSAGE: &str = "value has no length";
 /// The error `__json_decode_v2_or_raise` raises (stdlib-reference.md §8, D5).
 const JSON_PARSE_FAILURE_MESSAGE: &str = "JSON parse failure";
 
+/// The helper giving the kind of value an `any` holds:
+/// `__any_kind(any_ptr) -> kind`, one of the `ANY_KIND_*` codes, or
+/// `ANY_KIND_INSTANCE | class_id` for a class instance.
+pub const ANY_KIND: &str = "__any_kind";
+/// The helper testing whether a conversion out of `any` succeeds:
+/// `__any_is(any_ptr, kind) -> boolean` (type-system.md "Converting"): an
+/// integer is an integer in range or a whole number in range, a number is a
+/// number or an integer, every other kind is that kind.
+pub const ANY_IS: &str = "__any_is";
+/// The helper raising the failure of a conversion out of `any` (RUN021):
+/// `__any_expect(ok, path, expected, got) -> ok` raises "expected
+/// <expected>, got <got>" when `ok` is 0, prefixed with "<path>: " when the
+/// path is not empty (`ClassName.fromData` names the failing field).
+pub const ANY_EXPECT: &str = "__any_expect";
+/// `__any_missing_at(ok, path) -> ok` raises "<path>: missing" when `ok` is
+/// 0: a field `ClassName.fromData` needs is absent or none (RUN021).
+pub const ANY_MISSING_AT: &str = "__any_missing_at";
+/// `__path_field(path, name) -> string`: `path.name`, or `name` for an empty
+/// path — the field path of a `fromData` failure.
+pub const PATH_FIELD: &str = "__path_field";
+/// `__path_index(path, index) -> string`: `path[index]`.
+pub const PATH_INDEX: &str = "__path_index";
+/// `__any_kind` codes: none (a null pointer or a null box), the core types,
+/// a JSON object (`pairs`), and the flag of a class instance (its low 16
+/// bits are the class id).
+pub const ANY_KIND_NONE: i32 = 0;
+pub const ANY_KIND_INTEGER: i32 = 1;
+pub const ANY_KIND_BOOLEAN: i32 = 2;
+pub const ANY_KIND_NUMBER: i32 = 3;
+pub const ANY_KIND_STRING: i32 = 4;
+pub const ANY_KIND_LIST: i32 = 5;
+pub const ANY_KIND_PAIRS: i32 = 6;
+pub const ANY_KIND_INSTANCE: i32 = 0x10000;
+
+/// The helper comparing two boxed values by content:
+/// `__any_deep_equal(a, b) -> boolean` — what `==` on lists and pairs
+/// compares (decision 3.2): lists item by item, pairs key by key (in any
+/// order), recursively; numbers exactly (an integer equals the number of the
+/// same value); strings by their bytes; class instances by identity.
+pub const ANY_DEEP_EQUAL: &str = "__any_deep_equal";
+
 /// The helper converting a boxed `any` to a typed list or pairs map:
 /// `__any_convert(any_ptr, descriptor, position) -> value`. The descriptor
 /// is a string constant naming the target type, one code per level
@@ -327,6 +368,163 @@ impl JsonClass {
             Some(WasmType::I32), // returns the length
             &[WasmType::I32],    // 1: tag
             Self::generate_any_length_instructions(err_raise_index, no_length_message),
+        )?;
+
+        // __any_kind(any_ptr: i32) -> i32: what `typeName()` and `is T`
+        // read (type-system.md "The `any` type").
+        let any_kind_index = register_stdlib_function_with_locals(
+            codegen,
+            ANY_KIND,
+            &[WasmType::I32],                // any_ptr
+            Some(WasmType::I32),             // kind
+            &[WasmType::I32, WasmType::I32], // 1: tag, 2: payload
+            Self::generate_any_kind_instructions(),
+        )?;
+
+        // __any_is(any_ptr: i32, kind: i32) -> i32
+        register_stdlib_function_with_locals(
+            codegen,
+            ANY_IS,
+            &[WasmType::I32, WasmType::I32], // any_ptr, kind
+            Some(WasmType::I32),             // boolean
+            &[WasmType::I32, WasmType::F64], // 2: actual kind, 3: number
+            Self::generate_any_is_instructions(any_kind_index),
+        )?;
+
+        // __any_deep_equal(a: i32, b: i32) -> i32
+        let str_eq_index = codegen
+            .get_function_index("__pairs_str_eq")
+            .expect("__pairs_str_eq must be registered before the JSON helpers");
+        let deep_equal_self = codegen.next_function_index();
+        let deep_equal_index = register_stdlib_function_with_locals(
+            codegen,
+            ANY_DEEP_EQUAL,
+            &[WasmType::I32, WasmType::I32], // a, b
+            Some(WasmType::I32),
+            &[WasmType::I32; 8], // 2 ka, 3 kb, 4 pa, 5 pb, 6 n, 7 i, 8 j, 9 found
+            Self::generate_any_deep_equal_instructions(
+                deep_equal_self,
+                any_kind_index,
+                str_eq_index,
+            ),
+        )?;
+        debug_assert_eq!(deep_equal_index, deep_equal_self);
+
+        // __any_expect(ok: i32, expected: i32, got: i32) -> i32
+        let string_concat_index = codegen
+            .get_function_index("__string_concat")
+            .expect("__string_concat must be registered before the JSON helpers");
+        let expected_prefix = codegen.get_or_create_string_offset("expected ")?;
+        let got_infix = codegen.get_or_create_string_offset(", got ")?;
+        let colon = codegen.get_or_create_string_offset(": ")?;
+        let missing = codegen.get_or_create_string_offset(": missing")?;
+        let dot = codegen.get_or_create_string_offset(".")?;
+        let open_bracket = codegen.get_or_create_string_offset("[")?;
+        let close_bracket = codegen.get_or_create_string_offset("]")?;
+        let int_to_string_index = codegen
+            .get_function_index("__int_to_string")
+            .expect("__int_to_string must be registered before the JSON helpers");
+        use wasm_encoder::BlockType;
+        register_stdlib_function_with_locals(
+            codegen,
+            ANY_EXPECT,
+            &[WasmType::I32; 4], // ok, path, expected, got
+            Some(WasmType::I32),
+            &[WasmType::I32], // 4: message
+            vec![
+                Instruction::LocalGet(0),
+                Instruction::If(BlockType::Empty),
+                Instruction::I32Const(1),
+                Instruction::Return,
+                Instruction::End,
+                Instruction::I32Const(expected_prefix as i32),
+                Instruction::LocalGet(2),
+                Instruction::Call(string_concat_index),
+                Instruction::I32Const(got_infix as i32),
+                Instruction::Call(string_concat_index),
+                Instruction::LocalGet(3),
+                Instruction::Call(string_concat_index),
+                Instruction::LocalSet(4),
+                // A non-empty path names the field: "<path>: expected ..."
+                Instruction::LocalGet(1),
+                Instruction::I32Load(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }),
+                Instruction::If(BlockType::Empty),
+                Instruction::LocalGet(1),
+                Instruction::I32Const(colon as i32),
+                Instruction::Call(string_concat_index),
+                Instruction::LocalGet(4),
+                Instruction::Call(string_concat_index),
+                Instruction::LocalSet(4),
+                Instruction::End,
+                Instruction::LocalGet(4),
+                Instruction::Call(err_raise_index),
+                Instruction::I32Const(0),
+            ],
+        )?;
+        register_stdlib_function_with_locals(
+            codegen,
+            ANY_MISSING_AT,
+            &[WasmType::I32; 2], // ok, path
+            Some(WasmType::I32),
+            &[],
+            vec![
+                Instruction::LocalGet(0),
+                Instruction::If(BlockType::Empty),
+                Instruction::I32Const(1),
+                Instruction::Return,
+                Instruction::End,
+                Instruction::LocalGet(1),
+                Instruction::I32Const(missing as i32),
+                Instruction::Call(string_concat_index),
+                Instruction::Call(err_raise_index),
+                Instruction::I32Const(0),
+            ],
+        )?;
+        register_stdlib_function_with_locals(
+            codegen,
+            PATH_FIELD,
+            &[WasmType::I32; 2], // path, name
+            Some(WasmType::I32),
+            &[],
+            vec![
+                Instruction::LocalGet(0),
+                Instruction::I32Load(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }),
+                Instruction::I32Eqz,
+                Instruction::If(BlockType::Empty),
+                Instruction::LocalGet(1),
+                Instruction::Return,
+                Instruction::End,
+                Instruction::LocalGet(0),
+                Instruction::I32Const(dot as i32),
+                Instruction::Call(string_concat_index),
+                Instruction::LocalGet(1),
+                Instruction::Call(string_concat_index),
+            ],
+        )?;
+        register_stdlib_function_with_locals(
+            codegen,
+            PATH_INDEX,
+            &[WasmType::I32; 2], // path, index
+            Some(WasmType::I32),
+            &[],
+            vec![
+                Instruction::LocalGet(0),
+                Instruction::I32Const(open_bracket as i32),
+                Instruction::Call(string_concat_index),
+                Instruction::LocalGet(1),
+                Instruction::Call(int_to_string_index),
+                Instruction::Call(string_concat_index),
+                Instruction::I32Const(close_bracket as i32),
+                Instruction::Call(string_concat_index),
+            ],
         )?;
 
         // __any_convert(any_ptr: i32, descriptor: i32, position: i32) -> i32
@@ -1507,6 +1705,413 @@ impl JsonClass {
             Instruction::Call(err_raise_idx),
             Instruction::I32Const(0),
         ]
+    }
+
+    /// `__any_kind(any_ptr)`. Locals: 0 any_ptr, 1 tag, 2 payload.
+    fn generate_any_kind_instructions() -> Vec<Instruction<'static>> {
+        use crate::mir::mir_types::{CLASS_HEADER_MARK, CLASS_HEADER_MARK_MASK};
+        use wasm_encoder::BlockType;
+        let word = |offset: u64| MemArg {
+            offset,
+            align: 2,
+            memory_index: 0,
+        };
+        vec![
+            // A null pointer is none.
+            Instruction::LocalGet(0),
+            Instruction::I32Eqz,
+            Instruction::If(BlockType::Empty),
+            Instruction::I32Const(ANY_KIND_NONE),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(0),
+            Instruction::I32Load(word(0)),
+            Instruction::LocalTee(1),
+            Instruction::I32Const(JSON_TAG_OBJECT),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+            // An object whose payload starts with an object header is a
+            // class instance (MEMORY_MODEL.md "Class instance").
+            Instruction::LocalGet(0),
+            Instruction::I32Load(word(4)),
+            Instruction::LocalTee(2),
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(2),
+            Instruction::I32Load(word(0)),
+            Instruction::I32Const(CLASS_HEADER_MARK_MASK as i32),
+            Instruction::I32And,
+            Instruction::I32Const(CLASS_HEADER_MARK as i32),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(2),
+            Instruction::I32Load(word(0)),
+            Instruction::I32Const(0xFFFF),
+            Instruction::I32And,
+            Instruction::I32Const(ANY_KIND_INSTANCE),
+            Instruction::I32Or,
+            Instruction::Return,
+            Instruction::End,
+            Instruction::End,
+            Instruction::End,
+            Instruction::LocalGet(1),
+        ]
+    }
+
+    /// `__any_is(any_ptr, kind)`. Locals: 0 any_ptr, 1 kind, 2 actual kind,
+    /// 3 number.
+    fn generate_any_is_instructions(any_kind_index: u32) -> Vec<Instruction<'static>> {
+        use wasm_encoder::BlockType;
+        let payload = MemArg {
+            offset: 4,
+            align: 2,
+            memory_index: 0,
+        };
+        vec![
+            Instruction::LocalGet(0),
+            Instruction::Call(any_kind_index),
+            Instruction::LocalSet(2),
+            // integer: an integer in range, or a whole number in range.
+            Instruction::LocalGet(1),
+            Instruction::I32Const(ANY_KIND_INTEGER),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(2),
+            Instruction::I32Const(ANY_KIND_INTEGER),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(0),
+            Instruction::I64Load(payload),
+            Instruction::I64Const(i32::MIN as i64),
+            Instruction::I64GeS,
+            Instruction::LocalGet(0),
+            Instruction::I64Load(payload),
+            Instruction::I64Const(i32::MAX as i64),
+            Instruction::I64LeS,
+            Instruction::I32And,
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(2),
+            Instruction::I32Const(ANY_KIND_NUMBER),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(0),
+            Instruction::F64Load(payload),
+            Instruction::LocalTee(3),
+            Instruction::LocalGet(3),
+            Instruction::F64Trunc,
+            Instruction::F64Eq,
+            Instruction::LocalGet(3),
+            Instruction::F64Const(i32::MIN as f64),
+            Instruction::F64Ge,
+            Instruction::I32And,
+            Instruction::LocalGet(3),
+            Instruction::F64Const(i32::MAX as f64),
+            Instruction::F64Le,
+            Instruction::I32And,
+            Instruction::Return,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::End,
+            // number: a number or an integer.
+            Instruction::LocalGet(1),
+            Instruction::I32Const(ANY_KIND_NUMBER),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(2),
+            Instruction::I32Const(ANY_KIND_NUMBER),
+            Instruction::I32Eq,
+            Instruction::LocalGet(2),
+            Instruction::I32Const(ANY_KIND_INTEGER),
+            Instruction::I32Eq,
+            Instruction::I32Or,
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(2),
+            Instruction::LocalGet(1),
+            Instruction::I32Eq,
+        ]
+    }
+
+    /// `__any_deep_equal(a, b)`. Locals: 0 a, 1 b, 2 ka, 3 kb, 4 pa, 5 pb,
+    /// 6 n, 7 i, 8 j, 9 found.
+    fn generate_any_deep_equal_instructions(
+        self_index: u32,
+        any_kind_index: u32,
+        str_eq_index: u32,
+    ) -> Vec<Instruction<'static>> {
+        use wasm_encoder::BlockType;
+        use Instruction::*;
+        let at = |offset: u64| MemArg {
+            offset,
+            align: 2,
+            memory_index: 0,
+        };
+        let (a, b, ka, kb, pa, pb, n, i, j, found) = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
+        // `if <kind a> == x && <kind b> == y`
+        let kinds_are = |x: i32, y: i32| {
+            vec![
+                LocalGet(ka),
+                I32Const(x),
+                I32Eq,
+                LocalGet(kb),
+                I32Const(y),
+                I32Eq,
+                I32And,
+            ]
+        };
+        let return_if_kind = |k: i32, body: Vec<Instruction<'static>>| {
+            let mut code = vec![LocalGet(ka), I32Const(k), I32Eq, If(BlockType::Empty)];
+            code.extend(body);
+            code.extend([Return, End]);
+            code
+        };
+        let mut code = vec![
+            LocalGet(a),
+            Call(any_kind_index),
+            LocalSet(ka),
+            LocalGet(b),
+            Call(any_kind_index),
+            LocalSet(kb),
+        ];
+        // An integer and a number compare by value.
+        code.extend(kinds_are(ANY_KIND_INTEGER, ANY_KIND_NUMBER));
+        code.extend([
+            If(BlockType::Empty),
+            LocalGet(a),
+            I64Load(at(4)),
+            F64ConvertI64S,
+            LocalGet(b),
+            F64Load(at(4)),
+            F64Eq,
+            Return,
+            End,
+        ]);
+        code.extend(kinds_are(ANY_KIND_NUMBER, ANY_KIND_INTEGER));
+        code.extend([
+            If(BlockType::Empty),
+            LocalGet(a),
+            F64Load(at(4)),
+            LocalGet(b),
+            I64Load(at(4)),
+            F64ConvertI64S,
+            F64Eq,
+            Return,
+            End,
+            // Different kinds (or different classes) are not equal.
+            LocalGet(ka),
+            LocalGet(kb),
+            I32Ne,
+            If(BlockType::Empty),
+            I32Const(0),
+            Return,
+            End,
+        ]);
+        code.extend(return_if_kind(ANY_KIND_NONE, vec![I32Const(1)]));
+        code.extend(return_if_kind(
+            ANY_KIND_INTEGER,
+            vec![
+                LocalGet(a),
+                I64Load(at(4)),
+                LocalGet(b),
+                I64Load(at(4)),
+                I64Eq,
+            ],
+        ));
+        code.extend(return_if_kind(
+            ANY_KIND_BOOLEAN,
+            vec![
+                LocalGet(a),
+                I32Load(at(4)),
+                LocalGet(b),
+                I32Load(at(4)),
+                I32Eq,
+            ],
+        ));
+        code.extend(return_if_kind(
+            ANY_KIND_NUMBER,
+            vec![
+                LocalGet(a),
+                F64Load(at(4)),
+                LocalGet(b),
+                F64Load(at(4)),
+                F64Eq,
+            ],
+        ));
+        code.extend(return_if_kind(
+            ANY_KIND_STRING,
+            vec![
+                LocalGet(a),
+                I32Load(at(4)),
+                LocalGet(b),
+                I32Load(at(4)),
+                Call(str_eq_index),
+            ],
+        ));
+        code.extend([
+            LocalGet(a),
+            I32Load(at(4)),
+            LocalSet(pa),
+            LocalGet(b),
+            I32Load(at(4)),
+            LocalSet(pb),
+            // The same container, or the same class instance: equal; two
+            // different instances are not (identity).
+            LocalGet(pa),
+            LocalGet(pb),
+            I32Eq,
+            If(BlockType::Empty),
+            I32Const(1),
+            Return,
+            End,
+            LocalGet(ka),
+            I32Const(ANY_KIND_INSTANCE),
+            I32And,
+            LocalGet(pa),
+            I32Eqz,
+            I32Or,
+            LocalGet(pb),
+            I32Eqz,
+            I32Or,
+            If(BlockType::Empty),
+            I32Const(0),
+            Return,
+            End,
+            // Lists and objects: the same count first.
+            LocalGet(pa),
+            I32Load(at(0)),
+            LocalTee(n),
+            LocalGet(pb),
+            I32Load(at(0)),
+            I32Ne,
+            If(BlockType::Empty),
+            I32Const(0),
+            Return,
+            End,
+            I32Const(0),
+            LocalSet(i),
+        ]);
+        // A list: element i against element i.
+        code.extend([
+            LocalGet(ka),
+            I32Const(ANY_KIND_LIST),
+            I32Eq,
+            If(BlockType::Empty),
+            Block(BlockType::Empty),
+            Loop(BlockType::Empty),
+            LocalGet(i),
+            LocalGet(n),
+            I32GeS,
+            BrIf(1),
+            LocalGet(pa),
+            LocalGet(i),
+            I32Const(4),
+            I32Mul,
+            I32Add,
+            I32Load(at(4)),
+            LocalGet(pb),
+            LocalGet(i),
+            I32Const(4),
+            I32Mul,
+            I32Add,
+            I32Load(at(4)),
+            Call(self_index),
+            I32Eqz,
+            If(BlockType::Empty),
+            I32Const(0),
+            Return,
+            End,
+            LocalGet(i),
+            I32Const(1),
+            I32Add,
+            LocalSet(i),
+            Br(0),
+            End,
+            End,
+            I32Const(1),
+            Return,
+            End,
+        ]);
+        // An object: every key of a, with an equal value under the same key
+        // of b (the counts are equal and keys are unique, so the key sets
+        // are the same).
+        code.extend([
+            Block(BlockType::Empty),
+            Loop(BlockType::Empty),
+            LocalGet(i),
+            LocalGet(n),
+            I32GeS,
+            BrIf(1),
+            I32Const(0),
+            LocalSet(found),
+            I32Const(0),
+            LocalSet(j),
+            Block(BlockType::Empty),
+            Loop(BlockType::Empty),
+            LocalGet(j),
+            LocalGet(n),
+            I32GeS,
+            BrIf(1),
+            // key a[i] == key b[j]
+            LocalGet(pa),
+            LocalGet(i),
+            I32Const(8),
+            I32Mul,
+            I32Add,
+            I32Load(at(4)),
+            LocalGet(pb),
+            LocalGet(j),
+            I32Const(8),
+            I32Mul,
+            I32Add,
+            I32Load(at(4)),
+            Call(str_eq_index),
+            If(BlockType::Empty),
+            LocalGet(pa),
+            LocalGet(i),
+            I32Const(8),
+            I32Mul,
+            I32Add,
+            I32Load(at(8)),
+            LocalGet(pb),
+            LocalGet(j),
+            I32Const(8),
+            I32Mul,
+            I32Add,
+            I32Load(at(8)),
+            Call(self_index),
+            I32Eqz,
+            If(BlockType::Empty),
+            I32Const(0),
+            Return,
+            End,
+            I32Const(1),
+            LocalSet(found),
+            Br(2),
+            End,
+            LocalGet(j),
+            I32Const(1),
+            I32Add,
+            LocalSet(j),
+            Br(0),
+            End,
+            End,
+            LocalGet(found),
+            I32Eqz,
+            If(BlockType::Empty),
+            I32Const(0),
+            Return,
+            End,
+            LocalGet(i),
+            I32Const(1),
+            I32Add,
+            LocalSet(i),
+            Br(0),
+            End,
+            End,
+            I32Const(1),
+        ]);
+        code
     }
 
     /// Generate WASM body for `__json_decode_v2_or_raise(raw: i32) -> i32`.

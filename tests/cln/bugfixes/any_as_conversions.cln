@@ -1,0 +1,55 @@
+// Test: bugfixes/any_as_conversions
+// Grammar: method_call
+// Semantic: TYP-14 / TYP-17 - `typeName()` gives the tag; `asInteger()`,
+//   `asNumber()`, `asString()`, `asBoolean()`, `asList()`, `asPairs()` take
+//   the value out when the tag allows it, never parsing text; any other tag
+//   fails with "expected T, got <tag>" (RUN021), which onError handles
+// Fixed in: compiler 0.33.201
+// Expected output:
+//   pairs
+//   string
+//   integer
+//   number
+//   boolean
+//   list
+//   none
+//   35
+//   Ana
+//   2.5
+//   34
+//   true
+//   2
+//   6
+//   3
+//   expected integer, got string
+//   expected integer, got number
+//   -1
+//
+// Regression: the conversions were FUNC001, and the tag of an `any` could
+// not be read.
+
+start:
+	any data = json.textToData("{\"name\": \"Ana\", \"age\": 34, \"rate\": 2.5, \"ok\": true, \"tags\": [\"a\", \"b\"], \"whole\": 3.0}")
+	print(data.typeName())
+	print(data.name.typeName())
+	print(data.age.typeName())
+	print(data.rate.typeName())
+	print(data.ok.typeName())
+	print(data.tags.typeName())
+	print(data.missing.typeName())
+	print(data.age.asInteger() + 1)
+	print(data.name.asString())
+	print(data.rate.asNumber())
+	print(data.age.asNumber())
+	print(data.ok.asBoolean())
+	print(data.tags.asList().length())
+	print(data.asPairs().size())
+	print(data.whole.asInteger())
+	integer a = data.name.asInteger() onError:
+		print(error)
+		0
+	integer b = data.rate.asInteger() onError:
+		print(error)
+		0
+	integer c = data.name.asInteger() onError -1
+	print(c)

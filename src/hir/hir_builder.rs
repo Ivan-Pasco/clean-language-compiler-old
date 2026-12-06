@@ -171,6 +171,9 @@ pub struct HirBuilder {
     error_message_scopes: Vec<ErrorMessageScope>,
     /// Counter for naming each handler's message variable.
     error_handler_counter: usize,
+    /// Whether the statements being built are the body of a body-form test,
+    /// the only place an `assert` line may stand (testing.md, TST-02).
+    in_test_body: bool,
     /// Counter for naming the result variable of each `.check` block.
     validate_check_counter: usize,
     /// Names of the top-level `validate name:` blocks. A read of such a
@@ -265,6 +268,7 @@ impl HirBuilder {
             top_level_validators: std::collections::HashSet::new(),
             error_message_scopes: Vec::new(),
             error_handler_counter: 0,
+            in_test_body: false,
             validate_check_counter: 0,
             state_decls: Vec::new(),
             screen_state_decls: std::collections::HashMap::new(),
@@ -888,6 +892,20 @@ impl HirBuilder {
                         expected_value,
                         test_loc.clone(),
                     )?;
+                    let name = test_case
+                        .description
+                        .clone()
+                        .unwrap_or_else(|| format!("test_{}", idx));
+                    tests.push(HirTest {
+                        name,
+                        description: test_case.description.clone(),
+                        body,
+                        is_endpoint: false,
+                        location: test_loc,
+                    });
+                }
+                crate::ast::TestCaseKind::Body { statements } => {
+                    let body = self.build_body_test(statements, test_loc.clone())?;
                     let name = test_case
                         .description
                         .clone()
@@ -1658,6 +1676,39 @@ impl HirBuilder {
                 let loc = location.clone().unwrap_or_default();
                 let mut expanded = self.desugar_validate_check(check, &loc)?;
                 hir_statements.append(&mut expanded);
+            } else if let Statement::Expression {
+                expr: Expression::Call(name, arguments),
+                location,
+            } = stmt
+            {
+                if name != crate::ast::ASSERT_CALL {
+                    hir_statements.push(self.build_statement(stmt)?);
+                    stmt_idx += 1;
+                    continue;
+                }
+                let loc = location.clone().unwrap_or_default();
+                if !self.in_test_body {
+                    return Err(CompilerError::syntax_error_with_code(
+                        "`assert` stands only in the body of a test",
+                        Some(
+                            "Write the check in a `tests:` block: `\"name\":` followed by an \
+                             indented body with `assert` lines"
+                                .to_string(),
+                        ),
+                        Some(loc),
+                        "SYN002",
+                    ));
+                }
+                let [condition] = arguments.as_slice() else {
+                    return Err(CompilerError::syntax_error_with_code(
+                        "`assert` takes one expression",
+                        None,
+                        Some(loc),
+                        "SYN002",
+                    ));
+                };
+                let mut lowered = self.build_assert(condition, &loc)?;
+                hir_statements.append(&mut lowered);
             } else if let Statement::Error { message, location } = stmt {
                 // Desugar `error("msg")` into a print-then-trap pair so:
                 //   1. The message string literal is embedded in the data
@@ -8138,7 +8189,7 @@ impl Default for HirBuilder {
 }
 
 impl HirBuilder {
-    /// Build the body of an `expr = expected` test (12-testing.md).
+    /// Build the body of an `expr == expected` test (testing.md).
     ///
     /// The test runs inside an `onError` region, so an error raised by the
     /// tested expression does not stop the run:
@@ -8283,6 +8334,185 @@ impl HirBuilder {
             &mut statements,
             handler,
             variable("__test_ok"),
+            &loc,
+        ))
+    }
+
+    /// The message an `assert` line that does not hold raises inside its
+    /// test: the test's error region catches it and the test fails.
+    const ASSERT_FAILED_MESSAGE: &'static str = "assert failed";
+
+    /// Lower `assert condition` in a test body (testing.md, TST-02 / TST-10):
+    /// a false condition raises inside the test's error region, so the rest
+    /// of the body does not run and the test fails.
+    /// `assert expression == error("m")` holds when the expression fails
+    /// with exactly that message.
+    fn build_assert(
+        &mut self,
+        condition: &Expression,
+        loc: &SourceLocation,
+    ) -> Result<Vec<HirStatement>, CompilerError> {
+        let raise_unless = |holds: HirExpression| HirStatement::If {
+            condition: HirExpression::UnaryOp {
+                op: HirUnaryOp::Not,
+                operand: Box::new(holds),
+                location: loc.clone(),
+            },
+            then_branch: HirBlock {
+                statements: vec![Self::error_runtime_call(
+                    "__err_raise",
+                    vec![HirExpression::Literal {
+                        value: Value::String(Self::ASSERT_FAILED_MESSAGE.to_string()),
+                        location: loc.clone(),
+                    }],
+                    loc,
+                )],
+                location: loc.clone(),
+            },
+            else_branch: None,
+            location: loc.clone(),
+        };
+
+        if let Expression::Binary(tested, crate::ast::BinaryOperator::Equal, expected) = condition {
+            if let Expression::Call(name, arguments) = &**expected {
+                if name == "error" {
+                    let [message] = arguments.as_slice() else {
+                        return Err(CompilerError::semantic_error_with_code(
+                            "error(...) in an assert expects exactly one message".to_string(),
+                            Some("Write `assert expression == error(\"message\")`".to_string()),
+                            Some(loc.clone()),
+                            "SEM002",
+                        ));
+                    };
+                    let id = self.error_handler_counter;
+                    self.error_handler_counter += 1;
+                    let raised = format!("__assert_raised_{}", id);
+                    let text = format!("__assert_message_{}", id);
+                    let variable = |name: &str| HirExpression::Variable {
+                        name: name.to_string(),
+                        location: loc.clone(),
+                    };
+                    let assign = |name: &str, value: HirExpression| HirStatement::Assignment {
+                        target: HirLValue::Variable {
+                            name: name.to_string(),
+                            location: loc.clone(),
+                        },
+                        value,
+                        location: loc.clone(),
+                    };
+                    let declare = |name: &str, var_type: HirType, value: Value| {
+                        HirStatement::VariableDeclaration {
+                            name: name.to_string(),
+                            var_type,
+                            initializer: Some(HirExpression::Literal {
+                                value,
+                                location: loc.clone(),
+                            }),
+                            is_mutable: true,
+                            location: loc.clone(),
+                        }
+                    };
+                    let tested = self.build_expression(tested)?;
+                    let expected_message = self.build_expression(message)?;
+                    let handler = HirBlock {
+                        statements: vec![
+                            assign(
+                                &raised,
+                                HirExpression::Literal {
+                                    value: Value::Boolean(true),
+                                    location: loc.clone(),
+                                },
+                            ),
+                            assign(
+                                &text,
+                                HirExpression::Call {
+                                    function: "__err_message".to_string(),
+                                    arguments: Vec::new(),
+                                    location: loc.clone(),
+                                },
+                            ),
+                        ],
+                        location: loc.clone(),
+                    };
+                    return Ok(vec![
+                        declare(&raised, HirType::Boolean, Value::Boolean(false)),
+                        declare(&text, HirType::String, Value::String(String::new())),
+                        Self::error_runtime_call("__err_region_begin", Vec::new(), loc),
+                        HirStatement::Expression {
+                            expression: tested,
+                            location: loc.clone(),
+                        },
+                        Self::error_runtime_call("__err_region_end", Vec::new(), loc),
+                        Self::error_handler_if(handler, loc),
+                        raise_unless(HirExpression::BinaryOp {
+                            left: Box::new(variable(&raised)),
+                            op: HirBinaryOp::And,
+                            right: Box::new(HirExpression::BinaryOp {
+                                left: Box::new(variable(&text)),
+                                op: HirBinaryOp::Equal,
+                                right: Box::new(expected_message),
+                                location: loc.clone(),
+                            }),
+                            location: loc.clone(),
+                        }),
+                    ]);
+                }
+            }
+        }
+        let holds = self.build_expression(condition)?;
+        Ok(vec![raise_unless(holds)])
+    }
+
+    /// The body of a body-form test: its statements inside the test's error
+    /// region. An `assert` that does not hold, or any other failure, reaches
+    /// the handler and the test fails; reaching the end passes.
+    fn build_body_test(
+        &mut self,
+        statements: &[Statement],
+        loc: SourceLocation,
+    ) -> Result<HirBlock, CompilerError> {
+        let outer = self.in_test_body;
+        self.in_test_body = true;
+        let body = self.build_block(statements);
+        self.in_test_body = outer;
+        let body = body?;
+        let assign_ok = |value: bool| HirStatement::Assignment {
+            target: HirLValue::Variable {
+                name: "__test_ok".to_string(),
+                location: loc.clone(),
+            },
+            value: HirExpression::Literal {
+                value: Value::Boolean(value),
+                location: loc.clone(),
+            },
+            location: loc.clone(),
+        };
+        let mut lowered = vec![
+            HirStatement::VariableDeclaration {
+                name: "__test_ok".to_string(),
+                var_type: HirType::Boolean,
+                initializer: Some(HirExpression::Literal {
+                    value: Value::Boolean(false),
+                    location: loc.clone(),
+                }),
+                is_mutable: true,
+                location: loc.clone(),
+            },
+            Self::error_runtime_call("__err_region_begin", Vec::new(), &loc),
+        ];
+        lowered.extend(body.statements);
+        lowered.push(assign_ok(true));
+        let handler = HirBlock {
+            statements: vec![assign_ok(false)],
+            location: loc.clone(),
+        };
+        Ok(Self::finish_test_body(
+            &mut lowered,
+            handler,
+            HirExpression::Variable {
+                name: "__test_ok".to_string(),
+                location: loc.clone(),
+            },
             &loc,
         ))
     }

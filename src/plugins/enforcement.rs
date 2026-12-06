@@ -340,6 +340,9 @@ fn collect_call_names_from_test_case(test: &TestCase, names: &mut Vec<String>) {
             collect_call_names_from_expr(test_expression, names);
             collect_call_names_from_expr(expected_value, names);
         }
+        TestCaseKind::Body { statements } => {
+            collect_call_names_from_statements(statements, names);
+        }
         TestCaseKind::Endpoint(endpoint) => {
             if let Some(body) = &endpoint.request.body {
                 for (_, value) in body {

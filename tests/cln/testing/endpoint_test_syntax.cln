@@ -11,9 +11,11 @@ functions:
 	integer add(integer a, integer b)
 		return a + b
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
 	// Existing expression-test syntax must still work
-	"adds numbers": add(2, 3) = 5
+	"adds numbers": add(2, 3) == 5
 
 	// Endpoint test syntax: simple GET
 	test "health check"

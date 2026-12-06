@@ -1,0 +1,62 @@
+// Test: bugfixes/class_from_data
+// Grammar: static_method_call
+// Semantic: TYP-18 / CLS-10 - `ClassName.fromData(value)` fills every field
+//   from the key of the same name (nested classes, lists, optional fields),
+//   ignores other keys, runs no constructor, and fails with RUN021 naming
+//   the path of the first field that does not convert
+// Fixed in: compiler 0.33.201
+// Expected output:
+//   Ana 35 2 ["a","b"] Lima 15001
+//   true -1 1 7
+//   tags[1]: expected string, got integer
+//   address.zip: missing
+//   expected pairs, got list
+//   pets[0].zip: expected integer, got number
+//   age: expected integer, got string
+//
+// Regression: `User.fromData(raw)` was FUNC001; classes had to be filled
+// field by field.
+
+start:
+	load("{\"name\": \"Ana\", \"age\": 34, \"score\": 2, \"tags\": [\"a\", \"b\"], \"address\": {\"city\": \"Lima\", \"zip\": 15001}, \"extra\": 1, \"pets\": [{\"city\": \"x\", \"zip\": 7}]}")
+	load("{\"name\": \"B\", \"age\": 1, \"score\": 1, \"tags\": [\"a\", 2], \"address\": {\"city\": \"x\", \"zip\": 1}, \"pets\": []}")
+	load("{\"name\": \"B\", \"age\": 1, \"score\": 1, \"tags\": [], \"address\": {\"city\": \"x\"}, \"pets\": []}")
+	load("[1, 2]")
+	load("{\"name\": \"B\", \"age\": 1, \"score\": 1, \"tags\": [], \"address\": {\"city\": \"x\", \"zip\": 1}, \"pets\": [{\"city\": \"y\", \"zip\": 2.5}]}")
+	load("{\"name\": \"B\", \"age\": \"1\", \"score\": 1, \"tags\": [], \"address\": {\"city\": \"x\", \"zip\": 1}, \"pets\": []}")
+
+class Address
+	public:
+		string city
+		integer zip
+
+	constructor(string c, integer z)
+		city = c
+		zip = z
+
+class User
+	public:
+		string name
+		integer age
+		number score
+		list<string> tags
+		Address address
+		string? email
+		integer? nick
+		list<Address> pets
+
+	constructor(string n)
+		name = n
+		age = 0
+		score = 0.0
+		tags = []
+		address = Address("", 0)
+		pets = []
+
+functions:
+	void load(string text)
+		User u = User.fromData(json.textToData(text)) onError:
+			print(error)
+			return
+		print("{u.name} {u.age + 1} {u.score} {u.tags} {u.address.city} {u.address.zip}")
+		print("{u.email is none} {u.nick default -1} {u.pets.length()} {u.pets[0].zip}")

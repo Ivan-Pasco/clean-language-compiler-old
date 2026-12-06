@@ -14,9 +14,9 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-const FAILING_TESTS: &str = "functions:\n\tinteger add(integer a, integer b)\n\t\treturn a + b\n\ntests:\n\t\"wrong\": add(1, 2) = 4\n\t\"right\": add(1, 2) = 3\n";
-const TRAPPING_TEST: &str = "functions:\n\tinteger unwrap(integer? v)\n\t\treturn v!\n\ntests:\n\t\"trap\": unwrap(none) = 1\n\t\"after trap\": 1 = 1\n";
-const PASSING_TESTS: &str = "functions:\n\tinteger add(integer a, integer b)\n\t\treturn a + b\n\ntests:\n\t\"right\": add(1, 2) = 3\n";
+const FAILING_TESTS: &str = "functions:\n\tinteger add(integer a, integer b)\n\t\treturn a + b\n\ntests:\n\t\"wrong\": add(1, 2) == 4\n\t\"right\": add(1, 2) == 3\n";
+const TRAPPING_TEST: &str = "functions:\n\tinteger unwrap(integer? v)\n\t\treturn v!\n\ntests:\n\t\"trap\": unwrap(none) == 1\n\t\"after trap\": 1 == 1\n";
+const PASSING_TESTS: &str = "functions:\n\tinteger add(integer a, integer b)\n\t\treturn a + b\n\ntests:\n\t\"right\": add(1, 2) == 3\n";
 
 fn run(cln: &Path, args: &[&str], cwd: &Path) -> Output {
     Command::new(cln)

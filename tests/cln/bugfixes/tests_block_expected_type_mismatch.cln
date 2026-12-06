@@ -12,5 +12,7 @@ functions:
 	integer add(integer a, integer b)
 		return a + b
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"type mismatch": add(1, 1) = "2"
+	"type mismatch": add(1, 1) == "2"

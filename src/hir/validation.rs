@@ -1477,9 +1477,23 @@ impl HirValidator {
                 }
             }
 
-            HirExpression::BinaryOp { left, right, .. } => {
+            HirExpression::BinaryOp {
+                left, op, right, ..
+            } => {
                 Self::validate_expression(context, left);
-                Self::validate_expression(context, right);
+                // `value is pairs`: a core type name on the right of `is` is a
+                // type test (expressions.md, decision 1.3), not a variable.
+                let type_test = matches!(op, crate::hir::HirBinaryOp::Is)
+                    && matches!(
+                        &**right,
+                        HirExpression::Variable { name, .. }
+                            if context.lookup_variable(name).is_none()
+                                && crate::typechecker::tast::TYPE_TEST_CORE_TYPES
+                                    .contains(&name.as_str())
+                    );
+                if !type_test {
+                    Self::validate_expression(context, right);
+                }
             }
 
             HirExpression::UnaryOp { operand, .. } => {

@@ -120,20 +120,36 @@ impl TokenParser {
                 | TokenKind::LessEqual
                 | TokenKind::GreaterEqual
                 | TokenKind::Is
+                | TokenKind::Isnt
         ) {
             let op_token = self.bump();
             self.skip_whitespace();
 
-            // grammar.ebnf `comparison_op` has `is` but no `is not`. Reject the
-            // pair instead of reading it as `x is (not y)`, which is almost
-            // never what was meant.
+            // grammar.ebnf `comparison_op` has `is` and `isnt` but no `is not`.
+            // Reject the pair instead of reading it as `x is (not y)`, which
+            // is almost never what was meant.
             if op_token.kind == TokenKind::Is && self.check(&TokenKind::Not) {
                 return Err(self.unsupported_syntax_error(
-                    "`is not` is not a Clean Language operator: write `not (x is y)` or `x != y` \
+                    "`is not` is not a Clean Language operator: write `x isnt y` \
                      (or `x is (not y)` to compare with a negated value)"
                         .to_string(),
-                    "if not (value is other)\n\tprint(\"different\")",
+                    "if value isnt none\n\tprint(\"present\")",
                 ));
+            }
+
+            // `a isnt b` is `not (a is b)` (expressions.md, decision 1.3):
+            // the same identity comparison or type test, negated.
+            if op_token.kind == TokenKind::Isnt {
+                let right = self.parse_term()?;
+                expr = Expression::Unary(
+                    crate::ast::UnaryOperator::Not,
+                    Box::new(Expression::Binary(
+                        Box::new(expr),
+                        BinaryOperator::Is,
+                        Box::new(right),
+                    )),
+                );
+                continue;
             }
 
             let op = match &op_token.kind {

@@ -1982,7 +1982,8 @@ impl MirCodeGenerator<'_> {
         // Runs after the preamble-helper fixpoint so additions from that pass are picked up
         // (e.g. user functions kept by the fixpoint that call now() — ORM-NOW-BRIDGE-CODEGEN-
         // MISS-IN-CLEAN-STUDIO-CONTEXT, fp `6e78a9f165f8`).
-        if names.contains("now") || names.contains("time.now") {
+        if names.contains("now") || names.contains("time.now") || names.contains("time.unixSeconds")
+        {
             names.insert("_time_now".to_string());
         }
 
@@ -2045,6 +2046,9 @@ impl MirCodeGenerator<'_> {
             // camelCase http: dot→underscore expansion produces wrong snake_case import name
             ("http.postWithHeaders", "http_post_with_headers"),
             ("http.getWithHeaders", "http_get_with_headers"),
+            ("http.putWithHeaders", "http_put_with_headers"),
+            ("http.patchWithHeaders", "http_patch_with_headers"),
+            ("http.deleteWithHeaders", "http_delete_with_headers"),
             ("http.postJson", "http_post_json"),
             ("http.putJson", "http_put_json"),
             ("http.patchJson", "http_patch_json"),

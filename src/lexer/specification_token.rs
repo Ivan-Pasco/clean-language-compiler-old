@@ -47,6 +47,7 @@ pub enum TokenKind {
     True,        // true
     While,       // while
     Is,          // is
+    Isnt,        // isnt — negated `is` (expressions.md, decision 1.3)
     Can, // can — capability declaration/conformance clause (Clean Language Specification §Capabilities, grammar.ebnf §6.4a)
     Returns, // returns
     Description, // description
@@ -170,6 +171,7 @@ impl fmt::Display for TokenKind {
             TokenKind::True => write!(f, "true"),
             TokenKind::While => write!(f, "while"),
             TokenKind::Is => write!(f, "is"),
+            TokenKind::Isnt => write!(f, "isnt"),
             TokenKind::Can => write!(f, "can"),
             TokenKind::Returns => write!(f, "returns"),
             TokenKind::Description => write!(f, "description"),
@@ -336,6 +338,7 @@ impl Keywords {
             "true" => Some(TokenKind::True),
             "while" => Some(TokenKind::While),
             "is" => Some(TokenKind::Is),
+            "isnt" => Some(TokenKind::Isnt),
             "can" => Some(TokenKind::Can),
             "returns" => Some(TokenKind::Returns),
             "description" => Some(TokenKind::Description),

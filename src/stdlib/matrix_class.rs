@@ -53,6 +53,8 @@ pub const MATRIX_POINTER_FUNCTIONS: &[&str] = &[
     "matrix.sub.f64",
     "matrix.mul",
     "matrix.mul.f64",
+    "matrix.scale",
+    "matrix.scale.f64",
     "matrix.inverse",
     "matrix.inverse.f64",
 ];
@@ -379,6 +381,54 @@ fn gen_add_sub(env: Env, elem: Elem, op: Op) -> (Frame, Code) {
     per_row.extend(emit_alloc_fresh(env.malloc, ca, newrow, elem.stride()));
     per_row.extend(store_row(res, i, newrow));
     per_row.extend(zero_to(j, ca, cell));
+    code.extend(zero_to(i, r, per_row));
+    code.push(get(res));
+    (f, code)
+}
+
+/// `a * s`: every element multiplied by the number `s` (param 1: an i32
+/// for `integer` elements, an f64 for `number` elements).
+fn gen_scale(env: Env, elem: Elem) -> (Frame, Code) {
+    let mut f = Frame::new(2);
+    let (c, r, res, i, j, rowa, newrow) = (
+        f.i32(),
+        f.i32(),
+        f.i32(),
+        f.i32(),
+        f.i32(),
+        f.i32(),
+        f.i32(),
+    );
+    let acc = (elem == Elem::I32).then(|| f.i64());
+    let mut code = cols_checked(env, 0, c, Instruction::I32Const(0));
+    code.extend(length(0));
+    code.push(set(r));
+    code.extend(emit_alloc_fresh(env.malloc, r, res, 4));
+
+    let mut cell = Vec::new();
+    if let Some(acc) = acc {
+        cell.extend(elem_addr(rowa, j, elem));
+        cell.extend([
+            elem.load(),
+            Instruction::I64ExtendI32S,
+            get(1),
+            Instruction::I64ExtendI32S,
+            Instruction::I64Mul,
+            set(acc),
+        ]);
+        cell.extend(range_check(env, acc));
+        cell.extend(elem_addr(newrow, j, elem));
+        cell.extend([get(acc), Instruction::I32WrapI64, elem.store()]);
+    } else {
+        cell.extend(elem_addr(newrow, j, elem));
+        cell.extend(elem_addr(rowa, j, elem));
+        cell.extend([elem.load(), get(1), Instruction::F64Mul, elem.store()]);
+    }
+    let mut per_row = row(0, i);
+    per_row.push(set(rowa));
+    per_row.extend(emit_alloc_fresh(env.malloc, c, newrow, elem.stride()));
+    per_row.extend(store_row(res, i, newrow));
+    per_row.extend(zero_to(j, c, cell));
     code.extend(zero_to(i, r, per_row));
     code.push(get(res));
     (f, code)
@@ -834,6 +884,20 @@ pub fn register_functions(codegen: &mut CodeGenerator) -> Result<(), CompilerErr
     }
     for (name, elem) in [("matrix.mul", Elem::I32), ("matrix.mul.f64", Elem::F64)] {
         register(codegen, name, 2, WasmType::I32, gen_mul(env, elem))?;
+    }
+    for (name, elem, scalar) in [
+        ("matrix.scale", Elem::I32, WasmType::I32),
+        ("matrix.scale.f64", Elem::F64, WasmType::F64),
+    ] {
+        let (frame, body) = gen_scale(env, elem);
+        register_stdlib_function_with_locals(
+            codegen,
+            name,
+            &[WasmType::I32, scalar],
+            Some(WasmType::I32),
+            &frame.locals,
+            body,
+        )?;
     }
     for (name, elem) in [
         ("matrix.determinant", Elem::I32),

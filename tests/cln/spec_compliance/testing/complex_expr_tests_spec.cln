@@ -36,10 +36,12 @@ functions:
 			return n
 		return fibonacci(n - 1) + fibonacci(n - 2)
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"arithmetic expression": (10 + 5) * 2 = 30
-	"subtraction chain": 100 - 50 - 25 = 25
-	"multiplication": 3 * 4 * 5 = 60
-	"division": 100 / 5 = 20
-	"mixed operations": 10 + 5 * 2 = 20
+	"arithmetic expression": (10 + 5) * 2 == 30
+	"subtraction chain": 100 - 50 - 25 == 25
+	"multiplication": 3 * 4 * 5 == 60
+	"division": 100 / 5 == 20
+	"mixed operations": 10 + 5 * 2 == 20
 

@@ -20,11 +20,13 @@ functions:
 			error("Division by zero")
 		return a / b
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"normal division": safeDivide(10, 2) = 5
-	"division by zero throws error": safeDivide(10, 0) = error("Division by zero")
-	"wrong message": safeDivide(10, 0) = error("other")
-	"no error raised": safeDivide(10, 2) = error("Division by zero")
-	"unexpected error": safeDivide(10, 0) = 5
-	"after": safeDivide(9, 3) = 3
-	safeDivide(10, 0) = error("Division by zero")
+	"normal division": safeDivide(10, 2) == 5
+	"division by zero throws error": safeDivide(10, 0) == error("Division by zero")
+	"wrong message": safeDivide(10, 0) == error("other")
+	"no error raised": safeDivide(10, 2) == error("Division by zero")
+	"unexpected error": safeDivide(10, 0) == 5
+	"after": safeDivide(9, 3) == 3
+	safeDivide(10, 0) == error("Division by zero")

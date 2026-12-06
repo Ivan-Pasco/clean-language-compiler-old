@@ -384,6 +384,28 @@ impl super::CodeGenerator {
             self.function_count += 1;
         }
 
+        // The optional `headers` argument of `http.put`, `http.patch` and
+        // `http.delete` (decision 3.7): the same shapes as post / get.
+        for (import, language_name, params) in [
+            ("http_put_with_headers", "http.putWithHeaders", 6),
+            ("http_patch_with_headers", "http.patchWithHeaders", 6),
+            ("http_delete_with_headers", "http.deleteWithHeaders", 4),
+        ] {
+            let import_type =
+                self.add_function_type(&vec![WasmType::I32; params], Some(WasmType::I32))?;
+            if self.emit_import(
+                "env",
+                import,
+                wasm_encoder::EntityType::Function(import_type),
+            ) {
+                self.http_import_indices
+                    .insert(import.to_string(), self.function_count);
+                self.function_map
+                    .insert(language_name.to_string(), self.function_count);
+                self.function_count += 1;
+            }
+        }
+
         // JSON methods
 
         // http_post_json(urlPtr: i32, urlLen: i32, jsonPtr: i32, jsonLen: i32) -> i32
@@ -1249,6 +1271,9 @@ impl super::CodeGenerator {
                 &[Instruction::Call(raw_idx), Instruction::I32WrapI64],
             )?;
             self.function_map.insert("time.now".to_string(), wrap_idx);
+            // `time.unixSeconds()` (stdlib core.md, STD-33): the same seconds.
+            self.function_map
+                .insert("time.unixSeconds".to_string(), wrap_idx);
             // now() is a bare alias used by frame.data plugin-generated code. Direct
             // `_time_now()` calls resolve to the wrapper too: Clean code receives an
             // integer, never the raw i64 import result.

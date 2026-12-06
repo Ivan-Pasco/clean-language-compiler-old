@@ -14,6 +14,8 @@ functions:
 	integer add(integer a, integer b)
 		return a + b
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
+// tests compare with `==`, not `=`).
 tests:
-	"addition": add(1, 1) = 2
-	"subtraction": add(5, 3) = 8
+	"addition": add(1, 1) == 2
+	"subtraction": add(5, 3) == 8

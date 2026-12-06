@@ -232,6 +232,7 @@ Not emitted by the compiler. Raised during WASM execution by the host runtime.
 | RUN004 | `ReferenceError` | None or invalid reference accessed at runtime (raised by `expr!` on none) | Runtime | semantic-rules.md §RUN004 |
 | RUN005 | `AssertionFailure` | A contract was false at runtime: `require`, `ensure` or an `always:` invariant (not catchable) | Runtime | semantic-rules.md §RUN005 |
 | RUN006 | `IndexOutOfRange` | A list index is outside `0` to `length() - 1` ("index <i> is out of range for a list of length <n>") — catchable | Runtime | semantic-rules.md §RUN006 |
+| RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable | Runtime | semantic-rules.md §RUN021 |
 
 ---
 
@@ -305,4 +306,4 @@ The following code numbers are reserved for future use. Do not assign them witho
 | CONC003–CONC099 | Reserved |
 | BLD002–BLD099 | Reserved |
 | COM007–COM099 | Reserved |
-| RUN007–RUN099 | Reserved |
+| RUN007–RUN020, RUN022–RUN099 | Reserved (RUN021 takes the new project's number) |

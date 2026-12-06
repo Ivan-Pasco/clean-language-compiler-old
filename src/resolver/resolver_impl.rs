@@ -2886,6 +2886,31 @@ impl NameResolver {
         right: &HirExpression,
         location: &SourceLocation,
     ) -> Result<ResolvedHirExpression, ()> {
+        // `value is T`: a type test when the right side names a core type or
+        // a class rather than a value (expressions.md, decision 1.3).
+        if matches!(op, HirBinaryOp::Is) {
+            if let HirExpression::Variable {
+                name,
+                location: type_location,
+            } = right
+            {
+                if let Some(type_name) = self.type_test_target(name) {
+                    let resolved_left = self.resolve_expression(left)?;
+                    return Ok(ResolvedHirExpression::MethodCall {
+                        receiver: Box::new(resolved_left),
+                        method: crate::typechecker::tast::TYPE_TEST_METHOD.to_string(),
+                        method_symbol_id: None,
+                        arguments: vec![ResolvedHirExpression::Literal {
+                            value: crate::ast::Value::String(type_name),
+                            location: type_location.clone(),
+                        }],
+                        argument_labels: Vec::new(),
+                        location: location.clone(),
+                    });
+                }
+            }
+        }
+
         let resolved_left = self.resolve_expression(left)?;
         let resolved_right = self.resolve_expression(right)?;
 
@@ -2895,6 +2920,35 @@ impl NameResolver {
             right: Box::new(resolved_right),
             location: location.clone(),
         })
+    }
+
+    /// The type a name on the right of `is` names, when it is not a value:
+    /// a core type name or a class. A variable, parameter or field of that
+    /// name is a value, compared by identity.
+    fn type_test_target(&self, name: &str) -> Option<String> {
+        if let Some(symbol_id) = self.symbol_table.lookup_symbol(name) {
+            if let Some(symbol) = self.symbol_table.get_symbol(symbol_id) {
+                match &symbol.kind {
+                    SymbolKind::Class { .. } => return Some(name.to_string()),
+                    SymbolKind::Parameter { .. }
+                    | SymbolKind::Variable { .. }
+                    | SymbolKind::StateVariable { .. } => return None,
+                    _ => {}
+                }
+            }
+        }
+        if let Some(class_id) = self.current_class {
+            if self
+                .symbol_table
+                .lookup_class_field(class_id, name)
+                .is_some()
+            {
+                return None;
+            }
+        }
+        crate::typechecker::tast::TYPE_TEST_CORE_TYPES
+            .contains(&name)
+            .then(|| name.to_string())
     }
 
     /// Resolve a `UnaryOp` expression.

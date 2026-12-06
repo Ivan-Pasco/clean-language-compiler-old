@@ -393,6 +393,87 @@ impl MirBuilder {
                     return Ok(result_id);
                 }
 
+                // `==` / `!=` on lists and pairs compare their contents item
+                // by item, recursively (decision 3.2); `is` stays identity.
+                if matches!(operator, BinaryOperator::Equal | BinaryOperator::NotEqual)
+                    && Self::compares_by_content(&left.expr_type)
+                    && Self::compares_by_content(&right.expr_type)
+                {
+                    let left_id = self.build_expression(context, left)?;
+                    let right_id = self.build_expression(context, right)?;
+                    let left_box = self.box_for_content_equality(
+                        context,
+                        left_id,
+                        &left.expr_type,
+                        &left.location,
+                    );
+                    let right_box = self.box_for_content_equality(
+                        context,
+                        right_id,
+                        &right.expr_type,
+                        &right.location,
+                    );
+                    let equal = self.emit_named_call(
+                        context,
+                        crate::stdlib::json_class::ANY_DEEP_EQUAL,
+                        vec![MirOperand::Value(left_box), MirOperand::Value(right_box)],
+                        MirType::Bool,
+                        &expression.location,
+                    );
+                    if matches!(operator, BinaryOperator::Equal) {
+                        return Ok(equal);
+                    }
+                    let result = ValueId(context.function.next_value_id);
+                    context.function.next_value_id += 1;
+                    self.register_temp_local(
+                        context,
+                        result,
+                        MirType::Bool,
+                        expression.location.clone(),
+                    );
+                    self.add_instruction(
+                        context,
+                        MirInstruction {
+                            dest: Some(result),
+                            operation: MirOperation::BinaryOp {
+                                op: MirBinaryOp::Eq,
+                                left: MirOperand::Value(equal),
+                                right: MirOperand::Constant(MirConstant::Integer(0)),
+                            },
+                            location: expression.location.clone(),
+                        },
+                    );
+                    return Ok(result);
+                }
+
+                // `A * s`: every element times a number (EXP-10).
+                if let (ConcreteType::Matrix(element), BinaryOperator::Multiply) =
+                    (&left.expr_type, operator)
+                {
+                    if !matches!(right.expr_type, ConcreteType::Matrix(_)) {
+                        let name = Self::matrix_function_name("scale", element);
+                        let left_id = self.build_expression(context, left)?;
+                        let mut right_id = self.build_expression(context, right)?;
+                        if matches!(**element, ConcreteType::Number)
+                            && !matches!(right.expr_type, ConcreteType::Number)
+                        {
+                            right_id = self.coerce_to_slot_type(
+                                context,
+                                right_id,
+                                &MirType::F64,
+                                &right.location,
+                            );
+                        }
+                        return Ok(self.emit_matrix_call(
+                            context,
+                            name,
+                            vec![left_id, right_id],
+                            &expression.expr_type,
+                            &expression.location,
+                        ));
+                    }
+                }
+
                 // `A + B`, `A - B` and `A * B` on two matrices.
                 if let (
                     ConcreteType::Matrix(element),
@@ -964,6 +1045,50 @@ impl MirBuilder {
                     }
                 }
 
+                // A new instance of the result's class, header written, no
+                // constructor run (`fromData`, from_data.rs).
+                if function_name_opt.as_deref() == Some(super::from_data::ALLOC_CALL) {
+                    if let ConcreteType::Class { symbol_id, .. } = &expression.expr_type {
+                        let instance_size = self.calculate_instance_byte_size(context, *symbol_id);
+                        let instance = ValueId(context.function.next_value_id);
+                        context.function.next_value_id += 1;
+                        self.register_temp_local(
+                            context,
+                            instance,
+                            MirType::I32,
+                            expression.location.clone(),
+                        );
+                        self.add_instruction(
+                            context,
+                            MirInstruction {
+                                dest: Some(instance),
+                                operation: MirOperation::Alloca {
+                                    size: MirOperand::Constant(MirConstant::Integer(
+                                        instance_size as i64,
+                                    )),
+                                    alignment: 4,
+                                },
+                                location: expression.location.clone(),
+                            },
+                        );
+                        let class_id = self.class_ids.get(symbol_id).copied().unwrap_or(0);
+                        self.add_instruction(
+                            context,
+                            MirInstruction {
+                                dest: None,
+                                operation: MirOperation::Store {
+                                    destination: MirOperand::Value(instance),
+                                    value: MirOperand::Constant(MirConstant::Integer(
+                                        crate::mir::class_header_word(class_id) as i64,
+                                    )),
+                                },
+                                location: expression.location.clone(),
+                            },
+                        );
+                        return Ok(instance);
+                    }
+                }
+
                 // A value stored where an optional primitive is expected:
                 // the type checker wrapped it in this call, which boxes it.
                 if function_name_opt.as_deref() == Some(crate::typechecker::tast::OPTIONAL_BOX)
@@ -975,6 +1100,43 @@ impl MirBuilder {
                         &expression.expr_type,
                         &expression.location,
                     );
+                }
+
+                // `http.get(url, headers)` and the other verbs with their
+                // optional `headers` (decision 3.7): the host function that
+                // takes the headers as JSON text.
+                if let Some(name) = function_name_opt.as_deref().filter(|name| {
+                    crate::typechecker::type_inference::TypeInference::is_http_verb(name)
+                }) {
+                    let base = if matches!(name, "http.get" | "http.delete") {
+                        1
+                    } else {
+                        2
+                    };
+                    if arguments.len() == base + 1 {
+                        let mut call_arguments = Vec::new();
+                        for argument in &arguments[..base] {
+                            call_arguments
+                                .push(MirOperand::Value(self.build_expression(context, argument)?));
+                        }
+                        let headers = &arguments[base];
+                        let headers_id = self.build_expression(context, headers)?;
+                        let headers_text = self.convert_value_to_string(
+                            context,
+                            headers_id,
+                            &headers.expr_type,
+                            &headers.location,
+                        )?;
+                        call_arguments.push(MirOperand::Value(headers_text));
+                        let target = format!("{}WithHeaders", name);
+                        return Ok(self.emit_named_call(
+                            context,
+                            &target,
+                            call_arguments,
+                            self.convert_concrete_type(&ConcreteType::String),
+                            &expression.location,
+                        ));
+                    }
                 }
 
                 // `.toInteger()` of text stored into `integer:32u` /
@@ -1622,6 +1784,52 @@ impl MirBuilder {
                     actual_type = ?receiver_actual_type,
                     "Method call receiver"
                 );
+
+                // Type tests, `typeName()` and the `asX()` conversions of
+                // an `any` (any_methods.rs), and the field checks of
+                // `fromData` (from_data.rs).
+                if matches!(receiver_actual_type, ConcreteType::Any) {
+                    if let Some(result) = self.build_from_data_check(
+                        context,
+                        receiver_id,
+                        method_name,
+                        arguments,
+                        &expression.location,
+                    )? {
+                        return Ok(result);
+                    }
+                    if let Some(result) = self.build_any_method(
+                        context,
+                        receiver_id,
+                        method_name,
+                        arguments,
+                        &expression.expr_type,
+                        &expression.location,
+                    ) {
+                        return Ok(result);
+                    }
+                }
+
+                // `text.encodeUrl()` / `text.decodeUrl()` (stdlib core.md,
+                // decision 3.7): the URL encoding host functions of the http
+                // module.
+                if matches!(receiver_actual_type, ConcreteType::String)
+                    && matches!(method_name.as_str(), "encodeUrl" | "decodeUrl")
+                    && arguments.is_empty()
+                {
+                    let name = if method_name == "encodeUrl" {
+                        "http.encodeUrl"
+                    } else {
+                        "http.decodeUrl"
+                    };
+                    return Ok(self.emit_named_call(
+                        context,
+                        name,
+                        vec![MirOperand::Value(receiver_id)],
+                        self.convert_concrete_type(&ConcreteType::String),
+                        &expression.location,
+                    ));
+                }
 
                 // `rows`, `cols`, `transpose`, `determinant` and `inverse` of a
                 // matrix (src/stdlib/matrix_class.rs).
@@ -3712,6 +3920,23 @@ impl MirBuilder {
                 arguments,
                 type_args: _,
             } => {
+                // `ClassName.fromData(value)` of a class that declares no
+                // `fromData` (from_data.rs).
+                if method_name == "fromData"
+                    && method_symbol.0 == 0
+                    && !arguments.is_empty()
+                    && context.all_classes.iter().any(|c| {
+                        c.name == *class_name && !c.methods.iter().any(|m| m.name == "fromData")
+                    })
+                {
+                    return self.build_from_data_call(
+                        context,
+                        class_name,
+                        arguments,
+                        &expression.expr_type,
+                        &expression.location,
+                    );
+                }
                 // Build all arguments (a null receiver only for instance-lowered methods)
                 // A static call on a program class (e.g. `Database.save(user)`)
                 // takes the instance itself; only bridge/namespace calls get the

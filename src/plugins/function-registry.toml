@@ -1564,7 +1564,7 @@ category    = "time"
 module      = "env"
 params      = []
 returns     = "i64"
-aliases     = ["time.now"]
+aliases     = ["time.now", "time.unixSeconds"]
 hosts       = ["all"]
 description = "Get current Unix timestamp in seconds since epoch as i64"
 

@@ -428,7 +428,7 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
     ),
     ("jwt", &["jwt.sign", "jwt.verify", "jwt.decode"]),
     ("env", &["env.get"]),
-    ("time", &["time.now"]),
+    ("time", &["time.now", "time.unixSeconds"]),
     (
         "req",
         &[
@@ -512,7 +512,7 @@ impl GlobalSymbolTable {
             // bare form. A bare call is a normal FUNC001.
             ("toInteger", vec![HirType::String], Some(HirType::Integer)),
             // error(message) — raise a runtime error. Returns string so it can appear
-            // in expression context (e.g. test assertions: expr = error("msg")).
+            // in expression context (e.g. test assertions: expr == error("msg")).
             ("error", vec![HirType::String], Some(HirType::String)),
         ];
 
