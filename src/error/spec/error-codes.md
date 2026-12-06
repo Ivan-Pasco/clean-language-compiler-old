@@ -79,6 +79,7 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with the wrong signature | Error | semantic-rules.md §SEM013 |
 | SEM014 | `CapabilityDefaultUnknownMember` | A capability default body uses a method that is not part of the same capability | Error | semantic-rules.md §SEM014 |
 | SEM015 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) | Error | semantic-rules.md §SEM015 |
+| SEM016 | `ConstantNotFixed` | A constant of the top-level `constant:` section has a value not known at build time (not literals, operators and earlier constants), overflows or divides by zero, or a type other than integer, number, string, boolean | Error | semantic-rules.md §SEM016 |
 
 ### Scope Codes (SCOPE)
 
@@ -91,7 +92,7 @@ Emitted by the resolver during name resolution.
 | SCOPE003 | `MaxScopeDepthExceeded` | Scope nesting depth exceeds implementation limit | Error | semantic-rules.md §SCOPE003 |
 | SCOPE004 | `WatchTargetNotState` | Watch block target does not reference a `state:` variable | Error | semantic-rules.md §SCOPE004 |
 | SCOPE005 | `ScreenStateAccess` | Screen-local state variable accessed outside its screen block | Error | semantic-rules.md §SCOPE005 |
-| SCOPE006 | `ConstantAssignment` | Assignment to a name declared in a `constant:` block | Error | semantic-rules.md §SCOPE006 |
+| SCOPE006 | `ConstantAssignment` | Assignment to a name declared in a `constant:` section or block | Error | semantic-rules.md §SCOPE006 |
 
 ### Function Codes (FUNC)
 
@@ -121,12 +122,15 @@ Emitted during HIR validation of class definitions.
 | CLASS001 | `ParentClassNotFound` | Parent named in `is ParentName` is not a class defined in the program (also for a primitive such as `integer`) | Error | semantic-rules.md §CLASS001 |
 | CLASS002 | `DuplicateField` | Two fields in the same class share a name | Error | semantic-rules.md §CLASS002 |
 | CLASS003 | `DuplicateMethod` | Two methods in the same class share a name, or a class declares a second constructor | Error | semantic-rules.md §CLASS003 |
-| CLASS004 | `MissingConstructor` | Class is instantiated but has no constructor | Error | semantic-rules.md §CLASS004 |
-| CLASS005 | `EnsureAfterLogic` | `ensure` statement appears after non-contract logic in a function body | Error | semantic-rules.md §CLASS005 |
+| CLASS004 | `MissingConstructor` | Class with fields without starting values declares no constructor and gets no automatic one (parent in another file) | Warning | semantic-rules.md §CLASS004 |
+| CLASS005 | `FunctionHeaderOutOfOrder` | A `before:` / `after:` block is not at the top of a function body in that order, or is in `start:` or a test; an `ensure` after other statements | Error | semantic-rules.md §CLASS005 |
 | CLASS006 | `AlwaysConditionNotBoolean` | Expression inside an `always:` invariant block is not boolean | Error | semantic-rules.md §CLASS006 |
 | CLASS007 | `ParameterShadowsField` | A method parameter, or a parameter of a constructor with a body, has the name of a field of its class | Error | semantic-rules.md §CLASS007 |
 | CLASS008 | `MethodNeedsObject` | `ClassName.method()` calls a method that uses the object it runs on (a field, or a method of the object that does) | Error | semantic-rules.md §CLASS008 |
 | CLASS009 | `MissingBaseCall` | A child constructor does not call `base(...)` and the parent's constructor needs arguments, or a child of a parent with a constructor declares none | Error | semantic-rules.md §CLASS009 |
+| CLASS010 | `ContractSideEffect` | A contract condition performs I/O or changes state, directly or through a call | Error | semantic-rules.md §CLASS010 |
+| CLASS011 | `ResultNameTaken` | A parameter or variable is named `result` in a function with `after:` | Error | semantic-rules.md §CLASS011 |
+| CLASS012 | `FieldNotSetByConstructor` | A written constructor leaves a field without a starting value unset on some path | Error | semantic-rules.md §CLASS012 |
 
 ### Index Access Codes (IDX)
 
@@ -145,11 +149,11 @@ Emitted during HIR validation (compile-time) and during WASM execution (runtime)
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| STATE001 | `GuardConditionNotPure` | Guard expression is not a pure boolean or contains side effects | Error | semantic-rules.md §STATE001 |
-| STATE002 | `GuardRejection` | State update rejected at runtime because guard evaluated to false | Runtime | semantic-rules.md §STATE002 |
+| STATE001 | — | Retired: `guard` was replaced by `always:` in `state:` (decision 3.4) | — | semantic-rules.md §STATE001 |
+| STATE002 | — | Retired: `guard` was replaced by `always:` in `state:` (decision 3.4) | — | semantic-rules.md §STATE002 |
 | STATE003 | `ComputedReturnTypeMismatch` | Computed state body returns a type that does not match the declared type, or circular dependency detected | Error | semantic-rules.md §STATE003 |
 | STATE004 | `ComputedStateAssignment` | Assignment to a computed state variable (which is read-only) | Error | semantic-rules.md §STATE004 |
-| STATE005 | `RulesExpressionNotBoolean` | Expression inside a `state: rules:` block is not boolean | Error | semantic-rules.md §STATE005 |
+| STATE005 | `StateAlwaysNotBoolean` | A line of the `always:` block of `state:` is not boolean | Error | semantic-rules.md §STATE005 |
 | STATE006 | `ComputedChangesState` | A computed state body assigns a state variable, writes one of its elements or changes it in place | Error | semantic-rules.md §STATE006 |
 
 ### Import Codes (IMPORT)
@@ -216,7 +220,7 @@ BLD001 is emitted during HIR validation of the `build:` block; the `BLD-*` codes
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| BLD001 | `InvalidBuildConfiguration` | A `build:` block setting has a value the compiler does not accept (an unknown `rules` value: only `true`, `false` and `"development"` are allowed), or a file uses state `rules:` without a `build:` block | Error | semantic-rules.md §BLD001 |
+| BLD001 | `InvalidBuildConfiguration` | A `build:` block setting has a value the compiler does not accept: `stripChecks` other than `true` / `false`, or the removed `rules` setting | Error | semantic-rules.md §BLD001 |
 | BLD-LAYOUT | `ObsoleteRenderTargetLayout` | Project still uses the pre-frame.ui-2.7 `app/web/` folder convention while the active plugins describe the nested `app/ui/web/` layout | Error | semantic-rules.md §BLD-LAYOUT |
 | BLD-MANIFEST | `CodeAfterPackageManifest` | A `package:` manifest file contains a top-level line (`start:`, `functions:`, ...) after the manifest; that code would never be compiled | Error | semantic-rules.md §BLD-MANIFEST |
 
@@ -230,7 +234,7 @@ Not emitted by the compiler. Raised during WASM execution by the host runtime.
 | RUN002 | `StackError` | WASM stack overflow or underflow during execution | Runtime | semantic-rules.md §RUN002 |
 | RUN003 | `ArithmeticError` | Integer `/` or `%` by zero ("division by zero"), integer overflow ("integer overflow") or a value that does not fit its integer type ("<v> does not fit in <type>") at runtime — all catchable; number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
 | RUN004 | `ReferenceError` | None or invalid reference accessed at runtime (raised by `expr!` on none) | Runtime | semantic-rules.md §RUN004 |
-| RUN005 | `AssertionFailure` | A contract was false at runtime: `require`, `ensure` or an `always:` invariant (not catchable) | Runtime | semantic-rules.md §RUN005 |
+| RUN005 | `AssertionFailure` | A contract was false at runtime: `before:` / `require`, `after:` / `ensure`, a class's or a state's `always:` (not catchable) | Runtime | semantic-rules.md §RUN005 |
 | RUN006 | `IndexOutOfRange` | A list index is outside `0` to `length() - 1` ("index <i> is out of range for a list of length <n>") — catchable | Runtime | semantic-rules.md §RUN006 |
 | RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable | Runtime | semantic-rules.md §RUN021 |
 
@@ -281,11 +285,11 @@ The following code numbers are reserved for future use. Do not assign them witho
 |-------|--------|
 | SYN009–SYN099 | Reserved |
 | SYN102–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
-| SEM016–SEM099 | Reserved |
+| SEM017–SEM099 | Reserved |
 | SCOPE007–SCOPE099 | Reserved |
 | FUNC007 | Retired (now SEM001); never reassigned |
 | FUNC013–FUNC099 | Reserved |
-| CLASS010–CLASS099 | Reserved |
+| CLASS013–CLASS099 | Reserved |
 | IDX005–IDX099 | Reserved |
 | STATE007–STATE099 | Reserved |
 | IMPORT006–IMPORT099 | Reserved |

@@ -1,0 +1,15 @@
+// Test: bugfixes/top_level_constant_must_be_fixed_at_build_time
+// Grammar: constant_section
+// Semantic: semantic-rules.md SEM016 (decision 3.1, APB-07): a constant's
+//   value uses only literals, operators and the constants above it.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[SEM016]
+//   Constant 'LIMIT' must be fixed at build time
+
+start:
+	print(LIMIT)
+
+constant:
+	integer LIMIT = math.random()

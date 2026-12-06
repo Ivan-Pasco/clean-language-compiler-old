@@ -1,0 +1,29 @@
+// Test: bugfixes/build_strip_checks_false_keeps_checks
+// Grammar: build_block · build_field · state_block · state_always_block
+// Semantic: contracts.md §6: `stripChecks = false` (the default) keeps every
+//   contract check, so a change that breaks the state's `always:` block stops
+//   the program. The `--release` build is covered by
+//   tests/test_build_rules_setting.rs.
+// Updated: convergence decision 02 2.8 / 03 3.4 — this file tested
+//   `build: rules = "development"`; the `rules` setting went with state
+//   `rules:`, and `build:` now holds `stripChecks`.
+// Fixed in: compiler 0.33.202
+// Expected output:
+//   before
+//   Contract violation: always failed in state after count changed
+//     Expression: count >= 0
+//     Actual: count = -5
+
+build:
+	stripChecks = false
+
+start:
+	print("before")
+	count = -5
+	print("not reached")
+
+state:
+	integer count = 0
+
+	always:
+		count >= 0

@@ -14,7 +14,7 @@ use super::TokenParser;
 use crate::ast::{
     BinaryOperator, ConstantAssignment, EndpointTest, Expression, FrameworkAttribute,
     HttpComparisonOp, HttpMethod, HttpTestAssertion, HttpTestRequest, Statement, TestCase,
-    TestCaseKind, Type, Value, VariableAssignment,
+    TestCaseKind, Type, VariableAssignment,
 };
 use crate::error::{CompilerError, ErrorContext, ErrorType};
 use crate::lexer::specification_token::TokenKind;
@@ -1882,11 +1882,12 @@ impl TokenParser {
     ///
     /// ```text
     /// build:
-    ///     rules = true
+    ///     stripChecks = true
     /// ```
     ///
-    /// The `rules` key accepts `true`, `false`, or the string `"development"`.
-    /// When omitted the default value is `true` (rules checking is enabled).
+    /// `stripChecks` (`true` / `false`, default `false`) removes the `after`
+    /// and `always` contract checks from the build, never `before`
+    /// (decision 2.8, CON-12) — the same as `cln compile --release`.
     pub(super) fn parse_build_block(&mut self) -> Result<Statement, CompilerError> {
         let build_token = self.current().clone();
         let location = build_token.location.clone();
@@ -1912,8 +1913,8 @@ impl TokenParser {
             self.bump();
         }
 
-        // Default: rules checking is enabled
-        let mut rules_value: Expression = Expression::Literal(Value::Boolean(true));
+        // Default: every contract check is kept
+        let mut strip_checks = false;
 
         // Parse key = value assignments inside the build block
         loop {
@@ -1947,67 +1948,58 @@ impl TokenParser {
             }
 
             match self.current_kind() {
-                // The only currently supported key inside build: is 'rules'
-                TokenKind::Rules => {
-                    self.bump(); // consume 'rules'
+                TokenKind::Identifier(key) if key == "stripChecks" => {
+                    self.bump(); // consume 'stripChecks'
                     self.skip_whitespace();
                     self.expect(&TokenKind::Assign)?; // consume '='
                     self.skip_whitespace();
-
-                    rules_value = match self.current_kind() {
-                        TokenKind::True => {
-                            self.bump();
-                            Expression::Literal(Value::Boolean(true))
-                        }
-                        TokenKind::False => {
-                            self.bump();
-                            Expression::Literal(Value::Boolean(false))
-                        }
-                        TokenKind::StringLiteral(s) => {
-                            let s = s.clone();
-                            let token = self.current().clone();
-                            self.bump();
-                            if s != "development" {
-                                return Err(CompilerError::syntax_error_with_code(
-                                    format!(
-                                        "Unknown value \"{s}\" for build rules: the only string value is \"development\""
-                                    ),
-                                    Some(
-                                        "Use `rules = true`, `rules = false` or `rules = \"development\"`."
-                                            .to_string(),
-                                    ),
-                                    Some(token.location.clone()),
-                                    "BLD001",
-                                ));
-                            }
-                            Expression::Literal(Value::String(s))
-                        }
+                    strip_checks = match self.current_kind() {
+                        TokenKind::True => true,
+                        TokenKind::False => false,
                         _ => {
                             let token = self.current().clone();
                             return Err(CompilerError::syntax_error_with_code(
                                 format!(
-                                    "Expected true, false, or \"development\" for 'build rules', found '{}'",
-                                    self.current_kind()
+                                    "Expected true or false for 'stripChecks', found '{}'",
+                                    token.text
                                 ),
-                                None,
+                                Some(
+                                    "Use `stripChecks = true` or `stripChecks = false`."
+                                        .to_string(),
+                                ),
                                 Some(token.location.clone()),
                                 "BLD001",
                             ));
                         }
                     };
+                    self.bump();
+                }
+                // State `rules:` and their `build:` setting were replaced by
+                // `always:` in `state:`, which is always checked (decision 3.4).
+                TokenKind::Rules => {
+                    let token = self.current().clone();
+                    return Err(CompilerError::syntax_error_with_code(
+                        "The `rules` build setting was removed with state `rules:`",
+                        Some(
+                            "State invariants are now an `always:` block in `state:`, checked \
+                             after every change; `stripChecks = true` removes them from a build."
+                                .to_string(),
+                        ),
+                        Some(token.location.clone()),
+                        "BLD001",
+                    ));
                 }
                 TokenKind::Indent(_) | TokenKind::Newline => {
                     self.bump();
                 }
                 _ => {
-                    // grammar.ebnf `build_field = "rules" , "=" , build_rules_value`
+                    // grammar.ebnf `build_field = "stripChecks" , "=" , boolean`
                     let token = self.current();
                     return Err(CompilerError::parse_error(
                         format!("Unknown key '{}' in build: block", token.text),
                         Some(token.location.clone()),
                         Some(
-                            "The only build: setting is `rules = true | false | \"development\"`."
-                                .to_string(),
+                            "The only build: setting is `stripChecks = true | false`.".to_string(),
                         ),
                     ));
                 }
@@ -2015,7 +2007,7 @@ impl TokenParser {
         }
 
         Ok(Statement::BuildBlock {
-            rules_enabled: rules_value,
+            strip_checks,
             location: Some(location),
         })
     }
@@ -2251,9 +2243,17 @@ impl TokenParser {
                     let computed_decls = self.parse_computed_block(block_level)?;
                     computed.extend(computed_decls);
                 }
-                TokenKind::Rules => {
-                    // Parse rules: block for state invariants
-                    let rules_block = self.parse_rules_block(block_level)?;
+                // `rules:` and `guard` were replaced by `always:` (decision 3.4).
+                TokenKind::Rules if matches!(self.peek_kind(), Some(TokenKind::Colon)) => {
+                    return Err(self.unsupported_syntax_error(
+                        "State `rules:` were replaced by an `always:` block in `state:`"
+                            .to_string(),
+                        "Write the conditions under `always:` at the end of `state:`; they are checked after every change to the state.",
+                    ));
+                }
+                TokenKind::Always => {
+                    // The state's invariants, checked after every change.
+                    let rules_block = self.parse_state_always_block(block_level)?;
                     return Ok(StateBlock {
                         declarations,
                         computed,
@@ -2314,7 +2314,7 @@ impl TokenParser {
     ///
     /// # Parameters
     /// * `is_private`     – set on the returned `StateDeclaration::is_private` field
-    /// * `guard_level`    – indent level passed to `try_parse_guard_clause`
+    /// * `guard_level`    – indent level of the declaration (see `reject_guard_clause`)
     /// * `context_label`  – human-readable label used in the "expected variable name"
     ///   error message (e.g. `"state"` or `"private state"`)
     fn parse_one_state_declaration(
@@ -2355,13 +2355,12 @@ impl TokenParser {
         self.skip_whitespace();
 
         let initializer = self.parse_expression()?;
-        let guard = self.try_parse_guard_clause(guard_level)?;
+        self.reject_guard_clause(guard_level)?;
 
         Ok(StateDeclaration {
             name: var_name,
             type_,
             initializer,
-            guard,
             is_private,
             location: Some(location),
         })
@@ -2413,7 +2412,6 @@ impl TokenParser {
                     name: assignment.name,
                     type_: type_.clone(),
                     initializer,
-                    guard: None,
                     is_private,
                     location: Some(location.clone()),
                 }),
@@ -2490,6 +2488,7 @@ impl TokenParser {
                     | TokenKind::State
                     | TokenKind::Computed
                     | TokenKind::Rules
+                    | TokenKind::Always
             ) {
                 break;
             }
@@ -2553,15 +2552,16 @@ impl TokenParser {
         Ok(public_decls)
     }
 
-    /// Parse a rules: block containing state invariant expressions
-    pub(super) fn parse_rules_block(
+    /// Parse the `always:` block of a `state:` block: the state's
+    /// invariants, one condition per line (decision 3.4).
+    pub(super) fn parse_state_always_block(
         &mut self,
         parent_block_level: usize,
     ) -> Result<crate::ast::RulesBlock, CompilerError> {
         let location = Some(self.current().location.clone());
 
-        // Consume "rules" keyword
-        self.expect(&TokenKind::Rules)?;
+        // Consume "always" keyword
+        self.expect(&TokenKind::Always)?;
         self.skip_whitespace();
 
         // Consume ":"
@@ -2928,72 +2928,38 @@ impl TokenParser {
         Ok(target)
     }
 
-    /// Try to parse a guard clause following a state declaration
-    /// Guard syntax: guard <condition> else "message"
-    /// Returns None if no guard is present, or the parsed GuardClause
-    pub(super) fn try_parse_guard_clause(
-        &mut self,
-        block_level: usize,
-    ) -> Result<Option<crate::ast::GuardClause>, CompilerError> {
-        // Save cursor position to revert if no guard found
-        let start_cursor = self.cursor;
-
-        // Skip newline if present
-        if matches!(self.current_kind(), TokenKind::Newline) {
-            self.bump();
+    /// `guard <condition> else "message"` under a state declaration was
+    /// replaced by the `always:` block of `state:` (decision 3.4): an error
+    /// pointing there. Nothing is consumed when the next line is not one.
+    fn reject_guard_clause(&mut self, declaration_level: usize) -> Result<(), CompilerError> {
+        let mut index = self.cursor;
+        while matches!(
+            self.tokens.get(index).map(|t| &t.kind),
+            Some(TokenKind::Newline | TokenKind::Comment(_))
+        ) {
+            index += 1;
         }
-
-        // Check for deeper indentation (guard should be indented more than the declaration)
-        if let TokenKind::Indent(level) = self.current_kind() {
-            if *level > block_level {
-                self.bump(); // Consume indent
-
-                // Check for Guard keyword
-                if matches!(self.current_kind(), TokenKind::Guard) {
-                    let guard_location = self.current().location.clone();
-                    self.bump(); // Consume "guard"
-                    self.skip_whitespace();
-
-                    // Parse the condition expression
-                    let condition = self.parse_expression()?;
-                    self.skip_whitespace();
-
-                    // Expect "else" keyword
-                    if !matches!(self.current_kind(), TokenKind::Else) {
-                        return Err(CompilerError::parse_error(
-                            "Expected 'else' after guard condition".to_string(),
-                            Some(self.current().location.clone()),
-                            Some("Guard syntax: guard <condition> else \"message\"".to_string()),
-                        ));
-                    }
-                    self.bump(); // Consume "else"
-                    self.skip_whitespace();
-
-                    // Parse the error message (string literal)
-                    let error_message = if let TokenKind::StringLiteral(s) = self.current_kind() {
-                        let msg = s.clone();
-                        self.bump();
-                        msg
-                    } else {
-                        return Err(CompilerError::parse_error(
-                            "Expected string literal for guard error message".to_string(),
-                            Some(self.current().location.clone()),
-                            Some("Guard syntax: guard <condition> else \"message\"".to_string()),
-                        ));
-                    };
-
-                    return Ok(Some(crate::ast::GuardClause {
-                        condition,
-                        error_message,
-                        location: Some(guard_location),
-                    }));
-                }
-            }
+        let deeper = matches!(
+            self.tokens.get(index).map(|t| &t.kind),
+            Some(TokenKind::Indent(level)) if *level > declaration_level
+        );
+        let is_guard = matches!(
+            self.tokens.get(index + 1).map(|t| &t.kind),
+            Some(TokenKind::Identifier(word)) if word == "guard"
+        );
+        if !(deeper && is_guard) {
+            return Ok(());
         }
-
-        // No guard found, revert cursor position
-        self.cursor = start_cursor;
-        Ok(None)
+        Err(CompilerError::syntax_error_with_code(
+            "`guard` was replaced by an `always:` block in `state:`",
+            Some(
+                "Write the condition under `always:` at the end of `state:`, using the \
+                 state's name instead of `value`; it is checked after every change."
+                    .to_string(),
+            ),
+            Some(self.tokens[index + 1].location.clone()),
+            "SYN002",
+        ))
     }
 
     /// Parse a plugins: block containing plugin names

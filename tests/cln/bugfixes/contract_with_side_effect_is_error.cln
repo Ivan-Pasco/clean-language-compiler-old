@@ -1,0 +1,23 @@
+// Test: bugfixes/contract_with_side_effect_is_error
+// Grammar: before_block
+// Semantic: semantic-rules.md CLASS010 (decision 2.8, CON-08): a contract
+//   condition cannot print, read input or change state, directly or through
+//   the functions it calls.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[CLASS010]
+//   calls `loud`, which prints
+
+start:
+	print(double(2))
+
+functions:
+	integer double(integer n)
+		before:
+			loud(n)
+		return n * 2
+
+	boolean loud(integer n)
+		print("checking {n}")
+		return n > 0

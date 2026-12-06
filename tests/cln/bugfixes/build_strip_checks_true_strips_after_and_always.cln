@@ -1,0 +1,52 @@
+// Test: bugfixes/build_strip_checks_true_strips_after_and_always
+// Grammar: build_block · build_field · contract_header · state_always_block
+// Semantic: contracts.md §6.2: `stripChecks = true` emits no code for `after:`
+//   postconditions and `always:` invariants (of classes and of `state:`);
+//   `before:` preconditions stay.
+// Updated: convergence decision 02 2.8 (CON-12) — this file tested
+//   `build: rules = false`; the `rules` setting went with state `rules:`.
+// Fixed in: compiler 0.33.202
+// Expected output:
+//   -5
+//   9
+//   -1
+//   Contract violation: before failed at grow:49
+//     Expression: n > 0
+
+build:
+	stripChecks = true
+
+start:
+	count = -5
+	print(count)
+	print(grow(3))
+	Box b = Box(1)
+	b.drop()
+	print(b.size)
+	print(grow(0))
+
+state:
+	integer count = 0
+
+	always:
+		count >= 0
+
+class Box
+	always:
+		size >= 0
+
+	public:
+		integer size
+
+	functions:
+		public:
+			void drop()
+				size = size - 2
+
+functions:
+	integer grow(integer n)
+		before:
+			n > 0
+		after:
+			result < 5
+		return n * 3

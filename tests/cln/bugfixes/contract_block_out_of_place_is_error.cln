@@ -1,0 +1,19 @@
+// Test: bugfixes/contract_block_out_of_place_is_error
+// Grammar: contract_header
+// Semantic: semantic-rules.md CLASS005 (decision 2.8, CON-05): `before:` and
+//   `after:` come first in the body, `before:` then `after:`, before any code.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[CLASS005]
+//   `before:` is out of place
+
+start:
+	print(half(4))
+
+functions:
+	integer half(integer n)
+		integer h = n / 2
+		before:
+			n > 0
+		return h

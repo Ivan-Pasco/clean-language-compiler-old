@@ -1164,7 +1164,6 @@ impl NameResolver {
                         SymbolKind::StateVariable {
                             var_type: state_decl.state_type.clone(),
                             scope: state_block.scope,
-                            has_guard: state_decl.guard.is_some(),
                             is_computed: false,
                             screen_name: None,
                         },
@@ -1199,7 +1198,6 @@ impl NameResolver {
                         SymbolKind::StateVariable {
                             var_type: computed_decl.computed_type.clone(),
                             scope: state_block.scope,
-                            has_guard: false,  // Computed state doesn't have guards
                             is_computed: true, // Computed state is read-only (STATE004)
                             screen_name: None,
                         },
@@ -1320,22 +1318,14 @@ impl NameResolver {
                 let entries = screen_state
                     .declarations
                     .iter()
-                    .map(|d| {
-                        (
-                            &d.name,
-                            &d.state_type,
-                            d.guard.is_some(),
-                            false,
-                            &d.location,
-                        )
-                    })
+                    .map(|d| (&d.name, &d.state_type, false, &d.location))
                     .chain(
                         screen_state
                             .computed
                             .iter()
-                            .map(|c| (&c.name, &c.computed_type, false, true, &c.location)),
+                            .map(|c| (&c.name, &c.computed_type, true, &c.location)),
                     );
-                for (name, var_type, has_guard, is_computed, location) in entries {
+                for (name, var_type, is_computed, location) in entries {
                     let qualified = format!("{}.{}", screen.name, name);
                     if self.symbol_table.has_symbol_in_current_scope(&qualified) {
                         self.error(
@@ -1352,7 +1342,6 @@ impl NameResolver {
                         SymbolKind::StateVariable {
                             var_type: var_type.clone(),
                             scope: crate::hir::HirStateScope::Screen,
-                            has_guard,
                             is_computed,
                             screen_name: Some(screen.name.clone()),
                         },
@@ -1527,9 +1516,13 @@ impl NameResolver {
         let mut resolved_classes = Vec::new();
 
         for class in classes {
-            let had_constructor = class.constructor.is_some();
+            let had_constructor = class.constructor.as_ref().is_some_and(|c| !c.is_automatic);
+            let is_automatic = class.constructor.as_ref().is_some_and(|c| c.is_automatic);
             let mut class = Self::with_list_behavior_prologue(class, classes);
-            if had_constructor {
+            if is_automatic {
+                // The automatic constructor stores the parent's fields
+                // itself (decision 2.10); the parent's is automatic too.
+            } else if had_constructor {
                 self.add_implicit_base_call(&mut class, classes);
             } else {
                 self.require_constructor_for_parent(&class, classes);
@@ -1584,6 +1577,12 @@ impl NameResolver {
             return;
         };
         if Self::block_calls_base(&constructor.body) {
+            return;
+        }
+        // A parent with no written constructor has the automatic one, which
+        // only stores its arguments: the fields already hold their starting
+        // values, so there is nothing to run (decision 2.10).
+        if parent.constructor.as_ref().is_some_and(|c| c.is_automatic) {
             return;
         }
         if let Some(parent_constructor) = &parent.constructor {
@@ -1700,10 +1699,17 @@ impl NameResolver {
                 location: class.location.clone(),
             },
             stores_parameters: false,
+            is_automatic: false,
             location: class.location.clone(),
         });
-        prologue.append(&mut constructor.body.statements);
-        constructor.body.statements = prologue;
+        if constructor.is_automatic {
+            // The automatic constructor first stores its arguments, which
+            // replace the fields' lists; the behavior goes on the stored ones.
+            constructor.body.statements.append(&mut prologue);
+        } else {
+            prologue.append(&mut constructor.body.statements);
+            constructor.body.statements = prologue;
+        }
         class
     }
 
@@ -1835,6 +1841,7 @@ impl NameResolver {
                     statements: vec![], // Empty body for default constructor
                     location: class.location.clone(),
                 },
+                is_automatic: false,
                 location: class.location.clone(),
             })
         };
@@ -1948,6 +1955,7 @@ impl NameResolver {
             symbol_id: constructor_symbol_id,
             parameters: resolved_parameters,
             body: resolved_body,
+            is_automatic: constructor.is_automatic,
             location: constructor.location.clone(),
         })
     }
@@ -2077,47 +2085,11 @@ impl NameResolver {
             // Resolve the initializer expression
             let resolved_initializer = self.resolve_expression(&decl.initializer)?;
 
-            // Resolve guard clause if present
-            // Guards use a special 'value' binding that represents the proposed new value
-            let resolved_guard = if let Some(ref guard) = decl.guard {
-                // Create a temporary scope for the guard context
-                let guard_scope = self
-                    .symbol_table
-                    .create_scope(Some(self.symbol_table.current_scope_id()));
-                self.symbol_table.enter_scope(guard_scope);
-
-                // Add 'value' as a parameter in the guard scope with the state variable's type
-                let value_symbol_id = self.symbol_table.create_symbol(
-                    "value".to_string(),
-                    SymbolKind::Parameter {
-                        param_type: decl.state_type.clone(),
-                    },
-                    guard_scope,
-                    guard.location.clone(),
-                );
-
-                // Resolve the guard condition with 'value' available
-                let resolved_condition = self.resolve_expression(&guard.condition)?;
-
-                // Exit the guard scope
-                self.symbol_table.exit_scope();
-
-                Some(ResolvedHirGuardClause {
-                    condition: resolved_condition,
-                    value_symbol_id,
-                    error_message: guard.error_message.clone(),
-                    location: guard.location.clone(),
-                })
-            } else {
-                None
-            };
-
             resolved_declarations.push(ResolvedHirStateDeclaration {
                 symbol_id,
                 name: decl.name.clone(),
                 state_type: decl.state_type.clone(),
                 initializer: resolved_initializer,
-                guard: resolved_guard,
                 location: decl.location.clone(),
             });
         }
@@ -5719,7 +5691,6 @@ mod scope_tests {
                     value: crate::ast::Value::Integer(0),
                     location: loc(),
                 },
-                guard: None,
                 is_private: false,
                 list_behavior: crate::ast::ListBehavior::Default,
                 location: loc(),
@@ -5757,6 +5728,7 @@ mod scope_tests {
         };
 
         HirProgram {
+            strip_checks: false,
             functions: vec![],
             classes: vec![],
             start_function: Some(HirFunction {
@@ -5831,6 +5803,7 @@ mod scope_tests {
         };
 
         let hir = HirProgram {
+            strip_checks: false,
             functions: vec![helper_fn],
             classes: vec![],
             start_function: Some(HirFunction {
@@ -5897,6 +5870,7 @@ mod scope_tests {
     #[test]
     fn maps_to_helper_missing_helper_silently_drops() {
         let hir = HirProgram {
+            strip_checks: false,
             functions: vec![],
             classes: vec![],
             start_function: Some(HirFunction {

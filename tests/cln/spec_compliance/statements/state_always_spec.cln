@@ -1,0 +1,23 @@
+// Spec Section: grammar §6.8 (state_always_block inside state:)
+// Feature: state: with an always: block of invariants, checked after every
+//   change to the state (decision 3.4)
+// Grammar:
+//   state_always_block = NEWLINE INDENT "always" ":" { NEWLINE INDENT INDENT expression }
+// Updated: convergence decision 03 3.4 — this file tested `build: rules = true`
+//   with a state `rules:` block; both were replaced by `always:` in `state:`.
+
+start:
+	print("Initial count: {count}")
+	count = 3
+	print("After set to 3: {count}")
+	count = 7
+	print("After set to 7: {count}")
+	print("State always spec test passed")
+
+state:
+	integer count = 0
+	integer maxCount = 10
+
+	always:
+		count >= 0
+		count <= maxCount

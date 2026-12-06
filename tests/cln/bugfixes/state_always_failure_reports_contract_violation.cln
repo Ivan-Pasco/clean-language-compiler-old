@@ -1,0 +1,28 @@
+// Test: bugfixes/state_always_failure_reports_contract_violation
+// Grammar: state_block · state_always_block
+// Semantic: semantic-rules.md STATE002: a change that breaks the state's
+//   `always:` block prints the contract violation with the condition and the
+//   values of the state it reads, and stops the program. Changes made inside
+//   a function are checked too.
+// Updated: convergence decision 03 3.4 — this file tested the message of a
+//   rejected `guard`; `guard` was replaced by `always:` in `state:`.
+// Fixed in: compiler 0.33.202
+// Expected output:
+//   before
+//   Contract violation: always failed in state after count changed
+//     Expression: count >= 0
+//     Actual: count = -1
+
+start:
+	print("before")
+	decrement()
+	print("not reached")
+
+state:
+	integer count = 0
+	always:
+		count >= 0
+
+functions:
+	void decrement()
+		count = count - 1

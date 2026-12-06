@@ -63,6 +63,7 @@ use crate::ast::{
 use crate::error::CompilerError;
 use crate::hir::named_args::{match_arguments, CallArgument, CalleeParameters};
 use crate::hir::*;
+use std::collections::{HashMap, HashSet};
 
 /// Registry entry for a callable's parameter list, used for named-argument resolution
 /// (FUNC008–FUNC011 per foundation/spec/semantic-rules.md).
@@ -159,6 +160,11 @@ pub struct HirBuilder {
     type_inference_counter: usize,
     warnings: Vec<CompilerError>,
     constant_bindings: std::collections::HashSet<String>,
+    /// The file's top-level `constant:` values by name (decision 3.1).
+    file_constants: HashMap<String, Value>,
+    /// The automatic constructor of each class that declares none
+    /// (decision 2.10), by class name.
+    automatic_constructors: std::collections::HashMap<String, Constructor>,
     /// Nesting depth: 0 = top-level, >0 = inside a function/block.
     /// Used to enforce that apply blocks and import statements may only
     /// appear at the top level of a program.
@@ -215,12 +221,8 @@ pub struct HirBuilder {
     /// line; without it, errors such as an unknown function (SEM007)
     /// pointed at 0:0.
     statement_location: Option<SourceLocation>,
-    /// True for `cln compile --release`: `build: rules = "development"` then
-    /// leaves the state `rules:` unchecked (specification 1.0 §09).
+    /// True for `cln compile --release` (`stripChecks`).
     release_mode: bool,
-    /// Whether this file's state `rules:` are checked, as its `build:` block
-    /// settles it. Set at the start of `build_hir`.
-    rules_checked: bool,
 }
 
 /// One `state:` declaration as `reset` needs it: name, initializer and the
@@ -262,6 +264,8 @@ impl HirBuilder {
             type_inference_counter: 0,
             warnings: Vec::new(),
             constant_bindings: std::collections::HashSet::new(),
+            file_constants: std::collections::HashMap::new(),
+            automatic_constructors: std::collections::HashMap::new(),
             scope_depth: 0,
             named_arg_registry: std::collections::HashMap::new(),
             function_types: std::collections::HashMap::new(),
@@ -278,7 +282,6 @@ impl HirBuilder {
             generic_instance_classes: std::collections::HashMap::new(),
             statement_location: None,
             release_mode: false,
-            rules_checked: true,
         }
     }
 
@@ -361,7 +364,13 @@ impl HirBuilder {
     /// Register a class constructor and all method signatures.
     fn register_class_signatures(&mut self, class: &Class) {
         // Constructor is registered under the class name itself.
-        if let Some(ctor) = &class.constructor {
+        if let Some(ctor) = class
+            .constructor
+            .as_ref()
+            .or_else(|| self.automatic_constructors.get(&class.name))
+        {
+            let ctor = ctor.clone();
+            let ctor = &ctor;
             self.named_arg_registry.insert(
                 class.name.clone(),
                 CallableSignature::from_parameters(&ctor.parameters),
@@ -497,20 +506,411 @@ impl HirBuilder {
         }
     }
 
-    /// Apply the file's `build:` block (specification 1.0 §09) and report
-    /// whether its state `rules:` are checked in this build.
+    // =========================================================================
+    // Automatic constructor (decision 2.10, CLS-01..03)
+    // =========================================================================
+
+    /// A class that declares no constructor gets one taking its fields in
+    /// order, its parent's fields first, under their own names; a field's
+    /// starting value is the parameter's default, and a call may name the
+    /// arguments. The constructor stores each argument in its field.
     ///
-    /// `build:` is required when a `state:` has `rules:`; it appears at most
-    /// once, before `start:`; `rules = true` always checks, `rules = false`
-    /// never checks and `rules = "development"` checks except in a release
-    /// build. Without a `build:` block the rules are checked (and a file
-    /// that has rules but no block is an error).
-    fn resolve_build_rules(&self, program: &Program) -> Result<bool, CompilerError> {
+    /// Not built when the class's parent declares a constructor (the child
+    /// must declare one and call `base(...)`, CLASS009), when the parent is
+    /// not declared in this file, or when the class has no fields.
+    fn collect_automatic_constructors(&mut self, program: &Program) {
+        let classes: HashMap<&str, &Class> = program
+            .classes
+            .iter()
+            .map(|c| (c.name.as_str(), c))
+            .collect();
+        for class in &program.classes {
+            if class.constructor.is_some() {
+                continue;
+            }
+            let Some(fields) = Self::automatic_constructor_fields(class, &classes) else {
+                continue;
+            };
+            if fields.is_empty() {
+                continue;
+            }
+            let parameters = fields
+                .iter()
+                .map(|field| Parameter {
+                    name: field.name.clone(),
+                    type_: field.type_.clone(),
+                    default_value: field.default_value.clone(),
+                    default_location: class.location.clone(),
+                })
+                .collect();
+            self.automatic_constructors.insert(
+                class.name.clone(),
+                Constructor {
+                    parameters,
+                    body: Vec::new(),
+                    location: class.location.clone(),
+                },
+            );
+        }
+    }
+
+    /// The fields an automatic constructor of `class` takes, parent's
+    /// first; `None` when the class gets no automatic constructor.
+    fn automatic_constructor_fields(
+        class: &Class,
+        classes: &HashMap<&str, &Class>,
+    ) -> Option<Vec<crate::ast::Field>> {
+        let mut chain = vec![class];
+        let mut current = class;
+        while let Some(parent_name) = &current.base_class {
+            let parent = classes.get(parent_name.as_str())?;
+            if parent.constructor.is_some() || chain.iter().any(|c| c.name == parent.name) {
+                return None;
+            }
+            chain.push(parent);
+            current = parent;
+        }
+        Some(
+            chain
+                .iter()
+                .rev()
+                .flat_map(|c| c.fields.iter().filter(|f| !f.is_static).cloned())
+                .collect(),
+        )
+    }
+
+    /// CLASS012: a written constructor sets every field of its class that
+    /// has no starting value, on every path through its body (decision
+    /// 2.10, CLS-03). A path that ends with `error(...)` sets nothing.
+    fn check_constructor_sets_fields(
+        &self,
+        class: &Class,
+        constructor: &Constructor,
+    ) -> Result<(), CompilerError> {
+        let required: Vec<&str> = class
+            .fields
+            .iter()
+            .filter(|f| {
+                !f.is_static
+                    && f.default_value.is_none()
+                    && list_behavior_of(&f.type_) == ListBehavior::Default
+            })
+            .map(|f| f.name.as_str())
+            .collect();
+        if required.is_empty() || constructor.body.is_empty() {
+            return Ok(());
+        }
+        let mut missing: Vec<&str> = Vec::new();
+        let set = Self::fields_set_by(&constructor.body, &required, HashSet::new(), &mut missing);
+        if let FieldsSet::Set(set) = set {
+            missing.extend(required.iter().filter(|f| !set.contains(**f)).copied());
+        }
+        let Some(first) = required.iter().find(|f| missing.contains(f)) else {
+            return Ok(());
+        };
+        Err(CompilerError::semantic_error_with_code(
+            format!(
+                "The constructor of '{}' does not set field '{}' on every path",
+                class.name, first
+            ),
+            Some(format!(
+                "Set `{first}` in every branch of the constructor, or give the field a starting \
+                 value (`{} {first} = ...`)",
+                class
+                    .fields
+                    .iter()
+                    .find(|f| f.name == *first)
+                    .map(|f| f.type_.to_string())
+                    .unwrap_or_default()
+            )),
+            constructor
+                .location
+                .clone()
+                .or_else(|| class.location.clone()),
+            "CLASS012",
+        ))
+    }
+
+    /// The `required` fields set after `statements` run, starting from
+    /// `set`. A `return` that leaves a field unset adds it to `missing`.
+    fn fields_set_by<'f>(
+        statements: &[Statement],
+        required: &[&'f str],
+        mut set: HashSet<&'f str>,
+        missing: &mut Vec<&'f str>,
+    ) -> FieldsSet<'f> {
+        let mut shadowed: HashSet<&str> = HashSet::new();
+        for statement in statements {
+            match statement {
+                Statement::VariableDecl { name, .. } => {
+                    shadowed.insert(name.as_str());
+                }
+                Statement::Assignment { target, .. } => {
+                    let field = match target {
+                        AssignmentTarget::Variable(name) if !shadowed.contains(name.as_str()) => {
+                            Some(name.as_str())
+                        }
+                        AssignmentTarget::Property { object, path }
+                            if object == "this" && path.len() == 1 =>
+                        {
+                            Some(path[0].as_str())
+                        }
+                        _ => None,
+                    };
+                    if let Some(field) = field.and_then(|f| required.iter().find(|r| **r == f)) {
+                        set.insert(field);
+                    }
+                }
+                Statement::If {
+                    then_branch,
+                    else_branch,
+                    ..
+                } => {
+                    let then_set = Self::fields_set_by(then_branch, required, set.clone(), missing);
+                    let else_set = match else_branch {
+                        Some(branch) => Self::fields_set_by(branch, required, set.clone(), missing),
+                        None => FieldsSet::Set(set.clone()),
+                    };
+                    set = match (then_set, else_set) {
+                        (FieldsSet::Ends, FieldsSet::Ends) => return FieldsSet::Ends,
+                        (FieldsSet::Ends, FieldsSet::Set(s))
+                        | (FieldsSet::Set(s), FieldsSet::Ends) => s,
+                        (FieldsSet::Set(a), FieldsSet::Set(b)) => {
+                            a.intersection(&b).copied().collect()
+                        }
+                    };
+                }
+                Statement::Return { .. } => {
+                    missing.extend(required.iter().filter(|f| !set.contains(**f)).copied());
+                    return FieldsSet::Ends;
+                }
+                Statement::Error { .. } => return FieldsSet::Ends,
+                _ => {}
+            }
+        }
+        FieldsSet::Set(set)
+    }
+
+    // =========================================================================
+    // The file's `constant:` section (decision 3.1, APB-07, FS-04)
+    // =========================================================================
+
+    /// Work out the file's top-level `constant:` values. Each is fixed at
+    /// build time: its value uses only literals, operators and the constants
+    /// above it (SEM016 otherwise). A constant holds an `integer`, `number`,
+    /// `string` or `boolean`. A read of the constant is replaced by its value.
+    fn collect_file_constants(&mut self, program: &Program) -> Result<(), CompilerError> {
+        let sections = program.statements.iter().filter_map(|s| match s {
+            Statement::ConstantApplyBlock {
+                constants,
+                location,
+            } => Some((constants, location)),
+            _ => None,
+        });
+        for (constants, location) in sections {
+            for constant in constants {
+                let location = location.clone();
+                let not_fixed = |detail: String| {
+                    CompilerError::semantic_error_with_code(
+                        format!(
+                            "Constant '{}' must be fixed at build time: {}",
+                            constant.name, detail
+                        ),
+                        Some(
+                            "A constant's value uses only literals, operators and the constants \
+                             above it. Use a state variable or a function for a value known \
+                             only when the program runs."
+                                .to_string(),
+                        ),
+                        location.clone(),
+                        "SEM016",
+                    )
+                };
+                if self.file_constants.contains_key(&constant.name) {
+                    return Err(CompilerError::semantic_error_with_code(
+                        format!("Constant '{}' is declared twice", constant.name),
+                        None,
+                        location,
+                        "SEM003",
+                    ));
+                }
+                let value = match self.constant_value(&constant.value) {
+                    Ok(value) => value,
+                    Err(detail) => return Err(not_fixed(detail)),
+                };
+                let value = match (&constant.type_, value) {
+                    (Type::Integer, v @ Value::Integer(_))
+                    | (Type::Number, v @ Value::Number(_))
+                    | (Type::String, v @ Value::String(_))
+                    | (Type::Boolean, v @ Value::Boolean(_)) => v,
+                    (Type::Number, Value::Integer(n)) => Value::Number(n as f64),
+                    (Type::Integer | Type::Number | Type::String | Type::Boolean, other) => {
+                        return Err(CompilerError::semantic_error_with_code(
+                            format!(
+                                "Constant '{}' is declared {} but its value is {}",
+                                constant.name,
+                                constant.type_,
+                                Self::constant_value_type(&other)
+                            ),
+                            None,
+                            location,
+                            "SEM001",
+                        ));
+                    }
+                    (other, _) => {
+                        return Err(not_fixed(format!(
+                            "a constant holds an integer, number, string or boolean, not {other}"
+                        )))
+                    }
+                };
+                self.file_constants.insert(constant.name.clone(), value);
+            }
+        }
+        Ok(())
+    }
+
+    fn constant_value_type(value: &Value) -> &'static str {
+        match value {
+            Value::Integer(_) | Value::UnsignedInteger(_) => "an integer",
+            Value::Number(_) => "a number",
+            Value::String(_) => "a string",
+            Value::Boolean(_) => "a boolean",
+            _ => "not a single value",
+        }
+    }
+
+    /// The build-time value of a constant's expression, or why it has none.
+    fn constant_value(&self, expression: &Expression) -> Result<Value, String> {
+        match expression {
+            Expression::Literal(
+                value @ (Value::Integer(_)
+                | Value::Number(_)
+                | Value::String(_)
+                | Value::Boolean(_)),
+            ) => Ok(value.clone()),
+            Expression::Variable(name) => self
+                .file_constants
+                .get(name)
+                .cloned()
+                .ok_or_else(|| format!("'{name}' is not a constant declared above it")),
+            Expression::Unary(UnaryOperator::Negate, operand) => {
+                match self.constant_value(operand)? {
+                    Value::Integer(n) => n
+                        .checked_neg()
+                        .map(Value::Integer)
+                        .ok_or_else(|| "the value does not fit in an integer".to_string()),
+                    Value::Number(n) => Ok(Value::Number(-n)),
+                    _ => Err("`-` needs a number".to_string()),
+                }
+            }
+            Expression::Unary(UnaryOperator::Not, operand) => match self.constant_value(operand)? {
+                Value::Boolean(b) => Ok(Value::Boolean(!b)),
+                _ => Err("`not` needs a boolean".to_string()),
+            },
+            Expression::Binary(left, operator, right) => {
+                let left = self.constant_value(left)?;
+                let right = self.constant_value(right)?;
+                Self::fold_constant(left, operator, right)
+            }
+            _ => Err("it is computed when the program runs".to_string()),
+        }
+    }
+
+    fn fold_constant(
+        left: Value,
+        operator: &BinaryOperator,
+        right: Value,
+    ) -> Result<Value, String> {
+        use BinaryOperator as Op;
+        let overflow = || "the value does not fit in an integer".to_string();
+        Ok(match (left, right) {
+            (Value::Integer(a), Value::Integer(b)) => match operator {
+                Op::Add => Value::Integer(a.checked_add(b).ok_or_else(overflow)?),
+                Op::Subtract => Value::Integer(a.checked_sub(b).ok_or_else(overflow)?),
+                Op::Multiply => Value::Integer(a.checked_mul(b).ok_or_else(overflow)?),
+                Op::Divide | Op::Modulo if b == 0 => return Err("it divides by zero".to_string()),
+                Op::Divide => Value::Integer(a.checked_div(b).ok_or_else(overflow)?),
+                Op::Modulo => Value::Integer(a.checked_rem(b).ok_or_else(overflow)?),
+                Op::Power => {
+                    let exponent = u32::try_from(b)
+                        .map_err(|_| "an integer power needs a whole exponent of 0 or more")?;
+                    Value::Integer(a.checked_pow(exponent).ok_or_else(overflow)?)
+                }
+                Op::Equal => Value::Boolean(a == b),
+                Op::NotEqual => Value::Boolean(a != b),
+                Op::Less => Value::Boolean(a < b),
+                Op::Greater => Value::Boolean(a > b),
+                Op::LessEqual => Value::Boolean(a <= b),
+                Op::GreaterEqual => Value::Boolean(a >= b),
+                _ => return Err("the operator does not apply to integers".to_string()),
+            },
+            (Value::Integer(a), Value::Number(b)) => {
+                return Self::fold_constant(Value::Number(a as f64), operator, Value::Number(b))
+            }
+            (Value::Number(a), Value::Integer(b)) => {
+                return Self::fold_constant(Value::Number(a), operator, Value::Number(b as f64))
+            }
+            (Value::Number(a), Value::Number(b)) => match operator {
+                Op::Add => Value::Number(a + b),
+                Op::Subtract => Value::Number(a - b),
+                Op::Multiply => Value::Number(a * b),
+                Op::Divide => Value::Number(a / b),
+                Op::Modulo => Value::Number(a % b),
+                Op::Power => Value::Number(a.powf(b)),
+                Op::Equal => Value::Boolean(a == b),
+                Op::NotEqual => Value::Boolean(a != b),
+                Op::Less => Value::Boolean(a < b),
+                Op::Greater => Value::Boolean(a > b),
+                Op::LessEqual => Value::Boolean(a <= b),
+                Op::GreaterEqual => Value::Boolean(a >= b),
+                _ => return Err("the operator does not apply to numbers".to_string()),
+            },
+            (Value::String(a), Value::String(b)) => match operator {
+                Op::Add => Value::String(a + &b),
+                Op::Equal => Value::Boolean(a == b),
+                Op::NotEqual => Value::Boolean(a != b),
+                _ => return Err("the operator does not apply to text".to_string()),
+            },
+            (Value::Boolean(a), Value::Boolean(b)) => match operator {
+                Op::And => Value::Boolean(a && b),
+                Op::Or => Value::Boolean(a || b),
+                Op::Equal => Value::Boolean(a == b),
+                Op::NotEqual => Value::Boolean(a != b),
+                _ => return Err("the operator does not apply to booleans".to_string()),
+            },
+            _ => return Err("the operator does not apply to these values".to_string()),
+        })
+    }
+
+    /// SEM003: `name` is declared again in the file that has a constant of
+    /// that name. A read of a constant is its value, so the name has one
+    /// meaning in the whole file.
+    fn check_not_constant_name(
+        &self,
+        name: &str,
+        what: &str,
+        location: Option<SourceLocation>,
+    ) -> Result<(), CompilerError> {
+        if !self.file_constants.contains_key(name) {
+            return Ok(());
+        }
+        Err(CompilerError::semantic_error_with_code(
+            format!("{what} '{name}' has the name of a constant of this file"),
+            Some("Choose another name; the constant keeps its name in the whole file.".to_string()),
+            location,
+            "SEM003",
+        ))
+    }
+
+    /// Read the file's `build:` block: whether `stripChecks = true` removes
+    /// the `after` and `always` contract checks (decision 2.8, CON-12).
+    /// `build:` appears at most once, before `start:`.
+    fn resolve_build_setting(&self, program: &Program) -> Result<bool, CompilerError> {
         let mut builds = program.statements.iter().filter_map(|s| match s {
             Statement::BuildBlock {
-                rules_enabled,
+                strip_checks,
                 location,
-            } => Some((rules_enabled, location)),
+            } => Some((*strip_checks, location)),
             _ => None,
         });
         let first = builds.next();
@@ -522,33 +922,8 @@ impl HirBuilder {
                 "SYN007",
             ));
         }
-
-        let screen_states = program.screen_blocks.iter().filter_map(|stmt| match stmt {
-            Statement::ScreenBlockStmt { state, .. } => state.as_ref(),
-            _ => None,
-        });
-        let rules_location = program.state.iter().chain(screen_states).find_map(|state| {
-            state
-                .rules
-                .as_ref()
-                .filter(|r| !r.rules.is_empty())
-                .map(|r| r.location.clone().or_else(|| state.location.clone()))
-        });
-
-        let Some((rules_enabled, build_location)) = first else {
-            return match rules_location {
-                Some(location) => Err(CompilerError::syntax_error_with_code(
-                    "State `rules:` need a `build:` block before `start:`",
-                    Some(
-                        "Add `build:` with `rules = true`, `rules = false` or \
-                         `rules = \"development\"` above `start:`."
-                            .to_string(),
-                    ),
-                    location,
-                    "BLD001",
-                )),
-                None => Ok(true),
-            };
+        let Some((strip_checks, build_location)) = first else {
+            return Ok(false);
         };
 
         if let (Some(start), Some(build)) = (
@@ -567,12 +942,7 @@ impl HirBuilder {
                 ));
             }
         }
-
-        Ok(match rules_enabled {
-            Expression::Literal(Value::Boolean(checked)) => *checked,
-            Expression::Literal(Value::String(mode)) if mode == "development" => !self.release_mode,
-            _ => true,
-        })
+        Ok(strip_checks)
     }
 
     /// Validate that the five core program sections appear in the required order:
@@ -669,7 +1039,9 @@ impl HirBuilder {
         super::later_cps::transform_program(&mut program)?;
         // Enforce the spec-mandated section ordering before any other processing.
         Self::validate_section_order(&program)?;
-        self.rules_checked = self.resolve_build_rules(&program)?;
+        let strip_checks = self.resolve_build_setting(&program)? || self.release_mode;
+        self.collect_file_constants(&program)?;
+        self.collect_automatic_constructors(&program);
 
         // Pre-scan phase: populate the named-argument signature registry so that
         // named args can be validated and reordered when expressions are lowered.
@@ -823,9 +1195,9 @@ impl HirBuilder {
                         location.clone(),
                     ));
                 }
-                // `build: rules = ...` is applied by `resolve_build_rules`
-                // before any state block is lowered.
-                Statement::BuildBlock { .. } => {}
+                // `build: stripChecks = ...` is read by `resolve_build_setting`,
+                // the `constant:` section by `collect_file_constants`.
+                Statement::BuildBlock { .. } | Statement::ConstantApplyBlock { .. } => {}
                 other => {
                     return Err(CompilerError::syntax_error(
                         format!(
@@ -1039,6 +1411,7 @@ impl HirBuilder {
             externals,
             screen_blocks,
             capabilities,
+            strip_checks,
             location: program.location.unwrap_or_default(),
         };
 
@@ -1125,7 +1498,37 @@ impl HirBuilder {
             .collect::<Result<Vec<_>, _>>()?;
 
         let constructor = if let Some(ctor) = &class.constructor {
+            self.check_constructor_sets_fields(class, ctor)?;
             Some(self.build_constructor(ctor, &class.fields)?)
+        } else if let Some(ctor) = self.automatic_constructors.get(&class.name).cloned() {
+            // The automatic constructor stores its own fields and hands the
+            // parent's to the parent's automatic constructor, which may
+            // set private fields the child cannot reach.
+            let mut constructor = self.build_constructor(&ctor, &class.fields)?;
+            let own = class.fields.iter().filter(|f| !f.is_static).count();
+            let inherited = ctor.parameters.len() - own;
+            if class.base_class.is_some() && inherited > 0 {
+                let location = constructor.location.clone();
+                let arguments = ctor.parameters[..inherited]
+                    .iter()
+                    .map(|p| HirExpression::Variable {
+                        name: p.name.clone(),
+                        location: location.clone(),
+                    })
+                    .collect();
+                constructor.body.statements.insert(
+                    0,
+                    HirStatement::Expression {
+                        expression: HirExpression::BaseCall {
+                            arguments,
+                            location: location.clone(),
+                        },
+                        location,
+                    },
+                );
+            }
+            constructor.is_automatic = true;
+            Some(constructor)
         } else {
             None
         };
@@ -1169,6 +1572,7 @@ impl HirBuilder {
         field: &crate::ast::Field,
         location: &SourceLocation,
     ) -> Result<HirField, CompilerError> {
+        self.check_not_constant_name(&field.name, "Field", Some(location.clone()))?;
         let field_type = self.build_type(&field.type_)?;
         let list_behavior = list_behavior_of(&field.type_);
         let initializer = match &field.default_value {
@@ -1245,6 +1649,7 @@ impl HirBuilder {
             parameters,
             body,
             stores_parameters,
+            is_automatic: false,
             location: ctor.location.clone().unwrap_or_default(),
         })
     }
@@ -1306,6 +1711,7 @@ impl HirBuilder {
 
     /// Convert AST parameter to HIR parameter
     fn build_parameter(&mut self, param: &Parameter) -> Result<HirParameter, CompilerError> {
+        self.check_not_constant_name(&param.name, "Parameter", self.statement_location.clone())?;
         let param_type = self.build_type(&param.type_)?;
         let default_value = if let Some(default_expr) = &param.default_value {
             Some(self.build_expression(default_expr)?)
@@ -1651,6 +2057,7 @@ impl HirBuilder {
                 // Convert each constant in the apply block to a variable declaration
                 // Constants are treated as immutable variables in HIR
                 for constant in constants {
+                    self.check_not_constant_name(&constant.name, "Constant", location.clone())?;
                     let var_type = self.build_type(&constant.type_)?;
                     let init_expr = Some(self.build_expression(&constant.value)?);
 
@@ -1996,6 +2403,7 @@ impl HirBuilder {
                 initializer,
                 location,
             } => {
+                self.check_not_constant_name(name, "Variable", location.clone())?;
                 let var_type = self.build_type(type_)?;
                 let init_expr = if let Some(init) = initializer {
                     Some(self.build_expression(init)?)
@@ -2018,6 +2426,20 @@ impl HirBuilder {
                 location,
             } => {
                 let loc = location.clone().unwrap_or_default();
+                if let AssignmentTarget::Variable(name) = target {
+                    if self.file_constants.contains_key(name) {
+                        return Err(CompilerError::semantic_error_with_code(
+                            format!("Cannot assign to constant '{}'", name),
+                            Some(
+                                "A constant keeps its value: declare a variable instead if the \
+                                 value changes"
+                                    .to_string(),
+                            ),
+                            Some(loc),
+                            "SCOPE006",
+                        ));
+                    }
+                }
                 let lvalue = match target {
                     AssignmentTarget::Variable(name) => HirLValue::Variable {
                         name: name.clone(),
@@ -2124,6 +2546,7 @@ impl HirBuilder {
                 body,
                 location,
             } => {
+                self.check_not_constant_name(iterator, "Loop variable", location.clone())?;
                 let hir_iterable = self.build_expression(collection)?;
                 let hir_body = self.build_block(body)?;
 
@@ -2143,6 +2566,7 @@ impl HirBuilder {
                 body,
                 location,
             } => {
+                self.check_not_constant_name(iterator, "Loop variable", location.clone())?;
                 // Convert RangeIterate to For with a Range expression as the iterable
                 let hir_start = self.build_expression(start)?;
                 let hir_end = self.build_expression(end)?;
@@ -2478,6 +2902,12 @@ impl HirBuilder {
                 }
                 if self.top_level_validators.contains(name) {
                     return Ok(self.validator_rules(name, &location));
+                }
+                if let Some(value) = self.file_constants.get(name) {
+                    return Ok(HirExpression::Literal {
+                        value: value.clone(),
+                        location,
+                    });
                 }
                 Ok(HirExpression::Variable {
                     name: name.clone(),
@@ -2937,8 +3367,8 @@ impl HirBuilder {
             .map(|comp| self.build_computed_declaration(comp))
             .collect::<Result<Vec<_>, _>>()?;
 
-        // Convert rules from AST to HIR expressions
-        let rules = if let (true, Some(rules_block)) = (self.rules_checked, &state_block.rules) {
+        // The state's `always:` invariants (decision 3.4)
+        let rules = if let Some(rules_block) = &state_block.rules {
             rules_block
                 .rules
                 .iter()
@@ -2973,24 +3403,14 @@ impl HirBuilder {
         &mut self,
         decl: &crate::ast::StateDeclaration,
     ) -> Result<HirStateDeclaration, CompilerError> {
+        self.check_not_constant_name(&decl.name, "State variable", decl.location.clone())?;
         let state_type = self.build_type(&decl.type_)?;
         let initializer = self.build_expression(&decl.initializer)?;
-
-        let guard = if let Some(ast_guard) = &decl.guard {
-            Some(HirGuardClause {
-                condition: self.build_expression(&ast_guard.condition)?,
-                error_message: ast_guard.error_message.clone(),
-                location: ast_guard.location.clone().unwrap_or_default(),
-            })
-        } else {
-            None
-        };
 
         Ok(HirStateDeclaration {
             name: decl.name.clone(),
             state_type,
             initializer,
-            guard,
             is_private: decl.is_private,
             list_behavior: list_behavior_of(&decl.type_),
             location: decl.location.clone().unwrap_or_default(),
@@ -8762,6 +9182,13 @@ impl HirBuilder {
             location: loc,
         })
     }
+}
+
+/// The fields a constructor body has set at a point, or `Ends` when every
+/// path to the point has left the constructor (`return`, `error(...)`).
+enum FieldsSet<'f> {
+    Set(HashSet<&'f str>),
+    Ends,
 }
 
 #[cfg(test)]

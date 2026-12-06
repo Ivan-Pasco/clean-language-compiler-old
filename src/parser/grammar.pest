@@ -703,36 +703,25 @@ json_assertion = {
 
 // State block - declares persistent state variables
 // Top-level state: = app scope, state: inside screen: = screen scope
-state_block = { "state" ~ ":" ~ indented_state_declarations ~ rules_block? }
+state_block = { "state" ~ ":" ~ indented_state_declarations ~ state_always_block? }
 indented_state_declarations = {
     NEWLINE ~ (empty_line)* ~
     INDENT+ ~ state_declaration ~
     (NEWLINE ~ (empty_line)* ~ INDENT+ ~ (state_declaration | computed_block))*
 }
 
-// Rules block - declares state invariants that must always be true
-// Must appear after all state declarations, inside state: block
-// Requires build: block to configure when rules are checked
-rules_block = {
+// always: block - the state's invariants, checked after every change to
+// the file's state (decision 3.4). Last part of the state: block.
+state_always_block = {
     NEWLINE ~ (empty_line)* ~
-    INDENT ~ "rules" ~ ":" ~
+    INDENT ~ "always" ~ ":" ~
     (NEWLINE ~ (empty_line)* ~ INDENT ~ INDENT ~ expression)+
 }
 
-// State declaration with optional guard clause
+// State declaration
 // Example: integer count = 0
-// Example with guard: integer count = 0
-//                         guard value >= 0 else "Cannot be negative"
 state_declaration = {
-    type_ ~ WHITESPACE* ~ identifier ~ WHITESPACE* ~ "=" ~ WHITESPACE* ~ single_line_expression ~
-    guard_clause?
-}
-
-// Guard clause - validates state before mutation
-// Example: guard value >= 0 else "Count cannot be negative"
-guard_clause = {
-    NEWLINE ~ (empty_line)* ~ INDENT+ ~ INDENT+ ~
-    "guard" ~ WHITESPACE+ ~ expression ~ WHITESPACE+ ~ "else" ~ WHITESPACE+ ~ string
+    type_ ~ WHITESPACE* ~ identifier ~ WHITESPACE* ~ "=" ~ WHITESPACE* ~ single_line_expression
 }
 
 // Computed block - derived state that auto-updates when dependencies change

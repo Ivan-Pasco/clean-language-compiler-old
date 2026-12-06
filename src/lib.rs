@@ -1648,6 +1648,8 @@ struct MultiFileFrontend {
     lang_to_bridge: std::collections::HashMap<String, String>,
     lang_to_helper: std::collections::HashMap<String, String>,
     build_state: Option<plugins::BuildState>,
+    /// The entry file's `build: stripChecks = true`.
+    strip_checks: bool,
     /// Functions and classes written in source files (plugin-generated
     /// declarations excluded).
     function_count: usize,
@@ -1765,6 +1767,7 @@ fn compile_multi_file_impl(
         lang_to_bridge,
         lang_to_helper,
         build_state: build_state_arc,
+        strip_checks,
         ..
     } = run_multi_file_frontend(
         entry_path,
@@ -1779,8 +1782,10 @@ fn compile_multi_file_impl(
     remap_entry_paths(&mut warnings);
     report_compile_warnings(&warnings);
 
-    // Stage 6: TAST to MIR. Release builds strip `always:` invariant checks.
-    let mir_result = if release {
+    // Stage 6: TAST to MIR. A `stripChecks` build (`--release`, or the
+    // entry file's `build: stripChecks = true`) emits no `after` / `always`
+    // contract checks (decision 2.8, CON-12).
+    let mir_result = if release || strip_checks {
         lower_tast_to_mir_release(type_result.tast, opt_level, true)?
     } else {
         lower_tast_to_mir_with_opt_level(type_result.tast, opt_level)?
@@ -2017,6 +2022,7 @@ fn run_multi_file_frontend(
         let mut all_classes = Vec::new();
         let mut all_capabilities: Vec<crate::hir::HirCapability> = Vec::new();
         let mut start_function: Option<crate::hir::HirFunction> = None;
+        let mut strip_checks = false;
         let mut extra_start_stmts: Vec<crate::hir::HirStatement> = Vec::new();
         // Non-entry modules' `start:` bodies, in compilation order.
         let mut module_starts: Vec<(String, crate::hir::HirFunction)> = Vec::new();
@@ -2249,6 +2255,7 @@ fn run_multi_file_frontend(
                     merged_screen_blocks.extend(hir.screen_blocks.iter().cloned());
                     if module.is_entry {
                         start_function = hir.start_function.clone();
+                        strip_checks = hir.strip_checks;
                         merged_watch_blocks = hir.watch_blocks.clone();
                         root_location = Some(hir.location.clone());
                     } else if let Some(ref module_start) = hir.start_function {
@@ -2422,9 +2429,11 @@ fn run_multi_file_frontend(
             externals: all_externals,
             screen_blocks: merged_screen_blocks,
             capabilities: all_capabilities,
+            strip_checks,
             location,
         }
     };
+    let strip_checks = merged_hir.strip_checks;
 
     let function_count = merged_hir
         .functions
@@ -2634,6 +2643,7 @@ fn run_multi_file_frontend(
         lang_to_bridge,
         lang_to_helper,
         build_state: build_state_arc,
+        strip_checks,
         function_count,
         type_count,
     })

@@ -1,0 +1,16 @@
+// Test: bugfixes/build_strip_checks_unknown_value_is_error
+// Grammar: build_block · build_field
+// Semantic: contracts.md §6.2: `stripChecks` is `true` or `false`; any other
+//   value is an error.
+// Updated: convergence decision 02 2.8 (CON-12) — this file tested an unknown
+//   value of the removed `rules` setting.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[BLD001]: Expected true or false for 'stripChecks'
+
+build:
+	stripChecks = "production"
+
+start:
+	print("x")

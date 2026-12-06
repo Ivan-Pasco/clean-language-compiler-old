@@ -43,9 +43,6 @@ pub fn erase_optional(program: &mut TastProgram) {
         for declaration in &mut state.declarations {
             ty(&mut declaration.state_type);
             expr(&mut declaration.initializer);
-            if let Some(guard) = &mut declaration.guard {
-                expr(&mut guard.condition);
-            }
         }
         for computed in &mut state.computed {
             ty(&mut computed.computed_type);

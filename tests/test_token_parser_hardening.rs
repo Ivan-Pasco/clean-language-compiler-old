@@ -225,7 +225,9 @@ fn one_statement_per_line() {
 #[test]
 fn build_and_source_blocks_reject_unknown_keys() {
     use clean_language_compiler::ast::Statement;
-    let error = parse_err("build:\n\trules = true\n\toutput: \"dist\"\n\nstart:\n\tprint(1)\n");
+    // Updated: convergence decision 02 2.8 — the `rules` setting was replaced by `stripChecks`.
+    let error =
+        parse_err("build:\n\tstripChecks = true\n\toutput: \"dist\"\n\nstart:\n\tprint(1)\n");
     assert!(
         error
             .to_string()

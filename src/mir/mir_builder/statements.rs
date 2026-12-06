@@ -93,7 +93,10 @@ impl MirBuilder {
         context: &mut FunctionBuildContext,
         name: &str,
         location: &SourceLocation,
-    ) {
+    ) -> Result<(), Vec<CompilerError>> {
+        // The state's `always:` invariants hold after every change, before
+        // any watch reacts to it (decision 3.4).
+        self.emit_state_invariant_checks(context, name, location)?;
         let handlers: Vec<SymbolId> = self.watch_handlers.get(name).cloned().unwrap_or_default();
         for handler_symbol_id in handlers {
             trace!(
@@ -131,6 +134,7 @@ impl MirBuilder {
                 },
             );
         }
+        Ok(())
     }
 
     pub(super) fn build_statement(
@@ -524,114 +528,6 @@ impl MirBuilder {
                             self.state_variables.get(name).cloned()
                         };
                         if let Some((symbol_id, mir_type)) = state_target {
-                            // Inject guard check before the assignment if this variable has a guard
-                            if let Some((guard_condition, _value_symbol_id, guard_message)) =
-                                self.state_guards.get(name).cloned()
-                            {
-                                trace!(
-                                    var_name = %name,
-                                    "Injecting guard check before state variable assignment"
-                                );
-                                // Bind the proposed new value as 'value' in a new scope
-                                let mut guard_scope = HashMap::new();
-                                guard_scope.insert("value".to_string(), final_value_id);
-                                context.scope_stack.push(guard_scope);
-
-                                // Evaluate the guard condition
-                                let condition_value =
-                                    self.build_expression(context, &guard_condition)?;
-
-                                // Remove the guard scope
-                                context.scope_stack.pop();
-
-                                // A false guard rejects the update: the variable keeps
-                                // its value and the error "State update rejected: <message>"
-                                // is raised (STATE002), which `onError` catches. Uncaught,
-                                // it stops the program like `error(...)`.
-                                let rejected = ValueId(context.function.next_value_id);
-                                context.function.next_value_id += 1;
-                                self.register_temp_local(
-                                    context,
-                                    rejected,
-                                    MirType::I32,
-                                    location.clone(),
-                                );
-                                self.add_instruction(
-                                    context,
-                                    MirInstruction {
-                                        dest: Some(rejected),
-                                        operation: MirOperation::UnaryOp {
-                                            op: MirUnaryOp::Not,
-                                            operand: MirOperand::Value(condition_value),
-                                        },
-                                        location: location.clone(),
-                                    },
-                                );
-                                let base_block_id = context.function.next_block_id;
-                                let reject_block_id = BasicBlockId(base_block_id);
-                                let merge_block_id = BasicBlockId(base_block_id + 1);
-                                context.function.next_block_id = base_block_id + 2;
-                                for (id, label) in [
-                                    (reject_block_id, format!("guard_{}_reject", name)),
-                                    (merge_block_id, format!("guard_{}_continue", name)),
-                                ] {
-                                    context.function.blocks.insert(
-                                        id,
-                                        MirBasicBlock {
-                                            id,
-                                            label: Some(label),
-                                            instructions: Vec::new(),
-                                            terminator: MirTerminator::Unreachable,
-                                            location: location.clone(),
-                                        },
-                                    );
-                                }
-                                if let Some(branch_block) = self.current_block {
-                                    context
-                                        .function
-                                        .if_merges
-                                        .insert(branch_block, merge_block_id);
-                                }
-                                self.set_block_terminator(
-                                    context,
-                                    MirTerminator::Branch {
-                                        condition: MirOperand::Value(rejected),
-                                        true_block: reject_block_id,
-                                        false_block: merge_block_id,
-                                    },
-                                );
-                                self.current_block = Some(reject_block_id);
-                                let text = self.get_string_index(format!(
-                                    "State update rejected: {}",
-                                    guard_message
-                                ));
-                                self.add_instruction(
-                                    context,
-                                    MirInstruction {
-                                        dest: None,
-                                        operation: MirOperation::Call {
-                                            function: MirOperand::NamedFunction {
-                                                name: "__err_raise".to_string(),
-                                                symbol_id: SymbolId(0),
-                                            },
-                                            arguments: vec![MirOperand::Constant(
-                                                MirConstant::String(text),
-                                            )],
-                                        },
-                                        location: location.clone(),
-                                    },
-                                );
-                                self.set_block_terminator(
-                                    context,
-                                    MirTerminator::Jump {
-                                        target: merge_block_id,
-                                    },
-                                );
-
-                                // The update goes on only when the guard held.
-                                self.current_block = Some(merge_block_id);
-                            }
-
                             trace!(
                                 var_name = %name,
                                 symbol_id = ?symbol_id,
@@ -657,7 +553,7 @@ impl MirBuilder {
                                 .get(name)
                                 .is_some_and(|declared| declared == location);
                             if !is_initialization {
-                                self.emit_watch_calls(context, name, location);
+                                self.emit_watch_calls(context, name, location)?;
                             }
                         } else {
                             // NOTE: For re-assignment of existing local variables, we need to emit
@@ -917,7 +813,7 @@ impl MirBuilder {
                             }
                         }
                         if let Some(name) = changed_state {
-                            self.emit_watch_calls(context, &name, location);
+                            self.emit_watch_calls(context, &name, location)?;
                         }
                     }
                     _ => {
@@ -974,7 +870,7 @@ impl MirBuilder {
                 {
                     if crate::typechecker::tast::is_in_place_method(method_name) {
                         if let Some(name) = self.state_variable_target(context, receiver) {
-                            self.emit_watch_calls(context, &name, location);
+                            self.emit_watch_calls(context, &name, location)?;
                         }
                     }
                 }
@@ -1125,15 +1021,21 @@ impl MirBuilder {
                 condition_text,
                 location,
             } => {
-                context.ensure_conditions.push(ContractCheck {
-                    condition: condition.clone(),
-                    message: contract_violation_message(
-                        "ensure",
-                        &context.function.name,
-                        location.line,
-                        condition_text,
-                    ),
-                });
+                // A postcondition verifies the function's own work: a
+                // `stripChecks` build (`cln compile --release`, or
+                // `build: stripChecks = true`) emits no code for it
+                // (decision 2.8, CON-12).
+                if !self.release_mode {
+                    context.ensure_conditions.push(ContractCheck {
+                        condition: condition.clone(),
+                        message: contract_violation_message(
+                            "after",
+                            &context.function.name,
+                            location.line,
+                            condition_text,
+                        ),
+                    });
+                }
             }
 
             TastStatement::Print {
@@ -2218,12 +2120,13 @@ impl MirBuilder {
                 condition_text,
                 location,
             } => {
-                // `require <condition>`: checked when the function is called.
+                // A `before:` line (or `require`): checked when the function
+                // is called, in every build.
                 // A false condition prints the contract violation and stops
                 // (11-contracts.md "Error on violation"; RUN005).
                 let condition_value = self.build_expression(context, condition)?;
                 let message = contract_violation_message(
-                    "require",
+                    "before",
                     &context.function.name,
                     location.line,
                     condition_text,

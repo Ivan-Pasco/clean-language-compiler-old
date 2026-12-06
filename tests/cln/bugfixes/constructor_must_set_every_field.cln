@@ -1,0 +1,25 @@
+// Test: bugfixes/constructor_must_set_every_field
+// Grammar: constructor · class_field
+// Semantic: semantic-rules.md CLASS012 (decision 2.10, CLS-03): a written
+//   constructor sets every field without a starting value on every path.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[CLASS012]
+//   The constructor of 'Point' does not set field 'y' on every path
+
+start:
+	Point p = Point(true)
+	print(p.x)
+
+class Point
+	public:
+		integer x
+		integer y
+
+	constructor(boolean origin)
+		if origin
+			x = 0
+			y = 0
+		else
+			x = 1

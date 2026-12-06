@@ -1,0 +1,14 @@
+// Test: bugfixes/contract_block_in_start_is_error
+// Grammar: contract_header
+// Semantic: semantic-rules.md CLASS005 (decision 2.8, CON-06): contracts
+//   belong to functions and methods, not to `start:`.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[CLASS005]
+//   `after:` is out of place
+
+start:
+	after:
+		1 > 0
+	print("x")

@@ -18,8 +18,8 @@ start:
 	a.deposit(3)
 
 class Account
-	integer balance
-	string owner
+	integer balance = 0  // Updated: convergence decision 02 2.10 (CLS-03): a field the constructor does not set has a starting value
+	string owner = ""
 
 	constructor(integer balance)
 		print("opening")

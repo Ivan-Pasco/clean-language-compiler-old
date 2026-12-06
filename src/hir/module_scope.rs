@@ -541,11 +541,6 @@ impl<'a> Walker<'_, 'a> {
     fn state_block(&mut self, block: &mut HirStateBlock) {
         for decl in &mut block.declarations {
             self.expression(&mut decl.initializer);
-            if let Some(guard) = &mut decl.guard {
-                self.scopes.push(HashSet::from(["value".to_string()]));
-                self.expression(&mut guard.condition);
-                self.scopes.pop();
-            }
         }
         for computed in &mut block.computed {
             self.block(&mut computed.body);

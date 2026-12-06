@@ -177,7 +177,7 @@ fn walk_block(block: &TastBlock, f: &mut dyn FnMut(&TastExpression) -> bool) {
     }
 }
 
-fn walk_stmt(statement: &TastStatement, f: &mut dyn FnMut(&TastExpression) -> bool) {
+pub(crate) fn walk_stmt(statement: &TastStatement, f: &mut dyn FnMut(&TastExpression) -> bool) {
     match statement {
         TastStatement::Expression { expression, .. }
         | TastStatement::Print { expression, .. }

@@ -1,0 +1,30 @@
+// Test: bugfixes/top_level_constant_section
+// Grammar: program · constant_section
+// Semantic: apply-blocks.md "Constants": a file's top-level `constant:`
+//   section, with `state:` after `start:`, declares values fixed at build
+//   time; every function of the file reads them, and a value may use the
+//   constants above it.
+// Updated: convergence decision 03 3.1 (FS-04, APB-07) — this file tested
+//   that a top-level `constant:` was rejected (SYN002); it is now the place
+//   for constants.
+// Fixed in: compiler 0.33.202
+// Expected output:
+//   4
+//   12
+//   v1.2
+//   true
+
+start:
+	print(LIMIT)
+	print(triple())
+	print(VERSION)
+	print(BIG)
+
+constant:
+	integer LIMIT = 4
+	string VERSION = "v1" + ".2"
+	boolean BIG = LIMIT * 3 > 10
+
+functions:
+	integer triple()
+		return LIMIT * 3

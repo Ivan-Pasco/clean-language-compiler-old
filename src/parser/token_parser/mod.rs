@@ -39,7 +39,9 @@ fn core_section_order(kind: &TokenKind) -> Option<u8> {
         TokenKind::Import => Some(1),
         TokenKind::Plugins => Some(2),
         TokenKind::Start => Some(3),
-        TokenKind::State => Some(4),
+        // The top-level `constant:` section stands with `state:`, after
+        // `start:` (decision 3.1).
+        TokenKind::State | TokenKind::Constant => Some(4),
         TokenKind::Class | TokenKind::Can => Some(5),
         TokenKind::Functions => Some(6),
         _ => None,
@@ -53,6 +55,7 @@ fn core_section_name(kind: &TokenKind) -> &'static str {
         TokenKind::Plugins => "plugins:",
         TokenKind::Start => "start:",
         TokenKind::State => "state:",
+        TokenKind::Constant => "constant:",
         TokenKind::Class | TokenKind::Can => "class / can",
         TokenKind::Functions => "functions:",
         _ => "unknown",
@@ -156,7 +159,6 @@ impl TokenParser {
             TokenKind::Rules
                 | TokenKind::Computed
                 | TokenKind::State
-                | TokenKind::Guard
                 | TokenKind::Watch
                 | TokenKind::Reset
                 | TokenKind::Screen
@@ -323,7 +325,7 @@ impl TokenParser {
                                         current_name, last_name
                                     ),
                                     Some(
-                                        "Expected section order: import:, plugins:, start:, state:, class, functions:"
+                                        "Expected section order: import:, plugins:, start:, state: and constant:, class, functions:"
                                             .to_string(),
                                     ),
                                     ErrorType::Syntax,
@@ -421,6 +423,26 @@ impl TokenParser {
                             );
                             functions.append(&mut block_functions)
                         }
+                        Err(e) => self.errors.push(e),
+                    }
+                }
+                TokenKind::Constant => {
+                    // The file's `constant:` section (decision 3.1): named
+                    // values fixed at build time, visible in the whole file.
+                    let duplicate = statements
+                        .iter()
+                        .any(|s| matches!(s, crate::ast::Statement::ConstantApplyBlock { .. }))
+                        .then(|| {
+                            self.unsupported_syntax_error(
+                                "a file has at most one `constant:` section".to_string(),
+                                "declare every constant in the first `constant:` section",
+                            )
+                        });
+                    match self.parse_constant_apply_block() {
+                        Ok(section) => match duplicate {
+                            Some(error) => self.errors.push(error),
+                            None => statements.push(section),
+                        },
                         Err(e) => self.errors.push(e),
                     }
                 }
@@ -914,7 +936,7 @@ impl TokenParser {
     fn top_level_apply_block_error(&mut self) -> Option<CompilerError> {
         let start = self.cursor;
         let is_type_block = match self.current_kind() {
-            TokenKind::Constant | TokenKind::Print => {
+            TokenKind::Print => {
                 self.bump();
                 false
             }

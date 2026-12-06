@@ -16,7 +16,7 @@ use crate::ast::{
     Visibility,
 };
 use crate::error::CompilerError;
-use crate::lexer::specification_token::TokenKind;
+use crate::lexer::specification_token::{Token, TokenKind};
 
 impl TokenParser {
     /// Parse start: block (entry point)
@@ -493,8 +493,244 @@ impl TokenParser {
         if setup == SetupItem::InputBlock {
             self.parse_input_block(level, inputs)?;
         }
-        let body = self.parse_block_statements(level, Some(inputs))?;
+        let (mut body, has_after) = self.parse_contract_header(level)?;
+        body.extend(self.parse_block_statements(level, Some(inputs))?);
+        if has_after {
+            Self::check_result_name_free(&inputs.parameters, &body)?;
+        }
         Ok((body, description))
+    }
+
+    /// The `before:` and `after:` blocks at the top of a function body
+    /// (decision 2.8, CON-01/05): `before:` first, then `after:`, both
+    /// before the code, each line one condition. A `before:` line becomes a
+    /// precondition checked on entry, an `after:` line a postcondition
+    /// checked on every return. Returns the contract statements and whether
+    /// the function has an `after:` block.
+    fn parse_contract_header(
+        &mut self,
+        body_level: usize,
+    ) -> Result<(Vec<Statement>, bool), CompilerError> {
+        let mut statements = Vec::new();
+        let mut seen_before = false;
+        let mut seen_after = false;
+        // `spec "..."` / `intent "..."` header lines come before the
+        // contracts (header order: description, spec, before:, after:).
+        while let Some(index) = self.header_line_ahead(body_level) {
+            self.cursor = index;
+            statements.push(self.parse_statement()?);
+        }
+        while let Some(index) = self.contract_block_ahead(body_level) {
+            self.cursor = index;
+            let keyword = self.current().clone();
+            let is_before = keyword.text == "before";
+            if (is_before && (seen_before || seen_after)) || (!is_before && seen_after) {
+                return Err(self.reject_contract_block());
+            }
+            for condition in self.parse_contract_block(body_level)? {
+                let location = Some(SourceLocation {
+                    line: condition.line,
+                    ..keyword.location.clone()
+                });
+                statements.push(if is_before {
+                    Statement::Require {
+                        condition: condition.condition,
+                        condition_text: condition.text,
+                        location,
+                    }
+                } else {
+                    Statement::Ensure {
+                        condition: condition.condition,
+                        condition_text: condition.text,
+                        location,
+                    }
+                });
+            }
+            seen_before |= is_before;
+            seen_after |= !is_before;
+        }
+        Ok((statements, seen_after))
+    }
+
+    /// The index of the `before` / `after` keyword when the next line of a
+    /// body at `body_level` opens a contract block (`before:` followed by
+    /// the end of the line).
+    fn contract_block_ahead(&self, body_level: usize) -> Option<usize> {
+        let index = self.next_line_start(self.cursor, body_level);
+        Self::opens_contract_block(&self.tokens, index).then_some(index)
+    }
+
+    /// The index of a `spec` / `intent` header line that a `before:` /
+    /// `after:` block follows.
+    fn header_line_ahead(&self, body_level: usize) -> Option<usize> {
+        let index = self.next_line_start(self.cursor, body_level);
+        if !matches!(
+            self.tokens.get(index).map(|t| &t.kind),
+            Some(TokenKind::Spec | TokenKind::Intent)
+        ) {
+            return None;
+        }
+        // The rest of the header line, then the next line.
+        let mut end = index;
+        while !matches!(
+            self.tokens.get(end).map(|t| &t.kind),
+            None | Some(TokenKind::Newline | TokenKind::Indent(_) | TokenKind::Dedent(_))
+        ) {
+            end += 1;
+        }
+        let next = self.next_line_start(end, body_level);
+        let more_header = matches!(
+            self.tokens.get(next).map(|t| &t.kind),
+            Some(TokenKind::Spec | TokenKind::Intent)
+        );
+        (more_header || Self::opens_contract_block(&self.tokens, next)).then_some(index)
+    }
+
+    /// The first token of the next line of a body at `body_level`, from `index`.
+    fn next_line_start(&self, mut index: usize, body_level: usize) -> usize {
+        while let Some(token) = self.tokens.get(index) {
+            match &token.kind {
+                TokenKind::Newline | TokenKind::Comment(_) | TokenKind::BlockComment(_) => {}
+                TokenKind::Indent(level) | TokenKind::Dedent(level) if *level == body_level => {}
+                _ => break,
+            }
+            index += 1;
+        }
+        index
+    }
+
+    /// Whether `tokens[index]` starts a `before:` / `after:` block line.
+    pub(super) fn opens_contract_block(tokens: &[Token], index: usize) -> bool {
+        matches!(
+            tokens.get(index).map(|t| &t.kind),
+            Some(TokenKind::Identifier(word)) if word == "before" || word == "after"
+        ) && matches!(
+            tokens.get(index + 1).map(|t| &t.kind),
+            Some(TokenKind::Colon)
+        ) && matches!(
+            tokens.get(index + 2).map(|t| &t.kind),
+            Some(TokenKind::Newline | TokenKind::Comment(_) | TokenKind::Indent(_))
+        )
+    }
+
+    /// CLASS005 for the `before:` / `after:` block at the cursor, which is
+    /// not in its place at the top of a function body. The block is
+    /// consumed so parsing goes on after it.
+    pub(super) fn reject_contract_block(&mut self) -> CompilerError {
+        let keyword = self.current().clone();
+        let level = self.get_current_indent_level();
+        let error = Self::misplaced_contract_block(&keyword);
+        if let Err(block_error) = self.parse_contract_block(level) {
+            self.errors.push(block_error);
+        }
+        error
+    }
+
+    fn misplaced_contract_block(keyword: &Token) -> CompilerError {
+        CompilerError::syntax_error_with_code(
+            format!(
+                "`{}:` is out of place: a function's `before:` and `after:` blocks come first in its body, `before:` then `after:`, before any code",
+                keyword.text
+            ),
+            Some(
+                "Move the block to the top of the function body. Contracts belong to \
+                 functions and methods; inside `start:` or a test use `if` with `error(...)`."
+                    .to_string(),
+            ),
+            Some(keyword.location.clone()),
+            "CLASS005",
+        )
+    }
+
+    /// One `before:` / `after:` block: the cursor is at the keyword; each
+    /// line of the indented block below is one condition.
+    fn parse_contract_block(
+        &mut self,
+        body_level: usize,
+    ) -> Result<Vec<crate::ast::SourcedCondition<Expression>>, CompilerError> {
+        let keyword = self.bump(); // 'before' / 'after'
+        self.expect(&TokenKind::Colon)?;
+        while matches!(
+            self.current_kind(),
+            TokenKind::Newline | TokenKind::Comment(_) | TokenKind::BlockComment(_)
+        ) {
+            self.bump();
+        }
+        let block_level = match self.current_kind() {
+            TokenKind::Indent(level) if *level > body_level => *level,
+            _ => {
+                return Err(CompilerError::syntax_error_with_code(
+                    format!("`{}:` needs at least one condition", keyword.text),
+                    Some(format!(
+                        "Write each condition on its own line, indented under `{}:`.",
+                        keyword.text
+                    )),
+                    Some(keyword.location.clone()),
+                    "SYN001",
+                ))
+            }
+        };
+        let mut conditions = Vec::new();
+        while matches!(self.current_kind(), TokenKind::Indent(level) if *level == block_level) {
+            self.bump();
+            if matches!(
+                self.current_kind(),
+                TokenKind::Comment(_) | TokenKind::BlockComment(_) | TokenKind::Newline
+            ) {
+                self.bump();
+                continue;
+            }
+            conditions.push(self.parse_expression_with_text()?);
+            while matches!(
+                self.current_kind(),
+                TokenKind::Newline | TokenKind::Comment(_) | TokenKind::BlockComment(_)
+            ) {
+                self.bump();
+            }
+            if matches!(self.current_kind(), TokenKind::Indent(level) if *level > block_level) {
+                return Err(CompilerError::syntax_error_with_code(
+                    format!("Each line of `{}:` is one condition", keyword.text),
+                    Some("Write the condition on one line.".to_string()),
+                    Some(self.current().location.clone()),
+                    "SYN001",
+                ));
+            }
+        }
+        Ok(conditions)
+    }
+
+    /// CLASS011: in a function with an `after:` block, `result` is the
+    /// return value, so no parameter or variable takes that name
+    /// (decision 2.8, CON-07).
+    fn check_result_name_free(
+        parameters: &[Parameter],
+        body: &[Statement],
+    ) -> Result<(), CompilerError> {
+        let error = |location: Option<SourceLocation>| {
+            CompilerError::syntax_error_with_code(
+                "`result` is the return value in a function with `after:`; choose another name",
+                Some("Rename the variable or parameter, for example to `value`.".to_string()),
+                location,
+                "CLASS011",
+            )
+        };
+        if parameters.iter().any(|p| p.name == "result") {
+            return Err(error(None));
+        }
+        let mut found = None;
+        crate::ast::walk_statements(body, &mut |statement| {
+            if found.is_none() {
+                if let Statement::VariableDecl { name, location, .. } = statement {
+                    if name == "result" {
+                        found = Some(location.clone());
+                    }
+                }
+            }
+        });
+        match found {
+            Some(location) => Err(error(location)),
+            None => Ok(()),
+        }
     }
 
     /// Classifies the line after the Indent token at the cursor.
@@ -1539,11 +1775,17 @@ impl TokenParser {
         // grammar.ebnf `constructor` with no `constructor_block`) is
         // followed by a line at its own indentation or less, e.g. the
         // class's `functions:`.
-        let body = if matches!(self.current_kind(), TokenKind::Indent(level) if *level > header_level)
-        {
-            self.parse_block(header_level)?
-        } else {
-            Vec::new()
+        let body = match self.current_kind() {
+            // A constructor may open with `before:` / `after:` like a
+            // function (decision 2.8).
+            TokenKind::Indent(level) if *level > header_level => {
+                let level = *level;
+                self.bump();
+                let (mut body, _) = self.parse_contract_header(level)?;
+                body.extend(self.parse_block_statements(level, None)?);
+                body
+            }
+            _ => Vec::new(),
         };
 
         Ok(Constructor {

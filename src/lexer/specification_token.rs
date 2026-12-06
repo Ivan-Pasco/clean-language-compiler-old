@@ -61,7 +61,6 @@ pub enum TokenKind {
     State,     // state - State management block
     Watch,     // watch - State change observer
     Computed,  // computed - Derived state value
-    Guard,     // guard - State validation constraint
     Reset,     // reset - Reset state to initial value
     Screen,    // screen - Screen-level state scope
     None,      // none  // null-support - None literal keyword
@@ -184,7 +183,6 @@ impl fmt::Display for TokenKind {
             TokenKind::State => write!(f, "state"),
             TokenKind::Watch => write!(f, "watch"),
             TokenKind::Computed => write!(f, "computed"),
-            TokenKind::Guard => write!(f, "guard"),
             TokenKind::Reset => write!(f, "reset"),
             TokenKind::Screen => write!(f, "screen"),
             TokenKind::None => write!(f, "none"),
@@ -351,7 +349,6 @@ impl Keywords {
             "state" => Some(TokenKind::State),
             "watch" => Some(TokenKind::Watch),
             "computed" => Some(TokenKind::Computed),
-            "guard" => Some(TokenKind::Guard),
             "reset" => Some(TokenKind::Reset),
             "screen" => Some(TokenKind::Screen),
             "none" | "null" => Some(TokenKind::None), // `none` is the standard spelling, `null` its alias (03-lexical-structure.md)

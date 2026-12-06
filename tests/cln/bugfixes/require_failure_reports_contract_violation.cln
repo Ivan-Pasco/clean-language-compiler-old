@@ -4,10 +4,13 @@
 //   false `require` prints the contract violation (function, line of the
 //   require, the condition as written) and stops the program. It used to stop
 //   with a bare `unreachable` and no message.
+// Updated: convergence decision 01 1.10 (CON-03/04) — contract violations use the
+//   new wording: `before` / `after` failed at <function>:<line>, `always failed in
+//   <Class> after <method>`.
 // Fixed in: compiler 0.33.190
 // Expected output:
 //   5
-//   Contract violation: require failed at divide:20
+//   Contract violation: before failed at divide:23
 //     Expression: b != 0
 
 start:

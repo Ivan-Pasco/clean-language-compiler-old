@@ -1,0 +1,30 @@
+// Test: bugfixes/contract_before_after_blocks
+// Grammar: contract_header · before_block · after_block
+// Semantic: contracts.md §1–§2 (decision 2.8, CON-01): `before:` and `after:`
+//   are blocks at the top of a function, one condition per line; `before:` is
+//   checked on entry, `after:` on every return with `result` the returned
+//   value. A false one prints the contract violation and stops (RUN005).
+// Fixed in: compiler 0.33.202
+// Expected output:
+//   3
+//   4
+//   Contract violation: after failed at clampUp:27
+//     Expression: result <= limit
+
+start:
+	print(clampUp(3, 10))
+	print(clampUp(-2, 4))
+	print(clampUp(20, 9))
+	print("not reached")
+
+functions:
+	integer clampUp(integer value, integer limit)
+		description "Raise a value to the limit when it is negative"
+		before:
+			limit > 0
+		after:
+			result >= 0
+			result <= limit
+		if value < 0
+			return limit
+		return value

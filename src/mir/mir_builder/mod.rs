@@ -50,9 +50,10 @@ pub(super) struct ContractCheck {
     pub(super) message: String,
 }
 
-/// The report of a broken contract:
-/// `Contract violation: require failed at divide:2` and, on the next line,
-/// the condition as written.
+/// The report of a broken `before` / `after` contract:
+/// `Contract violation: before failed at divide:12` (the function and the
+/// file line of the condition) and, on the next line, the condition as
+/// written (decision 1.10, CON-03).
 pub(super) fn contract_violation_message(
     kind: &str,
     owner: &str,
@@ -60,6 +61,21 @@ pub(super) fn contract_violation_message(
     condition_text: &str,
 ) -> String {
     format!("Contract violation: {kind} failed at {owner}:{line}\n  Expression: {condition_text}")
+}
+
+/// The report of a broken `always:` invariant of a class: `Contract
+/// violation: always failed in Account after withdraw` (or `before
+/// withdraw` on entry, `after constructor`), then the condition as written
+/// (decision 1.10, CON-04).
+pub(super) fn invariant_violation_message(
+    class_name: &str,
+    when: &str,
+    method: &str,
+    condition_text: &str,
+) -> String {
+    format!(
+        "Contract violation: always failed in {class_name} {when} {method}\n  Expression: {condition_text}"
+    )
 }
 
 /// MIR builder - converts TAST to MIR
@@ -87,13 +103,9 @@ pub struct MirBuilder {
     /// Maps variable name -> (SymbolId, MirType)
     pub(super) state_variables: HashMap<String, (SymbolId, MirType)>,
 
-    /// State invariant rules to be checked at operation boundaries
-    /// These are evaluated at the end of start:, frame:, and handler functions
+    /// The state's `always:` invariants, checked after every change to the
+    /// state (decision 3.4).
     pub(super) state_rules: Vec<crate::ast::SourcedCondition<TastExpression>>,
-
-    /// State guards - per-variable validation conditions
-    /// Maps state variable name → (guard condition expression, value_symbol_id, error_message)
-    pub(super) state_guards: HashMap<String, (TastExpression, SymbolId, String)>,
 
     /// Watch block handlers: state variable name → list of watch function SymbolIds.
     ///
@@ -160,6 +172,10 @@ pub struct MirBuilder {
     /// currently-being-built class method.  Set by `build_class` before calling
     /// `build_function_with_class_context` and cleared afterwards.
     pub(super) pending_class_invariants: Vec<ContractCheck>,
+
+    /// The `always:` invariants a public method checks on entry, set by
+    /// `build_class` for the method being built.
+    pub(super) pending_entry_invariants: Vec<ContractCheck>,
 
     /// When true, `always:` invariant checks are stripped from the output.
     /// Set via the `--release` CLI flag.  In release mode `pending_class_invariants`
@@ -309,7 +325,6 @@ impl MirBuilder {
             all_functions: Vec::new(),
             state_variables,
             state_rules: Vec::new(),
-            state_guards: HashMap::new(),
             watch_handlers: HashMap::new(),
             state_declaration_locations: HashMap::new(),
             next_watch_symbol_id: SYM_WATCH_HANDLER_BASE,
@@ -323,6 +338,7 @@ impl MirBuilder {
             class_ids: HashMap::new(),
             next_class_id: 1, // 0 reserved for "unset"
             pending_class_invariants: Vec::new(),
+            pending_entry_invariants: Vec::new(),
             release_mode: false,
             uses_error_regions: false,
             any_conversion_errors: Vec::new(),
@@ -512,7 +528,7 @@ impl MirBuilder {
         // Store all functions for default parameter lookups
         self.all_functions = tast.functions.clone();
 
-        // Store state rules and guards for runtime enforcement
+        // Store the state variables and the state's `always:` invariants
         if let Some(ref state_block) = tast.state {
             // Loads and stores of a state variable must use the type of its
             // global (built from the same declaration below), so `print(name)`
@@ -528,30 +544,10 @@ impl MirBuilder {
                 self.state_declaration_locations
                     .insert(decl.name.clone(), decl.location.clone());
             }
-            self.state_rules = state_block.rules.clone();
-            if !self.state_rules.is_empty() {
-                debug!(
-                    rule_count = self.state_rules.len(),
-                    "State rules registered for operation boundary checking"
-                );
-            }
-            // Extract guards from state declarations
-            for decl in &state_block.declarations {
-                if let Some(ref guard) = decl.guard {
-                    self.state_guards.insert(
-                        decl.name.clone(),
-                        (
-                            guard.condition.clone(),
-                            guard.value_symbol_id,
-                            guard.error_message.clone(),
-                        ),
-                    );
-                    debug!(
-                        var_name = %decl.name,
-                        error_msg = %guard.error_message,
-                        "State guard registered for variable"
-                    );
-                }
+            // Checked after every change to the state (decision 3.4); a
+            // `stripChecks` build emits none (CON-12).
+            if !self.release_mode {
+                self.state_rules = state_block.rules.clone();
             }
         }
 

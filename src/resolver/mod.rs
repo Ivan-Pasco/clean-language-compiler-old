@@ -141,6 +141,8 @@ pub struct ResolvedHirConstructor {
     pub symbol_id: SymbolId,
     pub parameters: Vec<ResolvedHirParameter>,
     pub body: ResolvedHirBlock,
+    /// The automatic constructor of a class that declares none (decision 2.10).
+    pub is_automatic: bool,
     pub location: SourceLocation,
 }
 
@@ -217,16 +219,6 @@ pub struct ResolvedHirStateDeclaration {
     pub name: String,
     pub state_type: HirType,
     pub initializer: ResolvedHirExpression,
-    pub guard: Option<ResolvedHirGuardClause>,
-    pub location: SourceLocation,
-}
-
-/// Resolved guard clause with resolved condition
-#[derive(Debug, Clone)]
-pub struct ResolvedHirGuardClause {
-    pub condition: ResolvedHirExpression,
-    pub value_symbol_id: SymbolId, // Symbol ID for the 'value' binding in guard conditions
-    pub error_message: String,
     pub location: SourceLocation,
 }
 

@@ -1,0 +1,22 @@
+// Test: bugfixes/contract_result_name_taken_is_error
+// Grammar: after_block
+// Semantic: semantic-rules.md CLASS011 (decision 2.8, CON-07): in a function
+//   with `after:`, `result` is the return value; no variable or parameter is
+//   named `result`.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[CLASS011]
+//   `result` is the return value in a function with `after:`
+
+start:
+	print(absolute(-3))
+
+functions:
+	integer absolute(integer n)
+		after:
+			result >= 0
+		integer result = n
+		if n < 0
+			result = -n
+		return result

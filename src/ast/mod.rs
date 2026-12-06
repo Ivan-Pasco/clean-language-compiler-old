@@ -632,10 +632,10 @@ pub enum Statement {
     },
 
     // Top-level: build configuration block
-    // Configures compiler behaviour for features like rules checking.
-    // `rules_enabled` is true, false, or the string "development".
+    // Configures the build: `stripChecks = true` removes the `after` and
+    // `always` contract checks (decision 2.8, CON-12).
     BuildBlock {
-        rules_enabled: Expression,
+        strip_checks: bool,
         location: Option<SourceLocation>,
     },
 
@@ -885,7 +885,6 @@ impl Statement {
                 expression.for_each_location_mut(f);
                 block(error_block, f);
             }
-            Statement::BuildBlock { rules_enabled, .. } => rules_enabled.for_each_location_mut(f),
             Statement::ScreenBlockStmt {
                 watch_blocks,
                 functions,
@@ -915,7 +914,39 @@ impl Statement {
             | Statement::SourceBlock { .. }
             | Statement::FrameworkBlock { .. }
             | Statement::ResetStmt { .. }
+            | Statement::BuildBlock { .. }
             | Statement::ValidateDeclaration { .. } => {}
+        }
+    }
+}
+
+/// Call `f` on every statement of `statements` and on the statements nested
+/// in their bodies (if / else, loops, `onError` blocks, validate branches).
+pub fn walk_statements(statements: &[Statement], f: &mut dyn FnMut(&Statement)) {
+    for statement in statements {
+        f(statement);
+        match statement {
+            Statement::If {
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                walk_statements(then_branch, f);
+                if let Some(else_branch) = else_branch {
+                    walk_statements(else_branch, f);
+                }
+            }
+            Statement::Iterate { body, .. }
+            | Statement::RangeIterate { body, .. }
+            | Statement::While { body, .. }
+            | Statement::Test { body, .. }
+            | Statement::StandaloneErrorHandler { body, .. } => walk_statements(body, f),
+            Statement::OnErrorBlock { error_block, .. } => walk_statements(error_block, f),
+            Statement::ValidateCheck { check, .. } => {
+                walk_statements(&check.ok_branch, f);
+                walk_statements(&check.error_branch, f);
+            }
+            _ => {}
         }
     }
 }
@@ -1369,13 +1400,12 @@ impl StateBlock {
     }
 }
 
-/// Individual state declaration with type, name, initial value, and optional guard
+/// Individual state declaration with type, name and initial value
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct StateDeclaration {
     pub name: String,
     pub type_: Type,
     pub initializer: Expression,
-    pub guard: Option<GuardClause>,
     /// True when declared inside a `private:` sub-section of a `state:` block.
     /// Private state variables may not be read or written from importing modules.
     /// See SEM005 in foundation/spec/semantic-rules.md.
@@ -1384,7 +1414,7 @@ pub struct StateDeclaration {
 }
 
 impl StateDeclaration {
-    /// Create a public state declaration with no guard clause.
+    /// Create a public state declaration.
     pub fn new(
         name: String,
         type_: Type,
@@ -1395,32 +1425,7 @@ impl StateDeclaration {
             name,
             type_,
             initializer,
-            guard: None,
             is_private: false,
-            location,
-        }
-    }
-}
-
-/// Guard clause - validates state before mutation
-/// Example: guard value >= 0 else "Count cannot be negative"
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct GuardClause {
-    pub condition: Expression, // Condition to validate (uses 'value' for proposed new value)
-    pub error_message: String, // Error message if validation fails
-    pub location: Option<SourceLocation>,
-}
-
-impl GuardClause {
-    /// Create a new guard clause.
-    pub fn new(
-        condition: Expression,
-        error_message: String,
-        location: Option<SourceLocation>,
-    ) -> Self {
-        Self {
-            condition,
-            error_message,
             location,
         }
     }
@@ -1485,9 +1490,9 @@ pub struct SourcedCondition<E> {
     pub line: usize,
 }
 
-/// Rules block - declares state invariants that must always be true
-/// Must appear inside state: block, after all state declarations
-/// Requires build: block to configure when rules are checked
+/// The `always:` block of a `state:` block: the state's invariants, checked
+/// after every change to the file's state (decision 3.4). The last part of
+/// the `state:` block.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct RulesBlock {
     pub rules: Vec<SourcedCondition<Expression>>,

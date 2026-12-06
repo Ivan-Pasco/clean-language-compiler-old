@@ -1,0 +1,16 @@
+// Updated: convergence decision 03 3.4 — state `rules:` (checked when start:
+// finished, enabled by `build: rules = true`) were replaced by an `always:`
+// block in `state:`, checked after every change to the state.
+start:
+	count = 5
+	print("Count set to 5")
+	print("Count: {count}")
+	// Both conditions hold after the change: 5 >= 0 and 5 <= 10
+
+state:
+	integer count = 0
+	integer maxCount = 10
+
+	always:
+		count >= 0
+		count <= maxCount

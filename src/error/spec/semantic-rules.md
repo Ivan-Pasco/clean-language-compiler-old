@@ -15,12 +15,12 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | Codes | Category | Phase |
 |-------|----------|-------|
 | SYN001–SYN008, SYN100–SYN101 | Syntax (parser) | Parsing |
-| SEM001–SEM014 | Semantic (type, scope, access, capabilities) | HIR validation, resolver, type checker |
+| SEM001–SEM016 | Semantic (type, scope, access, capabilities, constants) | HIR validation, resolver, type checker |
 | SCOPE001–SCOPE005 | Scope rules | Resolver |
 | FUNC001–FUNC012 | Function rules | HIR validation, resolver |
-| CLASS001–CLASS009 | Class rules | HIR validation |
+| CLASS001–CLASS012 | Class and contract rules | Parser, HIR validation, type checker |
 | IDX001–IDX004 | Index access rules | Type checker |
-| STATE001–STATE005 | State rules | Type checker, runtime |
+| STATE003–STATE006 | State rules (STATE001, STATE002 retired) | Type checker, runtime |
 | IMPORT001–IMPORT004 | Import rules | Module resolver |
 | PLUGIN001–PLUGIN003, PLUGIN018 | Plugin rules | Plugin loader, plugin expansion |
 | COM001–COM006 | Compilation (codegen, module) | Code generation |
@@ -557,6 +557,23 @@ functions:
 
 **Fix:** move the code before the block, or write `html var="page":` and return `page` at the end.
 
+### SEM016 — Constant Not Fixed at Build Time
+
+A constant of the file's top-level `constant:` section (decision 3.1, APB-07) has a value that is not known at build time, or a type a constant cannot hold.
+
+**Condition:** a constant's value uses only literals, the operators `+ - * / % ^`, comparisons, `and`, `or`, `not`, and the constants written above it in the section; its type is `integer`, `number`, `string` or `boolean`. Integer arithmetic that overflows or divides by zero is SEM016 too.
+
+**Example (fails — SEM016):**
+```clean
+constant:
+	integer LIMIT = math.random()     // computed when the program runs
+	integer LATER = SOON + 1          // SOON is not declared above
+```
+
+**Message:** `"Constant '{name}' must be fixed at build time: {reason}"`
+
+A constant's name is used by no parameter, variable, loop variable, field or state variable of the same file (SEM003, `"Variable 'LIMIT' has the name of a constant of this file"`), and a constant is never assigned (SCOPE006).
+
 ---
 
 ## Scope Rules
@@ -632,7 +649,7 @@ start:
 ---
 
 ### SCOPE006 — Constant Assignment
-A name declared in a `constant:` block keeps its value: assigning it is an error — `"Cannot assign to constant '{name}'"`.
+A name declared in a `constant:` block — the file's top-level `constant:` section, or (old form) a `constant:` block inside a body — keeps its value: assigning it is an error — `"Cannot assign to constant '{name}'"`.
 
 ## Function Rules
 
@@ -781,23 +798,25 @@ Field names within a class must be unique.
 Method names within a class must be unique. A class has one constructor: a second `constructor` is CLASS003 (`"A class has only one constructor: this is a second one"`); optional arguments come from default parameter values.
 
 ### CLASS004 — Constructor Must Exist for Instantiation
-A class that is instantiated must have a constructor (explicit or implicit).
+A class that is instantiated must have a constructor: its own, or the automatic one (decision 2.10). The warning `"Class '{name}' has fields without initializers but declares no constructor"` remains only for a class that gets no automatic constructor (its parent is declared in another file).
 
-### CLASS005 — `ensure` Must Appear After `require` and Before Other Statements
-`ensure` statements must appear at the top of a function body, after any `require` statements, and before any other logic.
+### CLASS005 — Function Header Out of Order
+A function's contract header is `before:` then `after:`, both before the function's code (decision 2.8, CON-05, CON-06). A `before:` or `after:` block after code, `before:` after `after:`, a second block of a kind, or a block in `start:` or a test is CLASS005 (`"`before:` is out of place: a function's `before:` and `after:` blocks come first in its body, `before:` then `after:`, before any code"`). Old form: an `ensure` after other statements is CLASS005 too (`"`ensure` must appear before other statements in the function body"`).
 
 **Example (fails — CLASS005):**
 ```clean
 functions:
     integer divide(integer a, integer b)
-        require b != 0
-        integer result = a / b
-        ensure result * b == a    // error: must appear before logic
-        return result
+        before:
+            b != 0
+        integer quotient = a / b
+        after:
+            result == quotient   // must come before the function's code
+        return quotient
 ```
 
 ### CLASS006 — `always:` Expressions Must Be Boolean
-Every expression inside an `always:` block must evaluate to `boolean`.
+Every expression inside a class's `always:` block must evaluate to `boolean`. A non-boolean `before:` / `after:` line is SEM001 (`"require condition must be boolean"` / `"ensure condition must be boolean"`) until the error codes are renumbered.
 
 ### CLASS007 — Parameter Must Not Share a Field's Name
 A parameter of a method, or of a constructor with a body, must not have the same name as a field of its class, including fields inherited from a parent class. Inside the class a field is used by its plain name, so such a parameter would hide the field.
@@ -846,7 +865,7 @@ class Box
 - `always:` is checked when a constructor of the class finishes and when each method of the class finishes. A false invariant stops execution (RUN005).
 
 ### CLASS009 — Child Constructor Must Call `base(...)` When the Parent's Constructor Needs Arguments
-A child constructor runs its parent's constructor before its own body. When the child constructor calls `base(args...)`, that call runs the parent constructor. When it does not, and the parent's constructor takes no arguments, the parent constructor runs automatically, as if `base()` were the first statement. When it does not, and the parent's constructor needs arguments, the compiler cannot supply them: CLASS009.
+A child constructor runs its parent's constructor before its own body. When the child constructor calls `base(args...)`, that call runs the parent constructor. When it does not, and the parent's constructor takes no arguments, the parent constructor runs automatically, as if `base()` were the first statement. When it does not, and the parent's constructor needs arguments, the compiler cannot supply them: CLASS009. When the parent has the automatic constructor (it declares none, decision 2.10), nothing runs for it: the parent's fields hold their starting values. A child that declares no constructor gets the automatic one unless its parent declares one; then it is CLASS009.
 
 **Message:** `"Constructor of '{child}' must call base(...): the constructor of '{parent}' needs arguments ({params})"`
 
@@ -890,6 +909,48 @@ A child that declares **no constructor** while its parent declares one is CLASS0
 
 ---
 
+### CLASS010 — Contract With a Side Effect
+A contract condition — a `before:` / `after:` line, `require` / `ensure`, or a line of a class's or a state's `always:` block — performs I/O or changes state, directly or through a function or method it calls (decision 2.8, CON-08). I/O is printing, input, and the `file`, `fs`, `http`, `db`, `console`, `session`, `server`, `req`, `auth`, `env` namespaces and plugin bridge calls; a change of state is an assignment to a field or a state variable, a list or pairs method that changes one (`add`, `remove`, `set`, ...), or starting a task.
+
+**Example (fails — CLASS010):**
+```clean
+functions:
+    integer double(integer n)
+        before:
+            loud(n)              // loud prints
+        return n * 2
+
+    boolean loud(integer n)
+        print("checking")
+        return n > 0
+```
+
+**Message:** `"A contract cannot have side effects: this condition calls `{name}`, which {prints | performs I/O | changes a field or state | ...}"`
+
+### CLASS011 — `result` Is Taken in a Function With `after:`
+In a function with an `after:` block, `result` is the return value; no parameter or local variable of the function is named `result` (decision 2.8, CON-07). The old `ensure` form does not have this rule.
+
+**Message:** `"`result` is the return value in a function with `after:`; choose another name"`
+
+### CLASS012 — Constructor Must Set Every Field
+A written constructor sets every field of its class that has no starting value, on every path through its body (decision 2.10, CLS-03). A branch that leaves such a field unset, or a `return` before it is set, is CLASS012; a path that ends with `error(...)` needs nothing. Assignments in a method the constructor calls do not count. A constructor without a body (old form) and the automatic constructor set the fields from their arguments.
+
+**Example (fails — CLASS012):**
+```clean
+class Point
+    integer x
+    integer y
+
+    constructor(boolean origin)
+        if origin
+            x = 0
+            y = 0
+        else
+            x = 1             // y is not set on this path
+```
+
+**Message:** `"The constructor of '{class}' does not set field '{field}' on every path"`
+
 ## Index Access Rules
 
 ### IDX001 — Array Index Must Be Integer
@@ -908,53 +969,9 @@ Only list, matrix, pairs, and any types support bracket access.
 
 ## State Rules
 
-### STATE001 — Guard Condition Must Be Pure Boolean
+### STATE001, STATE002 — Retired
 
-A guard expression on a state variable is not a pure boolean expression, or contains side effects.
-
-**Condition:** The expression after `guard` must be a pure boolean expression.
-It may reference `value` (the proposed new value) and any currently-in-scope
-identifiers, but must not contain side-effecting operations such as function
-calls that perform I/O or mutate state.
-
-**Example (fails — STATE001):**
-```clean
-state:
-	integer count = 0
-		guard value + 1 else "must be boolean"         // not boolean
-
-	integer size = 0
-		guard file.exists("x.txt") else "no I/O"       // I/O call in a guard
-```
-
-**Messages:**
-- `"Guard condition for state variable '{name}' must be boolean, found {type}"`
-- `"Guard expression must be pure — found I/O call '{call}'. Guards cannot have side effects."` A call to a `file.`, `db.`, `http.` or `console.` function counts as I/O.
-
-**Runtime behavior:** If the guard condition evaluates to `false` at runtime,
-the state update is rejected and the state variable retains its previous value.
-The error message from the `else` clause is reported (STATE002).
-
-### STATE002 — Guard Rejection (Runtime)
-
-A state update is rejected at runtime because a guard condition evaluated to false.
-
-**Condition:** This is a runtime rule, not a compile-time error. It is raised
-when an assignment to a guarded state variable evaluates the guard expression
-and receives `false`.
-
-**Example (triggers — STATE002 at runtime):**
-```clean
-state:
-    integer count = 0
-        guard value >= 0 else "Count cannot be negative"
-
-functions:
-    void decrement()
-        count = count - 1    // runtime rejection if count is already 0
-```
-
-**Message:** `"State update rejected: {guard_message}"`
+`guard <condition> else "message"` under a state variable (STATE001: guard not a pure boolean; STATE002: a rejected update) was replaced by the `always:` block of `state:` (decision 3.4, STA-16). A `guard` line is now SYN002: `"`guard` was replaced by an `always:` block in `state:`"`.
 
 ### STATE003 — Computed State Return Type Must Match
 
@@ -1010,24 +1027,20 @@ functions:
 
 **Message:** `"Cannot assign to computed state variable '{name}': it is read-only"`
 
-### STATE005 — Rules Expression Must Be Boolean
+### STATE005 — State `always:` Condition Must Be Boolean
 
-An expression inside a `state: rules:` block does not evaluate to a boolean.
-
-**Condition:** Every expression listed under `rules:` must be a boolean
-expression. Non-boolean expressions (e.g., integer arithmetic with no
-comparison) are a compile-time error.
+Every line of the `always:` block at the end of `state:` is a boolean condition (decision 3.4). The conditions are checked after every change to the file's state — an assignment, an element write, a `reset` — before any `watch` runs; a false one is a contract failure (RUN005) reported as `"Contract violation: always failed in state after {name} changed"`, the condition and the values of the state it reads. `stripChecks` removes the checks. A `rules:` block in `state:` (the old form) is SYN002.
 
 **Example (fails — STATE005):**
 ```clean
 state:
     integer count = 0
 
-    rules:
-        count + 1    // error: not a boolean expression
+    always:
+        count + 1    // error: not a condition
 ```
 
-**Message:** `"State rule expression must be a boolean expression, got {type}"`
+**Message:** `"A state `always:` condition must be true or false, found {type}"`
 
 ### STATE006 — Computed State Changes State
 
@@ -1138,31 +1151,20 @@ A function that passed semantic analysis could not be located during code genera
 
 ### BLD001 — Invalid Build Configuration
 
-The `build:` block (specification §09) holds compiler settings for its file. BLD001 is
-emitted when:
+The `build:` block holds build settings for its file. Its one setting is `stripChecks = true | false` (default `false`): `true` removes the `after:` / `ensure` postconditions and the `always:` invariants of classes and of `state:` from the build, never the `before:` / `require` preconditions (decision 2.8, CON-12). `cln compile --release` does the same for one build. BLD001 is emitted when:
 
-- `rules` has a value other than `true`, `false` or `"development"` — for example
-  `rules = "production"` or `rules = 1`;
-- a file declares state `rules:` but has no `build:` block.
+- `stripChecks` has a value other than `true` or `false`;
+- the block has the removed `rules` setting (state `rules:` were replaced by `always:`, decision 3.4).
 
-How the values work: rules are checked when `rules = true`, or when
-`rules = "development"` and the build is not `--release`. They are never checked when
-`rules = false`.
-
-A `build:` block after `start:`, or a second `build:` block, is SYN007, not BLD001.
+A `build:` block after `start:`, or a second `build:` block, is SYN007, not BLD001; an unknown key is a syntax error.
 
 **Example (fails — BLD001):**
 ```clean
 build:
-    rules = "always"        // not true, false or "development"
+    stripChecks = "yes"     // not true or false
 
 start:
-    count = 5
-
-state:
-    integer count = 0
-    rules:
-        count >= 0
+    print("x")
 ```
 
 **Severity:** Error.
@@ -1244,7 +1246,9 @@ When the value is a compile-time constant, both cases are compile-time errors
 A none or invalid reference was accessed at runtime (e.g. `value!` when `value` is none).
 
 ### RUN005 — Assertion Failure
-A contract was false at runtime: a `require` when the function was called, an `ensure` when it returned, or an `always:` invariant when a constructor or method finished. Contract failures stop execution; `onError` does not catch them.
+A contract was false at runtime: a `before:` line (or `require`) when the function was called, an `after:` line (or `ensure`) when it returned, a class's `always:` invariant when a constructor finished or before or after a public method, or a state's `always:` condition after a change. Contract failures stop execution; `onError` does not catch them.
+
+**Messages:** `"Contract violation: before failed at {function}:{line}"` / `"after failed at {function}:{line}"` (the file line of the condition), `"always failed in {Class} before|after {method}"` (`after constructor`), `"always failed in state after {name} changed"`; then `"  Expression: {condition}"`.
 
 ### RUN006 — List Index Out of Range
 A list was read, written or shrunk at an index outside `0` to `length() - 1`: `items[i]`, `items[i] = v`, `items.get(i)`, `items.set(i, v)` or `items.remove(i)`. It is an ordinary catchable error: `onError` handles it (`integer e = xs[5] onError -1`); uncaught, it stops the program like an uncaught `error(...)`.

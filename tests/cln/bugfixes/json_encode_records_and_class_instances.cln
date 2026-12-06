@@ -45,7 +45,7 @@ class Post
 		string title
 		integer views
 		list<Tag> tags
-		any extra
+		any extra = none  // Updated: convergence decision 02 2.10 (CLS-03): a field the constructor does not set has a starting value
 
 	constructor(string titleParam, integer viewsParam)
 		title = titleParam

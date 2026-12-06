@@ -54,8 +54,8 @@ start:
 class Item
 	public:
 		integer? count
-		number? ratio
-		boolean? flag
+		number? ratio = none  // Updated: convergence decision 02 2.10 (CLS-03): a field the constructor does not set has a starting value
+		boolean? flag = none
 		integer? preset = 0
 
 	constructor()

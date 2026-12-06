@@ -1067,7 +1067,7 @@ pub fn parse_state_block(pair: Pair<Rule>) -> Result<crate::ast::StateBlock, Com
                     }
                 }
             }
-            Rule::rules_block => {
+            Rule::state_always_block => {
                 rules = Some(parse_rules_block(inner)?);
             }
             _ => {}
@@ -1083,7 +1083,7 @@ pub fn parse_state_block(pair: Pair<Rule>) -> Result<crate::ast::StateBlock, Com
     })
 }
 
-/// Parse a rules block (state invariants)
+/// Parse a state `always:` block (the state's invariants)
 fn parse_rules_block(pair: Pair<Rule>) -> Result<crate::ast::RulesBlock, CompilerError> {
     let location = Some(get_location(&pair));
     let mut rules = Vec::new();
@@ -1112,7 +1112,6 @@ fn parse_state_declaration(
     let mut type_ = crate::ast::Type::Any;
     let mut name = String::new();
     let mut initializer = crate::ast::Expression::Literal(crate::ast::Value::None);
-    let mut guard = None;
 
     for inner in pair.into_inner() {
         match inner.as_rule() {
@@ -1125,9 +1124,6 @@ fn parse_state_declaration(
             Rule::single_line_expression => {
                 initializer = parse_expression(inner)?;
             }
-            Rule::guard_clause => {
-                guard = Some(parse_guard_clause(inner)?);
-            }
             _ => {}
         }
     }
@@ -1136,35 +1132,7 @@ fn parse_state_declaration(
         name,
         type_,
         initializer,
-        guard,
         is_private: false, // pest-based parser does not handle inline private: sections
-        location,
-    })
-}
-
-/// Parse a guard clause
-fn parse_guard_clause(pair: Pair<Rule>) -> Result<crate::ast::GuardClause, CompilerError> {
-    let location = Some(get_location(&pair));
-    let mut condition = crate::ast::Expression::Literal(crate::ast::Value::Boolean(true));
-    let mut error_message = String::new();
-
-    for inner in pair.into_inner() {
-        match inner.as_rule() {
-            Rule::expression => {
-                condition = parse_expression(inner)?;
-            }
-            Rule::string => {
-                // Extract string content without quotes
-                let s = inner.as_str();
-                error_message = s[1..s.len() - 1].to_string();
-            }
-            _ => {}
-        }
-    }
-
-    Ok(crate::ast::GuardClause {
-        condition,
-        error_message,
         location,
     })
 }

@@ -1,0 +1,20 @@
+// Updated: convergence decision 03 3.4 — `guard ... else` was replaced by an
+// `always:` block in `state:`, checked after every change to the state.
+start:
+	increment()
+	increment()
+	print("After increments: {count}")
+	decrement()
+	print("After decrement: {count}")
+
+state:
+	integer count = 0
+	always:
+		count >= 0
+
+functions:
+	void increment()
+		count = count + 1
+
+	void decrement()
+		count = count - 1

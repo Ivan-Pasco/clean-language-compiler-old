@@ -1,0 +1,20 @@
+// Test: bugfixes/state_rules_replaced_by_always_is_error
+// Grammar: state_block · state_always_block
+// Semantic: state-management: a `rules:` block in `state:` is an error that
+//   points to the `always:` block which replaced it.
+// Updated: convergence decision 03 3.4 — this file tested that state
+//   `rules:` needed a `build:` block; `rules:` was replaced by `always:`.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[SYN002]: State `rules:` were replaced by an `always:` block in `state:`
+
+start:
+	count = 1
+	print(count)
+
+state:
+	integer count = 0
+
+	rules:
+		count >= 0

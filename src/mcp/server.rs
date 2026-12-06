@@ -2183,6 +2183,11 @@ start:
 	// print(p.age)      // ERROR (SEM005) — age is private
 ```
 
+A class with no written constructor gets an automatic one taking its fields in order
+(parent's fields first); a field's starting value is the parameter's default, and named
+arguments work: `Point(x: 1, y: 2)`. A written constructor must set every field that has
+no starting value on every path (CLASS012).
+
 ## Visibility model
 - **Classes:** Fields and methods are private by default. A `public:` field block exposes fields; a `public:` method block inside `functions:` exposes methods. At most one of each per class.
 - **Modules:** Top-level functions are private to their file by default. A `public:` sub-section inside `functions:` exposes them to importing modules.
@@ -2289,8 +2294,8 @@ state:
 	integer count = 0
 	string username = ""
 
-	// Invariants checked at operation boundaries
-	rules:
+	// Invariants checked after every change to the state (last part of state:)
+	always:
 		count >= 0
 
 	// Computed (auto-updates when dependencies change)
@@ -2398,17 +2403,34 @@ cln serve app/api/main.cln     # start the dev server in one terminal
 cln test file.cln              # run endpoint tests against it
 ```
 
-## Contracts (require)
+## Contracts (before: / after: / always:)
 ```
 functions:
 	integer divide(integer a, integer b)
-		require b != 0
+		before:
+			b != 0
+		after:
+			result * b <= a
 		return a / b
 
-	void setAge(integer age)
-		require age >= 0
-		require age <= 150
-		// implementation
+class Account
+	always:
+		balance >= 0
+	...
+```
+`before:` then `after:` come first in the body, one condition per line; `result` is the
+return value in `after:`. `always:` is checked after the constructor and around every public
+method. Conditions cannot print, read input or change state (CLASS010). `cln compile --release`
+(or `build: stripChecks = true`) removes `after:` and `always:` checks, never `before:`.
+
+## Constants
+```
+start:
+	print(MAX_USERS)
+
+constant:
+	integer MAX_USERS = 100            // fixed at build time; literals, operators, earlier constants
+	string API_VERSION = "v" + "2"
 ```
 
 ## Error Handling (onError)
@@ -2462,7 +2484,8 @@ boolean same = [1, 2] == [1, 2]                    // true
 functions:
 	integer factorial(integer n)
 		description "Calculates the factorial of n"
-		require n >= 0
+		before:
+			n >= 0
 		if n <= 1
 			return 1
 		return n * factorial(n - 1)
@@ -2474,7 +2497,8 @@ functions:
 	integer divide(integer a, integer b)
 		spec "math/division"
 		intent "Safely divides two integers"
-		require b != 0
+		before:
+			b != 0
 		return a / b
 ```
 

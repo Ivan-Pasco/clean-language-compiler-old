@@ -1,11 +1,12 @@
 // Spec Section: grammar §6.6b - Build Block
 // Feature: build: block at top level
 // Grammar: build_block = "build" ":" NEWLINE INDENT build_field+
-//          build_field = "rules" "=" build_rules_value
-// Tests: build: block with rules = true; file compiles and start: executes
+//          build_field = "stripChecks" "=" boolean
+// Tests: build: block with stripChecks = false; file compiles and start: executes
+// Updated: convergence decision 02 2.8 — the `rules` setting was replaced by `stripChecks`.
 
 build:
-	rules = true
+	stripChecks = false
 
 start:
 	print("Build block compiled successfully")

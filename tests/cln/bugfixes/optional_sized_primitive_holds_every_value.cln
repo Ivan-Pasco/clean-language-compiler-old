@@ -52,8 +52,8 @@ start:
 
 class Pixel
 	public:
-		integer:8? level
-		integer:16? alpha
+		integer:8? level = none  // Updated: convergence decision 02 2.10 (CLS-03): a field the constructor does not set has a starting value
+		integer:16? alpha = none
 
 	constructor()
 		print("pixel")

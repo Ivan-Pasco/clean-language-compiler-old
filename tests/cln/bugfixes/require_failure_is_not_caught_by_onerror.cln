@@ -3,9 +3,12 @@
 // Semantic: 11-contracts.md: "onError does not catch it: a broken contract is a
 //   bug in the program, not an expected failure." The violation is printed and
 //   the program stops; the onError handler does not run.
+// Updated: convergence decision 01 1.10 (CON-03/04) — contract violations use the
+//   new wording: `before` / `after` failed at <function>:<line>, `always failed in
+//   <Class> after <method>`.
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   Contract violation: require failed at checkAge:19
+//   Contract violation: before failed at checkAge:22
 //     Expression: age <= 150
 
 start:

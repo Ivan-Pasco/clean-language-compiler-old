@@ -1955,6 +1955,7 @@ mod tests {
     #[test]
     fn test_valid_program() {
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![HirFunction {
                 name: "add".to_string(),
                 parameters: vec![
@@ -2014,6 +2015,7 @@ mod tests {
     #[test]
     fn test_undefined_variable() {
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![HirFunction {
                 name: "test".to_string(),
                 parameters: vec![],
@@ -2061,6 +2063,7 @@ mod tests {
     #[test]
     fn test_duplicate_function() {
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![
                 HirFunction {
                     name: "duplicate".to_string(),
@@ -2115,6 +2118,7 @@ mod tests {
     #[test]
     fn test_class_inheritance() {
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![],
             classes: vec![
                 HirClass {
@@ -2158,6 +2162,7 @@ mod tests {
     #[test]
     fn test_circular_inheritance() {
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![],
             classes: vec![
                 HirClass {
@@ -2302,6 +2307,7 @@ mod concurrency_tests {
     /// a program with one module-level state variable `counter` of type `integer`.
     fn program_with_state(functions: Vec<HirFunction>, start: Option<HirFunction>) -> HirProgram {
         HirProgram {
+            strip_checks: false,
             functions,
             classes: vec![],
             start_function: start,
@@ -2315,7 +2321,6 @@ mod concurrency_tests {
                         value: crate::ast::Value::Integer(0),
                         location: loc(),
                     },
-                    guard: None,
                     is_private: false,
                     list_behavior: crate::ast::ListBehavior::Default,
                     location: loc(),
@@ -2424,6 +2429,7 @@ mod concurrency_tests {
         };
 
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![utility_fn],
             classes: vec![],
             start_function: None,
@@ -2487,6 +2493,7 @@ mod concurrency_tests {
         };
 
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![handler_fn],
             classes: vec![],
             start_function: None,
@@ -2538,6 +2545,7 @@ mod concurrency_tests {
         };
 
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![route_handler],
             classes: vec![],
             start_function: None,
@@ -2675,6 +2683,7 @@ mod concurrency_tests {
         let handler = handler_returning_namespace_call("__debug_capture_handler", "req", "param");
         let start = start_registering_route("__debug_capture_handler", false);
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),
@@ -2792,6 +2801,7 @@ mod concurrency_tests {
         let start = start_registering_route("__debug_capture_handler", false);
 
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),
@@ -2825,6 +2835,7 @@ mod concurrency_tests {
             let handler = handler_returning_namespace_call("__protected_handler", "req", method);
             let start = start_registering_route("__protected_handler", true);
             let program = HirProgram {
+                strip_checks: false,
                 functions: vec![handler],
                 classes: vec![],
                 start_function: Some(start),
@@ -2893,6 +2904,7 @@ mod concurrency_tests {
         };
 
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),
@@ -2926,6 +2938,7 @@ mod concurrency_tests {
         let start = start_registering_route("__actual_handler", false);
         let real_handler = handler_returning_namespace_call("__actual_handler", "req", "param");
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![bogus, real_handler],
             classes: vec![],
             start_function: Some(start),
@@ -3000,6 +3013,7 @@ mod concurrency_tests {
         };
 
         let program = HirProgram {
+            strip_checks: false,
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),

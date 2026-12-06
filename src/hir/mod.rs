@@ -41,6 +41,9 @@ pub struct HirProgram {
     /// Top-level capability declarations (`can Name:`).
     /// See Clean Language Specification §Capabilities and grammar.ebnf §6.4a.
     pub capabilities: Vec<HirCapability>,
+    /// `build: stripChecks = true` (or a `--release` build): the `after`
+    /// and `always` contract checks are not emitted (decision 2.8, CON-12).
+    pub strip_checks: bool,
     pub location: SourceLocation,
 }
 
@@ -256,6 +259,10 @@ pub struct HirConstructor {
     /// HIR builder generated those stores as the body. Such parameters may
     /// share a field's name (semantic-rules.md §CLASS007).
     pub stores_parameters: bool,
+    /// The automatic constructor of a class that declares none (decision
+    /// 2.10): it takes the fields, the parent's first, and stores them
+    /// itself, so it does not run the parent's constructor.
+    pub is_automatic: bool,
     pub location: SourceLocation,
 }
 
@@ -307,7 +314,8 @@ pub enum HirStateScope {
 pub struct HirStateBlock {
     pub declarations: Vec<HirStateDeclaration>,
     pub computed: Vec<HirComputedDeclaration>,
-    /// State invariants checked at operation boundaries
+    /// The state's `always:` invariants, checked after every change to
+    /// the state (decision 3.4).
     pub rules: Vec<crate::ast::SourcedCondition<HirExpression>>,
     pub scope: HirStateScope,
     pub location: SourceLocation,
@@ -319,19 +327,10 @@ pub struct HirStateDeclaration {
     pub name: String,
     pub state_type: HirType,
     pub initializer: HirExpression,
-    pub guard: Option<HirGuardClause>,
     /// True when declared outside a `public:` sub-section of a `state:` block (SEM005).
     pub is_private: bool,
     /// Behavior modifier of a list-typed state variable; `Default` otherwise.
     pub list_behavior: crate::ast::ListBehavior,
-    pub location: SourceLocation,
-}
-
-/// HIR Guard Clause - validation constraint for state mutations
-#[derive(Debug, Clone)]
-pub struct HirGuardClause {
-    pub condition: HirExpression,
-    pub error_message: String,
     pub location: SourceLocation,
 }
 

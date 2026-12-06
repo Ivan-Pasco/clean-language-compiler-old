@@ -317,9 +317,6 @@ fn collect_call_names_from_capability(capability: &Capability, names: &mut Vec<S
 fn collect_call_names_from_state(state: &StateBlock, names: &mut Vec<String>) {
     for declaration in &state.declarations {
         collect_call_names_from_expr(&declaration.initializer, names);
-        if let Some(guard) = &declaration.guard {
-            collect_call_names_from_expr(&guard.condition, names);
-        }
     }
     for computed in &state.computed {
         collect_call_names_from_statements(&computed.body, names);
@@ -448,11 +445,9 @@ fn collect_call_names_from_statement(stmt: &Statement, names: &mut Vec<String>) 
             ..
         }
         | Statement::LaterAssignment { expression, .. }
-        | Statement::Background { expression, .. }
-        | Statement::BuildBlock {
-            rules_enabled: expression,
-            ..
-        } => collect_call_names_from_expr(expression, names),
+        | Statement::Background { expression, .. } => {
+            collect_call_names_from_expr(expression, names)
+        }
         Statement::Return { value, .. } => {
             if let Some(v) = value {
                 collect_call_names_from_expr(v, names);
@@ -537,6 +532,7 @@ fn collect_call_names_from_statement(stmt: &Statement, names: &mut Vec<String>) 
         Statement::FrameworkBlock { .. }
         | Statement::Import { .. }
         | Statement::Break { .. }
+        | Statement::BuildBlock { .. }
         | Statement::Continue { .. }
         | Statement::Description { .. }
         | Statement::Spec { .. }

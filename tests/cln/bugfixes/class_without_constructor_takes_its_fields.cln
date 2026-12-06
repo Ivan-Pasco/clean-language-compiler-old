@@ -1,0 +1,33 @@
+// Test: bugfixes/class_without_constructor_takes_its_fields
+// Grammar: class_declaration · class_field
+// Semantic: classes.md "Automatic Constructor" (decision 2.10, CLS-01): a
+//   class with no constructor gets one taking its fields in order, the
+//   parent's first; a field's starting value is the parameter's default and
+//   a call may name the arguments. `Class()` with no arguments (the old
+//   form) still builds the object with starting and zero values.
+// Fixed in: compiler 0.33.202
+// Expected output:
+//   Alice 30 unknown
+//   Bob 41 PE
+//   Kim 7 3
+//   0 unknown
+
+start:
+	Person a = Person("Alice", 30)
+	print("{a.name} {a.age} {a.country}")
+	Person b = Person(name: "Bob", age: 41, country: "PE")
+	print("{b.name} {b.age} {b.country}")
+	Kid k = Kid("Kim", 7, "CL", 3)
+	print("{k.name} {k.age} {k.grade}")
+	Person empty = Person()
+	print("{empty.age} {empty.country}")
+
+class Person
+	public:
+		string name
+		integer age
+		string country = "unknown"
+
+class Kid is Person
+	public:
+		integer grade

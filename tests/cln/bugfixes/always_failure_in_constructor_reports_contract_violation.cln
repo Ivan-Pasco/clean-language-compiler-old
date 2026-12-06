@@ -3,10 +3,13 @@
 // Semantic: 11-contracts.md "always:": the invariant is checked when a
 //   constructor of the class finishes. A constructor that leaves it false
 //   prints the contract violation and stops the program.
+// Updated: convergence decision 01 1.10 (CON-03/04) — contract violations use the
+//   new wording: `before` / `after` failed at <function>:<line>, `always failed in
+//   <Class> after <method>`.
 // Fixed in: compiler 0.33.190
 // Expected output:
 //   ok
-//   Contract violation: always failed at Account:26
+//   Contract violation: always failed in Account after constructor
 //     Expression: balance >= 0
 
 start:

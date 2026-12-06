@@ -1,0 +1,14 @@
+// Updated: convergence decision 03 3.4 — state `rules:` were replaced by an
+// `always:` block in `state:`, checked right after every change: the program
+// stops at `count = 15` (15 > maxCount), before the print.
+start:
+	count = 15
+	print("not reached")
+
+state:
+	integer count = 0
+	integer maxCount = 10
+
+	always:
+		count >= 0
+		count <= maxCount

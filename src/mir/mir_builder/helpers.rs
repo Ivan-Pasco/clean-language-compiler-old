@@ -479,51 +479,62 @@ impl MirBuilder {
         }
     }
 
-    /// Inject state rules checking at the end of operation boundary functions (start, frame)
-    /// Each rule must evaluate to true; if any is false, the program prints
-    /// the rule violation (23-state-management.md "Error on violation") and
-    /// stops.
-    pub(super) fn inject_rules_checking(
+    /// Check the state's `always:` invariants after `changed` was changed
+    /// (decision 3.4). A false one prints its contract violation and stops
+    /// the program, like every contract failure (RUN005). The conditions
+    /// name the state, so locals of the function do not shadow it here.
+    pub(super) fn emit_state_invariant_checks(
         &mut self,
         context: &mut FunctionBuildContext,
+        changed: &str,
+        location: &SourceLocation,
     ) -> Result<(), Vec<CompilerError>> {
-        // Clone rules to avoid borrow issues
         let rules = self.state_rules.clone();
-
+        if rules.is_empty() {
+            return Ok(());
+        }
+        let scopes = std::mem::replace(&mut context.scope_stack, vec![HashMap::new()]);
+        let mut result = Ok(());
         for (rule_idx, rule) in rules.iter().enumerate() {
-            trace!(rule_index = rule_idx, "Building state rule check");
-
-            // Build the rule expression - evaluate it to get a boolean
-            let condition_value = self.build_expression(context, &rule.condition)?;
-            let report = self.rule_violation_report(rule);
-            self.emit_fatal_check(
+            let condition_value = match self.build_expression(context, &rule.condition) {
+                Ok(value) => value,
+                Err(errors) => {
+                    result = Err(errors);
+                    break;
+                }
+            };
+            let report = self.state_invariant_report(rule, changed);
+            if let Err(errors) = self.emit_fatal_check(
                 context,
                 condition_value,
-                &format!("rule_{rule_idx}"),
+                &format!("state_always_{rule_idx}"),
                 FatalReport::Expression(&report),
-                &rule.condition.location,
-            )?;
+                location,
+            ) {
+                result = Err(errors);
+                break;
+            }
         }
-
-        trace!(rule_count = rules.len(), "State rules checking injected");
-
-        Ok(())
+        context.scope_stack = scopes;
+        result
     }
 
-    /// The report of a state rule that is false, as a string expression:
+    /// The report of a state `always:` condition that is false after
+    /// `changed` changed, as a string expression:
     ///
     /// ```text
-    /// Rule violation: rule failed in state block
-    ///   Rule: balance >= 0
+    /// Contract violation: always failed in state after balance changed
+    ///   Expression: balance >= 0
     ///   Actual: balance = -50
     /// ```
     ///
     /// `Actual` lists each state variable the rule reads, in order of first
     /// use, with the value it has when the rule fails; a variable that is not
     /// a number, boolean or text is left out.
-    fn rule_violation_report(
+    fn state_invariant_report(
         &self,
         rule: &crate::ast::SourcedCondition<TastExpression>,
+        changed: &str,
     ) -> TastExpression {
         use crate::typechecker::tast::BinaryOperator;
         use crate::typechecker::tast::{TastExpressionKind, TastLiteral};
@@ -569,7 +580,7 @@ impl MirBuilder {
         });
 
         let mut report = text(format!(
-            "Rule violation: rule failed in state block\n  Rule: {}",
+            "Contract violation: always failed in state after {changed} changed\n  Expression: {}",
             rule.text
         ));
         for (index, variable) in variables.into_iter().enumerate() {

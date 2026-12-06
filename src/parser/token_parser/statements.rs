@@ -16,6 +16,12 @@ impl TokenParser {
     pub(super) fn parse_statement(&mut self) -> Result<Statement, CompilerError> {
         self.skip_whitespace();
 
+        // A `before:` / `after:` block anywhere but the top of a function
+        // body (CLASS005, decision 2.8).
+        if Self::opens_contract_block(&self.tokens, self.cursor) {
+            return Err(self.reject_contract_block());
+        }
+
         match self.current_kind() {
             // `assert <expression>` (testing.md, TST-02): a test body line.
             // Parsed as a call no source can write; the HIR builder accepts

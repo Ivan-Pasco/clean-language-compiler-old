@@ -256,11 +256,6 @@ impl<'a> Walker<'a> {
                 decl.name = new.clone();
             }
             self.expression(&mut decl.initializer);
-            if let Some(guard) = &mut decl.guard {
-                self.scopes.push(HashSet::from(["value".to_string()]));
-                self.expression(&mut guard.condition);
-                self.scopes.pop();
-            }
         }
         for computed in &mut block.computed {
             if let Some(new) = self.renames.state.get(&computed.name) {

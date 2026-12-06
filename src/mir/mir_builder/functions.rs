@@ -148,6 +148,19 @@ impl MirBuilder {
         context.function.blocks.insert(BasicBlockId(0), entry_block);
         self.current_block = Some(BasicBlockId(0));
 
+        // A public method checks its class's `always:` invariants on entry
+        // (decision 2.8, CON-11).
+        for check in std::mem::take(&mut self.pending_entry_invariants) {
+            let condition_value = self.build_expression(&mut context, &check.condition)?;
+            self.emit_fatal_check(
+                &mut context,
+                condition_value,
+                "always",
+                FatalReport::Text(check.message),
+                &tast_function.location,
+            )?;
+        }
+
         // Lower function body
         debug!(
             function_name = %tast_function.name,
@@ -172,18 +185,6 @@ impl MirBuilder {
             self.initialize_field_defaults(&mut context, &tast_function.location)?;
         }
         self.build_function_body(&mut context, &tast_function.body, has_non_void_return)?;
-
-        // Inject state rules checking at operation boundaries (start:, frame:)
-        if (tast_function.name == "start" || tast_function.name == "frame")
-            && !self.state_rules.is_empty()
-        {
-            debug!(
-                function_name = %tast_function.name,
-                rule_count = self.state_rules.len(),
-                "Injecting state rules checking at operation boundary"
-            );
-            self.inject_rules_checking(&mut context)?;
-        }
 
         // Ensure function has proper termination
         self.ensure_function_termination(&mut context, &tast_function.return_type)?;
@@ -275,29 +276,33 @@ impl MirBuilder {
 
         // Clone class for passing to methods (needed to avoid borrow checker issues)
         let class_for_methods = tast_class.clone();
-        let class_invariants: Vec<ContractCheck> = tast_class
-            .invariants
-            .iter()
-            .map(|invariant| ContractCheck {
-                condition: invariant.condition.clone(),
-                message: contract_violation_message(
-                    "always",
-                    &tast_class.name,
-                    invariant.line,
-                    &invariant.text,
-                ),
-            })
-            .collect();
+        // The class's `always:` invariants as checks reporting a failure
+        // `when` ("before" / "after") `method` runs.
+        let invariants_for = |when: &str, method: &str| -> Vec<ContractCheck> {
+            tast_class
+                .invariants
+                .iter()
+                .map(|invariant| ContractCheck {
+                    condition: invariant.condition.clone(),
+                    message: invariant_violation_message(
+                        &tast_class.name,
+                        when,
+                        method,
+                        &invariant.text,
+                    ),
+                })
+                .collect()
+        };
 
-        // Build all constructors with class context (constructors can use 'this').
-        // The `always:` invariants are checked when a constructor finishes
-        // (11-contracts.md); release builds do not check them.
-        for constructor in tast_class.constructors {
-            self.pending_class_invariants = if self.release_mode {
-                Vec::new()
-            } else {
-                class_invariants.clone()
-            };
+        // The `always:` invariants are checked when a constructor finishes,
+        // and before and after every public method; private helpers run
+        // inside a public call that is already checked (decision 2.8,
+        // CON-10/11). A `stripChecks` build emits none of them (CON-12).
+        let check_invariants = !self.release_mode && !tast_class.invariants.is_empty();
+        for constructor in tast_class.constructors.clone() {
+            if check_invariants {
+                self.pending_class_invariants = invariants_for("after", "constructor");
+            }
             match self.build_function_with_class_context(constructor, Some(&class_for_methods)) {
                 Ok(ctor_function) => functions.push(ctor_function),
                 Err(ctor_errors) => errors.extend(ctor_errors),
@@ -305,24 +310,19 @@ impl MirBuilder {
             self.pending_class_invariants.clear();
         }
 
-        // Build all methods with class context.
-        // After each method body is built, inject class always: condition checks immediately
-        // before every Return terminator (debug / --contracts builds).
-        // In release mode, class_invariants are suppressed entirely.
-        for method in tast_class.methods {
-            // Seed the context with the class always: conditions as pre-return ensure conditions.
-            // `build_function_with_class_context` picks them up from `ensure_conditions`.
-            // We store them on the builder and thread them into the context there.
-            // In release mode: leave pending_class_invariants empty so no checks are emitted.
-            self.pending_class_invariants = if self.release_mode {
-                Vec::new()
-            } else {
-                class_invariants.clone()
-            };
+        for method in tast_class.methods.clone() {
+            let boundary = check_invariants
+                && !method.is_static
+                && method.visibility == crate::typechecker::tast::Visibility::Public;
+            if boundary {
+                self.pending_entry_invariants = invariants_for("before", &method.name);
+                self.pending_class_invariants = invariants_for("after", &method.name);
+            }
             match self.build_function_with_class_context(method, Some(&class_for_methods)) {
                 Ok(method_function) => functions.push(method_function),
                 Err(method_errors) => errors.extend(method_errors),
             }
+            self.pending_entry_invariants.clear();
             self.pending_class_invariants.clear();
         }
 

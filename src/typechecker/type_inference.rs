@@ -6,10 +6,10 @@
 use super::constraint_solver::ConstraintSolver;
 use super::tast::{
     BinaryOperator, ConcreteType, TastBlock, TastClass, TastComputedDeclaration, TastExpression,
-    TastExpressionKind, TastField, TastFunction, TastGuardClause, TastLiteral, TastObjectField,
-    TastParameter, TastProgram, TastStateBlock, TastStateDeclaration, TastStatement,
-    TastWatchBlock, TypeConstraint, UnaryOperator, Visibility, INTEGER_FIT_PREFIX, LIST_WIDEN_F64,
-    OPTIONAL_BOX, STRING_TO_I64, STRING_TO_U32, STRING_TO_U64,
+    TastExpressionKind, TastField, TastFunction, TastLiteral, TastObjectField, TastParameter,
+    TastProgram, TastStateBlock, TastStateDeclaration, TastStatement, TastWatchBlock,
+    TypeConstraint, UnaryOperator, Visibility, INTEGER_FIT_PREFIX, LIST_WIDEN_F64, OPTIONAL_BOX,
+    STRING_TO_I64, STRING_TO_U32, STRING_TO_U64,
 };
 use crate::ast::SourceLocation;
 use crate::error::CompilerError;
@@ -48,6 +48,9 @@ pub struct TypeInference<'a> {
     /// The explicit constructor (with parameters) of each class, for
     /// checking `base(...)` calls against the parent's constructor.
     class_constructors: HashMap<SymbolId, SymbolId>,
+    /// Automatic constructors (decision 2.10): `Class()` with no arguments
+    /// is still accepted for them.
+    automatic_constructors: std::collections::HashSet<SymbolId>,
 
     /// Capability conformance closure per class, derived from the resolver's
     /// vtable_descriptors. `class_conformance[class_sym]` is the full set of
@@ -118,6 +121,7 @@ impl<'a> TypeInference<'a> {
             param_defaults: HashMap::new(),
             param_names: HashMap::new(),
             class_constructors: HashMap::new(),
+            automatic_constructors: std::collections::HashSet::new(),
             class_conformance: HashMap::new(),
             plugin_generated_files: std::collections::HashSet::new(),
             current_function: None,
@@ -179,6 +183,8 @@ impl<'a> TypeInference<'a> {
         self.errors.extend(solver_result.errors);
         self.errors
             .extend(super::instance_calls::check(&tast_program));
+        self.errors
+            .extend(super::contract_effects::check(&tast_program));
 
         // `T?` is checked; from here on it is stored as `T`.
         let mut tast_program = tast_program;
@@ -1234,6 +1240,15 @@ impl<'a> TypeInference<'a> {
                 continue;
             };
             let param_type = self.hir_type_to_concrete(&param.param_type);
+            // An empty `[]` / `{}` default takes the parameter's type (the
+            // automatic constructor's defaults are the fields' starting
+            // values, decision 2.10).
+            if let Some(empty) =
+                self.empty_collection_literal(default_expr, &param_type, &param.location)
+            {
+                defaults.push(Some(empty));
+                continue;
+            }
             match self.infer_expression(default_expr) {
                 Ok(mut value) => {
                     let location = Self::argument_location(&value, &param.location);
@@ -1305,6 +1320,9 @@ impl<'a> TypeInference<'a> {
             .as_ref()
             .filter(|c| !c.parameters.is_empty())
         {
+            if constructor.is_automatic {
+                self.automatic_constructors.insert(constructor.symbol_id);
+            }
             self.class_constructors
                 .insert(class.symbol_id, constructor.symbol_id);
             self.register_callable_signature(
@@ -1361,6 +1379,13 @@ impl<'a> TypeInference<'a> {
         else {
             return;
         };
+        // `Class()` with no arguments, for a class whose automatic
+        // constructor takes its fields (decision 2.10), is the old form:
+        // the fields keep their starting or zero values. It stays until the
+        // old forms are removed.
+        if arguments.is_empty() && self.automatic_constructors.contains(&callee) {
+            return;
+        }
         let required = self
             .required_param_counts
             .get(&callee)
@@ -2733,80 +2758,11 @@ impl<'a> TypeInference<'a> {
                 ));
             }
 
-            // Type-check guard clause if present
-            let guard = if let Some(ref resolved_guard) = decl.guard {
-                // Add 'value' to the type environment with the state variable's type
-                // This allows the guard condition to reference 'value' (the proposed new value)
-                self.type_env
-                    .insert(resolved_guard.value_symbol_id, state_type.clone());
-
-                let guard_condition = self.infer_expression(&resolved_guard.condition)?;
-
-                // STATE001: Guard condition must be a pure boolean expression.
-                // spec/semantic-rules.md STATE001: "The expression after `guard` must be
-                // a pure boolean expression." This is a compile-time error.
-                if guard_condition.expr_type != ConcreteType::Boolean
-                    && guard_condition.expr_type != ConcreteType::Unknown
-                    && guard_condition.expr_type != ConcreteType::Any
-                {
-                    self.errors.push(CompilerError::Validation {
-                        context: Box::new(
-                            crate::error::ErrorContext::new(
-                                format!(
-                                    "Guard condition for state variable '{}' must be boolean, found {}",
-                                    decl.name, guard_condition.expr_type
-                                ),
-                                Some("Guard conditions must evaluate to true or false".to_string()),
-                                crate::error::ErrorType::Validation,
-                                Some(resolved_guard.location.clone()),
-                            )
-                            .with_severity(crate::error::ErrorSeverity::Error)
-                            .with_error_code("STATE001"),
-                        ),
-                    });
-                }
-
-                // STATE001: Guard expression must be pure — no I/O calls allowed.
-                // spec/semantic-rules.md STATE001: Guards are checked synchronously on
-                // every state mutation; allowing I/O calls would cause network/file
-                // side-effects on every assignment, violating the purity contract.
-                if let Some(io_call_name) = find_io_call_in_expression(&guard_condition) {
-                    self.errors.push(CompilerError::Validation {
-                        context: Box::new(
-                            crate::error::ErrorContext::new(
-                                format!(
-                                    "Guard expression must be pure — found I/O call '{}'. Guards cannot have side effects.",
-                                    io_call_name
-                                ),
-                                Some(
-                                    "Remove the I/O call from the guard, or move the I/O operation outside the state declaration."
-                                        .to_string(),
-                                ),
-                                crate::error::ErrorType::Validation,
-                                Some(resolved_guard.location.clone()),
-                            )
-                            .with_severity(crate::error::ErrorSeverity::Error)
-                            .with_error_code("STATE001"),
-                        ),
-                    });
-                }
-
-                Some(TastGuardClause {
-                    condition: guard_condition,
-                    value_symbol_id: resolved_guard.value_symbol_id,
-                    error_message: resolved_guard.error_message.clone(),
-                    location: resolved_guard.location.clone(),
-                })
-            } else {
-                None
-            };
-
             tast_declarations.push(TastStateDeclaration {
                 symbol_id,
                 name: decl.name.clone(),
                 state_type,
                 initializer,
-                guard,
                 location: decl.location.clone(),
             });
         }
@@ -3113,14 +3069,13 @@ impl<'a> TypeInference<'a> {
             });
         }
 
-        // Type-check state invariant rules
+        // Type-check the state's `always:` invariants (decision 3.4)
         let mut tast_rules = Vec::new();
         for sourced_rule in &state_block.rules {
             let rule = self.infer_expression(&sourced_rule.condition)?;
 
-            // Each rule must be a boolean expression.
-            // spec/semantic-rules.md STATE005: "The expression in a `rules:` block must have
-            // type `boolean`. Non-boolean expressions are a compile-time error."
+            // Each condition must be a boolean expression (semantic-rules.md
+            // STATE005).
             if rule.expr_type != ConcreteType::Boolean
                 && rule.expr_type != ConcreteType::Unknown
                 && rule.expr_type != ConcreteType::Any
@@ -3129,12 +3084,11 @@ impl<'a> TypeInference<'a> {
                     context: Box::new(
                         crate::error::ErrorContext::new(
                             format!(
-                                "State rule expression must be a boolean expression, got {}",
+                                "A state `always:` condition must be true or false, found {}",
                                 rule.expr_type
                             ),
                             Some(
-                                "Each expression in a rules: block must evaluate to boolean"
-                                    .to_string(),
+                                "Each line of the state's always: block is a condition".to_string(),
                             ),
                             crate::error::ErrorType::Validation,
                             Some(rule.location.clone()),
@@ -9314,99 +9268,5 @@ impl<'a> TypeInference<'a> {
             } if Self::is_runtime_call(condition, "__err_take") => Some(then_block),
             _ => None,
         }
-    }
-}
-
-/// Walk a `TastExpression` tree and return the name of the first I/O call found,
-/// or `None` if the expression is pure.
-///
-/// An I/O call is any `MethodCall` or `FunctionCall` whose resolved name starts
-/// with one of: `file.`, `db.`, `http.`, `console.`.
-/// This is used by the STATE001 guard purity check.
-fn find_io_call_in_expression(expr: &TastExpression) -> Option<String> {
-    const IO_PREFIXES: &[&str] = &["file.", "db.", "http.", "console."];
-
-    match &expr.kind {
-        TastExpressionKind::MethodCall {
-            receiver,
-            method_name,
-            arguments,
-            ..
-        } => {
-            // Check if receiver is a namespace variable with an I/O prefix name.
-            if let TastExpressionKind::Variable { name: ns_name, .. } = &receiver.kind {
-                let qualified = format!("{}.{}", ns_name, method_name);
-                if IO_PREFIXES.iter().any(|p| qualified.starts_with(p)) {
-                    return Some(qualified);
-                }
-            }
-            // Recurse into receiver and arguments.
-            if let Some(name) = find_io_call_in_expression(receiver) {
-                return Some(name);
-            }
-            for arg in arguments {
-                if let Some(name) = find_io_call_in_expression(arg) {
-                    return Some(name);
-                }
-            }
-            None
-        }
-        TastExpressionKind::FunctionCall {
-            function,
-            arguments,
-            ..
-        } => {
-            // Check if the function expression resolves to an I/O-prefixed name.
-            if let TastExpressionKind::Variable { name, .. } = &function.kind {
-                if IO_PREFIXES.iter().any(|p| name.starts_with(p)) {
-                    return Some(name.clone());
-                }
-            }
-            if let Some(name) = find_io_call_in_expression(function) {
-                return Some(name);
-            }
-            for arg in arguments {
-                if let Some(name) = find_io_call_in_expression(arg) {
-                    return Some(name);
-                }
-            }
-            None
-        }
-        TastExpressionKind::BinaryOperation { left, right, .. } => {
-            find_io_call_in_expression(left).or_else(|| find_io_call_in_expression(right))
-        }
-        TastExpressionKind::UnaryOperation { operand, .. } => find_io_call_in_expression(operand),
-        TastExpressionKind::Conditional {
-            condition,
-            then_expr,
-            else_expr,
-            ..
-        } => find_io_call_in_expression(condition)
-            .or_else(|| find_io_call_in_expression(then_expr))
-            .or_else(|| find_io_call_in_expression(else_expr)),
-        TastExpressionKind::OnError {
-            expression,
-            fallback,
-        } => {
-            find_io_call_in_expression(expression).or_else(|| find_io_call_in_expression(fallback))
-        }
-        TastExpressionKind::PropertyAccess { object, .. } => find_io_call_in_expression(object),
-        TastExpressionKind::ArrayLiteral { elements, .. } => {
-            elements.iter().find_map(find_io_call_in_expression)
-        }
-        TastExpressionKind::ArrayAccess { array, index } => {
-            find_io_call_in_expression(array).or_else(|| find_io_call_in_expression(index))
-        }
-        TastExpressionKind::StaticMethodCall { arguments, .. } => {
-            arguments.iter().find_map(find_io_call_in_expression)
-        }
-        TastExpressionKind::Range {
-            start, end, step, ..
-        } => find_io_call_in_expression(start)
-            .or_else(|| find_io_call_in_expression(end))
-            .or_else(|| step.as_ref().and_then(|s| find_io_call_in_expression(s))),
-        // Literals, variables, base calls, lambda, object literal, async block
-        // are all pure or do not contain I/O call sites that can be detected here.
-        _ => None,
     }
 }

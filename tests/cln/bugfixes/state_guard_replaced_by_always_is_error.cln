@@ -1,0 +1,20 @@
+// Test: bugfixes/state_guard_replaced_by_always_is_error
+// Grammar: state_declaration · state_always_block
+// Semantic: state-management (decision 3.4): `guard ... else` under a state
+//   declaration was replaced by the `always:` block of `state:`; a `guard`
+//   line is an error that points there. Issue #112 (a rejected guard stopped
+//   the program instead of keeping the old value) is closed by the removal.
+// Fixed in: compiler 0.33.202
+// Expected output:
+// Expected error:
+//   error[SYN002]
+//   `guard` was replaced by an `always:` block in `state:`
+
+start:
+	count = 2
+	count = -1
+	print(count)
+
+state:
+	integer count = 0
+		guard value >= 0 else "Count cannot be negative"

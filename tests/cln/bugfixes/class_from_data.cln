@@ -41,8 +41,8 @@ class User
 		number score
 		list<string> tags
 		Address address
-		string? email
-		integer? nick
+		string? email = none  // Updated: convergence decision 02 2.10 (CLS-03): a field the constructor does not set has a starting value
+		integer? nick = none
 		list<Address> pets
 
 	constructor(string n)

@@ -393,7 +393,7 @@ pub struct TastStateBlock {
     pub declarations: Vec<TastStateDeclaration>,
     /// Computed (derived) state declarations whose bodies have been type-checked
     pub computed: Vec<TastComputedDeclaration>,
-    /// State invariants checked at operation boundaries (after start:, frame:, handlers)
+    /// The state's `always:` invariants, checked after every change to the state (decision 3.4)
     pub rules: Vec<crate::ast::SourcedCondition<TastExpression>>,
     pub location: SourceLocation,
 }
@@ -441,16 +441,6 @@ pub struct TastStateDeclaration {
     pub name: String,
     pub state_type: ConcreteType,
     pub initializer: TastExpression,
-    pub guard: Option<TastGuardClause>,
-    pub location: SourceLocation,
-}
-
-/// Type-checked guard clause
-#[derive(Debug, Clone, PartialEq)]
-pub struct TastGuardClause {
-    pub condition: TastExpression,
-    pub value_symbol_id: crate::resolver::SymbolId, // Symbol ID for the 'value' binding
-    pub error_message: String,
     pub location: SourceLocation,
 }
 

@@ -16,6 +16,7 @@ use crate::resolver::*;
 use std::collections::{HashMap, HashSet};
 
 pub mod constraint_solver;
+mod contract_effects;
 mod erase_optional;
 pub(crate) mod instance_calls;
 #[cfg(test)]
