@@ -120,3 +120,56 @@ fn crypto_random_takes_an_integer_count() {
         );
     }
 }
+
+/// The i64 results of `input.integer` and `input.range` reach the program
+/// whole: no call to them is followed by a saturating narrowing to 32 bits
+/// (both were typed as the 32-bit integer form until 0.33.206, so 3000000002
+/// read back as 2147483647).
+#[test]
+fn input_integer_and_range_results_are_not_narrowed() {
+    use wasmparser::Operator;
+    let dir = tempfile::tempdir().expect("tempdir");
+    let wasm = compile(
+        dir.path(),
+        "input_results",
+        "start:\n\tinteger a = input.integer(\"a\")\n\tinteger b = input.range(\"b\", 1, 3000000005)\n\tprint(a + b)\n",
+    );
+    let mut imports = Vec::new();
+    let mut narrowed = Vec::new();
+    for payload in Parser::new(0).parse_all(&wasm) {
+        match payload.expect("payload") {
+            Payload::ImportSection(reader) => {
+                for import in reader {
+                    let import = import.expect("import");
+                    if let TypeRef::Func(_) = import.ty {
+                        imports.push(import.name.to_string());
+                    }
+                }
+            }
+            Payload::CodeSectionEntry(body) => {
+                let ops: Vec<Operator> = body
+                    .get_operators_reader()
+                    .expect("operators")
+                    .into_iter()
+                    .map(|op| op.expect("operator"))
+                    .collect();
+                for window in ops.windows(3) {
+                    if let Operator::Call { function_index } = window[0] {
+                        let name = imports.get(function_index as usize).cloned();
+                        if matches!(name.as_deref(), Some("input_integer" | "input_range"))
+                            && matches!(window[2], Operator::I64Const { value: 2147483647 })
+                        {
+                            narrowed.push(name.unwrap());
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(imports.iter().any(|n| n == "input_integer"));
+    assert!(
+        narrowed.is_empty(),
+        "results narrowed to 32 bits: {narrowed:?}"
+    );
+}

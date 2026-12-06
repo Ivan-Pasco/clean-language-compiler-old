@@ -8265,9 +8265,11 @@ impl<'a> TypeInference<'a> {
             }
 
             // Input static methods
+            // input.integer(prompt) -> integer (64-bit, decision 2.9: the
+            // host returns i64; `ConcreteType::Integer` is the 32-bit form)
             ("input", "integer") => {
                 validate_arg_count(1, arg_count, &full_method_name)?;
-                Ok(ConcreteType::Integer)
+                Ok(ConcreteType::INTEGER)
             }
             ("input", "float") | ("input", "number") => {
                 validate_arg_count(1, arg_count, &full_method_name)?;
@@ -8280,7 +8282,7 @@ impl<'a> TypeInference<'a> {
             // input.range(prompt, min, max) -> integer (64-bit, decision 2.9)
             ("input", "range") => {
                 validate_arg_count(3, arg_count, &full_method_name)?;
-                Ok(ConcreteType::Integer)
+                Ok(ConcreteType::INTEGER)
             }
 
             // JSON static methods
