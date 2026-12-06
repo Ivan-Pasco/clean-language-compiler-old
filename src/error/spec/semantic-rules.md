@@ -22,7 +22,7 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | IDX001–IDX004 | Index access rules | Type checker |
 | STATE003–STATE006 | State rules (STATE001, STATE002 retired) | Type checker, runtime |
 | IMPORT001–IMPORT004 | Import rules | Module resolver |
-| PLUGIN001–PLUGIN003, PLUGIN018 | Plugin rules | Plugin loader, plugin expansion |
+| PLUGIN001–PLUGIN003, PLUGIN018, PLUGIN019 | Plugin rules | Plugin loader, plugin expansion |
 | COM001–COM006 | Compilation (codegen, module) | Code generation |
 | BLD001 | Build configuration (`build:` block) | HIR validation |
 | BLD-LAYOUT, BLD-MANIFEST | Build (multi-file) | Project layout discovery |
@@ -726,6 +726,8 @@ A path ends properly when it reaches a `return` with a value, an `error(...)` ca
 - an `if` whose `then` and `else` branches both end properly, and `if true` whose body does;
 - an `onError` region whose protected statements and handler both end properly.
 
+**Location.** On a function a plugin emitted for a block (an MCP tool, a job handler), the diagnostic points into the user's block: at the last statement of the function body that comes from the user's code, or at the block header when no statement does (compiler-old #142). It never reports `:0:0`.
+
 **Example (fails — FUNC004):**
 ```clean
 functions:
@@ -1166,6 +1168,20 @@ A plugin that keeps producing framework blocks is PLUGIN011; a trap in a typed-e
 
 ### PLUGIN018 — Assemble-Typed Illegal Bridge
 A structural typed-emission bridge (`_emit_function`, `_emit_class_full`, `_emit_stmt_from_source`, `_emit_expr_from_source`, `_emit_statement_into_start`, `_emit_statement_inline`, `_emit_external`, `_emit_state_block`, `_emit_route`, `_emit_helpers_batch`, `_emit_class_methods_from_spec`, or any `batch.*` builder) was called from inside a plugin's `assemble_typed` hook. Inside `assemble_typed`, only `_inject_source_file` is legal. See [`framework/contracts/assemble.md`](framework/contracts/assemble.md) §6.2 for the full illegal-bridge list and the rationale. Emitted at the first illegal call site; the sticky-error flag (typed-emission.md §3.15) prevents cascading duplicates.
+
+### PLUGIN019 — Plugin Helper Not Emitted
+A plugin declares a language function with `maps_to_helper` (for example frame.auth's `auth.hasRole`, helper `__auth_hasRole`). The helper is a function the plugin emits while it expands one of its blocks (frame.auth emits it with an `auth:` block). A call to the function in a program where the plugin did not emit the helper cannot be compiled. The diagnostic is at the call and says which function needs which helper of which plugin; the fix is to declare the block that makes the plugin emit it. The plugin manifest does not name that block, so the message does not either.
+
+**Example (fails — PLUGIN019):**
+```clean
+plugins:
+    frame.server
+    frame.auth
+
+endpoints:
+    GET "/p":
+        return json({ok: auth.hasRole("editor")})   // no auth: block
+```
 
 ---
 

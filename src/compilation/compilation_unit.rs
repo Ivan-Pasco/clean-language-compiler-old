@@ -94,6 +94,11 @@ pub struct CompiledModule {
     /// user modules (SEM005 exemption, developer decision 2026-11-12).
     pub plugin_generated: bool,
 
+    /// Function name -> header location of the user's block that a plugin
+    /// emitted it for (set by plugin expansion), so function-level errors
+    /// on plugin-emitted functions can point at the block.
+    pub plugin_function_blocks: std::collections::HashMap<String, SourceLocation>,
+
     /// Source location for error reporting
     pub location: SourceLocation,
 }
@@ -121,6 +126,7 @@ impl CompiledModule {
             shared: false,
             plugin_expansion: None,
             plugin_generated: false,
+            plugin_function_blocks: std::collections::HashMap::new(),
             location: SourceLocation {
                 file: file_path.to_string_lossy().to_string(),
                 line: 1,

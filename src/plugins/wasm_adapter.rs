@@ -4925,22 +4925,6 @@ fn attr_json_pair(key: &str, value: Option<&str>) -> String {
     }
 }
 
-/// Build the JSON attribute object passed to a plugin's expand export from
-/// the block's declared attributes. Returns an empty string when there are
-/// no attributes, which is what plugins expect. Text on the block's header
-/// line after the `:` stays in the body; the plugin reads it.
-fn build_attributes_json(attributes: &[crate::plugins::FrameworkAttribute]) -> String {
-    let pairs: Vec<String> = attributes
-        .iter()
-        .map(|attr| attr_json_pair(&attr.name, attr.value.as_deref()))
-        .collect();
-    if pairs.is_empty() {
-        String::new()
-    } else {
-        format!("{{{}}}", pairs.join(","))
-    }
-}
-
 /// The strings a block's expand export (and its validate export, which
 /// plugin-contract.md §5.2 gives the same inputs) is called with.
 struct ExpandInputs {
@@ -4968,8 +4952,48 @@ fn expand_inputs(block_name: &str, block: &FrameworkBlock, version: u32) -> Expa
     };
     ExpandInputs {
         binding_header,
-        attributes: build_attributes_json(&block.attributes),
+        attributes: build_attributes_json_with_location(
+            &block.attributes,
+            block.location.as_ref().filter(|_| version >= 3),
+        ),
         body: content.to_string(),
+    }
+}
+
+/// Reserved attribute keys carrying the block's source position to a
+/// typed-emission plugin (plugin-contract.md, "Reserved attributes").
+const BLOCK_FILE_ATTR: &str = "__file";
+const BLOCK_LINE_ATTR: &str = "__line";
+
+/// The JSON attribute object passed to a plugin's expand export (an empty
+/// string when there is nothing to pass; text on the block's header line
+/// after the `:` stays in the body). When the block has a source position
+/// it also carries,
+/// the reserved `"__file"` (the file path as the compiler knows it, the
+/// same spelling `assemble` receives in `source_files`) and `"__line"`
+/// (the block header's line, an integer) members. A user attribute with
+/// either name wins; the compiler never overwrites it.
+fn build_attributes_json_with_location(
+    attributes: &[crate::plugins::FrameworkAttribute],
+    location: Option<&crate::ast::SourceLocation>,
+) -> String {
+    let mut pairs: Vec<String> = attributes
+        .iter()
+        .map(|attr| attr_json_pair(&attr.name, attr.value.as_deref()))
+        .collect();
+    if let Some(loc) = location {
+        let declared = |key: &str| attributes.iter().any(|a| a.name == key);
+        if !loc.file.is_empty() && !declared(BLOCK_FILE_ATTR) {
+            pairs.push(attr_json_pair(BLOCK_FILE_ATTR, Some(&loc.file)));
+        }
+        if loc.line > 0 && !declared(BLOCK_LINE_ATTR) {
+            pairs.push(format!("\"{}\":{}", BLOCK_LINE_ATTR, loc.line));
+        }
+    }
+    if pairs.is_empty() {
+        String::new()
+    } else {
+        format!("{{{}}}", pairs.join(","))
     }
 }
 
@@ -5483,7 +5507,7 @@ mod tests {
             value: Some("line1\nline2\t\"q\"\\".to_string()),
             location: None,
         }];
-        let json = build_attributes_json(&attrs);
+        let json = build_attributes_json_with_location(&attrs, None);
         let parsed: serde_json::Value = serde_json::from_str(&json).expect(&json);
         assert_eq!(parsed["title"], "line1\nline2\t\"q\"\\");
     }
@@ -5506,6 +5530,45 @@ mod tests {
         let v3 = expand_inputs("User.find", &block, 3);
         assert_eq!(v3.binding_header, None);
         assert_eq!(v3.body, block.content);
+    }
+
+    /// A typed-emission plugin receives the block's file and header line as
+    /// the reserved attributes `__file` and `__line` (compiler-old #139); a
+    /// v1 plugin and a block without a location receive neither.
+    #[test]
+    fn expand_inputs_pass_block_location_to_typed_plugins() {
+        let location = crate::ast::SourceLocation {
+            line: 12,
+            column: 1,
+            file: "app/jobs/a.cln".to_string(),
+            byte_start: None,
+            byte_end: None,
+        };
+        let block = FrameworkBlock {
+            name: "jobs".to_string(),
+            content: "a:\n\tprint(\"a\")\n".to_string(),
+            attributes: vec![crate::plugins::FrameworkAttribute {
+                name: "model_name".to_string(),
+                value: Some("X".to_string()),
+                location: None,
+            }],
+            location: Some(location),
+            body_location: None,
+        };
+        let v3 = expand_inputs("jobs", &block, 3);
+        let attrs: serde_json::Value = serde_json::from_str(&v3.attributes).unwrap();
+        assert_eq!(attrs["model_name"], "X");
+        assert_eq!(attrs["__file"], "app/jobs/a.cln");
+        assert_eq!(attrs["__line"], 12);
+        let v1 = expand_inputs("jobs", &block, 1);
+        assert!(!v1.attributes.contains("__file"), "{}", v1.attributes);
+
+        let unlocated = FrameworkBlock {
+            location: None,
+            attributes: Vec::new(),
+            ..block
+        };
+        assert_eq!(expand_inputs("jobs", &unlocated, 3).attributes, "");
     }
 
     /// An ORM body without a binding (`return User.find:`) whose first line

@@ -193,6 +193,7 @@ Emitted by the plugin loader.
 | PLUGIN016 | `StatementInExpressionContext` | The user-authored source fragment passed to `_emit_expr_from_source` parses as a valid statement but is not a valid expression in an expression context (e.g. `return 42`, `x = 1`) — symmetric to PLUGIN012 | Error | typed-emission.md §3.16 (Amendment 6) |
 | PLUGIN017 | `InvalidEmissionArgument` | A typed-emission bridge (`_emit_function`, `_emit_capability`) received an argument it cannot use: an invalid arena `ctx` (not called from an active expand/assemble slot), a pointer to unreadable memory or an empty name, a malformed `params_json`, or a type, default-value or body handle that does not resolve. The message names the bridge and, when known, the function (`` _emit_function for `name`: params_json is malformed: ... ``) | Error | typed-emission.md §3.1, §3.18 |
 | PLUGIN018 | `AssembleTypedIllegalBridge` | A structural typed-emission bridge (`_emit_function`, `_emit_class_full`, `_emit_stmt_from_source`, etc.) was called from inside `assemble_typed`. Only `_inject_source_file` is legal in that slot | Error | assemble.md §6.2 |
+| PLUGIN019 | `PluginHelperNotEmitted` | A program calls a plugin function whose `plugin.toml` entry has `maps_to_helper`, but no block of the program made the plugin emit that helper (for example `auth.hasRole` without an `auth:` block). The diagnostic is at the call and names the function, the plugin and the helper | Error | semantic-rules.md §PLUGIN019 |
 
 ### Concurrency Codes (CONC)
 
@@ -308,7 +309,8 @@ The following code numbers are reserved for future use. Do not assign them witho
 | PLUGIN016 | Assigned — `StatementInExpressionContext` (typed-emission.md §3.16; Amendment 6) |
 | PLUGIN018 | Assigned — `AssembleTypedIllegalBridge` (assemble.md §6.2) |
 | PLUGIN017 | Assigned — `InvalidEmissionArgument` (typed-emission.md §3.1, §3.18) |
-| PLUGIN019–PLUGIN099 | Reserved |
+| PLUGIN019 | Assigned — `PluginHelperNotEmitted` (semantic-rules.md §PLUGIN019) |
+| PLUGIN020–PLUGIN099 | Reserved |
 | CONC001 | Retired (state variables are allowed in `background` lines, specification 19); never reassigned |
 | CONC003–CONC099 | Reserved |
 | BLD002–BLD099 | Reserved |

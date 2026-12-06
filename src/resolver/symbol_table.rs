@@ -222,6 +222,12 @@ pub struct GlobalSymbolTable {
     /// a string or an integer byte handle (type-system.md §9b) — never
     /// boxed, although the parameter type-checks as `any`.
     pub(crate) raw_ptr_params: HashMap<String, Vec<usize>>,
+
+    /// Plugin language functions declared with `maps_to_helper` whose helper
+    /// no block of this program emitted: language name -> (helper name,
+    /// declaring plugin). A call to one of these cannot be compiled; the
+    /// type checker reports it (PLUGIN019) instead of "function not found".
+    pub(crate) unemitted_plugin_helpers: HashMap<String, (String, String)>,
 }
 
 impl Clone for GlobalSymbolTable {
@@ -235,6 +241,7 @@ impl Clone for GlobalSymbolTable {
             builtins: self.builtins.clone(),
             scope_depth_errors: Mutex::new(self.scope_depth_errors.lock().unwrap().clone()),
             raw_ptr_params: self.raw_ptr_params.clone(),
+            unemitted_plugin_helpers: self.unemitted_plugin_helpers.clone(),
         }
     }
 }
@@ -473,6 +480,36 @@ impl GlobalSymbolTable {
             .is_some_and(|positions| positions.contains(&index))
     }
 
+    /// PLUGIN019: the diagnostic for a call to a plugin language function
+    /// declared with `maps_to_helper` whose helper no block of this program
+    /// emitted, or `None` when `name` is not such a function.
+    ///
+    /// The plugin manifest does not say which block emits the helper, so the
+    /// message names the plugin and the helper and leaves the block to the
+    /// plugin's documentation.
+    pub(crate) fn unemitted_helper_error(
+        &self,
+        name: &str,
+        location: &crate::ast::SourceLocation,
+    ) -> Option<crate::error::CompilerError> {
+        let (helper, owner) = self.unemitted_plugin_helpers.get(name)?;
+        let plugin = if owner.is_empty() {
+            "its plugin".to_string()
+        } else {
+            format!("plugin `{owner}`")
+        };
+        Some(crate::error::CompilerError::semantic_error_with_code(
+            format!(
+                "`{name}` needs the helper `{helper}` of {plugin}, which the plugin did not emit in this program"
+            ),
+            Some(format!(
+                "{plugin} generates `{helper}` when one of its blocks is declared; add that block (see the plugin's documentation)"
+            )),
+            Some(location.clone()),
+            "PLUGIN019",
+        ))
+    }
+
     /// Create a new global symbol table with built-in symbols
     pub fn new() -> Self {
         let mut table = Self {
@@ -484,6 +521,7 @@ impl GlobalSymbolTable {
             builtins: HashSet::new(),
             scope_depth_errors: Mutex::new(Vec::new()),
             raw_ptr_params: HashMap::new(),
+            unemitted_plugin_helpers: HashMap::new(),
         };
 
         // Create global scope

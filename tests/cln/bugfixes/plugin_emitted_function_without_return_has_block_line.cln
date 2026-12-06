@@ -1,0 +1,22 @@
+// Test: bugfixes/plugin_emitted_function_without_return_has_block_line
+// Semantic: FUNC004 on a function a plugin emitted for a block is located in the user's block, at the last statement of the body that comes from the user's code (compiler-old #142)
+// Fixed in: compiler 0.33.207
+// Expected output:
+// Expected error:
+//   FUNC004
+//   Function '__mcp_tool_a' does not return a value on every path
+//   plugin_emitted_function_without_return_has_block_line.cln:19:3
+
+plugins:
+	frame.mcp
+
+mcp "s":
+	transport: stdio
+	tool "a":
+		description: "d"
+		params:
+			integer x
+		while true
+			if params.x > 1
+				return mcpText("big")
+			break

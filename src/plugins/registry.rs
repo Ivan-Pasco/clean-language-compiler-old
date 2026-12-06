@@ -950,6 +950,21 @@ impl PluginRegistry {
         map
     }
 
+    /// The plugin that declares each `maps_to_helper` language function
+    /// (language name -> plugin name), so a call whose helper the plugin did
+    /// not emit can name the plugin in its diagnostic.
+    pub fn language_helper_owners(&self) -> HashMap<String, String> {
+        let mut map = HashMap::new();
+        for (plugin_name, manifest) in &self.manifests {
+            for func in &manifest.language.functions {
+                if func.maps_to_helper.is_some() && func.maps_to.is_none() {
+                    map.insert(func.name.clone(), plugin_name.clone());
+                }
+            }
+        }
+        map
+    }
+
     /// Look up which plugin declared ownership of a given bridge function.
     ///
     /// Scans all manifests and returns the first plugin name whose `[bridge]`

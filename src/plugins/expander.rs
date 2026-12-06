@@ -368,6 +368,10 @@ pub struct PluginExpander<'a> {
     pending_functions: Vec<Function>,
     /// For each pending function name, the plugin and block that emitted it.
     pending_function_origins: HashMap<String, FunctionOrigin>,
+    /// Function name -> header location of the user block that emitted it,
+    /// kept for the type checker so function-level errors on plugin-emitted
+    /// functions point at the user's block (compiler-old #142).
+    function_block_locations: HashMap<String, crate::ast::SourceLocation>,
     /// Pending class definitions from plugin expansion (e.g., ORM models)
     pending_classes: Vec<crate::ast::Class>,
     /// Pending top-level `can` capability declarations from plugin expansion
@@ -413,6 +417,7 @@ impl<'a> PluginExpander<'a> {
             pending_after_start: Vec::new(),
             pending_functions: Vec::new(),
             pending_function_origins: HashMap::new(),
+            function_block_locations: HashMap::new(),
             pending_classes: Vec::new(),
             pending_capabilities: Vec::new(),
             pending_externals: Vec::new(),
@@ -1314,6 +1319,16 @@ impl<'a> PluginExpander<'a> {
         if let Some(plugin_name) = plugin_name {
             stamp_plugin_origin_expansion(&mut expansion, plugin_name);
         }
+        if let Some(location) = block
+            .and_then(|b| b.location.as_ref())
+            .filter(|l| is_user_file_location(l))
+        {
+            for function in &expansion.functions {
+                self.function_block_locations
+                    .entry(function.name.clone())
+                    .or_insert_with(|| location.clone());
+            }
+        }
         if let (Some(plugin_name), Some(block)) = (plugin_name, block) {
             for function in &expansion.functions {
                 self.pending_function_origins
@@ -1361,6 +1376,12 @@ impl<'a> PluginExpander<'a> {
         self.blocks_expanded += 1;
         self.statements_generated += inline.len();
         inline
+    }
+
+    /// For each function a plugin emitted for a block of the user's file,
+    /// the location of that block's header.
+    pub fn function_block_locations(&self) -> &HashMap<String, crate::ast::SourceLocation> {
+        &self.function_block_locations
     }
 
     /// Collect the permission violations in `expansion`: calls to (or

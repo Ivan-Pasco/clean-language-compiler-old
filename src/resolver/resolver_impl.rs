@@ -53,6 +53,10 @@ pub struct NameResolver {
     /// alias name (e.g. `auth.jwt.sign`) as a second symbol whose signature
     /// mirrors the helper's, so calls to either name resolve.
     pending_language_helper_aliases: std::collections::HashMap<String, String>,
+    /// Language name -> the plugin that declares it with `maps_to_helper`
+    /// (from `PluginRegistry::language_helper_owners()`), to name the plugin
+    /// when its helper was not emitted.
+    pending_language_helper_owners: std::collections::HashMap<String, String>,
     /// Optional language-function definitions (from plugin.toml `[language].functions`)
     /// used to override bridge return types and param lists for language aliases.
     pending_language_fn_defs:
@@ -88,6 +92,7 @@ impl NameResolver {
             pending_bridge_functions: Vec::new(),
             pending_language_aliases: std::collections::HashMap::new(),
             pending_language_helper_aliases: std::collections::HashMap::new(),
+            pending_language_helper_owners: std::collections::HashMap::new(),
             pending_language_fn_defs: std::collections::HashMap::new(),
             language_fn_defaults: std::collections::HashMap::new(),
             module_namespaces: std::collections::HashMap::new(),
@@ -102,6 +107,7 @@ impl NameResolver {
             hir,
             &[],
             &std::collections::HashMap::new(),
+            std::collections::HashMap::new(),
             std::collections::HashMap::new(),
             std::collections::HashMap::new(),
         )
@@ -5337,6 +5343,16 @@ impl NameResolver {
                         helper_name = %helper_name,
                         "Skipping language helper alias — helper not present in this build"
                     );
+                    // A call to the language name cannot be compiled: record
+                    // it so the type checker can say why (PLUGIN019).
+                    let owner = self
+                        .pending_language_helper_owners
+                        .get(lang_name)
+                        .cloned()
+                        .unwrap_or_default();
+                    self.symbol_table
+                        .unemitted_plugin_helpers
+                        .insert(lang_name.clone(), (helper_name.clone(), owner));
                     continue;
                 }
             };
@@ -5625,8 +5641,10 @@ impl NameResolver {
             crate::plugins::plugin_abi::PluginFunctionDef,
         >,
         language_to_helper: std::collections::HashMap<String, String>,
+        language_helper_owners: std::collections::HashMap<String, String>,
     ) -> Result<ResolutionResult, Vec<CompilerError>> {
         let mut resolver = Self::new();
+        resolver.pending_language_helper_owners = language_helper_owners;
         resolver.pending_bridge_functions = bridge_functions.to_vec();
         resolver.pending_language_aliases = language_to_bridge.clone();
         resolver.pending_language_helper_aliases = language_to_helper;
@@ -5859,6 +5877,7 @@ mod scope_tests {
             &std::collections::HashMap::new(),
             std::collections::HashMap::new(),
             helper_map,
+            std::collections::HashMap::new(),
         );
         assert!(
             result.is_ok(),
@@ -5926,6 +5945,7 @@ mod scope_tests {
             &std::collections::HashMap::new(),
             std::collections::HashMap::new(),
             helper_map,
+            std::collections::HashMap::new(),
         );
         assert!(
             result.is_ok(),
@@ -5938,6 +5958,15 @@ mod scope_tests {
                 .lookup_symbol("auth.jwt.sign")
                 .is_none(),
             "alias should not be registered when helper is missing"
+        );
+        // The type checker reports a call to it as PLUGIN019 (compiler-old #140).
+        assert_eq!(
+            resolved
+                .symbol_table
+                .unemitted_plugin_helpers
+                .get("auth.jwt.sign")
+                .map(|(helper, _)| helper.as_str()),
+            Some("jwt_sign")
         );
     }
 }

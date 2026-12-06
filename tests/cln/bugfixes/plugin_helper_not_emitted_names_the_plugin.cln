@@ -1,0 +1,16 @@
+// Test: bugfixes/plugin_helper_not_emitted_names_the_plugin
+// Semantic: a plugin function declared with maps_to_helper needs the helper its plugin emits from one of its blocks; calling it without that block is PLUGIN019 at the call, not a code-generation failure (compiler-old #140)
+// Fixed in: compiler 0.33.207
+// Expected output:
+// Expected error:
+//   PLUGIN019
+//   `auth.hasRole` needs the helper `__auth_hasRole` of plugin `frame.auth`
+//   plugin_helper_not_emitted_names_the_plugin.cln:16:24
+
+plugins:
+	frame.server
+	frame.auth
+
+endpoints:
+	GET "/p":
+		return json({ok: auth.hasRole("editor")})

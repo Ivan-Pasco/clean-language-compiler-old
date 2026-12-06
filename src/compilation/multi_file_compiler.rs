@@ -378,9 +378,34 @@ impl MultiFileCompiler {
         // Collect all shared files first, then run plugin-declared assemble hooks
         // for page-companion detection, function prefixing, and synthetic route
         // module generation. The compiler owns no assemble logic itself.
-        if let (Some(ref info), Some(ref project_root), Some(ref manifest_dir)) =
-            (&manifest_info, &manifest_root, &manifest_root)
-        {
+        //
+        // A single-file build (no `package:` manifest) runs the same hooks
+        // with the entry file's directory as project root and manifest
+        // directory and no shared folders (assemble contract section 3), so
+        // plugin whole-program checks see the entry and its imports too.
+        let single_file_info = ManifestInfo {
+            has_frame_server: self
+                .config
+                .plugin_registry
+                .as_ref()
+                .is_some_and(|r| r.loaded_manifests().contains_key("frame.server")),
+            ..ManifestInfo::default()
+        };
+        let single_file_root: Option<PathBuf> = if manifest_info.is_none() {
+            canonical_path.parent().map(Path::to_path_buf)
+        } else {
+            None
+        };
+        let assemble_scope: Option<(&ManifestInfo, &PathBuf)> =
+            match (&manifest_info, &manifest_root, &single_file_root) {
+                (Some(info), Some(root), _) => Some((info, root)),
+                (None, _, Some(root)) if self.config.plugin_registry.is_some() => {
+                    Some((&single_file_info, root))
+                }
+                _ => None,
+            };
+        if let Some((info, project_root)) = assemble_scope {
+            let manifest_dir = project_root;
             // Pass 1: collect (file_path, shared_dir, raw_content) for every shared file.
             let shared_files = Self::collect_shared_files_deduped(&info.shared_folders, &unit);
 
@@ -1619,8 +1644,9 @@ impl MultiFileCompiler {
                     is_entry,
                     module.plugin_expansion.clone(),
                 ) {
-                    Ok(hir) => {
+                    Ok((hir, function_blocks)) => {
                         module.set_hir(hir);
+                        module.plugin_function_blocks = function_blocks;
                     }
                     Err(e) => {
                         errors.extend(e);
@@ -1647,7 +1673,13 @@ impl MultiFileCompiler {
         file_path: &Path,
         is_entry: bool,
         plugin_expansion: Option<ModulePluginExpansion>,
-    ) -> Result<HirProgram, Vec<CompilerError>> {
+    ) -> Result<
+        (
+            HirProgram,
+            std::collections::HashMap<String, SourceLocation>,
+        ),
+        Vec<CompilerError>,
+    > {
         // Stage 1: Tokenize
         let source_code =
             SourceCode::new(source.to_string(), file_path.to_string_lossy().to_string());
@@ -1719,7 +1751,7 @@ impl MultiFileCompiler {
         // injected for the entry module.  Shared modules get their own framework
         // blocks expanded but no preambles, preventing duplicate symbols in the
         // merged HIR (E001).
-        let ast = if let Some(ref registry) = self.config.plugin_registry {
+        let (ast, function_blocks) = if let Some(ref registry) = self.config.plugin_registry {
             tracing::debug!(
                 file = %file_path.display(),
                 is_entry = is_entry,
@@ -1838,9 +1870,9 @@ impl MultiFileCompiler {
                 CompilerError::PluginError { message, location }
             }).map_err(|e| vec![e])?;
             expander.check_permissions().map_err(|e| vec![e])?;
-            expanded
+            (expanded, expander.function_block_locations().clone())
         } else {
-            parsed_ast
+            (parsed_ast, std::collections::HashMap::new())
         };
 
         // Stage 3: Build HIR
@@ -1855,7 +1887,7 @@ impl MultiFileCompiler {
             .with_release_mode(self.config.release_mode);
         let hir_result = hir_builder.build_hir(ast).map_err(|e| vec![e])?;
 
-        Ok(hir_result.hir)
+        Ok((hir_result.hir, function_blocks))
     }
 
     /// Check if a module name refers to a built-in module

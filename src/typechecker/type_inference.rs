@@ -68,6 +68,9 @@ pub struct TypeInference<'a> {
     /// functions of user modules (SEM005).
     plugin_generated_files: std::collections::HashSet<String>,
 
+    /// Plugin-emitted function -> header of the user's block that emitted it.
+    plugin_function_blocks: HashMap<String, SourceLocation>,
+
     /// Current context for inference
     current_function: Option<SymbolId>,
     current_class: Option<SymbolId>,
@@ -124,6 +127,7 @@ impl<'a> TypeInference<'a> {
             automatic_constructors: std::collections::HashSet::new(),
             class_conformance: HashMap::new(),
             plugin_generated_files: std::collections::HashSet::new(),
+            plugin_function_blocks: HashMap::new(),
             current_function: None,
             current_class: None,
             current_return_type: None,
@@ -143,6 +147,35 @@ impl<'a> TypeInference<'a> {
         for (id, count) in counts {
             self.required_param_counts.insert(id, count);
         }
+    }
+
+    /// Name the user block each plugin-emitted function came from.
+    pub fn set_plugin_function_blocks(&mut self, blocks: HashMap<String, SourceLocation>) {
+        self.plugin_function_blocks = blocks;
+    }
+
+    /// Where an error about the function `name` is reported. A function the
+    /// user wrote keeps its own location. One a plugin emitted for a block
+    /// has none in the user's file: use the line of the last statement of its
+    /// body that is relocated to the user's file (where a path falls
+    /// through), else the header of the block it came from.
+    fn function_error_location(
+        &self,
+        name: &str,
+        declared: &SourceLocation,
+        body: &TastBlock,
+    ) -> SourceLocation {
+        if crate::ast::is_user_source_location(declared) {
+            return declared.clone();
+        }
+        body.statements
+            .iter()
+            .rev()
+            .map(|statement| statement.location())
+            .find(|location| crate::ast::is_user_source_location(location))
+            .cloned()
+            .or_else(|| self.plugin_function_blocks.get(name).cloned())
+            .unwrap_or_else(|| declared.clone())
     }
 
     /// Name the files of plugin-injected modules (see `plugin_generated_files`).
@@ -2367,12 +2400,14 @@ impl<'a> TypeInference<'a> {
         };
 
         if function.return_type.is_some() {
+            let error_location =
+                self.function_error_location(&function.name, &function.location, &tast_body);
             self.check_missing_return(
                 "Function",
                 &function.name,
                 &declared_return_type,
                 &tast_body,
-                &function.location,
+                &error_location,
             );
         }
 
@@ -8406,6 +8441,12 @@ impl<'a> TypeInference<'a> {
                 // additionally have the functions the code generator
                 // provides by name. A name in none of those has no
                 // implementation anywhere.
+                if let Some(error) = self
+                    .symbol_table
+                    .unemitted_helper_error(&full_method_name, location)
+                {
+                    return Err(error);
+                }
                 let is_codegen_function = match class_name {
                     "input" => matches!(
                         method_name,

@@ -2012,6 +2012,10 @@ fn run_multi_file_frontend(
     // user modules (SEM005).
     let mut plugin_generated_files: std::collections::HashSet<String> =
         std::collections::HashSet::new();
+    // Plugin-emitted function -> header of the user's block it came from,
+    // for function-level diagnostics (compiler-old #142).
+    let mut plugin_function_blocks: std::collections::HashMap<String, ast::SourceLocation> =
+        std::collections::HashMap::new();
 
     // Step 2: Merge all HIR programs into a single unified program
     let mut merged_hir = {
@@ -2103,6 +2107,11 @@ fn run_multi_file_frontend(
             if let Some(module) = unit.get_module(*module_id) {
                 if module.plugin_generated {
                     plugin_generated_files.insert(module.file_path.to_string_lossy().to_string());
+                }
+                for (name, location) in &module.plugin_function_blocks {
+                    plugin_function_blocks
+                        .entry(name.clone())
+                        .or_insert_with(|| location.clone());
                 }
                 // Client-mode filter: drop server-only modules before merging their HIR.
                 //
@@ -2620,6 +2629,10 @@ fn run_multi_file_frontend(
         lang_to_bridge.clone(),
         lang_fn_defs_owned,
         lang_to_helper.clone(),
+        registry
+            .as_ref()
+            .map(|r| r.language_helper_owners())
+            .unwrap_or_default(),
     )?;
     let resolved_hir = resolution_result.resolved_hir;
 
@@ -2630,8 +2643,12 @@ fn run_multi_file_frontend(
         .as_ref()
         .map(|reg| required_param_counts(reg, &resolved_hir))
         .unwrap_or_default();
-    let type_result =
-        TypeChecker::check_project(resolved_hir, required_counts, plugin_generated_files)?;
+    let type_result = TypeChecker::check_project(
+        resolved_hir,
+        required_counts,
+        plugin_generated_files,
+        plugin_function_blocks,
+    )?;
     let mut warnings = validation_warnings;
     warnings.extend(type_result.warnings.iter().cloned());
 
@@ -2660,6 +2677,7 @@ fn resolve_with_plugin_names(
     lang_to_bridge: std::collections::HashMap<String, String>,
     lang_fn_defs: std::collections::HashMap<String, plugins::plugin_abi::PluginFunctionDef>,
     lang_to_helper: std::collections::HashMap<String, String>,
+    lang_helper_owners: std::collections::HashMap<String, String>,
 ) -> Result<crate::resolver::ResolutionResult, Vec<CompilerError>> {
     use crate::resolver::NameResolver as Resolver;
     if bridge_functions.is_empty() {
@@ -2671,6 +2689,7 @@ fn resolve_with_plugin_names(
         &lang_to_bridge,
         lang_fn_defs,
         lang_to_helper,
+        lang_helper_owners,
     )
 }
 

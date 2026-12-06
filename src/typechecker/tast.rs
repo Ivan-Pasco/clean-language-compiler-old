@@ -283,6 +283,28 @@ pub enum TastStatement {
     },
 }
 
+impl TastStatement {
+    /// Where the statement is in the source.
+    pub fn location(&self) -> &SourceLocation {
+        match self {
+            TastStatement::Expression { location, .. }
+            | TastStatement::VariableDeclaration { location, .. }
+            | TastStatement::Assignment { location, .. }
+            | TastStatement::Return { location, .. }
+            | TastStatement::If { location, .. }
+            | TastStatement::For { location, .. }
+            | TastStatement::While { location, .. }
+            | TastStatement::Break { location }
+            | TastStatement::Continue { location }
+            | TastStatement::Print { location, .. }
+            | TastStatement::LaterAssignment { location, .. }
+            | TastStatement::Background { location, .. }
+            | TastStatement::Require { location, .. }
+            | TastStatement::Ensure { location, .. } => location,
+        }
+    }
+}
+
 /// Type-checked expression with concrete type
 #[derive(Debug, Clone, PartialEq)]
 pub struct TastExpression {

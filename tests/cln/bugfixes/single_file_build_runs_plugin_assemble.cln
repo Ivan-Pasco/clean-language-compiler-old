@@ -1,0 +1,16 @@
+// Test: bugfixes/single_file_build_runs_plugin_assemble
+// Semantic: plugin assemble hooks run for a build that starts from a single source file, with the entry file and its imports as source_files (assemble.md section 3); frame.client's whole-program check FRAME-CLIENT-E204 therefore fires (compiler-old #141)
+// Fixed in: compiler 0.33.207
+// Expected output:
+// Expected error:
+//   FRAME-CLIENT-E204
+//   live.open handler "nosuch" is not a function of this program
+//   single_file_build_runs_plugin_assemble.cln:16: live.open
+
+plugins:
+	frame.ui
+	frame.client
+
+functions:
+	void go()
+		integer c = live.open("/ws/chat", "nosuch", "x", "y")

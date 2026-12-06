@@ -45,7 +45,7 @@ pub struct TypeCheckResult {
 impl TypeChecker {
     /// Type check a resolved HIR program using constraint-based type inference
     pub fn check(resolved_hir: ResolvedHirProgram) -> Result<TypeCheckResult, Vec<CompilerError>> {
-        Self::check_project(resolved_hir, HashMap::new(), HashSet::new())
+        Self::check_project(resolved_hir, HashMap::new(), HashSet::new(), HashMap::new())
     }
 
     /// Like `check`, for a multi-file project.
@@ -55,10 +55,14 @@ impl TypeChecker {
     /// the resolver cannot encode in `SymbolKind::Function` alone.
     /// `plugin_generated_files` names the plugin-injected modules, whose code
     /// may call private functions of user modules.
+    /// `plugin_function_blocks` maps each plugin-emitted function to the
+    /// header of the user's block that emitted it, so function-level errors
+    /// on it point into the user's file.
     pub fn check_project(
         resolved_hir: ResolvedHirProgram,
         required_counts: HashMap<crate::resolver::SymbolId, usize>,
         plugin_generated_files: HashSet<String>,
+        plugin_function_blocks: HashMap<String, crate::ast::SourceLocation>,
     ) -> Result<TypeCheckResult, Vec<CompilerError>> {
         // Clone symbol table to satisfy borrow checker (TypeInference needs a reference
         // but infer_types consumes the resolved_hir)
@@ -71,6 +75,7 @@ impl TypeChecker {
             inference_engine.seed_required_param_counts(required_counts);
         }
         inference_engine.set_plugin_generated_files(plugin_generated_files);
+        inference_engine.set_plugin_function_blocks(plugin_function_blocks);
 
         // Perform type inference
         let inference_result = inference_engine.infer_types(resolved_hir);
