@@ -375,8 +375,10 @@ impl TokenParser {
                 self.skip_whitespace();
 
                 // Check for default value (e.g., name = defaultValue)
+                let mut default_location = None;
                 let default_value = if self.eat(&TokenKind::Assign) {
                     self.skip_whitespace();
+                    default_location = Some(self.current().location.clone());
                     Some(self.parse_expression()?)
                 } else {
                     None
@@ -386,6 +388,7 @@ impl TokenParser {
                     name: param_name,
                     type_: param_type,
                     default_value,
+                    default_location,
                 });
 
                 self.skip_whitespace();
@@ -687,7 +690,27 @@ impl TokenParser {
             // Check what comes next in the class body
             match self.current_kind() {
                 TokenKind::Constructor => {
-                    // Parse constructor
+                    // One constructor per class; optional arguments come from
+                    // default parameter values (decision CLS-14).
+                    if constructor.is_some() {
+                        use crate::error::{ErrorContext, ErrorType};
+                        return Err(CompilerError::Validation {
+                            context: Box::new(
+                                ErrorContext::new(
+                                    "A class has only one constructor: this is a second one"
+                                        .to_string(),
+                                    Some(
+                                        "A class has one constructor: give its parameters \
+                                         default values for the optional arguments"
+                                            .to_string(),
+                                    ),
+                                    ErrorType::Validation,
+                                    Some(self.current().location.clone()),
+                                )
+                                .with_error_code("CLASS003"),
+                            ),
+                        });
+                    }
                     constructor = Some(self.parse_constructor()?);
                 }
                 TokenKind::Functions => {
@@ -844,6 +867,28 @@ impl TokenParser {
                     }
                 }
                 TokenKind::Identifier(_) => {
+                    // There is no `private:` section: members outside
+                    // `public:` are private already (decision CLS-13).
+                    if matches!(self.current_kind(), TokenKind::Identifier(name) if name == "private")
+                        && matches!(self.look_ahead(1).kind, TokenKind::Colon)
+                    {
+                        use crate::error::{ErrorContext, ErrorType};
+                        return Err(CompilerError::Syntax {
+                            context: Box::new(
+                                ErrorContext::new(
+                                    "`private:` is not a class section".to_string(),
+                                    Some(
+                                        "Members outside `public:` are private already: \
+                                         remove the `private:` line and un-indent its members"
+                                            .to_string(),
+                                    ),
+                                    ErrorType::Syntax,
+                                    Some(self.current().location.clone()),
+                                )
+                                .with_error_code("SYN002"),
+                            ),
+                        });
+                    }
                     // `events:` belongs to frame.ui `component:` blocks
                     // (frame-ui.ebnf events_section); a plain class has no
                     // such section (grammar.ebnf class_body_item).
@@ -1254,8 +1299,10 @@ impl TokenParser {
                     let param_name = param_name_token.text.clone();
                     self.skip_whitespace();
 
+                    let mut default_location = None;
                     let default_value = if self.eat(&TokenKind::Assign) {
                         self.skip_whitespace();
+                        default_location = Some(self.current().location.clone());
                         Some(self.parse_expression()?)
                     } else {
                         None
@@ -1265,6 +1312,7 @@ impl TokenParser {
                         name: param_name,
                         type_: param_type,
                         default_value,
+                        default_location,
                     });
 
                     self.skip_whitespace();
@@ -1429,8 +1477,10 @@ impl TokenParser {
                 self.skip_whitespace();
 
                 // Check for default value (e.g., name = defaultValue)
+                let mut default_location = None;
                 let default_value = if self.eat(&TokenKind::Assign) {
                     self.skip_whitespace();
+                    default_location = Some(self.current().location.clone());
                     Some(self.parse_expression()?)
                 } else {
                     None
@@ -1440,6 +1490,7 @@ impl TokenParser {
                     name: param_name,
                     type_: param_type,
                     default_value,
+                    default_location,
                 });
 
                 self.skip_whitespace();
@@ -2184,12 +2235,14 @@ impl InputCollector {
                         ));
                     }
                     existing.default_value = Some(default_value);
+                    existing.default_location = Some(location);
                 }
             }
             None => self.parameters.push(Parameter {
                 name,
                 type_,
                 default_value,
+                default_location: Some(location),
             }),
         }
         Ok(())

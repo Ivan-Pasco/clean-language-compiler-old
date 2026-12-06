@@ -59,6 +59,12 @@ pub enum PluginError {
         passes: usize,
         location: Option<SourceLocation>,
     },
+    /// Statements follow a nested block whose expansion returns (an
+    /// `html:` block without `var=`): they would never run (SEM015).
+    CodeAfterReturningBlock {
+        block_name: String,
+        location: Option<SourceLocation>,
+    },
     /// Parse error in DSL content
     ParseError {
         message: String,
@@ -146,6 +152,20 @@ impl fmt::Display for PluginError {
                     f,
                     "PLUGIN011: plugin '{}' keeps producing framework blocks: the '{}:' block was still being expanded after {} passes (a plugin must not re-emit its own block)",
                     plugin_name, block_name, passes
+                )?;
+                if let Some(loc) = location {
+                    write!(f, " at {}", loc)?;
+                }
+                Ok(())
+            }
+            PluginError::CodeAfterReturningBlock {
+                block_name,
+                location,
+            } => {
+                write!(
+                    f,
+                    "This code never runs: the '{}:' block before it returns from the function",
+                    block_name
                 )?;
                 if let Some(loc) = location {
                     write!(f, " at {}", loc)?;

@@ -2155,7 +2155,10 @@ impl<'a> TypeInference<'a> {
             .insert(function.symbol_id, required_param_count);
 
         // Infer function body
-        let tast_body = self.infer_block(&function.body)?;
+        let mut tast_body = self.infer_block(&function.body)?;
+        if let Some(declared) = function.return_type.clone() {
+            self.check_automatic_return(&mut tast_body, &declared);
+        }
 
         // Check return type consistency
         let inferred_return_type = tast_body.return_type.clone();
@@ -2306,7 +2309,10 @@ impl<'a> TypeInference<'a> {
         }
 
         // Infer body
-        let tast_body = self.infer_block(&method.body)?;
+        let mut tast_body = self.infer_block(&method.body)?;
+        if method.name != "constructor" {
+            self.check_automatic_return(&mut tast_body, &method.return_type);
+        }
 
         let declared_return_type = self.hir_type_to_concrete(&method.return_type);
         self.check_missing_return(
@@ -2361,6 +2367,32 @@ impl<'a> TypeInference<'a> {
             Some(symbol) if symbol.is_private => Visibility::Private,
             _ => Visibility::Public,
         }
+    }
+
+    /// A body whose last statement is an expression returns that value
+    /// (automatic return, functions.md): it is checked against the declared
+    /// return type exactly like `return <value>`, so `integer f()` ending in
+    /// `"text"` is an error instead of a silent conversion.
+    fn check_automatic_return(&mut self, body: &mut TastBlock, declared: &HirType) {
+        let declared_type = self.hir_type_to_concrete(declared);
+        if matches!(declared_type, ConcreteType::Null | ConcreteType::Undefined) {
+            return;
+        }
+        let Some(TastStatement::Expression {
+            expression,
+            location,
+        }) = body.statements.last_mut()
+        else {
+            return;
+        };
+        if Self::is_runtime_call(expression, "__err_raise")
+            || Self::is_runtime_call(expression, "__err_region_end")
+        {
+            return;
+        }
+        let location = Self::located_value(&expression.location, location);
+        self.require_assignable(expression, &declared_type, &location);
+        self.fit_into_sized_integer(expression, declared);
     }
 
     /// FUNC004: a non-void function or method must return a value on every
@@ -2924,7 +2956,10 @@ impl<'a> TypeInference<'a> {
                 &comp.body,
                 Some(&computed_type),
                 &comp.name,
+                &comp.location,
             )?;
+
+            self.check_computed_changes_no_state(&comp.name, &tast_body.statements);
 
             tast_computed.push(TastComputedDeclaration {
                 symbol_id: comp.symbol_id,
@@ -3057,6 +3092,111 @@ impl<'a> TypeInference<'a> {
         })
     }
 
+    /// The state variable `expression` names, if it is a plain state read.
+    fn state_variable_name(&self, expression: &TastExpression) -> Option<String> {
+        let TastExpressionKind::Variable { symbol_id, name } = &expression.kind else {
+            return None;
+        };
+        matches!(
+            self.symbol_table.get_symbol(*symbol_id).map(|s| &s.kind),
+            Some(SymbolKind::StateVariable { .. })
+        )
+        .then(|| name.clone())
+    }
+
+    /// STATE006: reading a computed value never changes the program, so its
+    /// body may not assign, reset or change state in place (decision
+    /// STA-14).
+    fn check_computed_changes_no_state(&mut self, computed: &str, statements: &[TastStatement]) {
+        for statement in statements {
+            let change = match statement {
+                TastStatement::Assignment {
+                    target, location, ..
+                } => {
+                    let base = match &target.kind {
+                        TastExpressionKind::ArrayAccess { array, .. } => array.as_ref(),
+                        TastExpressionKind::PropertyAccess { object, .. } => object.as_ref(),
+                        _ => target,
+                    };
+                    self.state_variable_name(base)
+                        .map(|name| (name, location.clone()))
+                }
+                TastStatement::Expression {
+                    expression,
+                    location,
+                } => match &expression.kind {
+                    TastExpressionKind::MethodCall {
+                        receiver,
+                        method_name,
+                        ..
+                    } if crate::typechecker::tast::is_in_place_method(method_name) => self
+                        .state_variable_name(receiver)
+                        .map(|name| (name, location.clone())),
+                    _ => None,
+                },
+                TastStatement::If {
+                    then_block,
+                    else_block,
+                    ..
+                } => {
+                    self.check_computed_changes_no_state(computed, &then_block.statements);
+                    if let Some(else_block) = else_block {
+                        self.check_computed_changes_no_state(computed, &else_block.statements);
+                    }
+                    None
+                }
+                TastStatement::For { body, .. } | TastStatement::While { body, .. } => {
+                    self.check_computed_changes_no_state(computed, &body.statements);
+                    None
+                }
+                _ => None,
+            };
+            if let Some((name, location)) = change {
+                self.errors.push(CompilerError::semantic_error_with_code(
+                    format!(
+                        "Computed state '{}' changes state variable '{}'",
+                        computed, name
+                    ),
+                    Some(
+                        "A computed value only reads state: change the state in a function \
+                         and let the computed value read it"
+                            .to_string(),
+                    ),
+                    Some(location),
+                    "STATE006",
+                ));
+            }
+        }
+    }
+
+    /// Where a computed body gives its value: its last `return` (or final
+    /// expression), else the computed declaration.
+    fn computed_result_location(body: &TastBlock, declaration: &SourceLocation) -> SourceLocation {
+        let result = body
+            .statements
+            .iter()
+            .rev()
+            .find_map(|statement| match statement {
+                TastStatement::Return {
+                    value, location, ..
+                } => Some(
+                    value
+                        .as_ref()
+                        .map(|value| Self::located_value(&value.location, location))
+                        .unwrap_or_else(|| location.clone()),
+                ),
+                TastStatement::Expression {
+                    expression,
+                    location,
+                } => Some(Self::located_value(&expression.location, location)),
+                _ => None,
+            });
+        match result {
+            Some(location) if location.line != 0 => location,
+            _ => declaration.clone(),
+        }
+    }
+
     /// Infer types for a block while checking that explicit `return` statements
     /// match the expected return type `expected`.
     ///
@@ -3068,6 +3208,7 @@ impl<'a> TypeInference<'a> {
         block: &ResolvedHirBlock,
         expected: Option<&ConcreteType>,
         context_name: &str,
+        declaration: &SourceLocation,
     ) -> Result<TastBlock, CompilerError> {
         let tast_block = self.infer_block(block)?;
 
@@ -3100,7 +3241,7 @@ impl<'a> TypeInference<'a> {
                                 expected_ty
                             )),
                             crate::error::ErrorType::Validation,
-                            Some(block.location.clone()),
+                            Some(Self::computed_result_location(&tast_block, declaration)),
                         )
                         .with_severity(crate::error::ErrorSeverity::Error)
                         .with_error_code("STATE003"),
@@ -6881,7 +7022,9 @@ impl<'a> TypeInference<'a> {
 
             (T::Number, "toString") => none(T::String),
             (T::Number, "abs" | "toNumber") => none(T::Number),
-            (T::Number, "floor" | "ceil" | "round" | "toInteger") => none(T::Integer),
+            // Rounding is a `math.` function (`math.round(n)`), not a method:
+            // numbers have no math methods (method-syntax decision MTH-07).
+            (T::Number, "toInteger") => none(T::Integer),
             (T::Number, "toBoolean") => none(T::Boolean),
 
             (T::Boolean, "toString") => none(T::String),
@@ -6981,8 +7124,7 @@ impl<'a> TypeInference<'a> {
                 | "toNumber"
                 | "toBoolean"
                 | "length"
-        ) || (method == "keepBetween"
-            && matches!(receiver, ConcreteType::Integer | ConcreteType::Number));
+        );
         scalar && utility
     }
 
@@ -7083,8 +7225,16 @@ impl<'a> TypeInference<'a> {
                         .is_some());
             if !registered {
                 let qualified = format!("{}.{}", type_name, method);
+                let math_function =
+                    matches!(receiver, ConcreteType::Integer | ConcreteType::Number)
+                        && matches!(method, "round" | "floor" | "ceil");
                 let hint = if namespace_only {
                     "Join a list with the namespace function: `list.join(items, sep)`".to_string()
+                } else if math_function {
+                    // Numbers have no math methods (decision MTH-07).
+                    format!("Use the math function: `math.{}(x)`", method)
+                } else if method == "keepBetween" {
+                    "Keep a value in a range with `math.max(low, math.min(x, high))`".to_string()
                 } else {
                     crate::error::ErrorUtils::legacy_builtin_hint(&qualified).unwrap_or_else(|| {
                         format!(
@@ -7637,15 +7787,27 @@ impl<'a> TypeInference<'a> {
                             | "http"
                             | "crypto"
                             | "input"
+                            // The request and response namespaces have only
+                            // the functions the server plugin declares
+                            // (`req.param`, `res.redirect`, ...).
+                            | "req"
+                            | "res"
                     )
                 {
                     let help = crate::stdlib::validator::unknown_function_help(&full_method_name)
                         .map(str::to_string)
                         .unwrap_or_else(|| {
-                            format!(
-                                "See the `{}.` functions in the standard library reference",
-                                class_name
-                            )
+                            if matches!(class_name, "req" | "res") {
+                                format!(
+                                    "See the `{}.` functions the frame.server plugin declares",
+                                    class_name
+                                )
+                            } else {
+                                format!(
+                                    "See the `{}.` functions in the standard library reference",
+                                    class_name
+                                )
+                            }
                         });
                     return Err(CompilerError::semantic_error_with_code(
                         format!("Function '{}' not found", full_method_name),

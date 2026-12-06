@@ -68,6 +68,53 @@ impl MirBuilder {
         )
     }
 
+    /// The state variable `expression` names, when it is a plain read of
+    /// one that no local of the function shadows.
+    pub(super) fn state_variable_target(
+        &self,
+        context: &FunctionBuildContext,
+        expression: &TastExpression,
+    ) -> Option<String> {
+        let TastExpressionKind::Variable { name, .. } = &expression.kind else {
+            return None;
+        };
+        let shadowed = context
+            .scope_stack
+            .iter()
+            .any(|scope| scope.contains_key(name));
+        (!shadowed && self.state_variables.contains_key(name)).then(|| name.clone())
+    }
+
+    /// Call the watch handlers of state variable `name` after a change.
+    /// Handlers take no arguments and return nothing; they read the new
+    /// value from the global.
+    pub(super) fn emit_watch_calls(
+        &mut self,
+        context: &mut FunctionBuildContext,
+        name: &str,
+        location: &SourceLocation,
+    ) {
+        let handlers: Vec<SymbolId> = self.watch_handlers.get(name).cloned().unwrap_or_default();
+        for handler_symbol_id in handlers {
+            trace!(
+                var_name = %name,
+                handler_symbol_id = handler_symbol_id.0,
+                "Emitting watch handler call after state change"
+            );
+            self.add_instruction(
+                context,
+                MirInstruction {
+                    dest: None,
+                    operation: MirOperation::Call {
+                        function: MirOperand::Function(handler_symbol_id),
+                        arguments: Vec::new(),
+                    },
+                    location: location.clone(),
+                },
+            );
+        }
+    }
+
     pub(super) fn build_statement(
         &mut self,
         context: &mut FunctionBuildContext,
@@ -585,26 +632,14 @@ impl MirBuilder {
                             self.add_instruction(context, store_instruction);
 
                             // After the store, call any watch handlers registered for this
-                            // state variable.  Watch handlers take no arguments and return
-                            // void — they observe the new value by reading the global directly.
-                            let watch_symbol_ids: Vec<SymbolId> =
-                                self.watch_handlers.get(name).cloned().unwrap_or_default();
-
-                            for handler_symbol_id in watch_symbol_ids {
-                                trace!(
-                                    var_name = %name,
-                                    handler_symbol_id = handler_symbol_id.0,
-                                    "Emitting watch handler call after state mutation"
-                                );
-                                let watch_call = MirInstruction {
-                                    dest: None,
-                                    operation: MirOperation::Call {
-                                        function: MirOperand::Function(handler_symbol_id),
-                                        arguments: Vec::new(),
-                                    },
-                                    location: location.clone(),
-                                };
-                                self.add_instruction(context, watch_call);
+                            // state variable. Setting the declared starting value (the
+                            // state initialization at the top of `start:`) is not a change.
+                            let is_initialization = self
+                                .state_declaration_locations
+                                .get(name)
+                                .is_some_and(|declared| declared == location);
+                            if !is_initialization {
+                                self.emit_watch_calls(context, name, location);
                             }
                         } else {
                             // NOTE: For re-assignment of existing local variables, we need to emit
@@ -786,6 +821,10 @@ impl MirBuilder {
                         // `map.set(k, v)` (07-statements.md "List element
                         // assignment"). Both were previously evaluated and then
                         // dropped, so the element never changed.
+                        // An element write changes a state list or pairs in
+                        // place: it runs the variable's watches after the
+                        // write (decision STA-10).
+                        let changed_state = self.state_variable_target(context, array);
                         let array_id = self.build_expression(context, array)?;
                         let index_id = self.build_expression(context, index)?;
                         match &array.expr_type {
@@ -859,6 +898,9 @@ impl MirBuilder {
                                 )]);
                             }
                         }
+                        if let Some(name) = changed_state {
+                            self.emit_watch_calls(context, &name, location);
+                        }
                     }
                     _ => {
                         return Err(vec![CompilerError::validation_error(
@@ -894,12 +936,30 @@ impl MirBuilder {
                 }
             }
 
-            TastStatement::Expression { expression, .. } => {
+            TastStatement::Expression {
+                expression,
+                location,
+            } => {
                 // Build expression for side effects
                 // For void expressions, the ValueId won't be used, but we still need to
                 // generate the instructions for side effects (like method calls)
 
                 let _value_id = self.build_expression(context, expression)?;
+
+                // `items.add(x)` on a state variable changes it in place: it
+                // runs the variable's watches (decision STA-10).
+                if let TastExpressionKind::MethodCall {
+                    receiver,
+                    method_name,
+                    ..
+                } = &expression.kind
+                {
+                    if crate::typechecker::tast::is_in_place_method(method_name) {
+                        if let Some(name) = self.state_variable_target(context, receiver) {
+                            self.emit_watch_calls(context, &name, location);
+                        }
+                    }
+                }
 
                 // Note: For void expressions (ConcreteType::Null), the ValueId is created
                 // but never registered in function.locals or used. This is intentional -

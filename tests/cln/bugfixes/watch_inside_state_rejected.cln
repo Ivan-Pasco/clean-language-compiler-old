@@ -1,0 +1,19 @@
+// Test: bugfixes/watch_inside_state_rejected
+// Grammar: state_block, watch_block
+// Semantic: SYN002 - watch stands at the top level, not inside state:
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SYN002
+//   A `watch` block cannot be inside `state:`
+//
+// Regression (#110): the watch inside state: compiled and ran.
+
+start:
+	a = 5
+	print(a)
+
+state:
+	integer a = 0
+	watch a:
+		print("inner")

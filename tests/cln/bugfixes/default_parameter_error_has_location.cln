@@ -1,0 +1,17 @@
+// Test: bugfixes/default_parameter_error_has_location
+// Grammar: parameter
+// Semantic: SEM001 - a wrong-type default value is reported at the value
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   A value of type string cannot be used as integer
+//   default_parameter_error_has_location.cln:16:24
+//
+// Regression (#91): the error was reported at :0:0, with no file or line.
+
+start:
+	print(f())
+
+functions:
+	integer f(integer a = "x")
+		return a

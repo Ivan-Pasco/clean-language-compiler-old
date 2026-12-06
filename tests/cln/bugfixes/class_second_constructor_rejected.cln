@@ -1,0 +1,25 @@
+// Test: bugfixes/class_second_constructor_rejected
+// Grammar: class_body
+// Semantic: CLASS003 - a class has one constructor (decision CLS-14)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   CLASS003
+//   A class has only one constructor
+//
+// Regression (#98): the second constructor silently replaced the first.
+
+start:
+	Pt p = Pt(3)
+	print(p.get())
+
+class Pt
+	integer a = 1
+	constructor()
+		a = 2
+	constructor(integer x)
+		a = x
+	functions:
+		public:
+			integer get()
+				return a

@@ -1,0 +1,16 @@
+// Test: bugfixes/print_block_statement_item
+// Grammar: print_block_statement
+// Semantic: SYN008 - a print: block item is an expression, not a statement
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SYN008
+//   print: block items must be expressions, not statements
+//
+// Regression (#102): gave SYN001.
+
+start:
+	integer x = 1
+	print:
+		x = 2
+	print(x)

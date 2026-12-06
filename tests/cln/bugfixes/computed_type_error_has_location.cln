@@ -1,0 +1,18 @@
+// Test: bugfixes/computed_type_error_has_location
+// Grammar: computed_block
+// Semantic: STATE003 - reported at the computed body's result
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   STATE003
+//   computed_type_error_has_location.cln:18:4
+//
+// Regression (#108): STATE003 was reported at :0:0.
+
+start:
+	print(total)
+
+state:
+	computed:
+		integer total
+			return "not an integer"

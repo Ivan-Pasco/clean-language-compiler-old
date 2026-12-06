@@ -253,7 +253,10 @@ fn route_handler_to_helper_bridge_import_is_registered() {
     // Before the fix: BFS seeded from start: only → route handler not visited →
     // getTimestamp not visited → _time_now not in reachable set → import stripped →
     // codegen error "Function 'time.now' not found in function map".
-    let source = "plugins:\n\tframe.server\n\nendpoints:\n\tGET /ts -> getTimestamp()\n\nfunctions:\n\tstring getTimestamp()\n\t\treturn time.now().toString()\n";
+    // Fixed: was `GET /ts -> getTimestamp()` — an unquoted path and an
+    // arrow form frame-server.ebnf does not define; frame.server dropped the
+    // route silently until cleen-framework-old 55528e1 made both an error.
+    let source = "plugins:\n\tframe.server\n\nendpoints:\n\tGET \"/ts\":\n\t\treturn getTimestamp()\n\nfunctions:\n\tstring getTimestamp()\n\t\treturn time.now().toString()\n";
     let result = clean_language_compiler::compile_with_plugins(source, "entry.cln", &registry);
     assert!(
         result.is_ok(),
@@ -302,11 +305,12 @@ fn reachable_preamble_bridge_alias_is_registered() {
     // internally (location.file == "<plugin-output>"). User code never calls
     // req.body_field directly.
     // Before the fix: "bridge alias 'req.body_field' not found in function map"
-    // Use the arrow syntax so the handler is recognized as a request context — same
-    // pattern as route_handler_to_helper_bridge_import_is_registered.
     let source = concat!(
         "plugins:\n\tframe.server\n\n",
-        "endpoints:\n\tPOST /submit -> handleSubmit()\n\n",
+        // Fixed: was `POST /submit -> handleSubmit()` — an unquoted path and
+        // an arrow form frame-server.ebnf does not define; frame.server
+        // dropped the route silently until cleen-framework-old 55528e1.
+        "endpoints:\n\tPOST \"/submit\":\n\t\treturn handleSubmit()\n\n",
         "functions:\n\tstring handleSubmit()\n\t\treturn \"ok\"\n"
     );
 

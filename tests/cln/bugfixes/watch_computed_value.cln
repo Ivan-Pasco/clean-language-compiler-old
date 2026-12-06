@@ -1,0 +1,22 @@
+// Test: bugfixes/watch_computed_value
+// Grammar: watch_block
+// Semantic: decision STA-12 - a watch on a computed value runs when a state it reads changes
+// Fixed in: compiler 0.33.199
+// Expected output:
+//   doubled changed 4
+//   4
+//
+// Regression (#106): the watch compiled and never ran.
+
+start:
+	a = 2
+	print(doubled)
+
+state:
+	integer a = 1
+	computed:
+		integer doubled
+			return a * 2
+
+watch doubled:
+	print("doubled changed " + doubled.toString())

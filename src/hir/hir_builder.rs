@@ -1313,11 +1313,14 @@ impl HirBuilder {
             None
         };
 
+        // A parameter has no location of its own; errors about its default
+        // value point at the value (`integer a = "x"`).
+        let location = param.default_location.clone().unwrap_or_default();
         Ok(HirParameter {
             name: param.name.clone(),
             param_type,
             default_value,
-            location: SourceLocation::default(),
+            location,
         })
     }
 

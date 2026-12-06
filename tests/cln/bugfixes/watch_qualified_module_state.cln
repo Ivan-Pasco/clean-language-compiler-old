@@ -1,0 +1,19 @@
+// Test: bugfixes/watch_qualified_module_state
+// Grammar: watch_block
+// Semantic: decision STA-06 - a watch names imported state qualified
+// Fixed in: compiler 0.33.199
+// Expected output:
+//   Cart has 1 items
+//   1
+//
+// Regression (#107): `watch cart.count:` was SYN001.
+
+import:
+	sta06_cart
+
+start:
+	sta06_cart.addItem("book")
+	print(sta06_cart.count)
+
+watch sta06_cart.count:
+	print("Cart has " + sta06_cart.count.toString() + " items")

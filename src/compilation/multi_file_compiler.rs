@@ -1766,6 +1766,27 @@ impl MultiFileCompiler {
                         "SEM003",
                     );
                 }
+                if let crate::plugins::PluginError::CodeAfterReturningBlock {
+                    ref location,
+                    ref block_name,
+                } = e
+                {
+                    let mut message = e.to_string();
+                    if let Some(loc) = location {
+                        if let Some(stripped) = message.strip_suffix(&format!(" at {}", loc)) {
+                            message = stripped.to_string();
+                        }
+                    }
+                    return CompilerError::semantic_error_with_code(
+                        message,
+                        Some(format!(
+                            "Move this code before the '{}:' block, or give the block a variable (`{} var=\"page\":`) and return it at the end",
+                            block_name, block_name
+                        )),
+                        location.clone(),
+                        "SEM015",
+                    );
+                }
                 if let crate::plugins::PluginError::ExpansionCycle {
                     ref location,
                     ref block_name,

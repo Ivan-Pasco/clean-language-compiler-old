@@ -864,7 +864,8 @@ impl<'a> PluginExpander<'a> {
     ) -> Result<Vec<Statement>, PluginError> {
         let mut result = Vec::with_capacity(statements.len());
 
-        for stmt in statements {
+        let mut statements = statements.into_iter().peekable();
+        while let Some(stmt) = statements.next() {
             let stmt = self.bare_orm_query_to_block_form(stmt);
             match stmt {
                 Statement::FrameworkBlock {
@@ -874,6 +875,8 @@ impl<'a> PluginExpander<'a> {
                     location,
                     body_location,
                 } => {
+                    let block_name = name.clone();
+                    let block_location = location.clone();
                     let block = FrameworkBlock {
                         name,
                         content,
@@ -889,7 +892,22 @@ impl<'a> PluginExpander<'a> {
                     self.expansion_depth += 1;
                     let nested = self.expand_statements(expanded);
                     self.expansion_depth -= 1;
-                    result.extend(nested?);
+                    let nested = nested?;
+                    // A block that returns (an `html:` block without `var=`
+                    // returns the page) ends the function: code after it
+                    // would never run, so it is an error, not skipped.
+                    let returns = nested
+                        .iter()
+                        .any(|statement| matches!(statement, Statement::Return { .. }));
+                    if returns {
+                        if let Some(after) = statements.peek() {
+                            return Err(PluginError::CodeAfterReturningBlock {
+                                block_name,
+                                location: after.location().cloned().or(block_location),
+                            });
+                        }
+                    }
+                    result.extend(nested);
                 }
 
                 // Recursively expand nested statements

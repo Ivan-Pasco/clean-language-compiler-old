@@ -1,0 +1,27 @@
+// Test: bugfixes/watch_runs_on_every_change
+// Grammar: watch_block
+// Semantic: decision STA-10 - add, index write and assignment each run the watch; the starting value does not
+// Fixed in: compiler 0.33.199
+// Expected output:
+//   items changed
+//   after add
+//   items changed
+//   after index
+//   items changed
+//   after assign
+//
+// Regression (#105): the index write did not run the watch.
+
+start:
+	items.add("a")
+	print("after add")
+	items[0] = "b"
+	print("after index")
+	items = ["c"]
+	print("after assign")
+
+state:
+	list<string> items = []
+
+watch items:
+	print("items changed")

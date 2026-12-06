@@ -39,7 +39,12 @@ class Counter
 			bump()
 				count = count + 1
 
+// Updated: convergence decision 02-types-functions-modules.md 2.11 (a child
+// of a parent with a written constructor calls base(...) in its own).
 class Child is Counter
+	constructor()
+		base()
+
 	functions:
 		public:
 			integer next()

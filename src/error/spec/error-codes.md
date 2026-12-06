@@ -78,6 +78,7 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM012 | `UndefinedCapability` | A class claims a capability that is not declared | Error | semantic-rules.md §SEM012 |
 | SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with the wrong signature | Error | semantic-rules.md §SEM013 |
 | SEM014 | `CapabilityDefaultUnknownMember` | A capability default body uses a method that is not part of the same capability | Error | semantic-rules.md §SEM014 |
+| SEM015 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) | Error | semantic-rules.md §SEM015 |
 
 ### Scope Codes (SCOPE)
 
@@ -90,6 +91,7 @@ Emitted by the resolver during name resolution.
 | SCOPE003 | `MaxScopeDepthExceeded` | Scope nesting depth exceeds implementation limit | Error | semantic-rules.md §SCOPE003 |
 | SCOPE004 | `WatchTargetNotState` | Watch block target does not reference a `state:` variable | Error | semantic-rules.md §SCOPE004 |
 | SCOPE005 | `ScreenStateAccess` | Screen-local state variable accessed outside its screen block | Error | semantic-rules.md §SCOPE005 |
+| SCOPE006 | `ConstantAssignment` | Assignment to a name declared in a `constant:` block | Error | semantic-rules.md §SCOPE006 |
 
 ### Function Codes (FUNC)
 
@@ -118,13 +120,13 @@ Emitted during HIR validation of class definitions.
 |------|------|-------------------|----------|------------|
 | CLASS001 | `ParentClassNotFound` | Parent named in `is ParentName` is not a class defined in the program (also for a primitive such as `integer`) | Error | semantic-rules.md §CLASS001 |
 | CLASS002 | `DuplicateField` | Two fields in the same class share a name | Error | semantic-rules.md §CLASS002 |
-| CLASS003 | `DuplicateMethod` | Two methods in the same class share a name | Error | semantic-rules.md §CLASS003 |
+| CLASS003 | `DuplicateMethod` | Two methods in the same class share a name, or a class declares a second constructor | Error | semantic-rules.md §CLASS003 |
 | CLASS004 | `MissingConstructor` | Class is instantiated but has no constructor | Error | semantic-rules.md §CLASS004 |
 | CLASS005 | `EnsureAfterLogic` | `ensure` statement appears after non-contract logic in a function body | Error | semantic-rules.md §CLASS005 |
 | CLASS006 | `AlwaysConditionNotBoolean` | Expression inside an `always:` invariant block is not boolean | Error | semantic-rules.md §CLASS006 |
 | CLASS007 | `ParameterShadowsField` | A method parameter, or a parameter of a constructor with a body, has the name of a field of its class | Error | semantic-rules.md §CLASS007 |
 | CLASS008 | `MethodNeedsObject` | `ClassName.method()` calls a method that uses the object it runs on (a field, or a method of the object that does) | Error | semantic-rules.md §CLASS008 |
-| CLASS009 | `MissingBaseCall` | A child constructor does not call `base(...)` and the parent's constructor needs arguments | Error | semantic-rules.md §CLASS009 |
+| CLASS009 | `MissingBaseCall` | A child constructor does not call `base(...)` and the parent's constructor needs arguments, or a child of a parent with a constructor declares none | Error | semantic-rules.md §CLASS009 |
 
 ### Index Access Codes (IDX)
 
@@ -148,6 +150,7 @@ Emitted during HIR validation (compile-time) and during WASM execution (runtime)
 | STATE003 | `ComputedReturnTypeMismatch` | Computed state body returns a type that does not match the declared type, or circular dependency detected | Error | semantic-rules.md §STATE003 |
 | STATE004 | `ComputedStateAssignment` | Assignment to a computed state variable (which is read-only) | Error | semantic-rules.md §STATE004 |
 | STATE005 | `RulesExpressionNotBoolean` | Expression inside a `state: rules:` block is not boolean | Error | semantic-rules.md §STATE005 |
+| STATE006 | `ComputedChangesState` | A computed state body assigns a state variable, writes one of its elements or changes it in place | Error | semantic-rules.md §STATE006 |
 
 ### Import Codes (IMPORT)
 
@@ -159,6 +162,7 @@ Emitted by the module resolver.
 | IMPORT002 | `ModuleNotFound` | Imported module does not exist in any search path | Error | semantic-rules.md §IMPORT002 |
 | IMPORT003 | `SymbolNotInModule` | Specific symbol imported from a module is not exported by that module | Error | semantic-rules.md §IMPORT003 |
 | IMPORT004 | `DuplicateImportItem` | Same item appears more than once in an import list | Error | semantic-rules.md §IMPORT004 |
+| IMPORT005 | `AmbiguousImportedName` | A short name brought in by two single-name imports, or both declared in the file and imported, is used | Error | semantic-rules.md §IMPORT005 |
 
 ### Plugin Codes (PLUGIN)
 
@@ -276,14 +280,14 @@ The following code numbers are reserved for future use. Do not assign them witho
 |-------|--------|
 | SYN009–SYN099 | Reserved |
 | SYN102–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
-| SEM015–SEM099 | Reserved |
-| SCOPE006–SCOPE099 | Reserved |
+| SEM016–SEM099 | Reserved |
+| SCOPE007–SCOPE099 | Reserved |
 | FUNC007 | Retired (now SEM001); never reassigned |
 | FUNC013–FUNC099 | Reserved |
 | CLASS010–CLASS099 | Reserved |
 | IDX005–IDX099 | Reserved |
-| STATE006–STATE099 | Reserved |
-| IMPORT005–IMPORT099 | Reserved |
+| STATE007–STATE099 | Reserved |
+| IMPORT006–IMPORT099 | Reserved |
 | PLUGIN003 | Assigned — `PluginExpansionFailed` (plugin-contract.md §5.4) |
 | PLUGIN004 | Assigned — `ArtifactBuildCycle` (nested plugin artifact build) |
 | PLUGIN005 | Reserved |

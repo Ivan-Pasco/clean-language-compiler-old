@@ -1,0 +1,23 @@
+// Test: bugfixes/class_private_section_rejected
+// Grammar: class_body
+// Semantic: SYN002 - there is no private: section; members outside public: are private (decision CLS-13)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SYN002
+//   `private:` is not a class section
+//
+// Regression (#97): the fields of a private: section silently disappeared.
+
+start:
+	Pt p = Pt()
+	print(p.get())
+
+class Pt
+	private:
+		integer a = 1
+
+	functions:
+		public:
+			integer get()
+				return a

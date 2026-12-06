@@ -46,6 +46,7 @@ fn is_reserved_export_name(name: &str) -> bool {
         name,
         "memory" | "__heap_ptr" | "__indirect_function_table" | "_start" | "_run_tests"
     ) || name.starts_with("handle_event_")
+        || name.starts_with("_test:")
 }
 
 impl MirCodeGenerator<'_> {

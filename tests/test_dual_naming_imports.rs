@@ -104,15 +104,21 @@ fn frame_server_request_bridges_emit_canonical_names_only() {
     // Exercise multiple request-context bridges in a single fixture so the
     // contract is checked across `req.*` and `res.*` simultaneously. A
     // minimal endpoint handler is the realistic call site for these.
+    // Fixed: the fixture had an unquoted route path, which frame.server
+    // silently dropped (so the handler was never compiled) until
+    // cleen-framework-old 55528e1 made it an error; frame-server.ebnf
+    // requires `METHOD "/path"`. The handler also called `res.status`,
+    // `res.send` and assigned `_`, none of which exist; it now uses the
+    // request and response functions frame.server declares.
     let source = r#"plugins:
 	frame.server
 
 endpoints:
-	GET /hello:
+	GET "/hello":
 		string name = req.query("name")
-		res.status(200)
-		string body = "hello " + name
-		_ = res.send(body)
+		string agent = req.header("user-agent")
+		res.download("hello.txt")
+		return "hello " + name + agent
 "#;
 
     let Some(wasm) = compile_with(source, &["frame.server"]) else {
@@ -124,9 +130,11 @@ endpoints:
     // is about no-dual-emission, not about a fixed import set.
     assert_canonical_imports_only(
         &imports,
-        &[],
+        &["_req_query", "_req_header", "_res_download"],
         &[
             "req.query",
+            "req.header",
+            "res.download",
             "res.status",
             "res.send",
             "http.route",

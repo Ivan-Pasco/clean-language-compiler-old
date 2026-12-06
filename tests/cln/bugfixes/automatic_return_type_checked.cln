@@ -1,0 +1,22 @@
+// Test: bugfixes/automatic_return_type_checked
+// Grammar: function_body
+// Semantic: SEM001 - the automatic return value is checked against the return type like `return`
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   A value of type string cannot be used as integer
+//   A value of type number cannot be used as integer without an explicit conversion
+//
+// Regression (#89): `integer f()` ending in "text" returned the string's
+// address, and ending in 2.5 returned 2, without an error.
+
+start:
+	print(f())
+	print(g())
+
+functions:
+	integer f()
+		"text"
+
+	integer g()
+		2.5

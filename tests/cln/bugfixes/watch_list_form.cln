@@ -1,0 +1,20 @@
+// Test: bugfixes/watch_list_form
+// Grammar: watch_block
+// Semantic: decision STA-09 - watch (a, b): runs after a change to either
+// Fixed in: compiler 0.33.199
+// Expected output:
+//   Name changed A
+//   Name changed AB
+//
+// Regression (#104): `watch (a, b):` was SYN001.
+
+start:
+	firstName = "A"
+	lastName = "B"
+
+state:
+	string firstName = ""
+	string lastName = ""
+
+watch (firstName, lastName):
+	print("Name changed " + firstName + lastName)

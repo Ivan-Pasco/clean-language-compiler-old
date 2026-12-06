@@ -249,6 +249,9 @@ pub struct Parameter {
     pub name: String,
     pub type_: Type,
     pub default_value: Option<Expression>,
+    /// Where the default value is written, for errors about it.
+    #[serde(skip)]
+    pub default_location: Option<SourceLocation>,
 }
 
 impl Parameter {
@@ -257,6 +260,7 @@ impl Parameter {
             name,
             type_,
             default_value: None,
+            default_location: None,
         }
     }
 
@@ -265,6 +269,7 @@ impl Parameter {
             name,
             type_,
             default_value: Some(default_value),
+            default_location: None,
         }
     }
 }

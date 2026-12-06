@@ -1531,11 +1531,40 @@ impl NameResolver {
             let mut class = Self::with_list_behavior_prologue(class, classes);
             if had_constructor {
                 self.add_implicit_base_call(&mut class, classes);
+            } else {
+                self.require_constructor_for_parent(&class, classes);
             }
             resolved_classes.push(self.resolve_class(class)?);
         }
 
         Ok(resolved_classes)
+    }
+
+    /// A child of a parent with a written constructor declares its own
+    /// constructor and calls `base(...)` there; without one the parent's
+    /// constructor would never run (decision 2.11, CLS-06): CLASS009.
+    fn require_constructor_for_parent(&mut self, class: &HirClass, classes: &[HirClass]) {
+        let Some(parent_name) = class.parent.as_ref() else {
+            return;
+        };
+        let Some(parent) = classes.iter().find(|k| &k.name == parent_name) else {
+            return;
+        };
+        if parent.constructor.is_none() {
+            return;
+        }
+        self.error_with_help(
+            &format!(
+                "Class '{}' must declare a constructor that calls base(...): '{}' has a constructor",
+                class.name, parent.name
+            ),
+            Some(format!(
+                "Add `constructor(...)` to '{}' and call `base(...)` with the arguments of the constructor of '{}'",
+                class.name, parent.name
+            )),
+            class.location.clone(),
+            "CLASS009",
+        );
     }
 
     /// A child constructor runs its parent's constructor before its own code
@@ -2164,6 +2193,24 @@ impl NameResolver {
         })
     }
 
+    /// SCOPE002: a variable (or `later` name) declared again in the *same*
+    /// scope. Shadowing a name from an outer scope is allowed.
+    fn check_redeclaration(&mut self, name: &str, location: &SourceLocation) {
+        let current_scope = self.symbol_table.current_scope_id();
+        let redeclared = self
+            .symbol_table
+            .lookup_symbol_in_current_scope(name)
+            .and_then(|id| self.symbol_table.get_symbol(id))
+            .is_some_and(|existing| existing.scope_id == current_scope);
+        if redeclared {
+            self.error_with_code(
+                &format!("Variable '{}' is already declared in this scope", name),
+                "SCOPE002",
+                location.clone(),
+            );
+        }
+    }
+
     /// Resolve a statement
     fn resolve_statement(&mut self, statement: &HirStatement) -> Result<ResolvedHirStatement, ()> {
         match statement {
@@ -2180,20 +2227,8 @@ impl NameResolver {
                     None
                 };
 
-                // SCOPE002: check for redeclaration in the *same* scope (not shadowing).
-                // Shadowing a name from an outer scope is allowed.
                 let current_scope = self.symbol_table.current_scope_id();
-                if let Some(existing_id) = self.symbol_table.lookup_symbol_in_current_scope(name) {
-                    if let Some(existing) = self.symbol_table.get_symbol(existing_id) {
-                        if existing.scope_id == current_scope {
-                            self.error_with_code(
-                                &format!("Variable '{}' is already declared in this scope", name),
-                                "SCOPE002",
-                                location.clone(),
-                            );
-                        }
-                    }
-                }
+                self.check_redeclaration(name, location);
 
                 let symbol_id = self.symbol_table.create_symbol(
                     name.clone(),
@@ -2356,6 +2391,7 @@ impl NameResolver {
                 location,
             } => {
                 let resolved_expression = self.resolve_expression(expression)?;
+                self.check_redeclaration(variable, location);
 
                 // Create symbol for the variable being assigned
                 let symbol_id = self.symbol_table.create_symbol(
@@ -4345,6 +4381,28 @@ impl NameResolver {
                         .get_symbol(symbol_id)
                         .is_some_and(|s| matches!(s.kind, SymbolKind::Variable { .. }))
                     {
+                        // A `constant:` value is never assignable
+                        // (decision 3.1, APB-06/07): SCOPE006.
+                        if self.symbol_table.get_symbol(symbol_id).is_some_and(|s| {
+                            matches!(
+                                s.kind,
+                                SymbolKind::Variable {
+                                    is_mutable: false,
+                                    ..
+                                }
+                            )
+                        }) {
+                            self.error_with_help(
+                                &format!("Cannot assign to constant '{}'", name),
+                                Some(
+                                    "A constant keeps its value: declare a variable instead \
+                                     if the value changes"
+                                        .to_string(),
+                                ),
+                                location.clone(),
+                                "SCOPE006",
+                            );
+                        }
                         return Ok(ResolvedHirLValue::Variable {
                             name: name.clone(),
                             symbol_id,

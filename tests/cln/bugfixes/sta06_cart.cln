@@ -1,0 +1,14 @@
+// Test: bugfixes/sta06_cart
+// Semantic: module whose state the qualified watch pins watch (decision STA-06)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected compile: success
+
+state:
+	public:
+		integer count = 0
+
+functions:
+	public:
+		void addItem(string name)
+			count = count + 1

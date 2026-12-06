@@ -8,11 +8,14 @@
 //! - Directory arguments run the `.cln` files inside them.
 //! - Tests of a file without `start:` run once.
 //! - `--json` writes one JSON document to stdout.
+//! - A test that traps fails on its own; the tests after it still run and
+//!   the summary is printed (decision TST-11).
 
 use std::path::Path;
 use std::process::{Command, Output};
 
 const FAILING_TESTS: &str = "functions:\n\tinteger add(integer a, integer b)\n\t\treturn a + b\n\ntests:\n\t\"wrong\": add(1, 2) = 4\n\t\"right\": add(1, 2) = 3\n";
+const TRAPPING_TEST: &str = "functions:\n\tinteger unwrap(integer? v)\n\t\treturn v!\n\ntests:\n\t\"trap\": unwrap(none) = 1\n\t\"after trap\": 1 = 1\n";
 const PASSING_TESTS: &str = "functions:\n\tinteger add(integer a, integer b)\n\t\treturn a + b\n\ntests:\n\t\"right\": add(1, 2) = 3\n";
 
 fn run(cln: &Path, args: &[&str], cwd: &Path) -> Output {
@@ -123,4 +126,16 @@ fn json_test_output_is_one_json_document() {
         file["output"],
         serde_json::json!(["FAIL: wrong", "PASS: right"])
     );
+}
+
+#[test]
+fn a_trapping_test_fails_alone_and_the_others_still_run() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("t.cln"), TRAPPING_TEST).unwrap();
+    let out = cln(&["test", "t.cln"], tmp.path());
+    let (stdout, stderr) = text(&out);
+    assert!(!out.status.success(), "{stdout}{stderr}");
+    assert!(stdout.contains("FAIL: trap"), "{stdout}{stderr}");
+    assert!(stdout.contains("PASS: after trap"), "{stdout}{stderr}");
+    assert!(stderr.contains("1 test(s) failed"), "{stdout}{stderr}");
 }

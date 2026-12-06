@@ -1312,7 +1312,8 @@ impl MirCodeGenerator<'_> {
                     stats.instructions_generated += function_stats.instructions_generated;
                 }
                 Err(error) => {
-                    tracing::error!(
+                    // The error itself is reported to the user; this is a trace.
+                    tracing::debug!(
                         function_name = %func_name,
                         error = ?error,
                         "ERROR generating function"

@@ -1,0 +1,17 @@
+// Test: bugfixes/import_symbol_clash_at_use
+// Grammar: import_item
+// Semantic: IMPORT005 - two symbol imports of one name; the use is an error (decision MOD-17)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   IMPORT005
+//   'message' is imported from both 'mod17_greetings' and 'mod17_farewells'
+//
+// Regression (#93): the last import silently won.
+
+import:
+	mod17_greetings.message
+	mod17_farewells.message
+
+start:
+	print(message())

@@ -1,0 +1,18 @@
+// Test: bugfixes/path_and_module_import_same_stem
+// Grammar: import_item
+// Semantic: path import keeps short names next to a module import of another file with the same name
+// Fixed in: compiler 0.33.199
+// Expected output:
+//   utils loaded
+//   104
+//   2
+//
+// Regression (#95): add was SEM007 and the help showed an internal name.
+
+import:
+	"mod95/go_import_utils.cln"
+	go_import_utils
+
+start:
+	print(add(2, 2))
+	print(go_import_utils.add(1, 1))

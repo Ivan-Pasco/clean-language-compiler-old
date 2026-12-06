@@ -2141,21 +2141,25 @@ fn run_multi_file_frontend(
                             let joined = module.file_imports.contains(&import.target)
                                 || unit.get_module(import.target).is_some_and(|t| t.shared);
                             Some(match &import.kind {
-                                NamedImportKind::Module { namespace, .. } => {
+                                NamedImportKind::Module { namespace, module } => {
                                     ImportedModule::Module {
                                         namespace: namespace.clone(),
+                                        written: module.clone(),
                                         members,
                                         joined,
                                     }
                                 }
-                                NamedImportKind::Symbol { symbol, local, .. } => {
-                                    ImportedModule::Symbol {
-                                        symbol: symbol.clone(),
-                                        local: local.clone(),
-                                        members,
-                                        joined,
-                                    }
-                                }
+                                NamedImportKind::Symbol {
+                                    symbol,
+                                    local,
+                                    module,
+                                } => ImportedModule::Symbol {
+                                    symbol: symbol.clone(),
+                                    local: local.clone(),
+                                    written: module.clone(),
+                                    members,
+                                    joined,
+                                },
                             })
                         })
                         .collect();
@@ -2165,6 +2169,15 @@ fn run_multi_file_frontend(
                         if let Some(state) = &source.state {
                             own.extend(state.declarations.iter().map(|d| d.name.clone()));
                             own.extend(state.computed.iter().map(|c| c.name.clone()));
+                        }
+                        // Files joined by a file-path import share this
+                        // file's namespace: their names are reached
+                        // unqualified like the file's own.
+                        for joined in &module.file_imports {
+                            if let Some(members) = module_members.get(joined) {
+                                own.extend(members.functions.iter().map(|(n, _)| n.clone()));
+                                own.extend(members.state.iter().map(|(n, _)| n.clone()));
+                            }
                         }
                         let scope = ImportScope::new(own, &imports);
                         let mut hir = source.clone();

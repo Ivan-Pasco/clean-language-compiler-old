@@ -980,3 +980,23 @@ impl std::fmt::Display for ConcreteType {
         }
     }
 }
+
+/// Methods that change a list or pairs value in place (`items.add(x)`,
+/// `items.set(i, x)`, `ages.remove(key)`). A call on a state variable is a
+/// change of that state: it runs the variable's `watch` blocks (decision
+/// STA-10), and a computed body may not make one (STA-14).
+pub fn is_in_place_method(method: &str) -> bool {
+    matches!(
+        method,
+        "add"
+            | "push"
+            | "insert"
+            | "set"
+            | "remove"
+            | "removeLast"
+            | "pop"
+            | "clear"
+            | "unshift"
+            | "fill"
+    )
+}

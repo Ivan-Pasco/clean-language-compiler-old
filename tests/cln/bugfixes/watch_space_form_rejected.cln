@@ -1,0 +1,19 @@
+// Test: bugfixes/watch_space_form_rejected
+// Grammar: watch_block
+// Semantic: decision STA-09 - the undocumented space form is not a watch list
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   Expected ':' after the watch target
+//
+// Regression (#104): `watch a b:` compiled.
+
+start:
+	firstName = "A"
+
+state:
+	string firstName = ""
+	string lastName = ""
+
+watch firstName lastName:
+	print("changed")

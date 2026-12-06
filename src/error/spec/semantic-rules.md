@@ -101,7 +101,10 @@ applied.
 A `print:` block contains no expressions, or contains non-expression statements.
 
 **Condition:** A `print:` block is parsed but the indented body contains no
-expressions, or one of the items in the body is not a valid expression.
+expressions (nothing is indented under it, or only a comment), or one of the
+items in the body is a statement (`x = 2`, `return x`) instead of an
+expression. The rule holds wherever the block stands, also when another
+statement follows it.
 
 **Example (fails — SYN008):**
 ```clean
@@ -109,7 +112,8 @@ print:
     // no expressions here
 ```
 
-**Message:** `"print: block must contain at least one expression"`
+**Message:** `"print: block must contain at least one expression"`; for a
+statement item, `"print: block items must be expressions, not statements"`
 
 ---
 
@@ -531,6 +535,25 @@ can Describe:
 
 ---
 
+### SEM015 — Code After a Returning Block
+
+A plugin block nested in a function body may end the function: an `html:` block without `var=` returns the HTML it builds. A statement after such a block in the same body would never run, so it is an error instead of being skipped.
+
+**Example (fails — SEM015):**
+```clean
+functions:
+	string page()
+		html:
+			<p>Hello</p>
+		print("after")        // ERROR: never runs
+```
+
+**Message:** `"This code never runs: the '{block}:' block before it returns from the function"`
+
+**Fix:** move the code before the block, or write `html var="page":` and return `page` at the end.
+
+---
+
 ## Scope Rules
 
 ### Name Lookup Inside a Class
@@ -553,7 +576,7 @@ A variable name that already exists in the current scope cannot be redeclared �
 The scope nesting depth has exceeded the implementation limit. This indicates deeply nested code that should be refactored.
 
 ### SCOPE004 — Watch Target Must Reference State Variable
-Watch block target identifiers must reference variables declared in a `state:` block.
+Watch block target identifiers must reference variables declared in a `state:` block (or computed state values). Another file's public state is named as everywhere else: `watch cart.count:` after `import: cart`; the bare `watch count:` is then SEM007.
 
 ### SCOPE005 — Screen State Access
 
@@ -602,6 +625,9 @@ start:
 ```
 
 ---
+
+### SCOPE006 — Constant Assignment
+A name declared in a `constant:` block keeps its value: assigning it is an error — `"Cannot assign to constant '{name}'"`.
 
 ## Function Rules
 
@@ -745,7 +771,7 @@ class Count is integer              // integer is not a class
 Field names within a class must be unique.
 
 ### CLASS003 — Duplicate Method in Class
-Method names within a class must be unique.
+Method names within a class must be unique. A class has one constructor: a second `constructor` is CLASS003 (`"A class has only one constructor: this is a second one"`); optional arguments come from default parameter values.
 
 ### CLASS004 — Constructor Must Exist for Instantiation
 A class that is instantiated must have a constructor (explicit or implicit).
@@ -850,6 +876,10 @@ class Badge is Labeled
 ```
 
 **Fix:** call `base(...)` with the parent's arguments: `base("gold")`.
+
+A child that declares **no constructor** while its parent declares one is CLASS009 too: the parent's constructor would never run. The child declares a constructor and calls `base(...)` in it.
+
+**Message:** `"Class '{child}' must declare a constructor that calls base(...): '{parent}' has a constructor"`
 
 ---
 
@@ -992,6 +1022,24 @@ state:
 
 **Message:** `"State rule expression must be a boolean expression, got {type}"`
 
+### STATE006 — Computed State Changes State
+
+Reading a computed value never changes the program: its body may not assign a
+state variable, write one of its elements (`items[0] = x`) or change it in
+place (`items.add(x)`).
+
+**Example (fails — STATE006):**
+```clean
+state:
+    string first = "a"
+    computed:
+        string fullName
+            first = "z"         // error: a computed body only reads state
+            return first
+```
+
+**Message:** `"Computed state '{computed}' changes state variable '{name}'"`
+
 ---
 
 ## Import Rules
@@ -1024,6 +1072,11 @@ The specific symbol imported from a module is not exported by that module.
 
 ### IMPORT004 — Duplicate Import Item
 The same item appears more than once in an import list.
+
+### IMPORT005 — Ambiguous Imported Name
+Two single-name imports bring in the same short name (`greetings.message` and `farewells.message`), or the file declares a name it also imports by single name. Both declarations are allowed; the compiler never chooses one silently: a use of the name is the error, reported where it is used.
+
+**Messages:** `"'{name}' is imported from both '{a}' and '{b}'"`; `"'{name}' is both declared in this file and imported from '{module}'"`
 
 ---
 

@@ -1,0 +1,19 @@
+// Test: bugfixes/req_unknown_function_rejected
+// Grammar: namespace_call
+// Semantic: FUNC001 - req has only the functions frame.server declares
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   FUNC001
+//   Function 'req.bodySha256' not found
+//
+// Regression (#131): `cln check` passed and the build failed with a bare
+// "Code Generation Error" (function not found in function map).
+
+plugins:
+	frame.server
+
+endpoints:
+	GET "/x/:id" :
+		string s = req.bodySha256()
+		return json({ ok: true })

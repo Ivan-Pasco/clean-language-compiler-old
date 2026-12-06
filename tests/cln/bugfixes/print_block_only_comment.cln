@@ -1,0 +1,15 @@
+// Test: bugfixes/print_block_only_comment
+// Grammar: print_block_statement
+// Semantic: SYN008 - a print: block with only a comment is empty
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SYN008
+//   print: block must contain at least one expression
+//
+// Regression (#102): gave SYN001.
+
+start:
+	print:
+		// nothing
+	print("a")

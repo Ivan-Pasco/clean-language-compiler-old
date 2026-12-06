@@ -21,24 +21,13 @@ use crate::lexer::specification_token::TokenKind;
 use tracing::{debug, trace};
 
 impl TokenParser {
-    /// Parse a type apply block: TYPE:\n\tvar1 = value1\n\tvar2 = value2
-    /// Example: integer:\n\tcount = 0\n\tmaxSize = 100
-    pub(super) fn parse_type_apply_block(&mut self) -> Result<Statement, CompilerError> {
-        let location = self.current().location.clone();
-
-        // Parse the type (integer, string, boolean, etc.)
-        let type_identifier = self.expect_identifier()?;
-        let type_ = match type_identifier.text.as_str() {
-            "integer" => Type::Integer,
-            "number" => Type::Number,
-            "string" => Type::String,
-            "boolean" => Type::Boolean,
-            "void" => Type::Void,
-            other => Type::Object(other.to_string()),
-        };
-
-        self.skip_whitespace();
-
+    /// The rest of a typed block whose head type is already parsed: the
+    /// `:` and one `name = value` line per variable.
+    pub(super) fn parse_type_apply_block_of(
+        &mut self,
+        type_: Type,
+        location: crate::ast::SourceLocation,
+    ) -> Result<Statement, CompilerError> {
         // Expect ':'
         self.expect(&TokenKind::Colon)?;
         self.skip_whitespace();
@@ -352,6 +341,24 @@ impl TokenParser {
     pub(super) fn parse_print_block(&mut self) -> Result<Statement, CompilerError> {
         let location = self.current().location.clone();
 
+        let header_level = self.get_current_indent_level();
+        let empty_block_error =
+            |location: crate::ast::SourceLocation, message: &str| CompilerError::Syntax {
+                context: Box::new(
+                    ErrorContext::new(
+                        message,
+                        Some(
+                            "Write one value per line inside the print: block, \
+                             e.g. `print:` then an indented `total`"
+                                .to_string(),
+                        ),
+                        ErrorType::Syntax,
+                        Some(location),
+                    )
+                    .with_error_code("SYN008"),
+                ),
+            };
+
         // Consume the `print` keyword.
         self.expect(&TokenKind::Print)?;
         self.skip_whitespace();
@@ -364,8 +371,17 @@ impl TokenParser {
         self.eat(&TokenKind::Newline);
         self.skip_whitespace();
 
-        // Determine indentation level from the first indented token.
-        let block_level = self.current_indent_level_or(1);
+        // The block's lines are indented deeper than the `print:` line; a
+        // next line at the same level (or only a comment) leaves it empty.
+        let block_level = match self.current_kind() {
+            TokenKind::Indent(level) if *level > header_level => *level,
+            _ => {
+                return Err(empty_block_error(
+                    location,
+                    "print: block must contain at least one expression",
+                ))
+            }
+        };
 
         let mut expressions = Vec::new();
 
@@ -396,7 +412,29 @@ impl TokenParser {
                 self.bump(); // consume Indent token
                 self.skip_whitespace();
 
+                // Each item is a value to print, never a statement.
+                let item_location = self.current().location.clone();
+                if matches!(
+                    self.current_kind(),
+                    TokenKind::If
+                        | TokenKind::While
+                        | TokenKind::For
+                        | TokenKind::Iterate
+                        | TokenKind::Return
+                        | TokenKind::Print
+                ) {
+                    return Err(empty_block_error(
+                        item_location,
+                        "print: block items must be expressions, not statements",
+                    ));
+                }
                 let expr = self.parse_expression()?;
+                if matches!(self.current_kind(), TokenKind::Assign) {
+                    return Err(empty_block_error(
+                        item_location,
+                        "print: block items must be expressions, not statements",
+                    ));
+                }
                 expressions.push(expr);
             } else {
                 // Wrong indentation level or no indentation — exit the block.
@@ -2079,6 +2117,7 @@ impl TokenParser {
 
         let mut declarations: Vec<StateDeclaration> = Vec::new();
         let mut computed: Vec<crate::ast::ComputedDeclaration> = Vec::new(); // Populated when computed: blocks are parsed
+        let mut seen_public = false;
 
         // Expect indentation for block body
         if !matches!(self.current_kind(), TokenKind::Indent(_))
@@ -2190,7 +2229,22 @@ impl TokenParser {
                         location: None,
                     });
                 }
+                // `watch` stands at the top level of the file, after
+                // `state:` (grammar.ebnf `watch_block`), never inside it.
+                TokenKind::Watch if self.get_current_indent_level() > 0 => {
+                    return Err(self.unsupported_syntax_error(
+                        "A `watch` block cannot be inside `state:`".to_string(),
+                        "Move the `watch` block to the top level of the file, after `state:`.",
+                    ));
+                }
+                TokenKind::Public if seen_public => {
+                    return Err(self.unsupported_syntax_error(
+                        "A `state:` block has at most one `public:` section".to_string(),
+                        "Put every public state variable under the first `public:`.",
+                    ));
+                }
                 TokenKind::Public => {
+                    seen_public = true;
                     // Inline public: sub-section inside a state: block.
                     // Grammar (foundation/spec/grammar/grammar.ebnf §6.8a):
                     //   public_state_section = "public" ":" NEWLINE
@@ -2737,12 +2791,12 @@ impl TokenParser {
     /// watch count:
     ///     print("Count changed")
     ///
-    /// watch firstName lastName:
+    /// watch (firstName, lastName):
     ///     print("Name changed")
     /// ```
     ///
-    /// The `watch` keyword is followed by one or more state variable names and
-    /// then a colon. The indented body is executed whenever any of the named
+    /// The `watch` keyword is followed by one state variable name, or a
+    /// parenthesised list of them, and then a colon. The indented body is executed whenever any of the named
     /// state variables change.
     pub(super) fn parse_watch_block(&mut self) -> Result<crate::ast::WatchBlock, CompilerError> {
         let header_level = self.get_current_indent_level();
@@ -2752,40 +2806,38 @@ impl TokenParser {
         self.expect(&TokenKind::Watch)?;
         self.skip_whitespace();
 
-        // Parse one or more target variable names before the colon
+        // One target (`watch count:`, `watch cart.count:`) or a list in
+        // parentheses (`watch (firstName, lastName):`), decisions STA-06
+        // and STA-09.
         let mut targets: Vec<String> = Vec::new();
-        loop {
-            match self.current_kind() {
-                TokenKind::Identifier(name) => {
-                    targets.push(name.clone());
-                    self.bump();
-                    self.skip_whitespace();
+        if self.eat(&TokenKind::LeftParen) {
+            loop {
+                self.skip_whitespace();
+                targets.push(self.parse_watch_target()?);
+                self.skip_whitespace();
+                if self.eat(&TokenKind::Comma) {
+                    continue;
                 }
-                TokenKind::Colon => {
-                    // End of target list
-                    break;
-                }
-                _ => {
-                    return Err(CompilerError::parse_error(
-                        format!(
-                            "Expected a state variable name or ':' in watch block, found {:?}",
-                            self.current_kind()
-                        ),
-                        Some(self.current().location.clone()),
-                        Some(
-                            "Watch blocks must have format: watch <name> [<name> ...]: <body>"
-                                .to_string(),
-                        ),
-                    ));
-                }
+                self.expect(&TokenKind::RightParen)?;
+                break;
             }
+            self.skip_whitespace();
+        } else {
+            targets.push(self.parse_watch_target()?);
+            self.skip_whitespace();
         }
-
-        if targets.is_empty() {
+        if !self.check(&TokenKind::Colon) {
             return Err(CompilerError::parse_error(
-                "Watch block must specify at least one state variable to observe".to_string(),
+                format!(
+                    "Expected ':' after the watch target, found {:?}",
+                    self.current_kind()
+                ),
                 Some(self.current().location.clone()),
-                Some("Usage: watch <variableName>: <body>".to_string()),
+                Some(
+                    "Watch one state variable (`watch count:`) or a list in parentheses \
+                     (`watch (firstName, lastName):`)"
+                        .to_string(),
+                ),
             ));
         }
 
@@ -2813,6 +2865,34 @@ impl TokenParser {
             body,
             location,
         })
+    }
+
+    /// One watch target: a state name, or `module.name` for the state of a
+    /// module imported by name.
+    fn parse_watch_target(&mut self) -> Result<String, CompilerError> {
+        let TokenKind::Identifier(name) = self.current_kind() else {
+            return Err(CompilerError::parse_error(
+                format!(
+                    "Expected a state variable name in watch block, found {:?}",
+                    self.current_kind()
+                ),
+                Some(self.current().location.clone()),
+                Some(
+                    "Watch one state variable (`watch count:`) or a list in parentheses \
+                     (`watch (firstName, lastName):`)"
+                        .to_string(),
+                ),
+            ));
+        };
+        let mut target = name.clone();
+        self.bump();
+        if self.check(&TokenKind::Dot) {
+            self.bump();
+            let member = self.expect_name()?;
+            target.push('.');
+            target.push_str(&member.text);
+        }
+        Ok(target)
     }
 
     /// Try to parse a guard clause following a state declaration
@@ -3207,6 +3287,7 @@ impl TokenParser {
             name,
             type_,
             default_value: None,
+            default_location: None,
         })
     }
 

@@ -1,0 +1,20 @@
+// Test: bugfixes/watch_bare_imported_state_rejected
+// Grammar: watch_block
+// Semantic: SEM007 - the short name of a module's state is out of scope in a watch too (decision STA-06)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SEM007
+//   Variable 'count' is not in scope
+//   write sta06_cart.count
+//
+// Regression (#107): `watch count:` watched the module's state by its short name.
+
+import:
+	sta06_cart
+
+start:
+	sta06_cart.addItem("book")
+
+watch count:
+	print("w")

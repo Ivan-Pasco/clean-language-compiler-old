@@ -825,6 +825,15 @@ impl MirCodeGenerator<'_> {
             let pass_base = self.wasm_generator.get_or_create_string_offset(&pass_str)? as i32;
             let fail_base = self.wasm_generator.get_or_create_string_offset(&fail_str)? as i32;
 
+            // Each test is also exported on its own (`_test:<n>:<name>`) so a
+            // host can run the tests one by one: a trap in one test fails
+            // that test and the next one still runs (decision TST-11).
+            self.wasm_generator.export_section.export(
+                &format!("_test:{}:{}", entries.len(), test_name),
+                wasm_encoder::ExportKind::Func,
+                func_index,
+            );
+
             entries.push(TestEntry {
                 func_index,
                 pass_content_ptr: pass_base + 4,

@@ -1132,7 +1132,7 @@ params      = ["string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "Execute HTTP GET request to URL; returns response body as length-prefixed string"
+description = "Execute HTTP GET request to URL; returns response body as length-prefixed string; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_post"
@@ -1143,7 +1143,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "Execute HTTP POST request with raw body; returns response body"
+description = "Execute HTTP POST request with raw body; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_put"
@@ -1154,7 +1154,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "Execute HTTP PUT request with raw body; returns response body"
+description = "Execute HTTP PUT request with raw body; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_patch"
@@ -1165,7 +1165,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "Execute HTTP PATCH request with raw body; returns response body"
+description = "Execute HTTP PATCH request with raw body; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_delete"
@@ -1176,7 +1176,7 @@ params      = ["string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "Execute HTTP DELETE request; returns response body"
+description = "Execute HTTP DELETE request; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_head"
@@ -1187,7 +1187,7 @@ params      = ["string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "Execute HTTP HEAD request; returns response headers as JSON"
+description = "Execute HTTP HEAD request; returns response headers as JSON; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_options"
@@ -1198,7 +1198,7 @@ params      = ["string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "Execute HTTP OPTIONS request; returns response body"
+description = "Execute HTTP OPTIONS request; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_post_json"
@@ -1209,7 +1209,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "POST JSON body with Content-Type: application/json header; returns response body"
+description = "POST JSON body with Content-Type: application/json header; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_put_json"
@@ -1220,7 +1220,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "PUT JSON body with Content-Type: application/json header; returns response body"
+description = "PUT JSON body with Content-Type: application/json header; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_patch_json"
@@ -1231,7 +1231,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "PATCH JSON body with Content-Type: application/json header; returns response body"
+description = "PATCH JSON body with Content-Type: application/json header; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_post_form"
@@ -1242,7 +1242,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "POST form-urlencoded body with appropriate Content-Type header; returns response body"
+description = "POST form-urlencoded body with appropriate Content-Type header; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_get_with_headers"
@@ -1253,7 +1253,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "HTTP GET with custom headers supplied as JSON object string; returns response body"
+description = "HTTP GET with custom headers supplied as JSON object string; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_post_with_headers"
@@ -1264,7 +1264,7 @@ params      = ["string", "string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "HTTP POST with body and custom headers as JSON object string; returns response body"
+description = "HTTP POST with body and custom headers as JSON object string; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_put_with_headers"
@@ -1275,7 +1275,7 @@ params      = ["string", "string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "HTTP PUT with body and custom headers as JSON object string; returns response body"
+description = "HTTP PUT with body and custom headers as JSON object string; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_patch_with_headers"
@@ -1286,7 +1286,7 @@ params      = ["string", "string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "HTTP PATCH with body and custom headers as JSON object string; returns response body"
+description = "HTTP PATCH with body and custom headers as JSON object string; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_delete_with_headers"
@@ -1297,7 +1297,7 @@ params      = ["string", "string"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
-description = "HTTP DELETE with custom headers as JSON object string; returns response body"
+description = "HTTP DELETE with custom headers as JSON object string; returns response body; when no response arrives (refused connection, DNS failure, timeout, invalid URL, too many redirects) it returns the null pointer 0, the failure sentinel the compiler raises as a failure (an HTTP error status is a response)"
 
 [[functions]]
 name        = "http_set_user_agent"
@@ -1422,7 +1422,7 @@ params      = ["string"]
 returns     = "ptr"
 aliases     = ["crypto.hash_password"]
 hosts       = ["server"]
-description = "Hash a plaintext password using bcrypt; returns hash string or empty on failure"
+description = "Hash a plaintext password with Argon2id (PHC string $argon2id$v=19$m=19456,t=2,p=1$...); returns the hash string, or empty on failure"
 
 [[functions]]
 name        = "_crypto_verify_password"
@@ -2173,7 +2173,7 @@ params      = ["string"]
 returns     = "boolean"
 aliases     = ["job.cancel"]
 hosts       = ["server"]
-description = "Cancel a pending or running job by ID; returns true if a job was cancelled, false if not found"
+description = "Cancel a pending job by ID; returns true when this call cancelled it, false when the job is unknown or no longer pending (running, finished or already cancelled). The cancelled job's status reads cancelled"
 
 [[functions]]
 name        = "_job_status"
@@ -2345,7 +2345,7 @@ params      = ["number", "string", "string"]
 returns     = "ptr"
 aliases     = ["i18n.formatNumber", "locale.formatNumber"]
 hosts       = ["all"]
-description = "Format a number for a locale: value (f64), locale code, options JSON ({ minimumFractionDigits, maximumFractionDigits, useGrouping, ... })"
+description = "Format a number for a locale: value (f64), locale tag (\"\" = the active locale), options JSON object ({ style: decimal|percent, minimumFractionDigits, maximumFractionDigits (0-20), useGrouping }). An unknown locale, an unknown option or a bad option value is a failure: the host returns the null pointer 0 (see HOST_BRIDGE.md, Host function failures)"
 
 [[functions]]
 name        = "_i18n_format_currency"
@@ -2356,7 +2356,7 @@ params      = ["number", "string", "string"]
 returns     = "ptr"
 aliases     = ["i18n.formatCurrency", "locale.formatCurrency"]
 hosts       = ["all"]
-description = "Format a currency value for a locale: amount (f64), ISO 4217 currency code, locale code"
+description = "Format a currency value for a locale: amount (f64), ISO 4217 currency code, locale tag (\"\" = the active locale); the sign is placed per CLDR (1.299,00 € in de-DE). An unknown currency code or locale is a failure: the host returns the null pointer 0"
 
 [[functions]]
 name        = "_i18n_format_date"
@@ -2459,7 +2459,7 @@ params      = []
 returns     = "ptr"
 aliases     = ["session.get_csrf"]
 hosts       = ["server"]
-description = "Get CSRF token for the current session; returns empty string if no active session"
+description = "The CSRF token of the current client: the session's token when the session has one, otherwise the token of the client's cl_csrf cookie; a client without one gets a new token and a Set-Cookie for it on the response (decision AUT-32)"
 
 [[functions]]
 name        = "_http_set_cookie"
@@ -2922,7 +2922,7 @@ description = "Extract a value from a JSON object (any-boxed; typically a raw SQ
 
 [[functions]]
 name        = "_async_fire_slot"
-layer       = 3
+layer       = 2
 category    = "async"
 module      = "env"
 params      = ["i32", "i32"]
@@ -2933,7 +2933,7 @@ description = "Hand the host a task started by `background f(...)` or `later x =
 
 [[functions]]
 name        = "_async_await_slot"
-layer       = 3
+layer       = 2
 category    = "async"
 module      = "env"
 params      = ["i32", "i32"]
@@ -2941,6 +2941,17 @@ returns     = "i32"
 aliases     = []
 hosts       = ["all"]
 description = "Read a later variable: run the task (slot, env) now if it has not run yet and return what the task function returns, the address of its result cell. A task runs once; calling it again returns the same cell."
+
+[[functions]]
+name        = "_async_task_failed"
+layer       = 2
+category    = "async"
+module      = "env"
+params      = ["string", "string"]
+returns     = "void"
+aliases     = []
+hosts       = ["all"]
+description = "Report a background or later task whose call raised an error no onError handled: the called function's name and the error message. The task function calls it before it ends, so the failure is never silent; the host writes `[ERROR] background task '<name>' failed: <message>` to stderr."
 
 [[functions]]
 name        = "_server_sleep"
@@ -3307,11 +3318,11 @@ name        = "_ui_iframe_send"
 layer       = 3
 category    = "ui_browser"
 module      = "env"
-params      = ["string", "string"]
+params      = ["string", "string", "string"]
 returns     = "i32"
 aliases     = ["ui.iframe_send"]
-hosts       = ["browser", "server"]
-description = "Browser-only no-op on the server. Returns 0. §FEXT-3"
+hosts       = ["browser"]
+description = "postMessage to the iframe matching selector, to the exact target origin (third argument); empty or \"*\" is refused. Returns 1 when posted, 0 otherwise. §FEXT-3, gap UI-61"
 
 [[functions]]
 name        = "_ui_iframe_on_message"
@@ -3334,17 +3345,6 @@ returns     = "ptr"
 aliases     = ["ui.iframe_get_bounds"]
 hosts       = ["browser", "server"]
 description = "Browser-only. Returns LP empty string on the server. §FEXT-3"
-
-[[functions]]
-name        = "_ui_iframe_inject"
-layer       = 3
-category    = "ui_browser"
-module      = "env"
-params      = ["string", "string"]
-returns     = "i32"
-aliases     = ["ui.iframe_inject"]
-hosts       = ["browser", "server"]
-description = "Browser-only no-op on the server. Returns 0. §FEXT-3"
 
 [[functions]]
 name        = "_ui_set_drag_data"

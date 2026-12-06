@@ -89,11 +89,13 @@ fn simple_add_function() -> Function {
                 name: "a".to_string(),
                 type_: Type::Integer,
                 default_value: None,
+                default_location: None,
             },
             Parameter {
                 name: "b".to_string(),
                 type_: Type::Integer,
                 default_value: None,
+                default_location: None,
             },
         ],
         return_type: Type::Integer,
@@ -202,6 +204,7 @@ mod hir_builder_tests {
                     name: "name".to_string(),
                     type_: Type::String,
                     default_value: None,
+                    default_location: None,
                 }],
                 body: vec![Statement::Assignment {
                     target: AssignmentTarget::Variable("name".to_string()),

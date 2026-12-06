@@ -1,0 +1,20 @@
+// Test: bugfixes/import_symbol_vs_own_function
+// Grammar: import_item
+// Semantic: IMPORT005 - a name both declared and imported; the use is an error (decision MOD-17)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   IMPORT005
+//   'message' is both declared in this file and imported from 'mod17_greetings'
+//
+// Regression (#94): the imported function silently replaced the file's own.
+
+import:
+	mod17_greetings.message
+
+start:
+	print(message())
+
+functions:
+	string message()
+		return "own"

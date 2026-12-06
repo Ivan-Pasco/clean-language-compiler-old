@@ -125,6 +125,41 @@ fn write_stdout(bytes: &[u8]) -> Result<()> {
 /// Call an exported function; on a trap print the whole error chain (the
 /// trap message, e.g. an unavailable host function, sits under the WASM
 /// backtrace) and exit 1.
+/// The tests the module exports one by one (`_test:<n>:<name>`), in order.
+fn exported_tests(
+    instance: &wasmtime::Instance,
+    store: &mut Store<()>,
+) -> Vec<(String, wasmtime::Func)> {
+    let mut tests: Vec<(usize, String, wasmtime::Func)> = instance
+        .exports(&mut *store)
+        .filter_map(|export| {
+            let rest = export.name().strip_prefix("_test:")?;
+            let (index, name) = rest.split_once(':')?;
+            let index = index.parse::<usize>().ok()?;
+            let name = name.to_string();
+            Some((index, name, export.into_func()?))
+        })
+        .collect();
+    tests.sort_by_key(|(index, _, _)| *index);
+    tests
+        .into_iter()
+        .map(|(_, name, func)| (name, func))
+        .collect()
+}
+
+/// A one-line reason for a test that stopped with a trap.
+fn trap_reason(error: &wasmtime::Error) -> String {
+    match error.downcast_ref::<wasmtime::Trap>() {
+        Some(trap) => trap.to_string(),
+        None => error
+            .to_string()
+            .lines()
+            .next()
+            .unwrap_or("error")
+            .to_string(),
+    }
+}
+
 fn call_or_exit(func: &wasmtime::Func, store: &mut Store<()>, results: &mut [wasmtime::Val]) {
     if let Err(e) = func.call(&mut *store, &[], results) {
         use std::io::Write as _;
@@ -2164,18 +2199,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else {
             ("--- Output ---", "--- End Output ---")
         };
-        eprintln!("🧪 Running tests (_run_tests)...");
         println!("{open}");
-        let mut results = vec![wasmtime::Val::I32(0)];
-        call_or_exit(&func, &mut store, &mut results);
+        let tests = exported_tests(&instance, &mut store);
+        let failures = if tests.is_empty() {
+            eprintln!("🧪 Running tests (_run_tests)...");
+            let mut results = vec![wasmtime::Val::I32(0)];
+            call_or_exit(&func, &mut store, &mut results);
+            match results.first() {
+                Some(wasmtime::Val::I32(failures)) => *failures,
+                _ => return Err(anyhow::anyhow!("_run_tests returned no failure count").into()),
+            }
+        } else {
+            // One call per test: a trap fails only its own test and the
+            // others still run (decision TST-11).
+            eprintln!("🧪 Running {} test(s)...", tests.len());
+            let mut failures = 0;
+            for (name, test) in tests {
+                let mut results = vec![wasmtime::Val::I32(0)];
+                match test.call(&mut store, &[], &mut results) {
+                    Ok(()) if matches!(results.first(), Some(wasmtime::Val::I32(r)) if *r != 0) => {
+                        println!("PASS: {name}");
+                    }
+                    Ok(()) => {
+                        println!("FAIL: {name}");
+                        failures += 1;
+                    }
+                    Err(error) => {
+                        use std::io::Write as _;
+                        let reason = trap_reason(&error);
+                        println!("FAIL: {name} (stopped: {reason})");
+                        let _ = std::io::stdout().flush();
+                        failures += 1;
+                    }
+                }
+            }
+            failures
+        };
         if start_func.is_none() {
             run_async_tasks(&instance, &mut store);
         }
         println!("{close}");
-        let failures = match results.first() {
-            Some(wasmtime::Val::I32(failures)) => *failures,
-            _ => return Err(anyhow::anyhow!("_run_tests returned no failure count").into()),
-        };
         if failures == 0 {
             eprintln!("✅ All tests passed!");
         } else {

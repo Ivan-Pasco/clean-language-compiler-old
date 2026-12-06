@@ -66,6 +66,8 @@ pub enum ImportedModule<'a> {
     /// `utils`, `utils as U`, `data.models`: reached through `namespace`.
     Module {
         namespace: String,
+        /// The module as written in `import:` (`utils`, `data.models`).
+        written: String,
         members: &'a ModuleMembers,
         /// The module's names are also visible unqualified (a `shared:`
         /// folder file, or joined by a file-path import).
@@ -75,6 +77,8 @@ pub enum ImportedModule<'a> {
     Symbol {
         symbol: String,
         local: String,
+        /// The module part as written in `import:` (`utils`).
+        written: String,
         members: &'a ModuleMembers,
         joined: bool,
     },
@@ -95,6 +99,9 @@ pub struct ImportScope<'a> {
     /// Unqualified function name -> help for the SEM007 it raises.
     hidden_functions: HashMap<String, String>,
     hidden_state: HashMap<String, String>,
+    /// Imported symbol (as written locally) -> the modules (as written) of
+    /// every symbol import that brings that name in.
+    symbol_sources: HashMap<String, Vec<String>>,
 }
 
 impl<'a> ImportScope<'a> {
@@ -107,6 +114,7 @@ impl<'a> ImportScope<'a> {
             state_symbols: HashMap::new(),
             hidden_functions: HashMap::new(),
             hidden_state: HashMap::new(),
+            symbol_sources: HashMap::new(),
         };
         // Names a symbol import brings in under their own name.
         let mut granted: HashSet<String> = HashSet::new();
@@ -114,10 +122,15 @@ impl<'a> ImportScope<'a> {
             if let ImportedModule::Symbol {
                 symbol,
                 local,
+                written,
                 members,
                 ..
             } = import
             {
+                let sources = scope.symbol_sources.entry(local.clone()).or_default();
+                if !sources.contains(written) {
+                    sources.push(written.clone());
+                }
                 if let Some(internal) = members.function(symbol) {
                     scope.function_symbols.insert(local.clone(), internal);
                 }
@@ -130,18 +143,32 @@ impl<'a> ImportScope<'a> {
             }
         }
         for import in imports {
-            let (members, joined, namespace, symbol) = match import {
+            let (members, joined, namespace, symbol, written) = match import {
                 ImportedModule::Module {
                     namespace,
+                    written,
                     members,
                     joined,
-                } => (*members, *joined, Some(namespace.as_str()), None),
+                } => (
+                    *members,
+                    *joined,
+                    Some(namespace.as_str()),
+                    None,
+                    written.as_str(),
+                ),
                 ImportedModule::Symbol {
                     symbol,
+                    written,
                     members,
                     joined,
                     ..
-                } => (*members, *joined, None, Some(symbol.as_str())),
+                } => (
+                    *members,
+                    *joined,
+                    None,
+                    Some(symbol.as_str()),
+                    written.as_str(),
+                ),
             };
             if let Some(namespace) = namespace {
                 scope.namespaces.insert(namespace.to_string(), members);
@@ -152,27 +179,23 @@ impl<'a> ImportScope<'a> {
             if joined {
                 continue;
             }
-            let via = namespace.unwrap_or(members.name.as_str());
+            // Help text names the module as the file wrote it, never the
+            // internal name the merge gives it.
+            let via = namespace.unwrap_or(written);
             for (name, is_private) in &members.functions {
                 if !is_private && !granted.contains(name) {
                     scope
                         .hidden_functions
                         .entry(name.clone())
                         .or_insert_with(|| {
-                            format!(
-                                "write {via}.{name}(...) or import {module}.{name}",
-                                module = members.name
-                            )
+                            format!("write {via}.{name}(...) or import {written}.{name}")
                         });
                 }
             }
             for (name, is_private) in &members.state {
                 if !is_private && !granted.contains(name) {
                     scope.hidden_state.entry(name.clone()).or_insert_with(|| {
-                        format!(
-                            "write {via}.{name} or import {module}.{name}",
-                            module = members.name
-                        )
+                        format!("write {via}.{name} or import {written}.{name}")
                     });
                 }
             }
@@ -193,6 +216,7 @@ impl<'a> ImportScope<'a> {
             && self.symbol_only_modules.is_empty()
             && self.hidden_functions.is_empty()
             && self.hidden_state.is_empty()
+            && self.symbol_sources.is_empty()
     }
 }
 
@@ -220,6 +244,13 @@ pub fn apply_import_scope(hir: &mut HirProgram, scope: &ImportScope<'_>) -> Vec<
         walker.state_block(block);
     }
     for watch in &mut hir.watch_blocks {
+        // A watch names imported state like every other use: `cart.count`
+        // (decision STA-06); a bare `count` from a module imported by name
+        // is out of scope.
+        let location = watch.location.clone();
+        for target in &mut watch.targets {
+            walker.variable(target, &location);
+        }
         walker.block(&mut watch.body);
     }
     for test in &mut hir.tests {
@@ -337,9 +368,57 @@ impl<'a> Walker<'_, 'a> {
         );
     }
 
+    /// IMPORT005: a short name that two symbol imports bring in, or that
+    /// the file both declares and imports. Nothing is chosen silently: the
+    /// use is an error (decision MOD-17). Returns whether it reported.
+    fn ambiguous_name(&mut self, name: &str, location: &SourceLocation) -> bool {
+        let Some(sources) = self.scope.symbol_sources.get(name) else {
+            return false;
+        };
+        let (message, help) = if sources.len() > 1 {
+            (
+                format!(
+                    "'{}' is imported from both '{}' and '{}'",
+                    name,
+                    sources[0],
+                    sources[1..].join("' and '")
+                ),
+                format!(
+                    "Import the modules by name and write {}.{}",
+                    sources[0], name
+                ),
+            )
+        } else if self.scope.own.contains(name) {
+            (
+                format!(
+                    "'{}' is both declared in this file and imported from '{}'",
+                    name, sources[0]
+                ),
+                format!(
+                    "Rename one of them, or import '{}' by name and write {}.{}",
+                    sources[0], sources[0], name
+                ),
+            )
+        } else {
+            return false;
+        };
+        if crate::ast::is_user_source_location(location) {
+            self.errors.push(CompilerError::semantic_error_with_code(
+                message,
+                Some(help),
+                Some(location.clone()),
+                "IMPORT005",
+            ));
+        }
+        true
+    }
+
     /// Rewrite a bare function name; reports a hidden one.
     fn function_name(&mut self, name: &mut String, location: &SourceLocation) {
         if self.members.contains(name.as_str()) || self.is_local(name) {
+            return;
+        }
+        if self.ambiguous_name(name, location) {
             return;
         }
         if let Some(internal) = self.scope.function_symbols.get(name.as_str()) {
@@ -359,6 +438,9 @@ impl<'a> Walker<'_, 'a> {
     /// Rewrite a bare state variable name; reports a hidden one.
     fn state_name(&mut self, name: &mut String, location: &SourceLocation) {
         if self.members.contains(name.as_str()) || self.is_local(name) {
+            return;
+        }
+        if self.ambiguous_name(name, location) {
             return;
         }
         if let Some(internal) = self.scope.state_symbols.get(name.as_str()) {
@@ -386,6 +468,9 @@ impl<'a> Walker<'_, 'a> {
             return;
         }
         if self.members.contains(name.as_str()) || self.is_local(name) {
+            return;
+        }
+        if self.ambiguous_name(name, location) {
             return;
         }
         if let Some(internal) = self.scope.state_symbols.get(name.as_str()) {

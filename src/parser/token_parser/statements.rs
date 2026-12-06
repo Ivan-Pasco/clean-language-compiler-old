@@ -261,23 +261,23 @@ impl TokenParser {
                 self.cursor = saved_cursor;
                 // Fall through to the non-type-keyword handling code
             } else {
-                if self.check(&TokenKind::Colon) {
-                    // Either a TYPE: apply block or a TYPE:bits declaration;
-                    // an integer after the colon means a precision modifier.
-                    self.bump(); // consume colon
-                    self.skip_whitespace();
-                    let is_precision_modifier =
-                        matches!(self.current_kind(), TokenKind::IntegerLiteral(_));
-                    self.cursor = saved_cursor;
-                    if !is_precision_modifier {
-                        return self.parse_type_apply_block();
-                    }
-                }
-                // A variable declaration: parse the type (with any precision
-                // modifier) from the type identifier.
+                // A variable declaration or a typed block: parse the whole
+                // type (`integer:8`, `list<string>`, `integer?`). A type
+                // followed by `:` and the end of the line heads a typed
+                // block; any type a declaration accepts may head one
+                // (decision APB-02).
                 self.cursor = saved_cursor;
+                let location = self.current().location.clone();
                 let type_ = self.parse_type()?;
                 self.skip_whitespace();
+                if self.check(&TokenKind::Colon)
+                    && matches!(
+                        self.look_ahead(1).kind,
+                        TokenKind::Newline | TokenKind::Comment(_) | TokenKind::Eof
+                    )
+                {
+                    return self.parse_type_apply_block_of(type_, location);
+                }
                 return self.parse_declaration_tail(type_, "Expected variable name after type");
             }
         }
@@ -315,6 +315,20 @@ impl TokenParser {
                 // This is a plugin framework block inside a function body
                 self.cursor = first_cursor;
                 return self.parse_framework_block();
+            }
+            // `Point:` with `name = value` lines is a typed block of the
+            // class (decision APB-02: any declarable type heads a typed
+            // block); with value lines it is a function apply block.
+            if matches!(self.look_ahead(1).kind, TokenKind::Newline)
+                && matches!(self.look_ahead(2).kind, TokenKind::Indent(_))
+                && matches!(self.look_ahead(3).kind, TokenKind::Identifier(_))
+                && matches!(self.look_ahead(4).kind, TokenKind::Assign)
+            {
+                self.cursor = first_cursor;
+                let location = self.current().location.clone();
+                let type_ = self.parse_type()?;
+                self.skip_whitespace();
+                return self.parse_type_apply_block_of(type_, location);
             }
             // This is a function apply block: FUNCTION:
             // Move cursor back to re-parse the identifier

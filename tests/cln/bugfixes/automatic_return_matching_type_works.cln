@@ -1,0 +1,18 @@
+// Test: bugfixes/automatic_return_matching_type_works
+// Grammar: function_body
+// Semantic: FUNC004 - a final expression of the return type is the result
+// Fixed in: compiler 0.33.199
+// Expected output:
+//   7
+//   2.5
+
+start:
+	print(f())
+	print(g())
+
+functions:
+	integer f()
+		3 + 4
+
+	number g()
+		2.5

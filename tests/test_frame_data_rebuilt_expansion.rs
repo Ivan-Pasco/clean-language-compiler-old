@@ -84,6 +84,15 @@ fn declared_plugins(source: &str) -> Vec<String> {
         .collect()
 }
 
+/// The text of a `// test-expect-compile-error: <text>` marker.
+fn expected_compile_error(source: &str) -> Option<&str> {
+    source.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("// test-expect-compile-error:")
+            .map(str::trim)
+    })
+}
+
 #[test]
 fn frame_data_built_by_this_compiler_expands_the_data_tests() {
     let Some(framework) = framework_dir() else {
@@ -124,13 +133,30 @@ fn frame_data_built_by_this_compiler_expands_the_data_tests() {
             .arg(&wasm);
         // Override only the plugins this case declares: the compiler rejects
         // an override for a plugin no file loads.
-        let declared = declared_plugins(&std::fs::read_to_string(case).unwrap());
+        let source = std::fs::read_to_string(case).unwrap();
+        let declared = declared_plugins(&source);
         for (name, o) in &overrides {
             if declared.iter().any(|d| d == name) {
                 cmd.args(["--plugin-override", o]);
             }
         }
         let out = cmd.output().expect("failed to spawn cln");
+        // A case marked `// test-expect-compile-error: <text>` (the
+        // framework test runner's marker) must fail with that text.
+        if let Some(expected) = expected_compile_error(&source) {
+            let output = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stderr),
+                String::from_utf8_lossy(&out.stdout)
+            );
+            if out.status.success() || !output.contains(expected) {
+                failures.push(format!(
+                    "{}: expected the compile error `{expected}`",
+                    case.file_name().unwrap().to_string_lossy()
+                ));
+            }
+            continue;
+        }
         if !out.status.success() {
             let stderr = format!(
                 "{}{}",

@@ -1,0 +1,20 @@
+// Test: bugfixes/state_two_public_rejected
+// Grammar: state_block
+// Semantic: SYN002 - a state: block has at most one public: section
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SYN002
+//   at most one `public:` section
+//
+// Regression (#109): two public: sections compiled.
+
+start:
+	print(count)
+
+state:
+	integer count = 0
+	public:
+		integer count2 = 1
+	public:
+		integer count3 = 1

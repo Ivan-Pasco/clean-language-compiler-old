@@ -101,6 +101,11 @@ pub struct MirBuilder {
     /// synthetic builtins (1000–1011).
     pub(super) watch_handlers: HashMap<String, Vec<SymbolId>>,
 
+    /// Where each state variable is declared. The assignment the HIR adds at
+    /// the top of `start:` to set a declared starting value carries this
+    /// location; it is not a change, so it runs no watch.
+    pub(super) state_declaration_locations: HashMap<String, SourceLocation>,
+
     /// Counter for allocating synthetic SymbolIds for watch handler functions.
     pub(super) next_watch_symbol_id: usize,
 
@@ -297,6 +302,7 @@ impl MirBuilder {
             state_rules: Vec::new(),
             state_guards: HashMap::new(),
             watch_handlers: HashMap::new(),
+            state_declaration_locations: HashMap::new(),
             next_watch_symbol_id: SYM_WATCH_HANDLER_BASE,
             computed_properties: HashMap::new(),
             next_computed_symbol_id: SYM_COMPUTED_GETTER_BASE,
@@ -390,6 +396,57 @@ impl MirBuilder {
     }
 
     /// Build MIR from TAST program
+    /// The state variables a computed value reads, directly or through other
+    /// computed values. A body that calls a function of the program may read
+    /// any state, so it depends on all of them.
+    fn computed_dependencies(
+        &self,
+        state: &crate::typechecker::tast::TastStateBlock,
+        computed: &str,
+    ) -> Vec<String> {
+        let mut visited: Vec<String> = Vec::new();
+        let mut pending = vec![computed.to_string()];
+        let mut names: Vec<String> = Vec::new();
+        let state_names: Vec<String> = state.declarations.iter().map(|d| d.name.clone()).collect();
+        let function_names: Vec<String> =
+            self.all_functions.iter().map(|f| f.name.clone()).collect();
+        while let Some(current) = pending.pop() {
+            if visited.contains(&current) {
+                continue;
+            }
+            visited.push(current.clone());
+            let Some(declaration) = state.computed.iter().find(|c| c.name == current) else {
+                continue;
+            };
+            let reads = |name: &str| {
+                Self::statements_expr_any(
+                    &declaration.body.statements,
+                    &|e| matches!(&e.kind, TastExpressionKind::Variable { name: n, .. } if n == name),
+                )
+            };
+            let calls_program_function =
+                Self::statements_expr_any(&declaration.body.statements, &|e| {
+                    matches!(&e.kind, TastExpressionKind::FunctionCall { function, .. }
+                        if matches!(&function.kind, TastExpressionKind::Variable { name, .. }
+                            if function_names.contains(name)))
+                });
+            if calls_program_function {
+                return state_names;
+            }
+            for name in &state_names {
+                if !names.contains(name) && reads(name) {
+                    names.push(name.clone());
+                }
+            }
+            for other in &state.computed {
+                if other.name != current && reads(&other.name) {
+                    pending.push(other.name.clone());
+                }
+            }
+        }
+        names
+    }
+
     pub fn build(&mut self, mut tast: TastProgram) -> Result<MirProgram, Vec<CompilerError>> {
         self.add_default_to_string_methods(&mut tast.classes);
         // Store all classes for inheritance lookups
@@ -457,6 +514,8 @@ impl MirBuilder {
                         MirType::from_concrete_type(&decl.state_type),
                     ),
                 );
+                self.state_declaration_locations
+                    .insert(decl.name.clone(), decl.location.clone());
             }
             self.state_rules = state_block.rules.clone();
             if !self.state_rules.is_empty() {
@@ -503,10 +562,21 @@ impl MirBuilder {
                 let symbol_id = SymbolId(self.next_watch_symbol_id);
                 self.next_watch_symbol_id += 1;
                 let fn_name = format!("__watch_{}", target_name);
-                self.watch_handlers
-                    .entry(target_name.clone())
-                    .or_default()
-                    .push(symbol_id);
+                // A computed value changes when a state it reads changes:
+                // its watch runs after a change to any of them (decision
+                // STA-12).
+                let changed_by = match tast.state.as_ref() {
+                    Some(state) if state.computed.iter().any(|c| &c.name == target_name) => {
+                        self.computed_dependencies(state, target_name)
+                    }
+                    _ => vec![target_name.clone()],
+                };
+                for changed in changed_by {
+                    self.watch_handlers
+                        .entry(changed)
+                        .or_default()
+                        .push(symbol_id);
+                }
                 watch_block_registrations.push((
                     target_name.clone(),
                     fn_name,

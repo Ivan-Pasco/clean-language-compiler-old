@@ -1,0 +1,16 @@
+// Test: bugfixes/constant_assignment_rejected
+// Grammar: constant_apply_block
+// Semantic: SCOPE006 - a constant is never assignable (decision 3.1)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SCOPE006
+//   Cannot assign to constant 'MAX_SIZE'
+//
+// Regression (#100): the assignment compiled and the program printed 5.
+
+start:
+	constant:
+		integer MAX_SIZE = 100
+	MAX_SIZE = 5
+	print(MAX_SIZE)

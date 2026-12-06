@@ -1004,6 +1004,7 @@ fn parse_external_parameter_list(
                 name: param_name,
                 type_: param_type,
                 default_value: None,
+                default_location: None,
             });
         }
     }

@@ -1,0 +1,14 @@
+// Test: bugfixes/print_block_empty_before_statement
+// Grammar: print_block_statement
+// Semantic: SYN008 - an empty print: block
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   SYN008
+//   print: block must contain at least one expression
+//
+// Regression (#102): gave SYN001 "Unexpected token in expression: Print".
+
+start:
+	print:
+	print("after")

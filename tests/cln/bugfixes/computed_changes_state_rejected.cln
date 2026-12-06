@@ -1,0 +1,20 @@
+// Test: bugfixes/computed_changes_state_rejected
+// Grammar: computed_block
+// Semantic: STATE006 - a computed body may not change state (decision STA-14)
+// Fixed in: compiler 0.33.199
+// Expected output:
+// Expected error:
+//   STATE006
+//   Computed state 'fullName' changes state variable 'first'
+//
+// Regression (#111): the assignment compiled and ran.
+
+start:
+	print(fullName)
+
+state:
+	string first = "a"
+	computed:
+		string fullName
+			first = "z"
+			return first

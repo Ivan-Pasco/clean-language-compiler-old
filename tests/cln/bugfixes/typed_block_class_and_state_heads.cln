@@ -1,0 +1,37 @@
+// Test: bugfixes/typed_block_class_and_state_heads
+// Grammar: type_apply_block, state_type_block
+// Semantic: any type a declaration accepts heads a typed block (decision APB-02)
+// Fixed in: compiler 0.33.199
+// Expected output:
+//   3
+//   > a
+//   2
+//
+// Regression (#101): a class name such as `Point:` heading a typed block was
+// SYN001. A block of `name = value` lines under a class name declares
+// variables; a block of values under a function name is still a function
+// apply block.
+
+start:
+	Point:
+		p = Point(1, 2)
+		q = Point(3, 4)
+	print(q.x)
+	show:
+		"a"
+	print(names.length())
+
+state:
+	list<string>:
+		names = ["a", "b"]
+
+class Point
+	public:
+		integer x
+		integer y
+
+	constructor(integer x, integer y)
+
+functions:
+	void show(string v)
+		print("> " + v)

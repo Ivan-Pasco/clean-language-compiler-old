@@ -1460,6 +1460,52 @@ impl MirBuilder {
     }
 
     /// `pred` holds for `e` or one of its sub-expressions.
+    /// Whether any expression in `statements` (at any depth) matches `pred`.
+    pub(super) fn statements_expr_any(
+        statements: &[TastStatement],
+        pred: &dyn Fn(&TastExpression) -> bool,
+    ) -> bool {
+        statements.iter().any(|statement| match statement {
+            TastStatement::Expression { expression, .. }
+            | TastStatement::Print { expression, .. }
+            | TastStatement::Background { expression, .. }
+            | TastStatement::LaterAssignment { expression, .. } => Self::expr_any(expression, pred),
+            TastStatement::VariableDeclaration { initializer, .. } => initializer
+                .as_ref()
+                .is_some_and(|e| Self::expr_any(e, pred)),
+            TastStatement::Assignment { target, value, .. } => {
+                Self::expr_any(target, pred) || Self::expr_any(value, pred)
+            }
+            TastStatement::Return { value, .. } => {
+                value.as_ref().is_some_and(|e| Self::expr_any(e, pred))
+            }
+            TastStatement::If {
+                condition,
+                then_block,
+                else_block,
+                ..
+            } => {
+                Self::expr_any(condition, pred)
+                    || Self::statements_expr_any(&then_block.statements, pred)
+                    || else_block
+                        .as_ref()
+                        .is_some_and(|b| Self::statements_expr_any(&b.statements, pred))
+            }
+            TastStatement::For { iterable, body, .. } => {
+                Self::expr_any(iterable, pred) || Self::statements_expr_any(&body.statements, pred)
+            }
+            TastStatement::While {
+                condition, body, ..
+            } => {
+                Self::expr_any(condition, pred) || Self::statements_expr_any(&body.statements, pred)
+            }
+            TastStatement::Require { condition, .. } | TastStatement::Ensure { condition, .. } => {
+                Self::expr_any(condition, pred)
+            }
+            _ => false,
+        })
+    }
+
     fn expr_any(e: &TastExpression, pred: &dyn Fn(&TastExpression) -> bool) -> bool {
         if pred(e) {
             return true;
