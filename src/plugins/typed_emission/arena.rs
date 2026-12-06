@@ -1254,6 +1254,12 @@ impl EmitArena {
         sf.body.push(s);
     }
 
+    /// Push a statement that runs after the user's `start:` body
+    /// (`_emit_statement_after_start`): a plugin's blocking run loop.
+    pub fn push_after_start_stmt(&mut self, s: Statement) {
+        self.expansion.after_start.push(s);
+    }
+
     /// Push a statement into `expansion.statements`, the inline-replacement
     /// vector consumed by the compiler's FrameworkBlock arm at expander.rs:585.
     ///

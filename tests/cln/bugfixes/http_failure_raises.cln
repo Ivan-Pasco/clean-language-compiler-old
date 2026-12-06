@@ -1,0 +1,13 @@
+// Test: bugfixes/http_failure_raises
+// Semantic: ERR-13 — an http request that gets no response returns the
+//   failure sentinel (HOST_BRIDGE.md "Host function failures"); the call
+//   raises the failure, so `onError` runs (issue #136). On clean-server
+//   1.9.131+ this prints "[E]" (refused connection); the test runner has
+//   no http host, so this only checks the compile.
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected compile: success
+
+start:
+	string a = http.get("http://127.0.0.1:1/x") onError "E"
+	print("[" + a + "]")

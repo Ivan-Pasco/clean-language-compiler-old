@@ -388,6 +388,8 @@ The registry first described SEM007 as a generic-type error (bad type arguments,
 - `ns.name` where `ns` is not imported as a module — `"'{ns}' is not imported as a module, so '{ns}.{name}' is not in scope"`
 - `req`, `res` or `session` used as a bare variable outside a frame.server endpoint handler — `"Undefined variable '{name}' — '{name}' is provided by the frame.server plugin and is only available inside endpoint handler bodies …"`. (A call such as `req.param(...)` outside a handler is CONC002.)
 - A bad `validate` constraint argument (a `length` argument that is not an integer, a bound that is not a number, `oneOf` values that are not string or integer literals). An unknown pattern name in a `match:` constraint is SEM010
+- `validator.type(v, name)` whose name is not a string literal naming `string`, `integer`, `number` or `boolean` — `"Unknown type name '{name}' in validator.type. Valid types: …"` (issue #117)
+- `onError` after a call to a function that reports a failure through its result and never raises (a plugin bridge declared `fails_by_status`, such as `storage.write`) — `"'{name}' reports a failure through its result and never raises an error, so this onError handler can never run"` (issue #125)
 - Any other validation error raised without its own code (for example `import:` inside a function, `break` or `continue` outside a loop, `base()` outside a class constructor)
 
 **Example (fails — SEM007):**
@@ -419,13 +421,13 @@ FooBar x = 42    // FooBar is not a defined type
 ---
 
 ### SEM010 — Unknown Pattern Name
-The string literal passed to `.matches()`, or the name in a `validate` block `match:` constraint, does not refer to a built-in pattern name.
+The string literal passed to `.matches()` or `validator.match(v, name)`, or the name in a `validate` block `match:` constraint, does not refer to a pattern name.
 
-**Condition:** The argument to `.matches()` must be a string literal (not a variable), and its value must be a known pattern name. The name after `match:` in a `validate` block must be a known validator pattern name. Both are validated at compile time; no runtime lookup is performed.
+**Condition:** The argument to `.matches()` and to `validator.match` must be a string literal (not a variable), and its value must be a known pattern name. The name after `match:` in a `validate` block must be a known pattern name. All are validated at compile time; no runtime lookup is performed.
 
-**Built-in names:** `"email"`, `"url"`, `"uuid"`, `"phone"`, `"date"`, `"integer"`, `"number"`, `"alphanumeric"`. A `validate` `match:` constraint also accepts `slug`, `numeric` and `alpha` (`stdlib-validator.md` §Patterns).
+**Pattern names:** one list for every place a pattern is named (decisions STD-14 / STD-15): `"email"`, `"url"`, `"uuid"`, `"slug"`, `"phone"`, `"date"`, `"time"`, `"integer"`, `"number"`, `"alpha"`, `"alphanumeric"`, `"numeric"`, `"ipv4"`, `"hexColor"` (`stdlib-reference.md` §4).
 
-**Message (`validate`):** `"Unknown pattern name '{name}' in validate match constraint. Valid patterns: …"`
+**Messages:** `"Unknown pattern name '{name}'. Valid patterns: …"` (`.matches()`), `"Unknown pattern name '{name}' in validator.match. Valid patterns: …"`, `"Unknown pattern name '{name}' in validate match constraint. Valid patterns: …"` (`validate`)
 
 There are no other pattern names. Pattern packs (`import: validate.patterns.financial`, mentioned in `grammar.ebnf` §7.7) are not implemented: that import is a syntax error (finding A8-16).
 
@@ -633,6 +635,8 @@ A name declared in a `constant:` block keeps its value: assigning it is an error
 
 ### FUNC001 — Function Must Be Defined Before Use
 Functions must be defined (in a `functions:` block or as a class method) before being called.
+
+A call `ns.f(...)` on a namespace (`time.`, `auth.`, `ui.`, `api.`, `ease.`, ...) whose function no built-in and no loaded plugin declares is FUNC001 at type checking, with the call's location — `"Function 'time.bogusThing' not found"`; when no loaded plugin provides the namespace at all, the help names the missing `plugins:` entry (issue #121; it used to pass the check and fail in code generation).
 
 ### FUNC002 — Argument Count Must Match Parameter Count
 The number of arguments in a function call must match the number of parameters in the function signature.

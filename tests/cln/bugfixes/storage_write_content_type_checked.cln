@@ -1,0 +1,17 @@
+// Test: bugfixes/storage_write_content_type_checked
+// Semantic: SEM001 — the data argument of storage.write takes text or a
+//   byte handle; an integer literal or a boolean is not data (issue #124,
+//   was written as an empty file).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SEM001]: storage.write argument 2 takes text or a byte handle, found an integer literal
+//   error[SEM001]: storage.write argument 2 takes text or a byte handle, found boolean
+
+plugins:
+	frame.storage
+
+start:
+	integer rc = storage.write("h", 5)
+	integer rc2 = storage.write("h", true)
+	print(rc + rc2)

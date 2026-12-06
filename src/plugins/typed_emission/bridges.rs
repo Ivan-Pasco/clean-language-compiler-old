@@ -1739,67 +1739,36 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
             if a.check_ctx(ctx).is_err() {
                 return 1;
             }
-            // Capture source origin (if any) BEFORE take_stmt consumes the handle.
-            let stmt = if (stmt_handle & BATCH_TAG) != 0 {
-                let batch_stmt = match a.take_batch_stmt(stmt_handle) {
-                    Ok(s) => s,
-                    Err(EmitError::HandleConsumed { handle }) => {
-                        a.emit_plugin008(handle);
-                        a.trip(
-                            "_emit_statement_into_start",
-                            format!("consumed batch handle {}", handle),
-                        );
-                        return 1;
-                    }
-                    Err(e) => {
-                        a.emit_diagnostic(EmitDiagnostic {
-                            severity: 2,
-                            code: e.error_code().to_string(),
-                            message: format!("_emit_statement_into_start: {:?}", e),
-                            span_json: String::new(),
-                        });
-                        a.trip("_emit_statement_into_start", format!("{:?}", e));
-                        return 1;
-                    }
-                };
-                match super::batch_schema::stmt_to_ast(batch_stmt) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        a.emit_diagnostic(EmitDiagnostic {
-                            severity: 2,
-                            code: "PLUGIN013".to_string(),
-                            message: format!("_emit_statement_into_start: {}", e.message()),
-                            span_json: String::new(),
-                        });
-                        a.trip("_emit_statement_into_start", e.message().to_string());
-                        return 1;
-                    }
-                }
-            } else {
-                match a.take_stmt(ctx, stmt_handle) {
-                    Ok(s) => s,
-                    Err(EmitError::StickyErrorActive) => return 1,
-                    Err(EmitError::HandleConsumed { handle }) => {
-                        a.emit_plugin008(handle);
-                        a.trip(
-                            "_emit_statement_into_start",
-                            format!("consumed handle {}", handle),
-                        );
-                        return 1;
-                    }
-                    Err(e) => {
-                        a.emit_diagnostic(EmitDiagnostic {
-                            severity: 2,
-                            code: e.error_code().to_string(),
-                            message: format!("_emit_statement_into_start: {:?}", e),
-                            span_json: String::new(),
-                        });
-                        a.trip("_emit_statement_into_start", format!("{:?}", e));
-                        return 1;
-                    }
-                }
+            let Some(stmt) =
+                take_start_statement(a, ctx, stmt_handle, "_emit_statement_into_start")
+            else {
+                return 1;
             };
             a.push_start_stmt(stmt);
+            0
+        },
+    )?;
+
+    // _emit_statement_after_start(ctx, stmt_handle) — the same handles as
+    // `_emit_statement_into_start`, but the statement runs AFTER the user's
+    // `start:` body: a plugin's blocking run loop (frame.mcp's transport
+    // loop). Registrations use `_emit_statement_into_start`, which runs
+    // before the user's `start:` body (issue #138).
+    linker.func_wrap(
+        "env",
+        "_emit_statement_after_start",
+        |mut caller: Caller<'_, PluginState>, ctx: i32, stmt_handle: i32| -> i32 {
+            refuse_if_assemble_typed!(caller, "_emit_statement_after_start", 1);
+            let a = arena!(caller);
+            if a.check_ctx(ctx).is_err() {
+                return 1;
+            }
+            let Some(stmt) =
+                take_start_statement(a, ctx, stmt_handle, "_emit_statement_after_start")
+            else {
+                return 1;
+            };
+            a.push_after_start_stmt(stmt);
             0
         },
     )?;
@@ -2973,6 +2942,71 @@ fn register_ctx_error_bridges(linker: &mut Linker<PluginState>) -> Result<()> {
 // ─────────────────────────────────────────────────────────────────────────────
 // Unit tests for bridges (invoke helpers directly, no WASM round-trip)
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// Take the statement a start-emission bridge (`_emit_statement_into_start`,
+/// `_emit_statement_after_start`) was given: a plain AST-statement handle or a
+/// BATCH_TAG batch-statement handle. `None` after a diagnostic.
+fn take_start_statement(
+    a: &mut super::arena::EmitArena,
+    ctx: i32,
+    stmt_handle: i32,
+    bridge: &'static str,
+) -> Option<Statement> {
+    let stmt = if (stmt_handle & BATCH_TAG) != 0 {
+        let batch_stmt = match a.take_batch_stmt(stmt_handle) {
+            Ok(s) => s,
+            Err(EmitError::HandleConsumed { handle }) => {
+                a.emit_plugin008(handle);
+                a.trip(bridge, format!("consumed batch handle {}", handle));
+                return None;
+            }
+            Err(e) => {
+                a.emit_diagnostic(EmitDiagnostic {
+                    severity: 2,
+                    code: e.error_code().to_string(),
+                    message: format!("{bridge}: {:?}", e),
+                    span_json: String::new(),
+                });
+                a.trip(bridge, format!("{:?}", e));
+                return None;
+            }
+        };
+        match super::batch_schema::stmt_to_ast(batch_stmt) {
+            Ok(s) => s,
+            Err(e) => {
+                a.emit_diagnostic(EmitDiagnostic {
+                    severity: 2,
+                    code: "PLUGIN013".to_string(),
+                    message: format!("{bridge}: {}", e.message()),
+                    span_json: String::new(),
+                });
+                a.trip(bridge, e.message().to_string());
+                return None;
+            }
+        }
+    } else {
+        match a.take_stmt(ctx, stmt_handle) {
+            Ok(s) => s,
+            Err(EmitError::StickyErrorActive) => return None,
+            Err(EmitError::HandleConsumed { handle }) => {
+                a.emit_plugin008(handle);
+                a.trip(bridge, format!("consumed handle {}", handle));
+                return None;
+            }
+            Err(e) => {
+                a.emit_diagnostic(EmitDiagnostic {
+                    severity: 2,
+                    code: e.error_code().to_string(),
+                    message: format!("{bridge}: {:?}", e),
+                    span_json: String::new(),
+                });
+                a.trip(bridge, format!("{:?}", e));
+                return None;
+            }
+        }
+    };
+    Some(stmt)
+}
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,45 @@
+// Test: bridge/later_keeps_scope
+// Grammar: grammar.ebnf §4.9 later_assignment
+// Semantic: issues #126, #128, #129 — after `later r = api.*(...)` the
+//   function's parameters, locals and (in a component) the component state
+//   stay in scope; `later` inside if / else and inside a while loop waits
+//   on each iteration; each response variable reads its own response.
+// Compile-only (no browser runtime here); the browser behavior is tested by
+// frame.client runtime/tests/client-runtime.test.mjs ("later: ...").
+
+plugins:
+	frame.ui
+	frame.client
+
+state:
+	string msg = ""
+
+functions:
+	void load(string who, integer times)
+		string mark = who + "-"
+		integer i = 0
+		while i < times
+			later r = api.get("/api/" + who)
+			if r.ok
+				later r2 = api.post("/api/x", r.body)
+				msg = msg + mark + r.body + r2.body
+			else
+				msg = msg + mark + "failed " + r.status.toString()
+			i = i + 1
+		msg = msg + "done"
+
+component PostsPage:
+	client = "on"
+
+	state:
+		string text = ""
+
+	functions:
+		void onMount()
+			string prefix = "posts: "
+			later r = api.get("/api/posts")
+			if r.ok
+				text = prefix + r.body
+
+	html:
+		<div>{text}</div>

@@ -87,7 +87,7 @@ impl MirBuilder {
 
     /// Call the watch handlers of state variable `name` after a change.
     /// Handlers take no arguments and return nothing; they read the new
-    /// value from the global.
+    /// value from the global. A change made inside a watch queues them.
     pub(super) fn emit_watch_calls(
         &mut self,
         context: &mut FunctionBuildContext,
@@ -101,13 +101,31 @@ impl MirBuilder {
                 handler_symbol_id = handler_symbol_id.0,
                 "Emitting watch handler call after state change"
             );
+            // `__watch_notify` runs the handler now, or queues it when the
+            // change is made inside a watch (decision STA-11).
+            let slot = ValueId(context.function.next_value_id);
+            context.function.next_value_id += 1;
+            self.register_temp_local(context, slot, MirType::I32, location.clone());
+            self.add_instruction(
+                context,
+                MirInstruction {
+                    dest: Some(slot),
+                    operation: MirOperation::Copy {
+                        source: MirOperand::Function(handler_symbol_id),
+                    },
+                    location: location.clone(),
+                },
+            );
             self.add_instruction(
                 context,
                 MirInstruction {
                     dest: None,
                     operation: MirOperation::Call {
-                        function: MirOperand::Function(handler_symbol_id),
-                        arguments: Vec::new(),
+                        function: MirOperand::NamedFunction {
+                            name: "__watch_notify".to_string(),
+                            symbol_id: SymbolId(0),
+                        },
+                        arguments: vec![MirOperand::Value(slot)],
                     },
                     location: location.clone(),
                 },

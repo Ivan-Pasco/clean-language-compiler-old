@@ -207,6 +207,7 @@ const TYPED_EMISSION_BRIDGES: &[(&str, usize)] = &[
     ("_emit_external", 5),
     ("_emit_state_block", 2),
     ("_emit_statement_into_start", 2),
+    ("_emit_statement_after_start", 2),
     ("_emit_statement_inline", 2),
     ("_emit_route", 5),
     ("_emit_artifact_directive", 2),

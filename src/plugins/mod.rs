@@ -100,7 +100,8 @@ pub use plugin_abi::{
 };
 pub use plugin_abi::{
     BridgeFunction, PluginBridge, PluginCompletionDef, PluginFunctionDef, PluginKeyword,
-    PluginLanguage, PluginManifest, PluginTypeDef, PluginTypeField, PLUGIN_ABI_VERSION,
+    PluginLanguage, PluginManifest, PluginTypeDef, PluginTypeField, RegisteredLiteralRule,
+    PLUGIN_ABI_VERSION,
 };
 pub use registry::{PluginError, PluginRegistry, PluginRegistryBuilder};
 pub use wasm_adapter::WasmPluginAdapter;
@@ -630,6 +631,10 @@ pub struct PluginExpansion {
     /// plugin declarations come before user declarations; computed values
     /// concatenate; only one rules block is allowed across the whole program.
     pub state: Option<crate::ast::StateBlock>,
+    /// Statements that run after the user's `start:` body
+    /// (`_emit_statement_after_start`, typed-emission §3.5.2): a plugin's
+    /// blocking run loop. Statements in `start_function` run before it.
+    pub after_start: Vec<Statement>,
 }
 
 impl PluginExpansion {

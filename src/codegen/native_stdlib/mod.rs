@@ -87,8 +87,14 @@ pub const CARRYOVER_B_BASE_GLOBAL: u32 = 4;
 /// (`MemoryTier::max_pages`), so every address is below 2^31.
 pub const ERROR_DEPTH_GLOBAL: u32 = 5;
 pub const ERROR_STATE_GLOBAL: u32 = 6;
+/// 7-8: the watch queue (`codegen_registration.rs`, `register_watch_queue`,
+/// decision STA-11). `WATCH_ACTIVE_GLOBAL` is 1 while watches run;
+/// `WATCH_QUEUE_GLOBAL` is the address of the queue of watches a change
+/// made inside a watch asked for (0 until first used).
+pub const WATCH_ACTIVE_GLOBAL: u32 = 7;
+pub const WATCH_QUEUE_GLOBAL: u32 = 8;
 
 /// Number of reserved compiler-owned globals (heap ptr + transient arena +
-/// carryover pool bases + error state). User-level state globals are
-/// assigned indices starting at `RESERVED_GLOBAL_COUNT`.
-pub const RESERVED_GLOBAL_COUNT: u32 = 7;
+/// carryover pool bases + error state + watch queue). User-level state
+/// globals are assigned indices starting at `RESERVED_GLOBAL_COUNT`.
+pub const RESERVED_GLOBAL_COUNT: u32 = 9;

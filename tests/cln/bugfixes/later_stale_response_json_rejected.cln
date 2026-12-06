@@ -1,0 +1,21 @@
+// Test: bugfixes/later_stale_response_json_rejected
+// Grammar: grammar.ebnf §4.9 later_assignment
+// Semantic: SEM001 — `r.json(path)` and `r.header(name)` read the live
+//   response, so after the next `later` they would read the next response
+//   (issue #129); reading them there is an error. `r.ok`, `r.status` and
+//   `r.body` stay readable (each response keeps its own).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SEM001]: r.json(...) reads the response only until the next `later`
+
+plugins:
+	frame.ui
+	frame.client
+
+functions:
+	void f()
+		later r = api.get("/api/a")
+		later r2 = api.get("/api/b")
+		print(r.body + r2.body)
+		print(r.json("name"))

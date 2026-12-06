@@ -70,6 +70,19 @@ pub struct ValidationContext {
     /// [`HirValidator::validate_with_handler_bridges`].
     pub handler_bridges: Vec<(String, usize)>,
 
+    /// Functions that report a failure through their result and never raise
+    /// (`fails_by_status` bridges and the language names mapped to them):
+    /// `onError` after a call to one is SEM007 (issue #125).
+    pub status_functions: HashSet<String>,
+
+    /// `registered_literal` rules of the loaded plugins: the names a rule
+    /// checks (language name and helper) with the rule (issue #135).
+    pub literal_rules: Vec<(Vec<String>, crate::plugins::RegisteredLiteralRule)>,
+    /// The literals each registering bridge was called with.
+    registered_literals: HashMap<String, HashSet<String>>,
+    /// Checked literal arguments: rule index, the literal, where.
+    literal_uses: Vec<(usize, String, SourceLocation)>,
+
     /// Validation errors and warnings
     pub errors: Vec<CompilerError>,
     pub warnings: Vec<CompilerError>,
@@ -95,6 +108,10 @@ impl ValidationContext {
             inside_request_handler: false,
             plugin_registered_handlers: HashSet::new(),
             handler_bridges: Vec::new(),
+            status_functions: HashSet::new(),
+            literal_rules: Vec::new(),
+            registered_literals: HashMap::new(),
+            literal_uses: Vec::new(),
             errors: Vec::new(),
             warnings: Vec::new(),
         }
@@ -244,8 +261,31 @@ impl HirValidator {
         hir: &HirProgram,
         extra_handler_bridges: &[(String, usize)],
     ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
+        Self::validate_with_bridges(hir, extra_handler_bridges, &HashSet::new())
+    }
+
+    /// Same as [`validate_with_handler_bridges`], also given the functions
+    /// that report a failure through their result (`fails_by_status`).
+    pub fn validate_with_bridges(
+        hir: &HirProgram,
+        extra_handler_bridges: &[(String, usize)],
+        status_functions: &HashSet<String>,
+    ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
+        Self::validate_with_plugin_rules(hir, extra_handler_bridges, status_functions, &[])
+    }
+
+    /// Same as [`validate_with_bridges`], also given the plugins'
+    /// `registered_literal` rules.
+    pub fn validate_with_plugin_rules(
+        hir: &HirProgram,
+        extra_handler_bridges: &[(String, usize)],
+        status_functions: &HashSet<String>,
+        literal_rules: &[(Vec<String>, crate::plugins::RegisteredLiteralRule)],
+    ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
         let mut context = ValidationContext::new();
         context.handler_bridges = extra_handler_bridges.to_vec();
+        context.status_functions = status_functions.clone();
+        context.literal_rules = literal_rules.to_vec();
 
         // Derive plugin-registered namespace prefixes from externals whose names
         // contain a dot (e.g. "req.query" → namespace "req", "db.query" → "db").
@@ -273,6 +313,7 @@ impl HirValidator {
         // validator as ordinary functions and every `req.*` call inside them
         // raises a spurious CONC002.
         Self::collect_plugin_registered_handlers(&mut context, hir);
+        Self::check_registered_literals(&mut context);
 
         // Second pass: validate all constructs
         Self::validate_program(&mut context, hir);
@@ -494,7 +535,101 @@ impl HirValidator {
         }
     }
 
+    /// The string literal an argument is, if it is one.
+    fn string_literal(expr: &HirExpression) -> Option<&str> {
+        match expr {
+            HirExpression::Literal {
+                value: crate::ast::Value::String(text),
+                ..
+            } => Some(text.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Record the literals of `registered_literal` rules: a registering
+    /// bridge call's name argument, and a checked call's literal argument.
+    fn note_registered_literals(context: &mut ValidationContext, expr: &HirExpression) {
+        if context.literal_rules.is_empty() {
+            return;
+        }
+        let (arguments, location) = match expr {
+            HirExpression::Call {
+                arguments,
+                location,
+                ..
+            }
+            | HirExpression::NamespaceCall {
+                arguments,
+                location,
+                ..
+            }
+            | HirExpression::StaticMethodCall {
+                arguments,
+                location,
+                ..
+            }
+            | HirExpression::MethodCall {
+                arguments,
+                location,
+                ..
+            } => (arguments, location),
+            _ => return,
+        };
+        let Some(name) = Self::called_name(expr) else {
+            return;
+        };
+        for index in 0..context.literal_rules.len() {
+            let (names, rule) = &context.literal_rules[index];
+            if name == rule.registered_by {
+                if let Some(value) = arguments
+                    .get(rule.registered_arg)
+                    .and_then(Self::string_literal)
+                {
+                    context
+                        .registered_literals
+                        .entry(rule.registered_by.clone())
+                        .or_default()
+                        .insert(value.to_string());
+                }
+            }
+            if names.contains(&name) {
+                if let Some(value) = arguments.get(rule.arg).and_then(Self::string_literal) {
+                    let location = arguments
+                        .get(rule.arg)
+                        .map(|a| a.location().clone())
+                        .unwrap_or_else(|| location.clone());
+                    context
+                        .literal_uses
+                        .push((index, value.to_string(), location));
+                }
+            }
+        }
+    }
+
+    /// A checked literal no registering call registers is a compile error
+    /// (decision JOB-10, issue #135).
+    fn check_registered_literals(context: &mut ValidationContext) {
+        let uses = std::mem::take(&mut context.literal_uses);
+        for (index, value, location) in uses {
+            let rule = &context.literal_rules[index].1;
+            let registered = context
+                .registered_literals
+                .get(&rule.registered_by)
+                .is_some_and(|values| values.contains(&value));
+            if !registered {
+                let message = rule.message.replace("{value}", &value);
+                context.errors.push(CompilerError::semantic_error_with_code(
+                    message,
+                    None,
+                    Some(location),
+                    "SEM002",
+                ));
+            }
+        }
+    }
+
     fn scan_expr_for_route_registrations(context: &mut ValidationContext, expr: &HirExpression) {
+        Self::note_registered_literals(context, expr);
         match expr {
             HirExpression::Call {
                 function,
@@ -681,6 +816,93 @@ impl HirValidator {
                 }
             }
         }
+    }
+
+    /// The name of the function a call expression calls, as the plugin
+    /// maps it (`storage.write`).
+    fn called_name(expression: &HirExpression) -> Option<String> {
+        match expression {
+            HirExpression::Call { function, .. } => Some(function.clone()),
+            HirExpression::NamespaceCall {
+                namespace,
+                function,
+                ..
+            } => Some(format!("{namespace}.{function}")),
+            HirExpression::StaticMethodCall {
+                class_name, method, ..
+            } => Some(format!("{class_name}.{method}")),
+            HirExpression::MethodCall {
+                receiver, method, ..
+            } => match receiver.as_ref() {
+                HirExpression::Variable { name, .. } => Some(format!("{name}.{method}")),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// SEM007: `onError` after a call to a function that reports a failure
+    /// through its result (`fails_by_status`) could never run (issue #125).
+    /// An `onError` handler is lowered to an error region around the
+    /// statement: `__err_region_begin()`, the statement,
+    /// `__err_region_end()`.
+    fn check_on_error_status_calls(context: &mut ValidationContext, statements: &[HirStatement]) {
+        if context.status_functions.is_empty() {
+            return;
+        }
+        let is_runtime_call = |statement: &HirStatement, name: &str| {
+            matches!(statement, HirStatement::Expression {
+                expression: HirExpression::Call { function, .. }, ..
+            } if function == name)
+        };
+        for window in statements.windows(3) {
+            if !is_runtime_call(&window[0], "__err_region_begin")
+                || !is_runtime_call(&window[2], "__err_region_end")
+            {
+                continue;
+            }
+            let (value, location) = match &window[1] {
+                HirStatement::Expression {
+                    expression,
+                    location,
+                } => (expression, location),
+                HirStatement::Assignment {
+                    value, location, ..
+                } => (value, location),
+                HirStatement::VariableDeclaration {
+                    initializer: Some(value),
+                    location,
+                    ..
+                } => (value, location),
+                _ => continue,
+            };
+            Self::report_status_call(context, value, location);
+        }
+    }
+
+    fn report_status_call(
+        context: &mut ValidationContext,
+        call: &HirExpression,
+        location: &SourceLocation,
+    ) {
+        let Some(name) = Self::called_name(call) else {
+            return;
+        };
+        if !context.status_functions.contains(&name) {
+            return;
+        }
+        let message = format!(
+            "'{name}' reports a failure through its result and never raises an error, \
+             so this onError handler can never run"
+        );
+        context.errors.push(CompilerError::semantic_error_with_code(
+            message,
+            Some(format!(
+                "Check the result of {name} instead (0 or true means it worked)"
+            )),
+            Some(location.clone()),
+            "SEM007",
+        ));
     }
 
     /// Validate a function
@@ -990,6 +1212,7 @@ impl HirValidator {
             }
         }
 
+        Self::check_on_error_status_calls(context, &block.statements);
         for statement in &block.statements {
             Self::validate_statement(context, statement);
         }
@@ -1345,7 +1568,7 @@ impl HirValidator {
                     } = receiver.as_ref()
                     {
                         // A local variable of that name shadows the namespace.
-                        if Self::is_request_context_namespace(recv_name)
+                        if Self::is_request_context_call(recv_name, method)
                             && context.lookup_variable(recv_name).is_none()
                         {
                             context.error_with_code(
@@ -1453,7 +1676,7 @@ impl HirValidator {
                 // functions (e.g. utility functions, start:, tests) produces undefined
                 // behaviour at runtime because no request is active in those contexts.
                 if !context.inside_request_handler
-                    && Self::is_request_context_namespace(namespace)
+                    && Self::is_request_context_call(namespace, function)
                     && context.lookup_variable(namespace).is_none()
                 {
                     context.error_with_code(
@@ -1483,8 +1706,9 @@ impl HirValidator {
             HirExpression::OnError {
                 expression,
                 fallback,
-                ..
+                location,
             } => {
+                Self::report_status_call(context, expression, location);
                 Self::validate_expression(context, expression);
                 Self::validate_expression(context, fallback);
             }
@@ -1604,6 +1828,14 @@ impl HirValidator {
     /// a CONC002 violation: no active request context exists at those call sites.
     fn is_request_context_namespace(namespace: &str) -> bool {
         matches!(namespace, "req" | "res" | "session" | "auth")
+    }
+
+    /// A call that needs the live request: a request-context namespace,
+    /// except the pure password functions `auth.hashPassword` and
+    /// `auth.verifyPassword`, which work anywhere (issue #120).
+    fn is_request_context_call(namespace: &str, function: &str) -> bool {
+        Self::is_request_context_namespace(namespace)
+            && !(namespace == "auth" && matches!(function, "hashPassword" | "verifyPassword"))
     }
 
     /// Check whether `namespace` is the receiver-prefix of a registry-declared

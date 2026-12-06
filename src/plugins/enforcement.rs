@@ -243,8 +243,10 @@ fn collect_call_names_from_expansion(
         capabilities,
         externals,
         state,
+        after_start,
     } = expansion;
     collect_call_names_from_statements(statements, names);
+    collect_call_names_from_statements(after_start, names);
     if let Some(start) = start_function {
         collect_call_names_from_function(start, names);
     }

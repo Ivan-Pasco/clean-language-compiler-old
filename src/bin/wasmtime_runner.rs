@@ -607,6 +607,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     )?;
 
+    // A task whose call failed with no `onError` (issue #137): logged, never silent.
+    linker.func_wrap(
+        "env",
+        "_async_task_failed",
+        |mut caller: Caller<'_, ()>,
+         name_ptr: i32,
+         name_len: i32,
+         message_ptr: i32,
+         message_len: i32|
+         -> Result<()> {
+            let name = read_bytes(&mut caller, name_ptr, name_len)?;
+            let message = read_bytes(&mut caller, message_ptr, message_len)?;
+            eprintln!(
+                "[ERROR] background task '{}' failed: {}",
+                String::from_utf8_lossy(&name),
+                String::from_utf8_lossy(&message)
+            );
+            Ok(())
+        },
+    )?;
+
     linker.func_wrap("env", "_req_param", |_: i32, _: i32| -> Result<i32> {
         Err(unavailable("_req_param"))
     })?;

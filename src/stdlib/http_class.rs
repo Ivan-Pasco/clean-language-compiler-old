@@ -74,78 +74,78 @@ impl HttpClass {
 
         // http.get(string url) -> string
         if codegen.get_http_import_index("http_get").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.get",
                 &[WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_get_with_host_call(codegen, "http_get")?,
+                "http_get",
             )?;
         }
 
         // http.post(string url, string data) -> string
         if codegen.get_http_import_index("http_post").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.post",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_post")?,
+                "http_post",
             )?;
         }
 
         // http.put(string url, string data) -> string
         if codegen.get_http_import_index("http_put").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.put",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_put")?,
+                "http_put",
             )?;
         }
 
         // http.patch(string url, string data) -> string
         if codegen.get_http_import_index("http_patch").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.patch",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_patch")?,
+                "http_patch",
             )?;
         }
 
         // http.delete(string url) -> string
         if codegen.get_http_import_index("http_delete").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.delete",
                 &[WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_get_with_host_call(codegen, "http_delete")?,
+                "http_delete",
             )?;
         }
 
         // http.head(string url) -> string
         if codegen.get_http_import_index("http_head").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.head",
                 &[WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_get_with_host_call(codegen, "http_head")?,
+                "http_head",
             )?;
         }
 
         // http.options(string url) -> string
         if codegen.get_http_import_index("http_options").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.options",
                 &[WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_get_with_host_call(codegen, "http_options")?,
+                "http_options",
             )?;
         }
 
@@ -161,12 +161,12 @@ impl HttpClass {
             .get_http_import_index("http_get_with_headers")
             .is_some()
         {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.getWithHeaders",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_get_with_headers")?,
+                "http_get_with_headers",
             )?;
         }
 
@@ -175,56 +175,56 @@ impl HttpClass {
             .get_http_import_index("http_post_with_headers")
             .is_some()
         {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.postWithHeaders",
                 &[WasmType::I32, WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_headers_host_call(codegen, "http_post_with_headers")?,
+                "http_post_with_headers",
             )?;
         }
 
         // http.postJson(string url, string jsonData) -> string
         if codegen.get_http_import_index("http_post_json").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.postJson",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_post_json")?,
+                "http_post_json",
             )?;
         }
 
         // http.putJson(string url, string jsonData) -> string
         if codegen.get_http_import_index("http_put_json").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.putJson",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_put_json")?,
+                "http_put_json",
             )?;
         }
 
         // http.patchJson(string url, string jsonData) -> string
         if codegen.get_http_import_index("http_patch_json").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.patchJson",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_patch_json")?,
+                "http_patch_json",
             )?;
         }
 
         // http.postForm(string url, array<string> formData) -> string
         if codegen.get_http_import_index("http_post_form").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.postForm",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_post_with_host_call(codegen, "http_post_form")?,
+                "http_post_form",
             )?;
         }
 
@@ -294,12 +294,12 @@ impl HttpClass {
             .get_http_import_index("http_get_response_code")
             .is_some()
         {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.getResponseCode",
                 &[],
-                Some(WasmType::I32),
                 self.generate_no_params_host_call(codegen, "http_get_response_code")?,
+                "http_get_response_code",
             )?;
             if let Some(idx) = codegen.get_function_index("http.getResponseCode") {
                 codegen.add_function_alias("http.responseCode", idx);
@@ -312,12 +312,12 @@ impl HttpClass {
             .get_http_import_index("http_get_response_body")
             .is_some()
         {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.getResponseBody",
                 &[],
-                Some(WasmType::I32),
                 self.generate_no_params_host_call(codegen, "http_get_response_body")?,
+                "http_get_response_body",
             )?;
             if let Some(idx) = codegen.get_function_index("http.getResponseBody") {
                 codegen.add_function_alias("http.responseBody", idx);
@@ -329,45 +329,45 @@ impl HttpClass {
             .get_http_import_index("http_get_response_headers")
             .is_some()
         {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.getResponseHeaders",
                 &[],
-                Some(WasmType::I32),
                 self.generate_no_params_host_call(codegen, "http_get_response_headers")?,
+                "http_get_response_headers",
             )?;
         }
 
         // http.encodeUrl(string url) -> string
         if codegen.get_http_import_index("http_encode_url").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.encodeUrl",
                 &[WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_get_with_host_call(codegen, "http_encode_url")?,
+                "http_encode_url",
             )?;
         }
 
         // http.decodeUrl(string encodedUrl) -> string
         if codegen.get_http_import_index("http_decode_url").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.decodeUrl",
                 &[WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_get_with_host_call(codegen, "http_decode_url")?,
+                "http_decode_url",
             )?;
         }
 
         // http.buildQuery(array<string> params) -> string
         if codegen.get_http_import_index("http_build_query").is_some() {
-            register_stdlib_function(
+            register_request(
                 codegen,
                 "http.buildQuery",
                 &[WasmType::I32],
-                Some(WasmType::I32),
                 self.generate_get_with_host_call(codegen, "http_build_query")?,
+                "http_build_query",
             )?;
         }
 
@@ -584,4 +584,41 @@ impl HttpClass {
             Instruction::Call(import_index),
         ])
     }
+}
+
+/// Register an `http.*` request wrapper. A request that got no response
+/// returns the null pointer 0 (HOST_BRIDGE.md "Host function failures",
+/// decision ERR-13): the wrapper raises the failure, which `onError`
+/// handles (issue #136).
+fn register_request(
+    codegen: &mut CodeGenerator,
+    name: &str,
+    params: &[WasmType],
+    mut body: Vec<Instruction<'_>>,
+    host_name: &str,
+) -> Result<u32, CompilerError> {
+    let raise = codegen.get_function_index("__err_raise");
+    let (Some(message), Some(raise)) = (crate::stdlib::host_failure_message(host_name), raise)
+    else {
+        return register_stdlib_function(codegen, name, params, Some(WasmType::I32), body);
+    };
+    let result = params.len() as u32;
+    let message_ptr = codegen.get_or_create_string_offset(message)?;
+    body.extend([
+        Instruction::LocalTee(result),
+        Instruction::I32Eqz,
+        Instruction::If(wasm_encoder::BlockType::Empty),
+        Instruction::I32Const(message_ptr as i32),
+        Instruction::Call(raise),
+        Instruction::End,
+        Instruction::LocalGet(result),
+    ]);
+    crate::stdlib::register_stdlib_function_with_locals(
+        codegen,
+        name,
+        params,
+        Some(WasmType::I32),
+        &[WasmType::I32],
+        body,
+    )
 }

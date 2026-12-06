@@ -1,0 +1,19 @@
+// Test: bugfixes/validate_custom_signature_checked
+// Grammar: validate_constraint custom: identifier
+// Semantic: SEM001 — the function a `custom:` rule names is
+//   `boolean name(string value)` (issue #116).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SEM001]: custom: wrong on field 'a' must be `boolean wrong(string value)`
+
+validate v:
+	a: string custom: wrong
+
+start:
+	pairs<string, any> x = {"a": "hello"}
+	print(json.encode(validator.getErrors(validator.run(v, x))))
+
+functions:
+	integer wrong(integer x)
+		return 0

@@ -1,0 +1,18 @@
+// Test: language/state_management/watch_loop_stops
+// Grammar: watch_block
+// Semantic: decision STA-11 - a watch that keeps changing the state it
+//   watches is a watch loop: after 10000 runs the program stops with the
+//   run-time error "watch loop: the watches keep changing state (more than
+//   10000 watch runs after one change)". "never" is not printed.
+// Expected output:
+//   watch loop: the watches keep changing state (more than 10000 watch runs after one change)
+
+start:
+	n = 1
+	print("never")
+
+state:
+	integer n = 0
+
+watch n:
+	n = n + 1

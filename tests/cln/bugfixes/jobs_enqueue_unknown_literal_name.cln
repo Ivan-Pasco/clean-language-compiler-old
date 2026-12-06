@@ -1,0 +1,21 @@
+// Test: bugfixes/jobs_enqueue_unknown_literal_name
+// Semantic: SEM002 — a literal job name no `jobs:` block declares is a
+//   compile error at the call (decision JOB-10, issue #135); frame.jobs
+//   declares the rule (`registered_literal`) on queue.enqueue.
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SEM002]: queue.enqueue: no job named 'SendEmial' is declared in a jobs: block
+
+plugins:
+	frame.jobs
+	frame.server
+
+jobs:
+	SendEmail:
+		job.succeed("{}")
+
+endpoints:
+	GET "/x":
+		string ok = queue.enqueue("SendEmail", "{}")
+		return json({id: queue.enqueue("SendEmial", "{}")})

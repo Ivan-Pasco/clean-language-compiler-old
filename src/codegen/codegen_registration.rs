@@ -62,7 +62,7 @@ impl super::CodeGenerator {
             pairs_get: index_of(self, "__pairs_get")?,
             pairs_set: index_of(self, "__pairs_set")?,
             // Registered when a `validator.match` rule is reachable.
-            string_matches: self.get_function_index("string_matches"),
+            pattern_matches: self.get_function_index(crate::stdlib::patterns::PATTERN_MATCHES_FN),
             custom_check_type,
             first_helper: self.next_function_index(),
             strings: ValidatorStrings::pool(self)?,
@@ -1194,54 +1194,6 @@ impl super::CodeGenerator {
         Ok(())
     }
 
-    /// Register the raw `string_matches` host import (imports phase only).
-    /// Signature: (str_ptr: i32, str_len: i32, pattern_id: i32) -> i32
-    /// pattern_id is resolved at compile time: email=0 url=1 uuid=2 phone=3 date=4 integer=5 number=6 alphanumeric=7
-    /// Call `register_string_matches_wrapper()` AFTER all imports.
-    pub fn register_string_matches_import(&mut self) -> Result<(), CompilerError> {
-        use crate::types::WasmType;
-        self.register_import_function(
-            "env",
-            "string_matches",
-            &[WasmType::I32, WasmType::I32, WasmType::I32],
-            Some(WasmType::I32),
-        )?;
-        Ok(())
-    }
-
-    /// Create the `string.matches(str_ptr, pattern_id)` WASM wrapper.
-    /// Reads str_len from memory at str_ptr[0] and calls the 3-param host import.
-    /// Must be called AFTER all imports.
-    pub fn register_string_matches_wrapper(&mut self) -> Result<(), CompilerError> {
-        use crate::types::WasmType;
-        use wasm_encoder::Instruction;
-
-        let raw_idx = match self.function_map.get("string_matches").copied() {
-            Some(idx) => idx,
-            None => return Ok(()),
-        };
-
-        let wrapper_instructions = vec![
-            Instruction::LocalGet(0), // str_ptr
-            Instruction::LocalGet(0), // str_ptr for len load
-            Instruction::I32Load(wasm_encoder::MemArg {
-                offset: 0,
-                align: 2,
-                memory_index: 0,
-            }), // str_len from memory
-            Instruction::LocalGet(1), // pattern_id (compile-time integer)
-            Instruction::Call(raw_idx),
-        ];
-        let wrapper_idx = self.register_function(
-            "__string_matches_wrapper",
-            &[WasmType::I32, WasmType::I32],
-            Some(WasmType::I32),
-            &wrapper_instructions,
-        )?;
-        self.add_function_alias("string.matches", wrapper_idx);
-        Ok(())
-    }
-
     /// Register raw imports for the endpoint-test bridge functions (imports phase only).
     /// `_test_http_request`:    10 x i32 (5 str ptr+len pairs) -> i32 handle
     /// `_test_response_status`: (handle: i32) -> i32
@@ -1700,7 +1652,229 @@ impl super::CodeGenerator {
                 Instruction::I32ShrU,
             ],
         )?;
+
+        // `__async_later_check(env)`: reading a `later` whose task failed
+        // raises the task's failure there (decision ASY-06, issue #137). The
+        // task function sets the state word of its environment block to 2
+        // and keeps the message at offset 4 (mir_builder/async_tasks.rs).
+        let raise = self.get_function_index("__err_raise").ok_or_else(|| {
+            CompilerError::codegen_error(
+                "__async_later_check requires __err_raise, which was not registered".to_string(),
+                None,
+                None,
+            )
+        })?;
+        let word = |offset: u64| {
+            Instruction::I32Load(MemArg {
+                offset,
+                align: 2,
+                memory_index: 0,
+            })
+        };
+        self.register_function(
+            "__async_later_check",
+            &[WasmType::I32],
+            None,
+            &[
+                Instruction::LocalGet(0),
+                word(0),
+                Instruction::I32Const(2),
+                Instruction::I32Eq,
+                Instruction::If(BlockType::Empty),
+                Instruction::LocalGet(0),
+                word(4),
+                Instruction::Call(raise),
+                Instruction::End,
+            ],
+        )?;
         // `register_function` appends each body's final `end`.
+        Ok(())
+    }
+
+    /// `__watch_notify(handler)`: run a watch handler after a state change
+    /// (decision STA-11). Outside a watch it runs the handler, then every
+    /// watch queued meanwhile, in order. Inside a watch (a change made by a
+    /// watch) it queues the handler, which runs after the current watch
+    /// ends. More than `WATCH_RUN_LIMIT` runs after one change is a watch
+    /// loop: a run-time error stops the program. An error raised by a
+    /// handler clears the queue and goes on to the caller.
+    ///
+    /// The queue: `[head i32][tail i32][handler i32 x WATCH_QUEUE_CAPACITY]`.
+    /// Handlers are `() -> ()`, called through `__indirect_function_table`.
+    pub(crate) fn register_watch_queue(&mut self) -> Result<(), CompilerError> {
+        use crate::codegen::native_stdlib::{
+            ERROR_STATE_GLOBAL, WATCH_ACTIVE_GLOBAL, WATCH_QUEUE_GLOBAL,
+        };
+        use crate::types::WasmType;
+        use wasm_encoder::{BlockType, Instruction as I, MemArg};
+        const WATCH_QUEUE_CAPACITY: i32 = 1024;
+        const WATCH_RUN_LIMIT: i32 = 10_000;
+
+        let index_of = |this: &Self, name: &str| {
+            this.get_function_index(name).ok_or_else(|| {
+                CompilerError::codegen_error(
+                    format!("register_watch_queue: {name} is not registered yet"),
+                    None,
+                    None,
+                )
+            })
+        };
+        let malloc = index_of(self, "__malloc")?;
+        let fatal = index_of(self, "__err_fatal")?;
+        let full = self.get_or_create_string_offset(
+            "watch loop: the watches keep changing state (the watch queue is full)",
+        )?;
+        let looping = self.get_or_create_string_offset(
+            "watch loop: the watches keep changing state (more than 10000 watch runs after one change)",
+        )?;
+        self.requires_function_table = true;
+        let handler_type = self.add_function_type(&[], None)?;
+        let word = |offset: u64| MemArg {
+            offset,
+            align: 2,
+            memory_index: 0,
+        };
+        // locals: 0 handler (param), 1 queue, 2 head, 3 runs
+        let slot_address = |index_local: u32| {
+            vec![
+                I::LocalGet(1),
+                I::LocalGet(index_local),
+                I::I32Const(WATCH_QUEUE_CAPACITY),
+                I::I32RemU,
+                I::I32Const(4),
+                I::I32Mul,
+                I::I32Add,
+            ]
+        };
+        let reset = vec![
+            I::GlobalGet(WATCH_QUEUE_GLOBAL),
+            I::LocalTee(1),
+            I::If(BlockType::Empty),
+            I::LocalGet(1),
+            I::I32Const(0),
+            I::I32Store(word(0)),
+            I::LocalGet(1),
+            I::I32Const(0),
+            I::I32Store(word(4)),
+            I::End,
+            I::I32Const(0),
+            I::GlobalSet(WATCH_ACTIVE_GLOBAL),
+        ];
+        let mut bail_on_error = vec![
+            I::GlobalGet(ERROR_STATE_GLOBAL),
+            I::I32Const(1),
+            I::I32And,
+            I::If(BlockType::Empty),
+        ];
+        bail_on_error.extend(reset.clone());
+        bail_on_error.extend([I::Return, I::End]);
+
+        let mut body = vec![
+            // inside a watch: queue the handler
+            I::GlobalGet(WATCH_ACTIVE_GLOBAL),
+            I::If(BlockType::Empty),
+            I::GlobalGet(WATCH_QUEUE_GLOBAL),
+            I::LocalTee(1),
+            I::I32Eqz,
+            I::If(BlockType::Empty),
+            I::I32Const(8 + 4 * WATCH_QUEUE_CAPACITY),
+            I::Call(malloc),
+            I::LocalTee(1),
+            I::GlobalSet(WATCH_QUEUE_GLOBAL),
+            I::LocalGet(1),
+            I::I32Const(0),
+            I::I32Store(word(0)),
+            I::LocalGet(1),
+            I::I32Const(0),
+            I::I32Store(word(4)),
+            I::End,
+            I::LocalGet(1),
+            I::I32Load(word(4)),
+            I::LocalGet(1),
+            I::I32Load(word(0)),
+            I::I32Sub,
+            I::I32Const(WATCH_QUEUE_CAPACITY),
+            I::I32GeU,
+            I::If(BlockType::Empty),
+            I::I32Const(0),
+            I::GlobalSet(WATCH_ACTIVE_GLOBAL),
+            I::I32Const(full as i32),
+            I::Call(fatal),
+            I::End,
+            I::LocalGet(1),
+            I::I32Load(word(4)),
+            I::LocalSet(2),
+        ];
+        body.extend(slot_address(2));
+        body.extend([
+            I::LocalGet(0),
+            I::I32Store(word(8)),
+            I::LocalGet(1),
+            I::LocalGet(2),
+            I::I32Const(1),
+            I::I32Add,
+            I::I32Store(word(4)),
+            I::Return,
+            I::End,
+            // outside a watch: run it, then the queue
+            I::I32Const(1),
+            I::GlobalSet(WATCH_ACTIVE_GLOBAL),
+            I::LocalGet(0),
+            I::CallIndirect {
+                ty: handler_type,
+                table: 0,
+            },
+        ]);
+        body.extend(bail_on_error.clone());
+        body.extend([
+            I::I32Const(1),
+            I::LocalSet(3),
+            I::Block(BlockType::Empty),
+            I::Loop(BlockType::Empty),
+            I::GlobalGet(WATCH_QUEUE_GLOBAL),
+            I::LocalTee(1),
+            I::I32Eqz,
+            I::BrIf(1),
+            I::LocalGet(1),
+            I::I32Load(word(0)),
+            I::LocalTee(2),
+            I::LocalGet(1),
+            I::I32Load(word(4)),
+            I::I32GeU,
+            I::BrIf(1),
+            I::LocalGet(1),
+            I::LocalGet(2),
+            I::I32Const(1),
+            I::I32Add,
+            I::I32Store(word(0)),
+            I::LocalGet(3),
+            I::I32Const(1),
+            I::I32Add,
+            I::LocalTee(3),
+            I::I32Const(WATCH_RUN_LIMIT),
+            I::I32GtU,
+            I::If(BlockType::Empty),
+        ]);
+        body.extend(reset.clone());
+        body.extend([I::I32Const(looping as i32), I::Call(fatal), I::End]);
+        body.extend(slot_address(2));
+        body.extend([
+            I::I32Load(word(8)),
+            I::CallIndirect {
+                ty: handler_type,
+                table: 0,
+            },
+        ]);
+        body.extend(bail_on_error);
+        body.extend([I::Br(0), I::End, I::End]);
+        body.extend(reset);
+        self.register_function_with_locals(
+            "__watch_notify",
+            &[WasmType::I32],
+            None,
+            &[WasmType::I32, WasmType::I32, WasmType::I32],
+            &body,
+        )?;
         Ok(())
     }
 

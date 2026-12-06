@@ -23,7 +23,9 @@
 //! Environment block layout (all offsets in bytes):
 //!
 //! ```text
-//! 0   state     i32  0 = not run yet, 1 = started (the result cell is final)
+//! 0   state     i32  0 = not run yet, 1 = started (the result cell is final),
+//!                 2 = failed (a read raises the failure)
+//! 4   message   i32  the failure message of a failed task
 //! 8   result    8 bytes, the call's value in its WASM representation;
 //!                 starts as the zero value of the result type ("" for a
 //!                 string), which a failed task leaves in place
@@ -34,6 +36,8 @@ use super::*;
 
 /// Byte offset of the task state word in an environment block.
 const ENV_STATE_OFFSET: i64 = 0;
+/// Byte offset of the failure message of a failed task (state 2).
+const ENV_MESSAGE_OFFSET: i64 = 4;
 /// Byte offset of the result cell in an environment block.
 const ENV_RESULT_OFFSET: i64 = 8;
 /// Byte offset of the first captured value in an environment block.
@@ -46,6 +50,10 @@ pub(super) const ASYNC_FIRE_SLOT: &str = "_async_fire_slot";
 /// Host bridge that runs a task now if it has not run, returning its result
 /// cell (`HOST_BRIDGE.md` §Async).
 pub(super) const ASYNC_AWAIT_SLOT: &str = "_async_await_slot";
+
+/// Host bridge that logs a failed task: (name, message) (`HOST_BRIDGE.md`
+/// § Async, issue #137).
+pub(super) const ASYNC_TASK_FAILED: &str = "_async_task_failed";
 
 /// A task function still to be built (`MirBuilder::build_async_task_function`).
 #[derive(Debug)]
@@ -179,6 +187,25 @@ impl MirBuilder {
         ))
     }
 
+    /// The name a failed task is reported under: the called function or
+    /// method.
+    fn task_call_name(call: &TastExpression) -> String {
+        match &call.kind {
+            TastExpressionKind::OnError { expression, .. } => Self::task_call_name(expression),
+            TastExpressionKind::FunctionCall { function, .. } => match &function.kind {
+                TastExpressionKind::Variable { name, .. } => name.clone(),
+                _ => "function".to_string(),
+            },
+            TastExpressionKind::MethodCall { method_name, .. } => method_name.clone(),
+            TastExpressionKind::StaticMethodCall {
+                class_name,
+                method_name,
+                ..
+            } => format!("{class_name}.{method_name}"),
+            _ => "task".to_string(),
+        }
+    }
+
     /// Read a `later` variable: await its task and load the result.
     pub(super) fn emit_later_read(
         &mut self,
@@ -195,6 +222,21 @@ impl MirBuilder {
             env,
             Some(cell),
             location,
+        );
+        // A failed task raises its failure at the read (ASY-06).
+        self.add_instruction(
+            context,
+            MirInstruction {
+                dest: None,
+                operation: MirOperation::Call {
+                    function: MirOperand::NamedFunction {
+                        name: "__async_later_check".to_string(),
+                        symbol_id: SymbolId(0),
+                    },
+                    arguments: vec![MirOperand::Value(env)],
+                },
+                location: location.clone(),
+            },
         );
         let value = self.new_async_temp(context, binding.value_type.clone(), location);
         self.add_instruction(
@@ -758,9 +800,78 @@ impl MirBuilder {
         }
         self.end_error_region(&mut context, &location)?;
         // An error raised by the call ends the task here and goes no further
-        // (19-async.md, Background Task Error Handling).
+        // (19-async.md, Background Task Error Handling). It is never silent:
+        // the host logs it (`_async_task_failed`, issue #137), and a `later`
+        // read raises it (state 2, message at offset 4; ASY-06).
         let failed = self.new_async_temp(&mut context, MirType::I32, &location);
         self.emit_error_runtime_call(&mut context, "__err_take", Some(failed), &location);
+        let report = BasicBlockId(context.function.next_block_id);
+        let finish = BasicBlockId(context.function.next_block_id + 1);
+        context.function.next_block_id += 2;
+        for (id, label) in [(report, "async_task_failed"), (finish, "async_task_end")] {
+            context.function.blocks.insert(
+                id,
+                MirBasicBlock {
+                    id,
+                    label: Some(label.to_string()),
+                    instructions: Vec::new(),
+                    terminator: MirTerminator::Unreachable,
+                    location: location.clone(),
+                },
+            );
+        }
+        self.set_block_terminator(
+            &mut context,
+            MirTerminator::Branch {
+                condition: MirOperand::Value(failed),
+                true_block: report,
+                false_block: finish,
+            },
+        );
+        self.current_block = Some(report);
+        let message = self.new_async_temp(&mut context, MirType::I32, &location);
+        self.emit_error_runtime_call(&mut context, "__err_message", Some(message), &location);
+        let task_name = self.new_async_temp(&mut context, MirType::I32, &location);
+        let name_index = self.get_string_index(Self::task_call_name(&spec.call));
+        self.add_instruction(
+            &mut context,
+            MirInstruction {
+                dest: Some(task_name),
+                operation: MirOperation::Copy {
+                    source: MirOperand::Constant(MirConstant::String(name_index)),
+                },
+                location: location.clone(),
+            },
+        );
+        self.add_instruction(
+            &mut context,
+            MirInstruction {
+                dest: None,
+                operation: MirOperation::Call {
+                    function: MirOperand::NamedFunction {
+                        name: ASYNC_TASK_FAILED.to_string(),
+                        symbol_id: SymbolId(0),
+                    },
+                    arguments: vec![MirOperand::Value(task_name), MirOperand::Value(message)],
+                },
+                location: location.clone(),
+            },
+        );
+        let failed_state = self.new_async_temp(&mut context, MirType::I32, &location);
+        self.add_instruction(
+            &mut context,
+            MirInstruction {
+                dest: Some(failed_state),
+                operation: MirOperation::Copy {
+                    source: MirOperand::Constant(MirConstant::Integer(2)),
+                },
+                location: location.clone(),
+            },
+        );
+        self.emit_env_store(&mut context, env, ENV_STATE_OFFSET, failed_state, &location);
+        self.emit_env_store(&mut context, env, ENV_MESSAGE_OFFSET, message, &location);
+        self.set_block_terminator(&mut context, MirTerminator::Jump { target: finish });
+        self.current_block = Some(finish);
         let cell = self.emit_env_address(&mut context, env, ENV_RESULT_OFFSET, &location);
         self.set_block_terminator(
             &mut context,

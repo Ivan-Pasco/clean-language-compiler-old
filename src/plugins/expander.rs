@@ -361,6 +361,9 @@ pub struct PluginExpander<'a> {
     statements_generated: usize,
     /// Pending start function from plugin expansion
     pending_start: Option<Function>,
+    /// Statements plugins emitted to run after the user's `start:` body
+    /// (`_emit_statement_after_start`), in block order.
+    pending_after_start: Vec<Statement>,
     /// Pending functions to add to the program
     pending_functions: Vec<Function>,
     /// For each pending function name, the plugin and block that emitted it.
@@ -407,6 +410,7 @@ impl<'a> PluginExpander<'a> {
             blocks_expanded: 0,
             statements_generated: 0,
             pending_start: None,
+            pending_after_start: Vec::new(),
             pending_functions: Vec::new(),
             pending_function_origins: HashMap::new(),
             pending_classes: Vec::new(),
@@ -692,10 +696,31 @@ impl<'a> PluginExpander<'a> {
     fn merge_pending_into(&mut self, program: &mut Program) -> Result<(), PluginError> {
         if let Some(start_fn) = self.pending_start.take() {
             match program.start_function {
-                // Append the plugin start body to the existing start function.
-                Some(ref mut existing) => existing.body.extend(start_fn.body),
+                // Plugin registrations (migrations, routes, roles, jobs) run
+                // before the user's `start:` body, so `start:` sees them
+                // applied (issue #138).
+                Some(ref mut existing) => {
+                    existing.body.splice(0..0, start_fn.body);
+                }
                 None => program.start_function = Some(start_fn),
             }
+        }
+        // A plugin's run loop runs after the user's `start:` body.
+        if !self.pending_after_start.is_empty() {
+            let after = std::mem::take(&mut self.pending_after_start);
+            program
+                .start_function
+                .get_or_insert_with(|| {
+                    Function::new(
+                        "start".to_string(),
+                        Vec::new(),
+                        crate::ast::Type::Void,
+                        Vec::new(),
+                        None,
+                    )
+                })
+                .body
+                .extend(after);
         }
 
         // A function a block emitted must not take the name of one the user
@@ -1318,6 +1343,11 @@ impl<'a> PluginExpander<'a> {
                 },
             }
         }
+        let after_start = std::mem::take(&mut expansion.after_start);
+        match placement {
+            StartPlacement::Inline => inline.extend(after_start),
+            StartPlacement::Program => self.pending_after_start.extend(after_start),
+        }
 
         self.pending_functions.extend(expansion.functions);
         self.pending_classes.extend(expansion.classes);
@@ -1526,6 +1556,89 @@ mod tests {
 
         assert_eq!(result.statements.len(), 1);
         assert!(matches!(result.statements[0], Statement::Print { .. }));
+    }
+
+    /// A plugin that registers something at program start (as frame.data's
+    /// `migrate` blocks register migrations): its statements go into the
+    /// start function.
+    struct RegisterAtStartPlugin;
+
+    impl FrameworkPlugin for RegisterAtStartPlugin {
+        fn name(&self) -> &'static str {
+            "test.register"
+        }
+
+        fn handles(&self) -> &'static [&'static str] {
+            &["register"]
+        }
+
+        fn expand(&self, _block: &FrameworkBlock) -> PluginResult<Vec<Statement>> {
+            Ok(Vec::new())
+        }
+
+        fn expand_full(&self, block: &FrameworkBlock) -> PluginResult<PluginExpansion> {
+            let print = |text: &str| Statement::Print {
+                expression: Expression::Literal(Value::String(text.to_string())),
+                newline: true,
+                location: None,
+            };
+            Ok(PluginExpansion {
+                start_function: Some(Function::new(
+                    "start".to_string(),
+                    Vec::new(),
+                    crate::ast::Type::Void,
+                    vec![print(&format!("register {}", block.content))],
+                    None,
+                )),
+                ..PluginExpansion::default()
+            })
+        }
+    }
+
+    /// Issue #138: statements a plugin emits into the program start run
+    /// before the user's `start:` body (migrations are registered before a
+    /// query in `start:` runs), in block order.
+    #[test]
+    fn test_plugin_start_statements_run_before_user_start() {
+        let registry = PluginRegistry::builder()
+            .add(RegisterAtStartPlugin)
+            .build()
+            .unwrap();
+        let block = |content: &str| Statement::FrameworkBlock {
+            name: "register".to_string(),
+            content: content.to_string(),
+            attributes: vec![],
+            location: None,
+            body_location: None,
+        };
+        let mut program = make_test_program(vec![block("a"), block("b")]);
+        program.start_function = Some(Function::new(
+            "start".to_string(),
+            Vec::new(),
+            crate::ast::Type::Void,
+            vec![Statement::Print {
+                expression: Expression::Literal(Value::String("user".to_string())),
+                newline: true,
+                location: None,
+            }],
+            None,
+        ));
+        let mut expander = PluginExpander::new(&registry);
+        let result = expander.expand_program(program).unwrap();
+        let texts: Vec<String> = result
+            .start_function
+            .expect("start function")
+            .body
+            .iter()
+            .filter_map(|statement| match statement {
+                Statement::Print {
+                    expression: Expression::Literal(Value::String(text)),
+                    ..
+                } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, vec!["register a", "register b", "user"]);
     }
 
     /// A plugin whose expansion re-emits its own block never converges.

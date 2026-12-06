@@ -467,7 +467,6 @@ impl MirCodeGenerator<'_> {
         // Math functions returning F64
         for name in &[
             "math.abs",
-            "number.abs",
             "math.sqrt",
             "math.sin",
             "math.cos",
@@ -518,7 +517,6 @@ impl MirCodeGenerator<'_> {
         // Functions returning I32
         for name in &[
             "math.abs.i32",
-            "integer.abs",
             "math.max.i32",
             "math.min.i32",
             "math.pow.i32",
@@ -2038,9 +2036,6 @@ impl MirCodeGenerator<'_> {
             // file.lines reads the file with file_read, then splits it
             ("file.lines", "file_read"),
             ("file.lines", "string.split"),
-            // `x.abs()` is `math.abs(x)` (stdlib/math_class.rs)
-            ("integer.abs", "math.abs"),
-            ("number.abs", "math.abs"),
             // http response accessors: "http.responseCode" → "http_responseCode" (wrong)
             //                          actual import:        "http_get_response_code"
             ("http.responseCode", "http_get_response_code"),
@@ -2616,6 +2611,29 @@ impl MirCodeGenerator<'_> {
                 wrapper_instructions.push(Instruction::I32WrapI64);
             }
 
+            // A host function that fails returns the null pointer 0 instead
+            // of a string (HOST_BRIDGE.md "Host function failures", decision
+            // ERR-13): raise the failure so `onError` handles it (issue #136).
+            let mut wrapper_locals: Vec<crate::types::WasmType> = Vec::new();
+            if let (Some(message), Some(raise), Some(crate::types::WasmType::I32)) = (
+                crate::stdlib::host_failure_message(&wrapper.name),
+                self.wasm_generator.get_function_index("__err_raise"),
+                wrapper.wasm_return,
+            ) {
+                let result_local = wrapper.params.len() as u32;
+                let message_ptr = self.wasm_generator.get_or_create_string_offset(message)?;
+                wrapper_locals.push(crate::types::WasmType::I32);
+                wrapper_instructions.extend([
+                    Instruction::LocalTee(result_local),
+                    Instruction::I32Eqz,
+                    Instruction::If(wasm_encoder::BlockType::Empty),
+                    Instruction::I32Const(message_ptr as i32),
+                    Instruction::Call(raise),
+                    Instruction::End,
+                    Instruction::LocalGet(result_local),
+                ]);
+            }
+
             // For the _time_now i64-wrap case the public name is "time.now" (not "_time_now").
             let public_name = if wrapper.name == "_time_now" {
                 "time.now".to_string()
@@ -2631,10 +2649,11 @@ impl MirCodeGenerator<'_> {
                 "Registering wrapper function for bridge (after all imports)"
             );
 
-            self.wasm_generator.register_function(
+            self.wasm_generator.register_function_with_locals(
                 &public_name,
                 &wrapper.params,
                 wrapper.wasm_return,
+                &wrapper_locals,
                 &wrapper_instructions,
             )?;
 

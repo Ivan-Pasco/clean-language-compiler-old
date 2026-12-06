@@ -1,0 +1,15 @@
+// Test: bugfixes/validator_type_unknown_name_is_error
+// Grammar: function_call validator.type(rules, typeName)
+// Semantic: SEM007 — validator.type takes string, integer, number or
+//   boolean as a string literal (issue #117).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SEM007]: Unknown type name 'pairs' in validator.type
+//   error[SEM007]: Unknown type name 'foo' in validator.type
+
+start:
+	integer t = validator.type(validator.field(validator.create(), "a"), "pairs")
+	t = validator.type(validator.field(t, "b"), "foo")
+	pairs<string, any> z = {"a": "x", "b": 1}
+	print(json.encode(validator.getErrors(validator.run(t, z))))

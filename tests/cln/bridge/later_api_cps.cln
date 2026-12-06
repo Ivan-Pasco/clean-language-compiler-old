@@ -6,12 +6,14 @@
 //   - result.ok / result.json / result.status inside the continuation
 //     map to _api_ok() / _api_json() / _api_status() bridge calls
 // This test is compile-only (no browser runtime available); success is WASM generation.
+// Updated: issue #127 — a function that waits with `later` ends when the
+//   request starts, so it is `void` (a result type is SEM001).
 
 plugins:
 	frame.client
 
 functions:
-	any loadUser(string userId)
+	void loadUser(string userId)
 		later result = api.get("/api/users/" + userId)
 		if result.ok
 			print(result.json("name"))

@@ -8,37 +8,20 @@ use crate::resolver::{GlobalSymbolTable, ScopeId, SymbolId};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// `string.matches(pattern)` pattern names (stdlib-reference.md §4) and the
-/// `pattern_id` passed to the `string_matches` host import for each. The ids
-/// are the ones every host implements (clean-server `string_ops.rs`,
-/// `wasmtime_runner`, the plugin sandbox).
-pub const STRING_MATCH_PATTERNS: &[(&str, i64)] = &[
-    ("email", 0),
-    ("url", 1),
-    ("uuid", 2),
-    ("phone", 3),
-    ("date", 4),
-    ("integer", 5),
-    ("number", 6),
-    ("alphanumeric", 7),
-];
-
-/// The host `pattern_id` of a `string.matches()` pattern name.
+/// The compile-time `pattern_id` of a `text.matches()` pattern name: one
+/// pattern list for `text.matches` and the validator's `match:`
+/// (`src/stdlib/patterns.rs`, decisions STD-14 / STD-15).
 pub fn string_match_pattern_id(name: &str) -> Option<i64> {
-    STRING_MATCH_PATTERNS
-        .iter()
-        .find(|(pattern, _)| *pattern == name)
-        .map(|(_, id)| *id)
+    crate::stdlib::patterns::pattern_id(name).map(i64::from)
 }
 
 /// SEM010 message for a pattern name that `string_match_pattern_id` rejects.
 pub fn string_match_pattern_error(name: &str) -> String {
-    let valid = STRING_MATCH_PATTERNS
-        .iter()
-        .map(|(pattern, _)| *pattern)
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!("Unknown pattern name '{}'. Valid patterns: {}", name, valid)
+    format!(
+        "Unknown pattern name '{}'. Valid patterns: {}",
+        name,
+        crate::stdlib::patterns::pattern_name_list()
+    )
 }
 
 /// The native runtime function that copies a `list<integer>` into a new

@@ -70,10 +70,10 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type; a list type with both `.line` and `.pile` | Error | semantic-rules.md §SEM004 |
 | SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
 | SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` | Error | semantic-rules.md §SEM006 |
-| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; a bad `validate` constraint argument; another validation error with no specific code | Error | semantic-rules.md §SEM007 |
+| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; a bad `validate` constraint argument; an unknown `validator.type` name; `onError` after a call that never raises (`fails_by_status`); another validation error with no specific code | Error | semantic-rules.md §SEM007 |
 | SEM008 | `InheritanceCycle` | Class inherits from itself directly or indirectly | Error | semantic-rules.md §SEM008 |
 | SEM009 | `InvalidTypeSpecification` | Type name does not refer to a valid type (`Undefined type '{name}'`) | Error | semantic-rules.md §SEM009 |
-| SEM010 | `InvalidMatchPattern` | Argument to `string.matches()` is not one of the allowed pattern names, or a `validate` block `match:` constraint names an unknown pattern | Error | semantic-rules.md §SEM010 |
+| SEM010 | `InvalidMatchPattern` | Argument to `string.matches()` or `validator.match()` is not a pattern name of the one pattern list, or a `validate` block `match:` constraint names an unknown pattern | Error | semantic-rules.md §SEM010 |
 | SEM011 | `MissingCapabilityMethod` | A class claims `can C` but does not implement one of C's required methods | Error | semantic-rules.md §SEM011 |
 | SEM012 | `UndefinedCapability` | A class claims a capability that is not declared | Error | semantic-rules.md §SEM012 |
 | SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with the wrong signature | Error | semantic-rules.md §SEM013 |
@@ -99,7 +99,7 @@ Emitted during HIR validation of function definitions and call sites.
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| FUNC001 | `FunctionNotDefined` | Function called before it is defined | Error | semantic-rules.md §FUNC001 |
+| FUNC001 | `FunctionNotDefined` | Function called before it is defined, or a namespace function (`time.bogusThing`, `auth.hasPermission`) no built-in and no loaded plugin declares | Error | semantic-rules.md §FUNC001 |
 | FUNC002 | `ArgumentCountMismatch` | Argument count does not match parameter count | Error | semantic-rules.md §FUNC002 |
 | FUNC003 | `CallOnNonFunction` | Parenthesis-invocation of a non-function symbol | Error | semantic-rules.md §FUNC003 |
 | FUNC004 | `MissingReturn` | Non-void function has no return on some execution path | Error | semantic-rules.md §FUNC004 |
@@ -195,7 +195,7 @@ Emitted during HIR validation.
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
 | CONC001 | — | **Retired.** A `state:` variable may be used in a `background` line: a program runs one task at a time and the call's arguments are taken where the line stands (specification 19). The code is not reused. | — | — |
-| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`) outside a request handler: `"Request-context builtin '{ns}.{fn}' is used outside a request handler (CONC002). ..."`. A function is a handler when it is a generated route wrapper, has a parameter named `req` / `request` or of type `Request`, or is registered through a bridge that declares `registers_handler_at_arg`. A local variable of that name shadows the namespace. (A bare `req` / `res` / `session` variable outside a handler is SEM007.) | Error | plugin-contract.md §3.6 |
+| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, `auth.*` except the pure `auth.hashPassword` / `auth.verifyPassword`) outside a request handler: `"Request-context builtin '{ns}.{fn}' is used outside a request handler (CONC002). ..."`. A function is a handler when it is a generated route wrapper, has a parameter named `req` / `request` or of type `Request`, or is registered through a bridge that declares `registers_handler_at_arg`. A local variable of that name shadows the namespace. (A bare `req` / `res` / `session` variable outside a handler is SEM007.) | Error | plugin-contract.md §3.6 |
 
 ### Compilation Codes (COM)
 

@@ -72,6 +72,10 @@ impl MirBuilder {
                         | crate::typechecker::tast::STRING_TO_U64
                         | crate::typechecker::tast::STRING_TO_I64
                         | "__json_decode_v2_or_raise"
+                        // a `later` whose task failed (ASY-06)
+                        | "__async_later_check"
+                        // a watch handler that raised (STA-11)
+                        | "__watch_notify"
                         // RUN006: an index outside the list
                         | "list.get"
                         | "list_get"
@@ -89,6 +93,8 @@ impl MirBuilder {
                         | crate::stdlib::json_class::ANY_LENGTH
                         | crate::stdlib::json_class::ANY_CONVERT
                 ) || name.starts_with("__any_to_instance")
+                    // a host function that failed (HOST_BRIDGE.md "Host function failures")
+                    || crate::stdlib::host_failure_message(name).is_some()
                     // matrix sizes, shape, singular and overflow errors
                     || (name.starts_with("matrix.")
                         && !matches!(name.as_str(), "matrix.rows" | "matrix.cols"))

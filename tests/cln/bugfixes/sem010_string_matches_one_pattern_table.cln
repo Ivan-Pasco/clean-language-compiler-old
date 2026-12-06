@@ -2,15 +2,17 @@
 // Grammar: method_call
 // Semantic: SEM010 — the pattern name of string.matches() is checked at
 //   compile time against one table shared by the type checker and the MIR
-//   builder. `slug` is not a pattern name.
+//   builder. `postcode` is not a pattern name.
+// Updated: convergence decision 03-stdlib-state-async-testing STD-14 — `slug`
+//   is in the one pattern list now; the unknown name is `postcode`.
 // Fixed: expected "Pattern 'slug' is not implemented by the runtime yet";
 //   the spec now lists only the patterns the hosts implement (developer
 //   decision 2026-11-08), so `slug` is an unknown name.
 // Fixed in: compiler 0.33.176
 // Expected output:
 // Expected error:
-//   error[SEM010]: Unknown pattern name 'slug'
-//   sem010_string_matches_one_pattern_table.cln:21:
+//   error[SEM010]: Unknown pattern name 'postcode'
+//   sem010_string_matches_one_pattern_table.cln:23:
 
 start:
 	string s = "my-page"
@@ -18,5 +20,5 @@ start:
 	printl(ok.toString())
 	boolean phone = "+15551234567".matches("phone")
 	printl(phone.toString())
-	boolean slug = s.matches("slug")
+	boolean slug = s.matches("postcode")
 	printl(slug.toString())

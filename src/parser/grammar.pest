@@ -466,8 +466,13 @@ power_op = { "^" }
 // Lists, Matrices, and Pairs
 list_literal = { "[" ~ (list_element ~ ("," ~ " "* ~ list_element)*)? ~ "]" }
 
-// List element - simpler than full expression to avoid hierarchy issues
-list_element = { pairs_literal | number | boolean | string | identifier | "(" ~ single_line_expression ~ ")" }
+// List element - any expression (decision EXP-15, issue #123). A plain
+// constant or name is taken as written when it is the whole element.
+list_element = {
+    (pairs_literal | number | boolean | string | identifier) ~ &(("," | "]"))
+  | "(" ~ single_line_expression ~ ")" ~ &(("," | "]"))
+  | single_line_expression
+}
 matrix_row = { "[" ~ (single_line_expression ~ ("," ~ single_line_expression)*)? ~ "]" }
 matrix_literal = { "[" ~ matrix_row ~ ("," ~ matrix_row)* ~ "]" }
 

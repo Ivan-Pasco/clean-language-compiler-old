@@ -407,6 +407,11 @@ pub struct BridgeFunction {
     /// Fixes ARCH-CONC002-HARDCODES-HTTP-ROUTE (dashboard fp 12ce9f522815).
     #[serde(default)]
     pub registers_handler_at_arg: Option<usize>,
+    /// The function reports a failure through its result (a status code,
+    /// `false`) and never raises an error, so `onError` after a call to it
+    /// could never run: HIR validation rejects that (issue #125).
+    #[serde(default)]
+    pub fails_by_status: bool,
 }
 
 fn default_bridge_module() -> String {
@@ -425,6 +430,7 @@ impl Default for BridgeFunction {
             hosts: None,
             callback: None,
             registers_handler_at_arg: None,
+            fails_by_status: false,
         }
     }
 }
@@ -752,6 +758,27 @@ pub struct PluginFunctionDef {
     /// default is written.
     #[serde(default)]
     pub param_defaults: Vec<String>,
+    /// A string-literal argument that must name something the program
+    /// registers through a bridge call (decision JOB-10, issue #135): e.g.
+    /// the job name of `queue.enqueue("SendEmail", ...)` must be the first
+    /// argument of some `_job_register("SendEmail", ...)` call the `jobs:`
+    /// block emitted. A literal no such call registers is a compile error;
+    /// a non-literal argument is checked when the program runs.
+    #[serde(default)]
+    pub registered_literal: Option<RegisteredLiteralRule>,
+}
+
+/// See [`PluginFunctionDef::registered_literal`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RegisteredLiteralRule {
+    /// Zero-based position of the checked argument.
+    pub arg: usize,
+    /// The bridge whose calls register the names.
+    pub registered_by: String,
+    /// Zero-based position of the name in the registering call.
+    pub registered_arg: usize,
+    /// Message of the compile error (SEM002); `{value}` is the literal.
+    pub message: String,
 }
 
 /// A completion snippet defined by the plugin

@@ -1,0 +1,43 @@
+// Test: bugfixes/validate_top_level_visible_in_functions
+// Grammar: validate_block (top level), validate_check
+// Semantic: SCOPE — a top-level `validate` block is visible in every
+//   function of the file, not only in `start:` (issue #113).
+// Fixed in: compiler 0.33.200
+// Expected output:
+//   2
+//   email must be a valid email address
+//   looks good
+//   email must be a valid email address
+//   ok
+
+validate signup:
+	email: string required match: email
+	password: string required length: 8 to 72
+
+start:
+	pairs<string, any> form = {"email": "ada", "password": "long enough"}
+	submitSignup(form)
+	onEmailTyped("ada@example.com")
+	onEmailTyped("ada")
+	pairs<string, any> good = {"email": "ada@example.com", "password": "long enough"}
+	checkBlock(good)
+
+functions:
+	void submitSignup(pairs<string, any> form)
+		integer result = validator.run(signup, form)
+		if validator.isError(result)
+			list<string> problems = validator.getErrors(result)
+			print(problems.length() + 1)
+			print(problems[0])
+
+	void onEmailTyped(string typed)
+		integer check = validator.runField(signup, "email", typed)
+		if validator.isError(check)
+			print(validator.getFirstError(check))
+		else
+			print("looks good")
+
+	void checkBlock(pairs<string, any> x)
+		signup.check x:
+			ok: print("ok")
+			error: print("bad")

@@ -1,0 +1,16 @@
+// Test: bugfixes/validate_unsupported_field_type_is_error
+// Grammar: validate_field (grammar.ebnf §7) — field type string | integer | number | boolean
+// Semantic: SYN001 — a field line with an unsupported type is an error, not
+//   dropped (issue #115).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SYN001]: unsupported validate field type 'list' for field 'a'
+
+validate v:
+	a: list required
+	b: string required
+
+start:
+	pairs<string, any> x = {}
+	print(json.encode(validator.getErrors(validator.run(v, x))))

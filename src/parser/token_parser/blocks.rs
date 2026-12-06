@@ -20,6 +20,10 @@ use crate::error::{CompilerError, ErrorContext, ErrorType};
 use crate::lexer::specification_token::TokenKind;
 use tracing::{debug, trace};
 
+/// The rule words of a validate field line (grammar.ebnf §7).
+const VALIDATE_RULES_HELP: &str = "A validate field line is `name: type rules...`; the rules are \
+     required, trim, length: a to b, min: n, max: n, match: pattern, oneOf: values, custom: function";
+
 impl TokenParser {
     /// The rest of a typed block whose head type is already parsed: the
     /// `:` and one `name = value` line per variable.
@@ -3379,17 +3383,22 @@ impl TokenParser {
                 }
 
                 // Otherwise parse a field declaration
+                // A bad field line is an error, never dropped (issue #115).
+                // The rest of the block is skipped so the error is reported
+                // once, not as a cascade of top-level errors.
                 match self.parse_validate_field() {
                     Ok(field) => fields.push(field),
-                    Err(e) => {
-                        // Skip the bad line and continue
-                        trace!(error = ?e, "Skipping bad validate field");
-                        while !self.is_at_end()
-                            && !matches!(self.current_kind(), TokenKind::Newline)
-                        {
+                    Err(error) => {
+                        while !self.is_at_end() {
+                            if let TokenKind::Dedent(level) = self.current_kind() {
+                                if *level < indent_level {
+                                    break;
+                                }
+                            }
                             self.bump();
                         }
-                        self.eat(&TokenKind::Newline);
+                        self.consume_dedents_to(header_level);
+                        return Err(error);
                     }
                 }
             } else if matches!(self.current_kind(), TokenKind::Newline) {
@@ -3411,13 +3420,13 @@ impl TokenParser {
     }
 
     /// Parse a single `fieldName: type constraint...` line inside a validate block.
+    /// A line that is not `name: type rules...` is an error (issue #115).
     fn parse_validate_field(&mut self) -> Result<crate::ast::ValidateField, CompilerError> {
         use crate::ast::{ValidateConstraint, ValidateField, ValidateFieldType};
 
-        let loc = Some(self.current().location.clone());
-
         // Field name
         let name_tok = self.expect_identifier()?;
+        let field_line = name_tok.location.line;
         let field_name = name_tok.text.clone();
 
         self.skip_whitespace();
@@ -3433,11 +3442,15 @@ impl TokenParser {
             "boolean" => ValidateFieldType::Boolean,
             other => return Err(CompilerError::parse_error(
                 format!(
-                    "unknown validate field type '{}'; expected string, integer, number, or boolean",
-                    other
+                    "unsupported validate field type '{}' for field '{}'; expected string, integer, number, or boolean",
+                    other, field_name
                 ),
-                loc,
-                None,
+                Some(type_tok.location.clone()),
+                Some(
+                    "A validate block checks string, integer, number and boolean fields; \
+                     check lists and nested objects with validator.each and validator.shape"
+                        .to_string(),
+                ),
             )),
         };
 
@@ -3445,14 +3458,20 @@ impl TokenParser {
         let mut constraints: Vec<ValidateConstraint> = Vec::new();
 
         loop {
-            self.skip_whitespace();
+            while matches!(
+                self.current_kind(),
+                TokenKind::Comment(_) | TokenKind::BlockComment(_)
+            ) {
+                self.bump();
+            }
 
-            // Stop at end of line or end of file
+            // Stop at the end of the line or of the file
             if self.is_at_end()
                 || matches!(
                     self.current_kind(),
-                    TokenKind::Newline | TokenKind::Dedent(_)
+                    TokenKind::Newline | TokenKind::Dedent(_) | TokenKind::Indent(_)
                 )
+                || self.current().location.line != field_line
             {
                 if matches!(self.current_kind(), TokenKind::Newline) {
                     self.bump();
@@ -3545,13 +3564,30 @@ impl TokenParser {
                             let fn_tok = self.expect_identifier()?;
                             constraints.push(ValidateConstraint::Custom(fn_tok.text.clone()));
                         }
-                        _ => {
-                            // Unknown constraint keyword — stop processing constraints on this line
-                            break;
+                        other => {
+                            // An unknown rule word is an error, never ignored (issue #114).
+                            return Err(CompilerError::parse_error(
+                                format!(
+                                    "unknown validate rule '{}' for field '{}'",
+                                    other, field_name
+                                ),
+                                Some(self.current().location.clone()),
+                                Some(VALIDATE_RULES_HELP.to_string()),
+                            ));
                         }
                     }
                 }
-                _ => break,
+                _ => {
+                    return Err(CompilerError::parse_error(
+                        format!(
+                            "unexpected '{}' in the rules of validate field '{}'",
+                            self.current().text,
+                            field_name
+                        ),
+                        Some(self.current().location.clone()),
+                        Some(VALIDATE_RULES_HELP.to_string()),
+                    ));
+                }
             }
         }
 

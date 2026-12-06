@@ -1,0 +1,19 @@
+// Test: bugfixes/class_one_public_section
+// Grammar: class_body — public_class_fields_section (at most one)
+// Semantic: SYN002 — a class body and a `functions:` block have one
+//   `public:` section; a second one is an error (decision CLS-12).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SYN002]: a class body has one `public:` section: this is a second one
+
+start:
+	Point p = Point()
+	print(p.x)
+
+class Point
+	public:
+		integer x = 1
+	integer y = 2
+	public:
+		integer z = 3

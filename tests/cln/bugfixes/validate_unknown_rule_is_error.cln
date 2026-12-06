@@ -1,0 +1,15 @@
+// Test: bugfixes/validate_unknown_rule_is_error
+// Grammar: validate_field (grammar.ebnf §7) — the rule words of a field line
+// Semantic: SYN001 — an unknown rule word is an error, never ignored (issue #114).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SYN001]: unknown validate rule 'foo' for field 'a'
+
+validate v:
+	a: string required foo: 3
+	b: string required
+
+start:
+	pairs<string, any> x = {}
+	print(json.encode(validator.getErrors(validator.run(v, x))))

@@ -1,0 +1,36 @@
+// Test: bugfixes/watch_change_inside_watch_is_queued
+// Grammar: watch_block
+// Semantic: decision STA-11 - a change made inside a watch is queued: its
+//   watches run after the current watch ends, in order, with the values
+//   state has when they run. (A watch that keeps changing state stops with
+//   a run-time error after 10000 runs: tests/cln/language/state_management/watch_loop_stops.cln.)
+// Fixed in: compiler 0.33.200
+// Expected output:
+//   count 1
+//   end 2
+//   count 2
+//   end 3
+//   other 3
+//   count 3
+//   end 3
+//   other 3
+//   other 3
+//   done 3 3
+
+start:
+	count = 1
+	print("done {count} {other}")
+
+state:
+	integer count = 0
+	integer other = 0
+
+watch count:
+	print("count {count}")
+	if count < 3
+		count = count + 1
+	other = count
+	print("end {count}")
+
+watch other:
+	print("other {other}")

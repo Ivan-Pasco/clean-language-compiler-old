@@ -40,6 +40,9 @@ fn v1_start_block_output_merges_into_users_start() {
     assert_eq!(p.run(), "a\nexpanded\nb\n");
 }
 
+/// Updated: issue #138 — statements a top-level block puts into the program
+/// start run before the user's `start:` body (registrations such as
+/// migrations must be in place when `start:` runs), so "expanded" comes first.
 #[test]
 fn v1_top_level_block_output_merges_into_users_start() {
     let p = Project::new();
@@ -56,5 +59,5 @@ fn v1_top_level_block_output_merges_into_users_start() {
     );
     let out = p.compile("greet.cln");
     assert!(out.status.success(), "{}", text(&out));
-    assert_eq!(p.run(), "a\nexpanded\n");
+    assert_eq!(p.run(), "expanded\na\n");
 }

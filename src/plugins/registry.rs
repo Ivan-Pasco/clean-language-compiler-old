@@ -785,6 +785,28 @@ impl PluginRegistry {
     ///
     /// Language functions that cannot be resolved to a bridge function are
     /// silently omitted — they are treated as LSP-only (hover, completions).
+    /// The `registered_literal` rules of the loaded plugins' language
+    /// functions, each with the names a call to the function goes by (the
+    /// language name and its `maps_to_helper`).
+    pub fn registered_literal_rules(
+        &self,
+    ) -> Vec<(
+        Vec<String>,
+        crate::plugins::plugin_abi::RegisteredLiteralRule,
+    )> {
+        let mut rules = Vec::new();
+        for manifest in self.manifests.values() {
+            for func in &manifest.language.functions {
+                if let Some(rule) = &func.registered_literal {
+                    let mut names = vec![func.name.clone()];
+                    names.extend(func.maps_to_helper.clone());
+                    rules.push((names, rule.clone()));
+                }
+            }
+        }
+        rules
+    }
+
     pub fn language_to_bridge_map(&self) -> HashMap<String, String> {
         let mut map = HashMap::new();
         // Names some plugin mapped with an explicit `maps_to`. A
@@ -1703,6 +1725,7 @@ mod tests {
                         params: None,
                         returns: None,
                         param_defaults: vec![],
+                        registered_literal: None,
                     },
                     // Explicit override: "db.run" -> "_db_execute"
                     PluginFunctionDef {
@@ -1714,6 +1737,7 @@ mod tests {
                         params: None,
                         returns: None,
                         param_defaults: vec![],
+                        registered_literal: None,
                     },
                     // No matching bridge: should not appear in the map
                     PluginFunctionDef {
@@ -1725,6 +1749,7 @@ mod tests {
                         params: None,
                         returns: None,
                         param_defaults: vec![],
+                        registered_literal: None,
                     },
                 ],
                 completions: vec![],
@@ -1934,6 +1959,7 @@ mod tests {
                         params: None,
                         returns: None,
                         param_defaults: vec![],
+                        registered_literal: None,
                     },
                     // Explicit maps_to always wins over maps_to_helper.
                     PluginFunctionDef {
@@ -1945,6 +1971,7 @@ mod tests {
                         params: None,
                         returns: None,
                         param_defaults: vec![],
+                        registered_literal: None,
                     },
                     // Entries with neither maps_to nor maps_to_helper stay LSP-only.
                     PluginFunctionDef {
@@ -1956,6 +1983,7 @@ mod tests {
                         params: None,
                         returns: None,
                         param_defaults: vec![],
+                        registered_literal: None,
                     },
                 ],
                 completions: vec![],

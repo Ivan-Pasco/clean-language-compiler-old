@@ -1,13 +1,16 @@
 // Test: bugfixes/string_matches_numeric_is_unknown
 // Grammar: method_call
-// Semantic: SEM010 — `numeric` and `alpha` are not pattern names (the spec
-//   lists only the patterns the hosts implement).
+// Semantic: SEM010 — `.matches()` takes the one pattern list (stdlib-reference.md §4).
+// Updated: convergence decision 03-stdlib-state-async-testing STD-14 — one
+//   pattern list for `text.matches` and the validator; `numeric` and `alpha`
+//   are pattern names now, an unknown name is still SEM010.
 // Fixed in: compiler 0.33.178
 // Expected output:
-// Expected error:
-//   error[SEM010]: Unknown pattern name 'numeric'
-//   string_matches_numeric_is_unknown.cln:12:
+//   true
+//   false
+//   true
 
 start:
-	boolean digits = "123".matches("numeric")
-	print(digits)
+	print("123".matches("numeric"))
+	print("12a".matches("numeric"))
+	print("abc".matches("alpha"))

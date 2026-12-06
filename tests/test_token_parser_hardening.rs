@@ -80,8 +80,9 @@ fn i64_min_literal() {
     assert!(error.to_string().contains("Invalid number"), "{}", error);
 }
 
-/// Negative numeric literals are list elements (grammar.ebnf
-/// `list_element = ... | number_literal`, which carries the sign).
+/// Negative numeric literals are list elements and fold to constants
+/// (grammar.ebnf `list_element = expression`; a list of constants is a
+/// constant value).
 #[test]
 fn negative_numbers_in_list_literals() {
     use clean_language_compiler::ast::{Expression, Value};
@@ -97,8 +98,12 @@ fn negative_numbers_in_list_literals() {
         first_statement_value("start:\n\tlist<number> xs = [-1.5]\n"),
         Expression::Literal(Value::List(vec![Value::Number(-1.5)]))
     );
-    // Other unary expressions still need parentheses.
-    parse_err("start:\n\tinteger a = 1\n\tlist<integer> xs = [-a]\n");
+    // Updated: convergence decision 01-core-syntax 1.9 (EXP-15) — any
+    // expression is a list element, so `[-a]` parses (it was rejected).
+    assert!(
+        parse("start:\n\tinteger a = 1\n\tlist<integer> xs = [-a, a * 2]\n").is_ok(),
+        "any expression is a list element"
+    );
 }
 
 /// Precision widths outside foundation/spec/type-system.md §2 are rejected

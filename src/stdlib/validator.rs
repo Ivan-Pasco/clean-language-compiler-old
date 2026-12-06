@@ -53,10 +53,9 @@ const INITIAL_FIELD_CAPACITY: i32 = 8;
 /// Byte offset of the first element of a list (MEMORY_MODEL.md).
 const LIST_DATA_OFFSET: u64 = 16;
 
-/// The pattern names of `validator.match`, in the order of their
-/// `string_matches` pattern ids (`text.matches`, stdlib-reference.md §4).
-/// Ids from `FIRST_NATIVE_PATTERN` on (slug, numeric, alpha) are checked by
-/// `__validator_native_pattern` in the module itself.
+/// The pattern names of `validator.match` with one message each (VAL-25),
+/// in the order of their pattern ids (`src/stdlib/patterns.rs`: one pattern
+/// list for `text.matches` and the validator, decisions STD-14 / STD-15).
 const PATTERNS: [(&str, &str); PATTERN_COUNT] = [
     ("email", " must be a valid email address"),
     ("url", " must be a valid URL"),
@@ -72,13 +71,13 @@ const PATTERNS: [(&str, &str); PATTERN_COUNT] = [
     ),
     ("numeric", " must contain only digits"),
     ("alpha", " must contain only letters"),
+    ("time", " must be a time in HH:MM or HH:MM:SS format"),
+    ("ipv4", " must be a valid IPv4 address"),
+    ("hexColor", " must be a hex color like #RGB or #RRGGBB"),
 ];
 
 /// Number of pattern names.
-const PATTERN_COUNT: usize = 11;
-
-/// The id of `slug`, the first pattern `string_matches` does not check.
-const FIRST_NATIVE_PATTERN: i32 = 8;
+const PATTERN_COUNT: usize = crate::stdlib::patterns::PATTERN_NAMES.len();
 
 /// The check context `__validator_check_value` appends to (a `CELL_SIZE`
 /// block): the error list, the label (field name) of each error, and the
@@ -304,9 +303,10 @@ pub struct ValidatorImports {
     pub pairs_new: u32,
     pub pairs_get: u32,
     pub pairs_set: u32,
-    /// `string_matches(ptr, len, pattern_id) -> 1 | 0`, registered when a
-    /// `validator.match` rule is reachable.
-    pub string_matches: Option<u32>,
+    /// `__pattern_matches(text, pattern_id) -> 1 | 0`
+    /// (`src/stdlib/patterns.rs`), registered when a `validator.match` rule
+    /// is reachable.
+    pub pattern_matches: Option<u32>,
     /// Type index of `(i32) -> i32`, the check function of
     /// `validator.custom`, when a `validator.custom` rule is reachable.
     pub custom_check_type: Option<u32>,
@@ -344,8 +344,6 @@ struct Helpers {
     object_value: u32,
     /// `(box) -> 1 | 0`: a value that is there, not null and not empty text.
     is_present: u32,
-    /// `(text, id) -> 1 | 0`: the patterns `slug`, `numeric` and `alpha`.
-    native_pattern: u32,
     /// `(rules, object, prefix, cell) -> object`: check every field of
     /// `rules` against a JSON-tree object; returns the object with the
     /// changed (trimmed) values.
@@ -372,10 +370,9 @@ impl Helpers {
             field_index: first + 9,
             object_value: first + 10,
             is_present: first + 11,
-            native_pattern: first + 12,
-            check_object: first + 13,
-            check_value: first + 14,
-            required_if: first + 15,
+            check_object: first + 12,
+            check_value: first + 13,
+            required_if: first + 14,
         }
     }
 }
@@ -411,7 +408,7 @@ impl ValidatorManager {
             Option<WasmType>,
             Vec<WasmType>,
             Vec<Instruction<'static>>,
-        ); 16] = [
+        ); 15] = [
             (
                 h.add_error,
                 "__validator_add_error",
@@ -509,15 +506,6 @@ impl ValidatorManager {
                 Some(I32),
                 vec![],
                 Self::generate_is_present(),
-            ),
-            (
-                h.native_pattern,
-                "__validator_native_pattern",
-                vec![I32, I32],
-                Some(I32),
-                // 2 len, 3 i, 4 byte, 5 after a hyphen
-                vec![I32, I32, I32, I32],
-                Self::generate_native_pattern(),
             ),
             (
                 h.check_object,
@@ -2034,109 +2022,6 @@ impl ValidatorManager {
         ]
     }
 
-    /// `__validator_native_pattern(text, id) -> 1 | 0`, for the ids from
-    /// `FIRST_NATIVE_PATTERN`:
-    /// - `slug` (8): one or more parts of lowercase ASCII letters and digits
-    ///   joined by single hyphens (no hyphen first, last or twice in a row);
-    /// - `numeric` (9): one or more ASCII digits;
-    /// - `alpha` (10): one or more ASCII letters.
-    ///
-    /// Locals: 2 len, 3 i, 4 byte, 5 after a hyphen (or at the start).
-    fn generate_native_pattern() -> Vec<Instruction<'static>> {
-        use Instruction as I;
-        let byte = MemArg {
-            offset: 4,
-            align: 0,
-            memory_index: 0,
-        };
-        let fail = || [if_empty(), I::I32Const(0), I::Return, I::End];
-        let in_range = |low: u8, count: i32| {
-            [
-                I::I32Const(low as i32),
-                I::I32Sub,
-                I::I32Const(count),
-                I::I32LtU,
-            ]
-        };
-        let mut v = vec![I::LocalGet(0), load(0), I::LocalTee(2), I::I32Eqz];
-        v.extend(fail());
-        v.extend([
-            I::I32Const(0),
-            I::LocalSet(3),
-            I::I32Const(1),
-            I::LocalSet(5),
-            I::Block(BlockType::Empty),
-            I::Loop(BlockType::Empty),
-            I::LocalGet(3),
-            I::LocalGet(2),
-            I::I32GeS,
-            I::BrIf(1),
-            I::LocalGet(0),
-            I::LocalGet(3),
-            I::I32Add,
-            I::I32Load8U(byte),
-            I::LocalSet(4),
-            I::LocalGet(1),
-            I::I32Const(FIRST_NATIVE_PATTERN),
-            I::I32Eq,
-            if_empty(),
-            // slug
-            I::LocalGet(4),
-            I::I32Const(b'-' as i32),
-            I::I32Eq,
-            if_empty(),
-            I::LocalGet(5),
-        ]);
-        v.extend(fail());
-        v.extend([I::I32Const(1), I::LocalSet(5), I::Else, I::LocalGet(4)]);
-        v.extend(in_range(b'a', 26));
-        v.push(I::LocalGet(4));
-        v.extend(in_range(b'0', 10));
-        v.extend([I::I32Or, I::I32Eqz]);
-        v.extend(fail());
-        v.extend([
-            I::I32Const(0),
-            I::LocalSet(5),
-            I::End,
-            I::Else,
-            I::LocalGet(1),
-            I::I32Const(FIRST_NATIVE_PATTERN + 1),
-            I::I32Eq,
-            if_i32(),
-            // numeric
-            I::LocalGet(4),
-        ]);
-        v.extend(in_range(b'0', 10));
-        v.extend([
-            I::Else,
-            // alpha: the byte with the lowercase bit set is a-z
-            I::LocalGet(4),
-            I::I32Const(32),
-            I::I32Or,
-        ]);
-        v.extend(in_range(b'a', 26));
-        v.extend([I::End, I::I32Eqz]);
-        v.extend(fail());
-        v.extend([
-            I::End,
-            I::LocalGet(3),
-            I::I32Const(1),
-            I::I32Add,
-            I::LocalSet(3),
-            I::Br(0),
-            I::End,
-            I::End,
-            // a slug does not end with a hyphen
-            I::LocalGet(1),
-            I::I32Const(FIRST_NATIVE_PATTERN),
-            I::I32Eq,
-            I::LocalGet(5),
-            I::I32And,
-            I::I32Eqz,
-        ]);
-        v
-    }
-
     /// `__validator_required_if(entry, object) -> 1 | 0`: the entry's
     /// `requiredIf` field of `object` is present and not empty or, with a
     /// value, has the value's text (an integer compares as its text).
@@ -2500,7 +2385,7 @@ impl ValidatorManager {
         v.extend([I::End, I::End]);
 
         // match: the whole text matches a named pattern
-        if let Some(string_matches) = self.imports.string_matches {
+        if let Some(pattern_matches) = self.imports.pattern_matches {
             v.extend([
                 I::LocalGet(0),
                 load(8),
@@ -2520,20 +2405,9 @@ impl ValidatorManager {
                 I::I32GeS,
                 I::I32And,
                 if_i32(),
-                I::LocalGet(7),
-                I::I32Const(FIRST_NATIVE_PATTERN),
-                I::I32GeS,
-                if_i32(),
                 I::LocalGet(13),
                 I::LocalGet(7),
-                I::Call(self.helpers.native_pattern),
-                I::Else,
-                I::LocalGet(13),
-                I::LocalGet(13),
-                load(0),
-                I::LocalGet(7),
-                I::Call(string_matches),
-                I::End,
+                I::Call(pattern_matches),
                 I::Else,
                 I::I32Const(0),
                 I::End,
@@ -3721,7 +3595,7 @@ mod tests {
         pairs_new: 19,
         pairs_get: 20,
         pairs_set: 21,
-        string_matches: Some(17),
+        pattern_matches: Some(17),
         custom_check_type: Some(1),
         first_helper: 100,
         strings: ValidatorStrings {
@@ -3753,10 +3627,10 @@ mod tests {
             type_number: 1388,
             type_boolean: 1400,
             patterns: [
-                1412, 1424, 1432, 1440, 1452, 1460, 1472, 1484, 1800, 1808, 1820,
+                1412, 1424, 1432, 1440, 1452, 1460, 1472, 1484, 1800, 1808, 1820, 1940, 1952, 1960,
             ],
             pattern_messages: [
-                1500, 1536, 1560, 1584, 1616, 1656, 1688, 1708, 1832, 1890, 1920,
+                1500, 1536, 1560, 1584, 1616, 1656, 1688, 1708, 1832, 1890, 1920, 1972, 2020, 2060,
             ],
         },
     };

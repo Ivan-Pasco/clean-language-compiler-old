@@ -1,0 +1,19 @@
+// Test: bugfixes/storage_write_on_error_rejected
+// Semantic: SEM007 — storage.write reports a failure through its result
+//   (a status code) and never raises, so `onError` after it could never
+//   run (issue #125; frame.storage marks its bridges `fails_by_status`).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SEM007]: 'storage.write' reports a failure through its result and never raises an error, so this onError handler can never run
+
+plugins:
+	frame.server
+	frame.storage
+
+endpoints:
+	POST "/a":
+		string body = req.body()
+		storage.write("f", body) onError:
+			return status(500, json({error: "storage failed"}))
+		return json({ok: true})

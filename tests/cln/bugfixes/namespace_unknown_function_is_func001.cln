@@ -1,0 +1,14 @@
+// Test: bugfixes/namespace_unknown_function_is_func001
+// Semantic: FUNC001 — a function no built-in and no loaded plugin declares
+//   on a namespace is an error at type checking, with its location, for
+//   every namespace (issue #121, was a code-generation failure).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[FUNC001]: Function 'time.bogusThing' not found
+//   namespace_unknown_function_is_func001.cln:13:
+
+start:
+	integer n = time.now()
+	string x = time.bogusThing(1)
+	print(n > 0)

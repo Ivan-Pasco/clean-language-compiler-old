@@ -1,0 +1,17 @@
+// Test: bugfixes/validate_malformed_field_line_is_error
+// Grammar: validate_field (grammar.ebnf §7) — `name: type rules...`
+// Semantic: SYN001 — a field line without its colon is an error, not
+//   dropped (issue #115).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SYN001]
+//   validate_malformed_field_line_is_error.cln:13:
+
+validate v:
+	a: string required
+	b string required
+
+start:
+	pairs<string, any> x = {}
+	print(json.encode(validator.getErrors(validator.run(v, x))))

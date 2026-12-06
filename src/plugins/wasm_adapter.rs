@@ -3330,6 +3330,7 @@ impl WasmPluginAdapter {
             capabilities: program.capabilities,
             externals: program.externals,
             state: program.state,
+            after_start: Vec::new(),
         })
     }
 
@@ -3531,6 +3532,7 @@ impl WasmPluginAdapter {
             capabilities: parsed.capabilities,
             externals: parsed.externals,
             state: parsed.state,
+            after_start: Vec::new(),
         })
     }
 

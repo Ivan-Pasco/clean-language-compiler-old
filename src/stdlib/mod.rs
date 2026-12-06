@@ -9,6 +9,7 @@ pub mod list_ops;
 pub mod math_class;
 pub mod matrix_class;
 pub mod method_style;
+pub mod patterns;
 pub mod string_class;
 pub mod validator;
 
@@ -48,4 +49,50 @@ pub(crate) fn register_stdlib_function_with_locals(
         &instructions,
     )?;
     Ok(function_index)
+}
+
+/// The failure a host function's null-pointer result raises: the functions
+/// HOST_BRIDGE.md "Host function failures" lists (decision ERR-13, issue
+/// #136), by bridge name (`http_get`) or by the name programs call
+/// (`http.get`, `http.postJson`, `locale.formatNumber`).
+pub fn host_failure_message(name: &str) -> Option<&'static str> {
+    let bridge = if let Some(function) = name.strip_prefix("http.") {
+        let mut snake = String::from("http_");
+        for c in function.chars() {
+            if c.is_ascii_uppercase() {
+                snake.push('_');
+                snake.push(c.to_ascii_lowercase());
+            } else {
+                snake.push(c);
+            }
+        }
+        snake
+    } else {
+        match name {
+            "locale.formatNumber" | "i18n.formatNumber" => "_i18n_format_number".to_string(),
+            "locale.formatCurrency" | "i18n.formatCurrency" => "_i18n_format_currency".to_string(),
+            other => other.to_string(),
+        }
+    };
+    match bridge.as_str() {
+        "http_get"
+        | "http_post"
+        | "http_put"
+        | "http_patch"
+        | "http_delete"
+        | "http_head"
+        | "http_options"
+        | "http_post_json"
+        | "http_put_json"
+        | "http_patch_json"
+        | "http_post_form"
+        | "http_get_with_headers"
+        | "http_post_with_headers"
+        | "http_put_with_headers"
+        | "http_patch_with_headers"
+        | "http_delete_with_headers" => Some("HTTP request failed: no response"),
+        "_i18n_format_number" => Some("Number formatting failed"),
+        "_i18n_format_currency" => Some("Currency formatting failed"),
+        _ => None,
+    }
 }

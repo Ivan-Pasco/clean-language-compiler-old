@@ -736,17 +736,6 @@ impl MirCodeGenerator<'_> {
                     .map_err(|e| vec![e])?;
             }
 
-            // `validator.match` rules are checked with the same host import.
-            if self.wasm_generator.has_reachable_prefix("string.matches")
-                || self.wasm_generator.has_reachable_prefix("string_matches")
-                || self.wasm_generator.has_reachable_prefix("validator.match")
-            {
-                debug_mir!("DEBUG MIR: Registering string_matches import (used in code)");
-                self.wasm_generator
-                    .register_string_matches_import()
-                    .map_err(|e| vec![e])?;
-            }
-
             if self
                 .wasm_generator
                 .has_reachable_prefix("_test_http_request")
@@ -961,6 +950,22 @@ impl MirCodeGenerator<'_> {
                 .register_pairs_operations()
                 .map_err(|e| vec![e])?;
 
+            // The watch queue behind every state change with a watch (STA-11).
+            if self.wasm_generator.has_reachable_prefix("__watch_notify") {
+                self.wasm_generator
+                    .register_watch_queue()
+                    .map_err(|e| vec![e])?;
+            }
+
+            // Named text patterns (`text.matches`, validator `match:`), pure
+            // WASM; before the validator, which calls `__pattern_matches`.
+            if self.wasm_generator.has_reachable_prefix("string.matches")
+                || self.wasm_generator.has_reachable_prefix("validator.match")
+            {
+                crate::stdlib::patterns::register_pattern_functions(&mut self.wasm_generator)
+                    .map_err(|e| vec![e])?;
+            }
+
             // After `__malloc` and `__pairs_str_eq`, which the validators call.
             debug_mir!("DEBUG MIR: Registering validator operations");
             self.wasm_generator
@@ -1045,14 +1050,6 @@ impl MirCodeGenerator<'_> {
                     .register_string_repeat_wrapper()
                     .map_err(|e| vec![e])?;
             }
-            if self.wasm_generator.has_reachable_prefix("string.matches")
-                || self.wasm_generator.has_reachable_prefix("string_matches")
-            {
-                debug_mir!("DEBUG MIR: Registering string_matches wrapper (used in code)");
-                self.wasm_generator
-                    .register_string_matches_wrapper()
-                    .map_err(|e| vec![e])?;
-            }
 
             if self
                 .wasm_generator
@@ -1075,11 +1072,12 @@ impl MirCodeGenerator<'_> {
         sorted_globals.sort_by_key(|(symbol_id, _)| symbol_id.0);
 
         // State variable globals start at WASM global index
-        // RESERVED_GLOBAL_COUNT (currently 7):
+        // RESERVED_GLOBAL_COUNT (currently 9):
         //   global 0 = __heap_ptr
         //   global 1-2 = transient arena (pool base, bump pointer)
         //   global 3-4 = carryover slot pools
         //   global 5-6 = onError depth and error state
+        //   global 7-8 = watch queue (active flag, queue address)
         // See utilities.rs's global-section emission, transient_arena.rs
         // and carryover.rs for layout.
         let reserved = crate::codegen::native_stdlib::RESERVED_GLOBAL_COUNT;

@@ -1,0 +1,13 @@
+// Test: bugfixes/validator_match_unknown_pattern_is_sem010
+// Grammar: function_call validator.match(rules, patternName)
+// Semantic: SEM010 — validator.match takes a pattern of the one pattern
+//   list as a string literal, the same as a validate block (issue #118).
+// Fixed in: compiler 0.33.200
+// Expected output:
+// Expected error:
+//   error[SEM010]: Unknown pattern name 'iban' in validator.match
+
+start:
+	integer m = validator.match(validator.field(validator.create(), "c"), "iban")
+	pairs<string, any> z = {"c": "anything"}
+	print(json.encode(validator.getErrors(validator.run(m, z))))

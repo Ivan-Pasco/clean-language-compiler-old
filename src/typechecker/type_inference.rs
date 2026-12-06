@@ -1386,6 +1386,108 @@ impl<'a> TypeInference<'a> {
         self.check_sized_arguments(callee, callee_name, arguments, location);
     }
 
+    /// SEM001: a `ptr` (byte data) parameter of a plugin function takes text
+    /// or the opaque byte handle a bytes bridge returns (an `integer` value,
+    /// type-system.md §9b). A boolean, a number, a list, pairs, an object
+    /// or an integer literal is never byte data (issue #124: the value was
+    /// read as a memory address and an empty file was written).
+    fn check_byte_arguments(
+        &mut self,
+        callee_name: &str,
+        arguments: &[TastExpression],
+        location: &SourceLocation,
+    ) {
+        for (index, argument) in arguments.iter().enumerate() {
+            if !self.symbol_table.is_raw_ptr_param(callee_name, index) {
+                continue;
+            }
+            let is_literal = matches!(argument.kind, TastExpressionKind::Literal { .. });
+            let fits = match &argument.expr_type {
+                ConcreteType::String | ConcreteType::Any | ConcreteType::Unknown => true,
+                ConcreteType::Integer => !is_literal,
+                _ => false,
+            };
+            if fits {
+                continue;
+            }
+            self.errors.push(CompilerError::semantic_error_with_code(
+                format!(
+                    "{} argument {} takes text or a byte handle, found {}",
+                    callee_name,
+                    index + 1,
+                    if is_literal && matches!(argument.expr_type, ConcreteType::Integer) {
+                        "an integer literal".to_string()
+                    } else {
+                        argument.expr_type.source_name(Some(self.symbol_table))
+                    }
+                ),
+                Some(
+                    "Pass the data as a string, or the handle a bytes bridge returned".to_string(),
+                ),
+                Some(Self::argument_location(argument, location)),
+                "SEM001",
+            ));
+        }
+    }
+
+    /// The name argument of `validator.match(v, pattern)` (SEM010, #118) and
+    /// `validator.type(v, type)` (SEM007, #117) is a string literal naming a
+    /// pattern of the one pattern list / a type a field can have.
+    fn check_validator_name_argument(
+        &mut self,
+        callee_name: &str,
+        arguments: &[TastExpression],
+        location: &SourceLocation,
+    ) {
+        const FIELD_TYPES: [&str; 4] = ["string", "integer", "number", "boolean"];
+        let (what, code, valid): (&str, &str, Vec<&str>) = match callee_name {
+            "validator.match" => (
+                "pattern",
+                "SEM010",
+                crate::stdlib::patterns::PATTERN_NAMES.to_vec(),
+            ),
+            "validator.type" => ("type", "SEM007", FIELD_TYPES.to_vec()),
+            _ => return,
+        };
+        let Some(argument) = arguments.get(1) else {
+            return;
+        };
+        let message = match &argument.kind {
+            TastExpressionKind::Literal {
+                value: TastLiteral::String(name),
+            } => {
+                if valid.contains(&name.as_str()) {
+                    return;
+                }
+                format!(
+                    "Unknown {} name '{}' in {}. Valid {}s: {}",
+                    what,
+                    name,
+                    callee_name,
+                    what,
+                    valid.join(", ")
+                )
+            }
+            _ => format!(
+                "{} takes the {} name as a string literal (one of: {})",
+                callee_name,
+                what,
+                valid.join(", ")
+            ),
+        };
+        self.errors.push(CompilerError::Validation {
+            context: Box::new(
+                crate::error::ErrorContext::new(
+                    message,
+                    None,
+                    crate::error::ErrorType::Validation,
+                    Some(Self::argument_location(argument, location)),
+                )
+                .with_error_code(code),
+            ),
+        });
+    }
+
     /// SEM001: `validator.run` / `validator.validate` look each field up by
     /// name in a `pairs` (or JSON object) input (stdlib-reference §15). A
     /// class instance has no named entries, so every field would be absent.
@@ -6797,6 +6899,8 @@ impl<'a> TypeInference<'a> {
                     self.check_sized_arguments(function_symbol_id, &name, arguments, location);
                     self.check_validator_input(&name, arguments, location);
                     self.check_validator_rule_target(&name, arguments, location);
+                    self.check_validator_name_argument(&name, arguments, location);
+                    self.check_byte_arguments(&name, arguments, location);
                 }
 
                 Ok((**return_type).clone())
@@ -7014,16 +7118,17 @@ impl<'a> TypeInference<'a> {
         let none = |return_type: ConcreteType| sig(Vec::new(), 0, return_type);
         match (receiver, method) {
             (T::Integer, "toString") => none(T::String),
-            (T::Integer, "abs" | "toInteger") => none(T::Integer),
+            (T::Integer, "toInteger") => none(T::Integer),
             // `integer:64` → `integer` (type-system.md §7).
             (T::IntegerSized { .. }, "toInteger") => none(T::Integer),
             (T::Integer, "toNumber") => none(T::Number),
             (T::Integer, "toBoolean") => none(T::Boolean),
 
             (T::Number, "toString") => none(T::String),
-            (T::Number, "abs" | "toNumber") => none(T::Number),
-            // Rounding is a `math.` function (`math.round(n)`), not a method:
-            // numbers have no math methods (method-syntax decision MTH-07).
+            (T::Number, "toNumber") => none(T::Number),
+            // `math.abs(n)` and rounding (`math.round(n)`) are `math.`
+            // functions, not methods: numbers have no math methods
+            // (method-syntax decision MTH-07).
             (T::Number, "toInteger") => none(T::Integer),
             (T::Number, "toBoolean") => none(T::Boolean),
 
@@ -7227,7 +7332,7 @@ impl<'a> TypeInference<'a> {
                 let qualified = format!("{}.{}", type_name, method);
                 let math_function =
                     matches!(receiver, ConcreteType::Integer | ConcreteType::Number)
-                        && matches!(method, "round" | "floor" | "ceil");
+                        && matches!(method, "abs" | "round" | "floor" | "ceil");
                 let hint = if namespace_only {
                     "Join a list with the namespace function: `list.join(items, sep)`".to_string()
                 } else if math_function {
@@ -7809,6 +7914,42 @@ impl<'a> TypeInference<'a> {
                                 )
                             }
                         });
+                    return Err(CompilerError::semantic_error_with_code(
+                        format!("Function '{}' not found", full_method_name),
+                        Some(help),
+                        Some(location.clone()),
+                        "FUNC001",
+                    ));
+                }
+                // Any other namespace (`time.`, `auth.`, `ui.`, `api.`, ...)
+                // has the functions the built-ins and the loaded plugins
+                // declare: a name none of them declares has no
+                // implementation, so it is FUNC001 here instead of a
+                // code-generation failure (issue #121).
+                let listed_builtin = crate::resolver::symbol_table::BUILTIN_NAMESPACES
+                    .iter()
+                    .any(|(_, functions)| functions.contains(&full_method_name.as_str()));
+                if !is_codegen_function && !listed_builtin {
+                    let prefix = format!("{}.", class_name);
+                    let namespace_known = self
+                        .symbol_table
+                        .accessible_symbols()
+                        .into_iter()
+                        .filter_map(|id| self.symbol_table.get_symbol(id))
+                        .any(|symbol| symbol.name.starts_with(&prefix));
+                    let help = if namespace_known {
+                        format!(
+                            "The `{}.` namespace has no function '{}'; see the functions \
+                             the standard library and the loaded plugins declare",
+                            class_name, method_name
+                        )
+                    } else {
+                        format!(
+                            "No built-in and no plugin in `plugins:` provides the `{}.` \
+                             namespace; add the plugin that declares it",
+                            class_name
+                        )
+                    };
                     return Err(CompilerError::semantic_error_with_code(
                         format!("Function '{}' not found", full_method_name),
                         Some(help),

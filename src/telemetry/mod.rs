@@ -347,10 +347,21 @@ fn is_likely_compiler_bug(error: &crate::error::CompilerError) -> bool {
         // which the user did not write.
         Validation { .. } => component_override_from_location(location_of(error)).is_some(),
         PluginError { message, .. } => {
-            !message.contains("PLUGIN001") && !message.contains("PLUGIN002")
+            !message.contains("PLUGIN001")
+                && !message.contains("PLUGIN002")
+                && !plugin_rejected_user_code(message)
         }
         _ => false,
     }
+}
+
+/// A plugin that rejects the user's code with its own diagnostic (its
+/// `validate` export failed, or its expansion reported an error with a code
+/// such as `FRAME-LOCALE-E012`) found a mistake in the user's code, not a
+/// toolchain bug (issue #122). A plugin that fails without a diagnostic of
+/// its own (`errors: (none)`, a trap) is still a bug.
+fn plugin_rejected_user_code(message: &str) -> bool {
+    message.contains("validation failed:") || message.contains("errors: [")
 }
 
 /// Structured fields extracted from a CompilerError for reporting.
@@ -581,6 +592,31 @@ mod tests {
             location: None,
         };
         assert!(is_likely_compiler_bug(&err));
+    }
+
+    /// Issue #122: a plugin that rejects the user's code with a diagnostic
+    /// of its own reports a user mistake, not a toolchain bug.
+    #[test]
+    fn plugin_diagnostics_about_user_code_are_not_bugs() {
+        for message in [
+            "PLUGIN003: Plugin 'frame.locale' failed to expand 'locale:': plugin `frame.locale` \
+             failed typed typed emission of block `locale` (return=1, errors: [FRAME-LOCALE-E012] \
+             locale: detection = \"sometimes\" is not a detection strategy)",
+            "PLUGIN003: Plugin 'frame.mcp' validation failed: mcp: apiKey: requires transport: http: (MCP-B004)",
+        ] {
+            let err = CompilerError::PluginError {
+                message: message.to_string(),
+                location: None,
+            };
+            assert!(!is_likely_compiler_bug(&err), "{message}");
+        }
+        let crash = CompilerError::PluginError {
+            message: "PLUGIN003: Plugin 'frame.ui' failed to expand 'html:': plugin `frame.ui` \
+                      failed typed typed emission of block `html` (return=1, errors: (none))"
+                .to_string(),
+            location: None,
+        };
+        assert!(is_likely_compiler_bug(&crash));
     }
 
     #[test]

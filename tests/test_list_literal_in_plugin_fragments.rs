@@ -24,3 +24,19 @@ fn parenthesized_list_element_parses_in_a_fragment() {
         _ => panic!("fragment with a parenthesized list element must parse"),
     }
 }
+
+/// Any expression is a list element (decision EXP-15, issue #123): a call
+/// in a list literal parses in a plugin fragment, as at top level.
+#[test]
+fn call_list_element_parses_in_a_fragment() {
+    for source in [
+        "ids = [ui.shortcut(\"mod+s\", \"save\", \"global\")]\n",
+        "messages = messages + [live.message()]\n",
+        "list<integer> n = [f(1), 2 + 3, -4]\n",
+    ] {
+        match CleanParser::parse_single_statement(source) {
+            SingleStatementParse::Statement(_) => {}
+            _ => panic!("fragment with a call list element must parse: {source}"),
+        }
+    }
+}

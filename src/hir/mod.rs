@@ -13,6 +13,7 @@ use crate::error::CompilerError;
 
 pub mod capability_defaults;
 pub mod hir_builder;
+pub mod later_cps;
 pub mod module_scope;
 pub mod named_args;
 pub mod private_scope;

@@ -413,6 +413,7 @@ mod tests {
                     params: None,
                     returns: None,
                     param_defaults: vec![],
+                    registered_literal: None,
                 }],
                 completions: vec![PluginCompletionDef {
                     trigger: "data ".to_string(),

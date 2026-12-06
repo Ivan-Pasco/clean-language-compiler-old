@@ -2341,8 +2341,8 @@ impl MirBuilder {
                 }
 
                 // NOTE: Handle String.matches EARLY — the pattern name is resolved to
-                // the compile-time pattern id the `string_matches` host import takes
-                // (`STRING_MATCH_PATTERNS`, shared with the type checker's SEM010).
+                // the compile-time pattern id `__pattern_matches` takes
+                // (`src/stdlib/patterns.rs`, shared with the type checker's SEM010).
                 if matches!(&receiver.expr_type, ConcreteType::String) && method_name == "matches" {
                     let pattern_id = match arguments.first().map(|a| &a.kind) {
                         Some(TastExpressionKind::Literal {

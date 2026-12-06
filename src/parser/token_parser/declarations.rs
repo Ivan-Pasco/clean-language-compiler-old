@@ -64,6 +64,7 @@ impl TokenParser {
         self.skip_whitespace();
 
         let mut functions = Vec::new();
+        let mut public_sections = 0;
 
         // Determine the functions block's indentation level
         // Functions should be indented one level from the "functions:" line (which is at level 0)
@@ -139,6 +140,7 @@ impl TokenParser {
                     // Grammar (foundation/spec/grammar/grammar.ebnf §6.2a):
                     //   public_functions_section = INDENT+ "public" ":" NEWLINE function_declaration_line+
                     if matches!(self.current_kind(), TokenKind::Public) {
+                        self.count_public_section(&mut public_sections, "a `functions:` block")?;
                         let public_funcs =
                             self.parse_public_functions_section(functions_block_level)?;
                         functions.extend(public_funcs);
@@ -162,6 +164,7 @@ impl TokenParser {
                 // A `public:` section after a private function: the dedent
                 // that closed the previous body leaves no Indent token here.
                 TokenKind::Public => {
+                    self.count_public_section(&mut public_sections, "a `functions:` block")?;
                     let public_funcs =
                         self.parse_public_functions_section(functions_block_level)?;
                     functions.extend(public_funcs);
@@ -180,6 +183,27 @@ impl TokenParser {
 
         // DON'T consume trailing Dedents - let parse_program handle them
         Ok(functions)
+    }
+
+    /// A class body and a `functions:` block have one `public:` section
+    /// (decision CLS-12): a second one is SYN002.
+    fn count_public_section(&self, count: &mut usize, place: &str) -> Result<(), CompilerError> {
+        *count += 1;
+        if *count < 2 {
+            return Ok(());
+        }
+        use crate::error::{ErrorContext, ErrorType};
+        Err(CompilerError::Syntax {
+            context: Box::new(
+                ErrorContext::new(
+                    format!("{place} has one `public:` section: this is a second one"),
+                    Some("Move these members into the first `public:` section".to_string()),
+                    ErrorType::Syntax,
+                    Some(self.current().location.clone()),
+                )
+                .with_error_code("SYN002"),
+            ),
+        })
     }
 
     /// Parse an inline `public:` sub-section inside a `functions:` block.
@@ -670,6 +694,7 @@ impl TokenParser {
         CompilerError,
     > {
         let mut fields = Vec::new();
+        let mut public_field_sections = 0;
         let mut methods = Vec::new();
         let mut constructor = None;
         let mut invariants: Vec<crate::ast::SourcedCondition<Expression>> = Vec::new();
@@ -722,6 +747,7 @@ impl TokenParser {
 
                     // Determine the functions block indentation level
                     let functions_indent_level = self.current_indent_level_or(1);
+                    let mut public_method_sections = 0;
 
                     // Parse methods in the functions block
                     while !self.is_at_end() {
@@ -767,6 +793,10 @@ impl TokenParser {
                         //   public_class_methods_section = INDENT+ "public" ":" NEWLINE
                         //                                  { class_function_line | empty_line }
                         if matches!(self.current_kind(), TokenKind::Public) {
+                            self.count_public_section(
+                                &mut public_method_sections,
+                                "a class's `functions:` block",
+                            )?;
                             let public_methods =
                                 self.parse_public_functions_section(functions_indent_level)?;
                             methods.extend(public_methods);
@@ -796,6 +826,7 @@ impl TokenParser {
                     // A public: sub-section at the top of the class body (not inside functions:)
                     // contains field declarations that are visible from outside the class.
                     // Fields outside this section default to Private (SEM005).
+                    self.count_public_section(&mut public_field_sections, "a class body")?;
                     self.bump(); // consume 'public'
                     self.skip_whitespace();
                     self.expect(&TokenKind::Colon)?;
