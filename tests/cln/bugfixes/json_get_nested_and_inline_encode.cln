@@ -20,19 +20,21 @@
 // is taken out with `asInteger()`, and the nested `json.get(json.get(...))`
 // calls and the inline `json.encode(json.get(...))` keep the shape this pin
 // guards.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string doc = "{\"data\":{\"rows\":[{\"count\":7}]}}"
-	any d = json.get(doc, "data")
-	any r = json.get(d, "rows")
-	any row = json.get(r, "0")
-	integer viaVar = json.get(row, "count").asInteger() onError -1
+	any d = json.textToData(doc).data
+	any r = d.rows
+	any row = r[0]
+	integer viaVar = row.count.asInteger() onError -1
 	print("via var: " + viaVar.toString())
-	any nrow = json.get(json.get(json.get(doc, "data"), "rows"), "0")
-	integer nested = json.get(nrow, "count").asInteger() onError -1
+	any nrow = json.textToData(doc).data.rows[0]
+	integer nested = nrow.count.asInteger() onError -1
 	print("nested:  " + nested.toString())
 	any data = json.textToData("{\"i\":3}")
-	print("inline=[" + json.dataToText(json.get(data, "i")) + "]")
-	any v = json.get(data, "i")
+	print("inline=[" + json.dataToText(data.i) + "]")
+	any v = data.i
 	print("viavar=[" + json.dataToText(v) + "]")
-	print("rows=" + json.dataToText(json.get(json.get(doc, "data"), "rows")))
+	print("rows=" + json.dataToText(json.textToData(doc).data.rows))

@@ -17,20 +17,22 @@
 //
 // Updated: convergence decision 02 TYP-13 — `.toString()` on an `any` is
 // SEM023; the text is taken out with `.asString() onError ""`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	// (1) Chained json.get — the canonical user-reported repro.
 	any j = json.textToData("[{\"a\":\"one\"},{\"a\":\"two\"}]")
-	any e1 = json.get(j, "1")
-	string a1 = json.get(e1, "a").asString() onError ""
+	any e1 = j[1]
+	string a1 = e1.a.asString() onError ""
 	print("chained_a1:" + a1)
 
 	// (2) Dot-path access — same underlying bug, surfaced via dot-path.
 	string specValue = "{\"data\":{\"rows\":[{\"name\":\"Welcome\"},{\"name\":\"Second\"}]}}"
-	string dotpath_1_name = json.get(specValue, "data.rows.1.name").asString() onError ""
+	string dotpath_1_name = json.textToData(specValue).data.rows[1].name.asString() onError ""
 	print("dotpath_1_name:" + dotpath_1_name)
 
 	// (3) Primitive array must still work (parser path that always worked).
 	any arr = json.textToData("[\"x\",\"y\",\"z\"]")
-	string p1 = json.get(arr, "1").asString() onError ""
+	string p1 = arr[1].asString() onError ""
 	print("prim_arr_1:" + p1)

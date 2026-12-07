@@ -16,6 +16,8 @@
 // Updated: convergence decision 02 TYP-13 — an `any` argument is converted
 // with `asString()` before it is passed; the converted string still flows
 // through the call-site argument path this pin guards.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string rows = "{\"data\":{\"rows\":[{\"id\":\"7\",\"title\":\"Hello\",\"who\":\"\"},{\"id\":\"8\",\"title\":\"Second\",\"who\":\"Ann\"}],\"count\":2}}"
@@ -23,8 +25,8 @@ start:
 	// line) was removed; the column's own last new line is trimmed instead.
 	print(column(rows).trim())
 	string pair = "{\"x\":\"ex\"}"
-	print(Card().two(json.get(pair, "x").asString() onError "", "q"))
-	print(json.get(pair, "x"))
+	print(Card().two(json.textToData(pair).x.asString() onError "", "q"))
+	print(json.textToData(pair).x)
 
 class Card
 	string kind
@@ -42,9 +44,10 @@ class Card
 
 functions:
 	string column(string rows)
-		integer count = json.get(rows, "data.count").asInteger() onError 0
+		any data = json.textToData(rows)
+		integer count = data.data.count.asInteger() onError 0
 		string items = ""
 		iterate i in 0 to count - 1
-			string prefix = "data.rows." + i.toString()
-			items = items + Card().row((json.get(rows, prefix + ".id").asString() onError ""), (json.get(rows, prefix + ".title").asString() onError ""), (json.get(rows, prefix + ".who").asString() onError "")) + "\n"
+			any row = data.data.rows[i]
+			items = items + Card().row((row.id.asString() onError ""), (row.title.asString() onError ""), (row.who.asString() onError "")) + "\n"
 		return items

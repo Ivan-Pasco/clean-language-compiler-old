@@ -20,6 +20,11 @@
 //!    the string length and forwarded `(box+4, 4)` to the host. Nine of
 //!    ten URL patterns regressed.
 //!
+//! Updated: convergence decision 03 STD-40 — `json.get` (and its `_json_get`
+//! bridge) was removed. The canary reads the query results with
+//! `json.textToData(...)` and dots and brackets, so its JSON calls are
+//! `_json_decode_v2` imports; the db.query boxing guard is unchanged.
+//!
 //! Both classes leave a visible fingerprint in the compiled WAT. The
 //! assertions below inspect the dashboard-shape canary's emitted WASM
 //! and refuse to let either shape ship.
@@ -365,40 +370,40 @@ fn dashboard_page_does_not_box_expand_strings_wrapper_args() {
 }
 
 #[test]
-fn dashboard_page_calls_json_get_and_db_query_via_plugin_wrappers() {
+fn dashboard_page_calls_json_decode_and_db_query_via_plugin_wrappers() {
     let Some(wasm) =
-        compile_or_skip("dashboard_page_calls_json_get_and_db_query_via_plugin_wrappers")
+        compile_or_skip("dashboard_page_calls_json_decode_and_db_query_via_plugin_wrappers")
     else {
         return;
     };
     // Positive-shape assertion: the canary IS supposed to route through
-    // the plugin wrappers, so the emitted WAT must contain calls to
-    // BOTH json.get and db.query. If either target is missing, the
-    // plugin bridge registration broke — that would silently make the
+    // the bridges, so the emitted WAT must contain calls to BOTH
+    // `_json_decode_v2` (json.textToData) and db.query. If either target is
+    // missing, the bridge registration broke — that would silently make the
     // "no boxing" assertion above pass by producing an empty function.
     let wat = wasm_to_wat(&wasm);
 
     let dashboard_idx =
         export_index(&wat, "dashboard_page").expect("dashboard_page must be exported");
-    let json_get_idx = bridge_call_target(&wat, "_json_get")
-        .expect("json.get must compile to a call (plugin bridge registration failed?)");
+    let decode_idx = bridge_call_target(&wat, "_json_decode_v2")
+        .expect("json.textToData must compile to a call of `_json_decode_v2`");
     let db_query_idx = bridge_call_target(&wat, "_db_query")
         .expect("db.query must compile to a call (plugin bridge registration failed?)");
+    assert!(
+        import_index(&wat, "env", "_json_get").is_none(),
+        "reading JSON with dots and brackets must not import `_json_get` (STD-40)"
+    );
 
     let body = function_body_by_index(&wat, dashboard_idx);
-    let json_get_calls = count_calls(&body, json_get_idx);
+    let decode_calls = count_calls(&body, decode_idx);
     let db_query_calls = count_calls(&body, db_query_idx);
 
-    // dashboard_page.cln has 4 json.get calls (line 843's + 3 inside the loop) and 2 db.query calls.
-    // Exact counts depend on codegen — allow ≥ minimums so the test survives
-    // benign codegen changes but fails loudly if the plugin bridges vanish.
+    // dashboard_page.cln parses both query results (the count and the
+    // rows) and calls db.query twice.
     assert!(
-        json_get_calls >= 4,
-        "dashboard_page must call json.get at least 4 times (found {}). \
-         Fewer calls means the compiler stripped some or re-routed them \
-         to a different function — either the fix for #3957fce4 landed \
-         and silently changed the ABI, or the plugin bridge wiring broke.",
-        json_get_calls
+        decode_calls >= 2,
+        "dashboard_page must call json.textToData at least 2 times (found {}).",
+        decode_calls
     );
     assert!(
         db_query_calls >= 2,

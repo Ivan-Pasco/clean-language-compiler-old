@@ -253,9 +253,8 @@ impl MirBuilder {
     /// | `json.tryTextToData` | `_json_decode_v2`, null on the 0 sentinel |
     /// | `json.dataToText` / `json.encode` | `_json_encode_v2` |
     /// | `json.prettyDataToText` | `_json_encode_pretty_v2` |
-    /// | `json.get` | `_json_get` |
     ///
-    /// Values handed to the encoders and to `json.get` are boxed to `any`
+    /// Values handed to the encoders are boxed to `any`
     /// first. Returns `None` when the call is not one of these.
     pub(super) fn build_json_bridge_call(
         &mut self,
@@ -303,17 +302,6 @@ impl MirBuilder {
                     bridge,
                     vec![MirOperand::Value(boxed_id)],
                     text_type,
-                    location,
-                )))
-            }
-            ("json.get", [source, path]) => {
-                let source_id = self.build_json_value(context, source, location)?;
-                let path_id = self.build_expression(context, path)?;
-                Ok(Some(self.emit_named_call(
-                    context,
-                    "_json_get",
-                    vec![MirOperand::Value(source_id), MirOperand::Value(path_id)],
-                    MirType::Any,
                     location,
                 )))
             }

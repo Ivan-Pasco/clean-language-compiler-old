@@ -5,11 +5,13 @@
 //! `cln migrate` and keeps the old meaning.
 
 use super::TypeInference;
-use crate::ast::SourceLocation;
+use crate::ast::{ListBehavior, SourceLocation, Value};
 use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::hir::HirType;
 use crate::migrate::collector::{self, CallForm, SiteKind};
 use crate::parser::token_parser::old_forms::{MIGRATE_IF_FILE, MIGRATE_PLACEHOLDER_FILE};
-use crate::typechecker::tast::ConcreteType;
+use crate::resolver::{ResolvedHirExpression, ResolvedHirStatement};
+use crate::typechecker::tast::{ConcreteType, TastExpression, TastExpressionKind, TastLiteral};
 
 /// Whether a value of this type is known not to be text. Types the checker
 /// does not know yet (unknown, generic, `any`) are not reported.
@@ -429,6 +431,359 @@ impl<'a> TypeInference<'a> {
             Some(location.clone()),
             "FUNC001",
         ));
+    }
+}
+
+/// The behavior a `setFlags` value stands for (`ListBehavior::to_flags`).
+fn behavior_from_flags(flags: i64) -> ListBehavior {
+    match flags {
+        0x01 => ListBehavior::Line,
+        0x02 => ListBehavior::Pile,
+        0x04 => ListBehavior::Unique,
+        0x05 => ListBehavior::LineUnique,
+        0x06 => ListBehavior::PileUnique,
+        _ => ListBehavior::Default,
+    }
+}
+
+/// The behavior as it is written after `list<T>` (`.line`, empty for a
+/// plain list).
+fn behavior_suffix(behavior: ListBehavior) -> &'static str {
+    match behavior {
+        ListBehavior::Default => "",
+        ListBehavior::Line => ".line",
+        ListBehavior::Pile => ".pile",
+        ListBehavior::Unique => ".unique",
+        ListBehavior::LineUnique => ".line.unique",
+        ListBehavior::PileUnique => ".pile.unique",
+    }
+}
+
+/// Phase 4D: list behavior is part of the type (TYP-21, TYP-22).
+impl<'a> TypeInference<'a> {
+    /// The behavior a list declaration gives its variable: the HIR builder
+    /// writes a non-plain behavior as `name.setFlags(n)` right after it.
+    /// `None` when the statement declares no list.
+    pub(super) fn declared_list_behavior(
+        statement: &ResolvedHirStatement,
+        next: Option<&ResolvedHirStatement>,
+    ) -> Option<ListBehavior> {
+        let ResolvedHirStatement::VariableDeclaration { name, var_type, .. } = statement else {
+            return None;
+        };
+        if !matches!(var_type, HirType::List(_)) {
+            return None;
+        }
+        if let Some(ResolvedHirStatement::Expression {
+            expression:
+                ResolvedHirExpression::MethodCall {
+                    receiver,
+                    method,
+                    arguments,
+                    ..
+                },
+            ..
+        }) = next
+        {
+            if let (
+                ResolvedHirExpression::Variable { name: target, .. },
+                [ResolvedHirExpression::Literal {
+                    value: Value::Integer(flags),
+                    ..
+                }],
+            ) = (receiver.as_ref(), arguments.as_slice())
+            {
+                if method == "setFlags" && target == name {
+                    return Some(behavior_from_flags(*flags));
+                }
+            }
+        }
+        Some(ListBehavior::Default)
+    }
+
+    /// The behavior of a list value that has one: a variable, parameter or
+    /// field. A new list (a literal, a call's result) has none and fits
+    /// any behavior.
+    fn list_behavior_of_value(&self, value: &TastExpression) -> Option<ListBehavior> {
+        if !matches!(value.expr_type, ConcreteType::Array(_)) {
+            return None;
+        }
+        let symbol = match &value.kind {
+            TastExpressionKind::Variable { symbol_id, .. } => symbol_id,
+            TastExpressionKind::PropertyAccess {
+                property_symbol, ..
+            } => property_symbol,
+            _ => return None,
+        };
+        Some(
+            self.list_behaviors
+                .get(symbol)
+                .copied()
+                .unwrap_or(ListBehavior::Default),
+        )
+    }
+
+    /// A list stored in a variable declared with another behavior (TYP-22):
+    /// the behavior is part of the type, so this is a type mismatch.
+    pub(super) fn check_list_behavior_store(
+        &mut self,
+        declared: ListBehavior,
+        value: &TastExpression,
+        location: &SourceLocation,
+    ) {
+        let Some(found) = self.list_behavior_of_value(value) else {
+            return;
+        };
+        if found == declared {
+            return;
+        }
+        let element = match &value.expr_type {
+            ConcreteType::Array(element) => self
+                .clean_type_name(element)
+                .unwrap_or_else(|| element.to_string()),
+            _ => return,
+        };
+        let location = if location.line == 0 {
+            &value.location
+        } else {
+            location
+        };
+        let message = format!(
+            "A `list<{element}>{}` cannot be stored in a `list<{element}>{}`: the behavior is part \
+             of the type",
+            behavior_suffix(found),
+            behavior_suffix(declared)
+        );
+        if collector::active() {
+            collector::record(
+                "list-behavior",
+                location.clone(),
+                SiteKind::Todo {
+                    message: format!("{message}; copy the items into a new list"),
+                },
+            );
+            return;
+        }
+        if !crate::migrate::rules::enforced("list-behavior") {
+            return;
+        }
+        self.errors.push(CompilerError::semantic_error_with_code(
+            message,
+            Some(format!(
+                "Copy the items: `list<{element}>{} copy = []` then `iterate x in items` → `copy.add(x)`",
+                behavior_suffix(declared)
+            )),
+            Some(location.clone()),
+            "SEM001",
+        ));
+    }
+
+    /// `.peek()` / `.remove()` without an index (TYP-21): "the next item"
+    /// is a `.line` (front) or `.pile` (top) idea. On a plain list the old
+    /// form used the end (`last()` / `removeLast()`), on a `.unique` list
+    /// the front (`first()` / `remove(0)`).
+    pub(super) fn check_list_next(
+        &mut self,
+        receiver: &TastExpression,
+        method: &str,
+        arguments: &[TastExpression],
+        location: &SourceLocation,
+    ) {
+        if method == "setFlags" {
+            if let (
+                TastExpressionKind::Variable { symbol_id, .. }
+                | TastExpressionKind::PropertyAccess {
+                    property_symbol: symbol_id,
+                    ..
+                },
+                [TastExpression {
+                    kind:
+                        TastExpressionKind::Literal {
+                            value: TastLiteral::Integer(flags),
+                        },
+                    ..
+                }],
+            ) = (&receiver.kind, arguments)
+            {
+                self.list_behaviors
+                    .insert(*symbol_id, behavior_from_flags(*flags));
+            }
+            return;
+        }
+        if !matches!(method, "peek" | "remove") || !arguments.is_empty() {
+            return;
+        }
+        let Some(behavior) = self.list_behavior_of_value(receiver) else {
+            return;
+        };
+        let new = match (behavior, method) {
+            (ListBehavior::Default, "peek") => "last()",
+            (ListBehavior::Default, _) => "removeLast()",
+            (ListBehavior::Unique, "peek") => "first()",
+            (ListBehavior::Unique, _) => "remove(0)",
+            _ => return,
+        };
+        let kind = if behavior == ListBehavior::Default {
+            "a plain list"
+        } else {
+            "a `.unique` list"
+        };
+        if collector::active() {
+            collector::record(
+                "list-next",
+                location.clone(),
+                SiteKind::Replace {
+                    old: format!(".{method}()"),
+                    new: format!(".{new}"),
+                },
+            );
+            return;
+        }
+        if !crate::migrate::rules::enforced("list-next") {
+            return;
+        }
+        self.errors.push(CompilerError::semantic_error_with_code(
+            format!(
+                "`{method}()` without an index takes the next item of a `.line` or `.pile` list; \
+                 on {kind} write `{new}`"
+            ),
+            Some(format!("items.{new}")),
+            Some(location.clone()),
+            "SEM022",
+        ));
+    }
+}
+
+/// Phase 4D: no hidden list copy (TYP-25).
+impl<'a> TypeInference<'a> {
+    /// A `list<integer>` value stored where a `list<number>` is expected:
+    /// the old toolchain copied it into a new, independent list, which
+    /// changes sharing without any sign in the code. A list literal is new
+    /// anyway and takes the target's type.
+    pub(super) fn check_list_copy(
+        &mut self,
+        value: &TastExpression,
+        target: &ConcreteType,
+        location: &SourceLocation,
+    ) {
+        let slot = match target {
+            ConcreteType::Optional(inner) => inner.as_ref(),
+            other => other,
+        };
+        let (ConcreteType::Array(from), ConcreteType::Array(to)) = (&value.expr_type, slot) else {
+            return;
+        };
+        if !(from.is_signed_integer() && matches!(**to, ConcreteType::Number)) {
+            return;
+        }
+        if matches!(value.kind, TastExpressionKind::ArrayLiteral { .. }) {
+            return;
+        }
+        let location = if value.location.line != 0 {
+            &value.location
+        } else {
+            location
+        };
+        let message = "A `list<integer>` is not a `list<number>`: copy the items into a new \
+                       `list<number>` (the old toolchain made a hidden copy)";
+        if collector::active() {
+            collector::record(
+                "list-copy",
+                location.clone(),
+                SiteKind::Todo {
+                    message: message.to_string(),
+                },
+            );
+            return;
+        }
+        if !crate::migrate::rules::enforced("list-copy") {
+            return;
+        }
+        self.errors.push(CompilerError::semantic_error_with_code(
+            message.to_string(),
+            Some("list<number> values = []\niterate n in counts\n\tvalues.add(n)".to_string()),
+            Some(location.clone()),
+            "SEM001",
+        ));
+    }
+}
+
+/// Phase 4D: reading JSON with a path string (STD-40).
+impl<'a> TypeInference<'a> {
+    /// `json.get(data, "a.b")` was removed: JSON is read with dots and
+    /// brackets on an `any` (`data.a.b`, `data["key"]`, `data[0]`), which
+    /// give `none` for a missing value. Under `cln migrate` the call is
+    /// rewritten when its path is written out and its source is data, or
+    /// JSON text read as text (`.asString()`); anything else is a to-do.
+    pub(super) fn check_json_get(
+        &mut self,
+        arguments: &[TastExpression],
+        location: &SourceLocation,
+    ) {
+        let message = "`json.get(data, path)` was removed: read JSON with dots and brackets on \
+                       the data, `data.user.name`, `data[\"key\"]`, `data.rows[0]` (JSON text \
+                       first goes through `json.textToData(text)`)";
+        if collector::active() {
+            let kind = match Self::json_get_rewrite(arguments) {
+                Ok((steps, text_source)) => SiteKind::CallRewrite {
+                    name: "get".to_string(),
+                    form: CallForm::JsonPath { steps, text_source },
+                },
+                Err(why) => SiteKind::Todo {
+                    message: format!("`json.get` was removed: {why}"),
+                },
+            };
+            collector::record("json-path", location.clone(), kind);
+            return;
+        }
+        if !crate::migrate::rules::enforced("json-path") {
+            return;
+        }
+        self.errors.push(CompilerError::semantic_error_with_code(
+            message.to_string(),
+            Some(
+                "any data = json.textToData(text)\nstring name = data.user.name.asString() onError \"\""
+                    .to_string(),
+            ),
+            Some(location.clone()),
+            "FUNC001",
+        ));
+    }
+
+    /// The steps of a written-out path and whether the source is JSON
+    /// text, or why the call needs a person.
+    fn json_get_rewrite(arguments: &[TastExpression]) -> Result<(Vec<String>, bool), String> {
+        let [source, path] = arguments else {
+            return Err("write the access with dots and brackets".to_string());
+        };
+        let TastExpressionKind::Literal {
+            value: TastLiteral::String(path),
+        } = &path.kind
+        else {
+            return Err(
+                "the path is built at run time: write the access with dots and brackets, \
+                 `data.rows[i].title`"
+                    .to_string(),
+            );
+        };
+        let steps: Vec<String> = path.split('.').map(str::to_string).collect();
+        if steps.iter().any(String::is_empty) {
+            return Err(format!(
+                "the path \"{path}\" has an empty step: write the access with dots and brackets"
+            ));
+        }
+        let text_source = match &source.expr_type {
+            ConcreteType::String => true,
+            ConcreteType::Any | ConcreteType::Array(_) | ConcreteType::Pairs(..) => false,
+            _ => {
+                return Err(
+                    "the source is neither JSON text nor data: write the access with dots and \
+                     brackets"
+                        .to_string(),
+                )
+            }
+        };
+        Ok((steps, text_source))
     }
 }
 

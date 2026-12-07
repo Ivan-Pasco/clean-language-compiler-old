@@ -1,4 +1,6 @@
 // Test: bugfixes/ssr_concat_chain_no_oom
+// Semantic: string accumulation in loops does not exhaust memory
+// Fixed in: compiler 0.33.213
 // Regression: CMP-SSR-MALLOC-OOM-PAGE-RENDER (chained-RHS extension, 2026-06-26)
 //
 // The 0.30.365/0.30.366 SSR matcher only handled the single-RHS form
@@ -26,17 +28,19 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""` (a missing element gives "",
 // which still ends the loop), so the reassigned string variables remain.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	// Case 1: 2-fragment chain.
 	string j1 = "[\"a\",\"b\",\"c\"]"
 	string acc1 = ""
 	integer i1 = 0
-	string kp1 = json.get(j1, "0").asString() onError ""
+	string kp1 = json.textToData(j1)[0].asString() onError ""
 	while kp1 != ""
 		acc1 = acc1 + "<li>" + kp1
 		i1 = i1 + 1
-		kp1 = json.get(j1, i1.toString()).asString() onError ""
+		kp1 = json.textToData(j1)[i1].asString() onError ""
 	// 3 iters * ("<li>"=4 + 1-char value) = 15.
 	print(acc1.length().toString())
 
@@ -44,11 +48,11 @@ start:
 	string j2 = "[\"alpha\",\"beta\",\"gamma\"]"
 	string acc2 = ""
 	integer i2 = 0
-	string kp2 = json.get(j2, "0").asString() onError ""
+	string kp2 = json.textToData(j2)[0].asString() onError ""
 	while kp2 != ""
 		acc2 = acc2 + "<li>" + kp2 + "</li>"
 		i2 = i2 + 1
-		kp2 = json.get(j2, i2.toString()).asString() onError ""
+		kp2 = json.textToData(j2)[i2].asString() onError ""
 	// "<li>"=4 + word + "</li>"=5 per iter. (5+9)+(4+9)+(5+9) = 41.
 	print(acc2.length().toString())
 
@@ -56,10 +60,10 @@ start:
 	string j3 = "[\"x\",\"y\",\"z\"]"
 	string acc3 = ""
 	integer i3 = 0
-	string code = json.get(j3, "0").asString() onError ""
+	string code = json.textToData(j3)[0].asString() onError ""
 	while code != ""
 		acc3 = acc3 + "<div>" + "[" + code + "]" + code + "</div>"
 		i3 = i3 + 1
-		code = json.get(j3, i3.toString()).asString() onError ""
+		code = json.textToData(j3)[i3].asString() onError ""
 	// Per iter: 5+1+1+1+1+6 = 15. 3 iters * 15 = 45.
 	print(acc3.length().toString())

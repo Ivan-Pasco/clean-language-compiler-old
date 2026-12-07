@@ -39,6 +39,8 @@
 // the JSON array is read with `asList()` and `is none`, the fields with
 // `asInteger() onError none` (JSON null and the text "12" both fail, so
 // `k` is none instead of 12), and the `any` test is `is none`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	list<integer?> xs = [1, none, 0]
@@ -62,9 +64,9 @@ start:
 	print(zs[1] is none)
 	print(zs[2] is none)
 	any row = json.textToData("{\"x\":0,\"y\":null,\"k\":\"12\"}")
-	integer? x = json.get(row, "x").asInteger() onError none
-	integer? y = json.get(row, "y").asInteger() onError none
-	integer? k = json.get(row, "k").asInteger() onError none
+	integer? x = row.x.asInteger() onError none
+	integer? y = row.y.asInteger() onError none
+	integer? k = row.k.asInteger() onError none
 	print(x is none)
 	print(y is none)
 	print(x!)

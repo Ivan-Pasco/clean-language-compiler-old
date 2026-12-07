@@ -35,8 +35,10 @@
 //
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string body = "{\"field\":\"hello\"}"
-	string v = json.get(body, "field").asString() onError ""
+	string v = json.textToData(body).field.asString() onError ""
 	print("value=" + v)

@@ -2900,29 +2900,6 @@ aliases     = []
 hosts       = ["all"]
 description = "LEGACY (pre-Delivery-2). Preserved for frame.server 2.9.5 backward compat. Raise-on-failure convention (not the sentinel-return convention used by _json_decode_v2). New code MUST use _json_decode_v2. Dropped in [P5] post-soak cleanup. See foundation/docs/governance/JSON_MIGRATION_DELIVERY2.md."
 
-[[functions]]
-name        = "_json_get"
-layer       = 2
-category    = "json"
-module      = "env"
-# Match the canonical plugin declaration (frame.server 2.8.4+ /
-# frame.auth 2.4.4+): both ship `expand_strings = false`, so the
-# "string" path param emits a single bare i32 (length-prefixed
-# pointer) at the WASM level. Declaring it here as "string" (rather
-# than "i32") lets the resolver's `parse_bridge_hir_type` map the
-# slot to `HirType::String` — otherwise plugin-less builds
-# (e.g. `--target browser` with only frame.client, which does NOT
-# re-declare `_json_get`) fall back to this registry entry via
-# `extend_with_registry_bridges` and the second slot resolves to
-# `Integer`, producing SEM001 at every `string v = json.get(any, str)`
-# call site. Fixes SEM001-JSON-GET-STRING-BROWSER-TARGET (fp 7ba4d133b44a).
-params      = ["any", "string"]
-expand_strings = false
-returns     = "any"
-aliases     = ["json.get"]
-hosts       = ["all"]
-description = "Extract a value from a JSON object (any-boxed; typically a raw SQL result or an already-boxed JSON string) using a dot-separated path (single lp-ptr). Returns a boxed Any value. Frame.server v2.8.4+ / compiler 0.33.54+ signature — see CODEGEN-STRING-ARG-ALIAS-JSONGET (3957fce4). Pre-0.33.54 was params=[\"string\",\"string\"] returns=\"ptr\", expand_strings=true — that shape mismatched the compiler-stdlib json.get(any, string) -> any and disabled BoxAny emission at the call site, producing garbage inner pointers on multi-concat function shapes."
-
 # ============================================================
 # LAYER 3 - ASYNC (3 functions)
 # ============================================================

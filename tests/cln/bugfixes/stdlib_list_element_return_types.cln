@@ -31,6 +31,8 @@
 //   3:3.5
 //   5:25
 //   3:7
+//
+// Updated: convergence decision 02-types-functions-modules TYP-21 — `remove()` / `peek()` without an index are for `.line` / `.pile` lists: a plain list uses `removeLast()` / `last()`, a `.unique` list `remove(0)` / `first()`.
 
 start:
 	list<integer> c = [5, 6, 7, 6]
@@ -48,7 +50,7 @@ start:
 	print(n.lastIndexOf(1.5).toString())
 	print(n.contains(2.5).toString())
 	print(n.contains(9.0).toString())
-	print(n.peek().toString())
+	print(n.last().toString())
 
 	list<string> s = ["a", "b", "a"]
 	print(s.first() + s.last().replace("a", "b"))

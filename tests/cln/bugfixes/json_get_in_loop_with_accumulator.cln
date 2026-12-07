@@ -1,4 +1,6 @@
 // Test: bugfixes/json_get_in_loop_with_accumulator
+// Semantic: type-system.md §9 — reading JSON in a loop with a string accumulator
+// Fixed in: compiler 0.33.213
 // Regression: combines three independently-tested failure shapes —
 //   1) json.get(j, path) repeated calls (parse-cache path, 8d523b13)
 //   2) Any unbox-on-return into string (b3cc02e7)
@@ -18,15 +20,17 @@
 //
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string j = "[{\"a\":\"a0\",\"b\":\"b0\"},{\"a\":\"a1\",\"b\":\"b1\"},{\"a\":\"a2\",\"b\":\"b2\"},{\"a\":\"a3\",\"b\":\"b3\"},{\"a\":\"a4\",\"b\":\"b4\"},{\"a\":\"a5\",\"b\":\"b5\"}]"
+	any rows = json.textToData(j)
 	string acc = ""
 	integer i = 0
 	while i < 6
-		string idx = i.toString()
-		string av = json.get(j, idx + ".a").asString() onError ""
-		string bv = json.get(j, idx + ".b").asString() onError ""
+		string av = rows[i].a.asString() onError ""
+		string bv = rows[i].b.asString() onError ""
 		if i > 0
 			acc = acc + "|"
 		acc = acc + av + ":" + bv

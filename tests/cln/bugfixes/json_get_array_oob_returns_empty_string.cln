@@ -1,7 +1,7 @@
 // Test: bugfixes/json_get_array_oob_returns_empty_string
 // Semantic: stdlib-reference.md §8 — json.get returns `none` (an `any`)
 //   when the path does not resolve, so the iteration shape
-//   `while item isnt none: item = json.get(arr, i.toString())` terminates
+//   `while item isnt none: item = json.textToData(arr)[i]` terminates
 //   portably across all hosts.
 // Regression: WASM-TRAP-JSON-ARRAY-ITER fingerprint 156e745b63d9
 //   (first seen 0.33.85). Iterating a top-level JSON array with the
@@ -41,13 +41,15 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: an
 // element past the end is `none` (tested with `isnt none`) instead of an
 // empty string, and the element is printed as an `any`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string arr = "[{\"title\":\"A\"},{\"title\":\"B\"},{\"title\":\"C\"}]"
 	integer i = 0
-	any item = json.get(arr, "0")
+	any item = json.textToData(arr)[0]
 	while item isnt none
 		print(item)
 		i = i + 1
-		item = json.get(arr, i.toString())
+		item = json.textToData(arr)[i]
 	print("done")

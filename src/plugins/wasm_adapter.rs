@@ -5096,12 +5096,12 @@ mod tests {
     fn test_starts_with_binding_header_recognises_genuine_binding() {
         // Older plugins re-emit the header verbatim; treat as already bound.
         assert!(starts_with_binding_header(
-            "string result = json.get(_db_query(\"SELECT *\", \"[]\"), \"data\")",
+            "string result = json.dataToText(json.textToData(_db_query(\"SELECT *\", \"[]\")).data)",
             "string result =",
         ));
         // Whitespace tolerance.
         assert!(starts_with_binding_header(
-            "string  result   =   json.get(...)",
+            "string  result   =   json.dataToText(...)",
             "string result =",
         ));
     }
@@ -5110,9 +5110,9 @@ mod tests {
     fn test_starts_with_binding_header_ignores_eq_inside_string_literal() {
         // The bug repro: the `=` lives inside the SQL string literal, not at
         // the start of a binding.  Must NOT be treated as already-bound.
-        let plugin_output = "json.get(json.get(_db_query(\"SELECT * FROM languages \
+        let plugin_output = "json.dataToText(json.textToData(_db_query(\"SELECT * FROM languages \
                              WHERE \" + \"is_active = true\" + \" ORDER BY name ASC\", \
-                             \"[]\"), \"data\"), \"rows\")";
+                             \"[]\")).data.rows)";
         assert!(!starts_with_binding_header(
             plugin_output,
             "string result ="

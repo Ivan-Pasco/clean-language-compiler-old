@@ -225,6 +225,36 @@ pub const RULES: &[Rule] = &[
         decision: "MOD-19",
         summary: "a name from a `shared:` folder file (or another file) used without an import → the file added to `import:`, functions called through the file name",
     },
+    Rule {
+        id: "json-path",
+        decision: "STD-40",
+        summary: "`json.get(data, \"a.0.b\")` → `data.a[0].b`; on JSON text (every value was text) or with a path built at run time, a to-do",
+    },
+    Rule {
+        id: "list-next",
+        decision: "TYP-21",
+        summary: "`items.remove()` / `items.peek()` on a plain list → `items.removeLast()` / `items.last()`; on a `.unique` list → `items.remove(0)` / `items.first()`",
+    },
+    Rule {
+        id: "list-behavior",
+        decision: "TYP-22",
+        summary: "a list stored in a variable of another behavior (`.line` into `.pile`) → a to-do (copy the items)",
+    },
+    Rule {
+        id: "type-arguments",
+        decision: "TYP-09",
+        summary: "a bare `list` / `pairs` / `matrix` type → `list<any>` / `pairs<string, any>` / `matrix<any>`",
+    },
+    Rule {
+        id: "optional-any",
+        decision: "TYP-10",
+        summary: "`any?` / `void?` → `any` / `void`",
+    },
+    Rule {
+        id: "list-copy",
+        decision: "TYP-25",
+        summary: "a `list<integer>` stored where a `list<number>` is expected (a hidden copy) → a to-do (copy the items)",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -273,6 +303,12 @@ pub const ENFORCED: &[&str] = &[
     "source-block",
     "endpoint-test",
     "shared-import",
+    "json-path",
+    "list-next",
+    "list-behavior",
+    "type-arguments",
+    "optional-any",
+    "list-copy",
 ];
 
 /// Whether the compiler rejects this rule's old form.
@@ -302,6 +338,7 @@ pub fn removed_builtin(name: &str) -> bool {
             | "json.encode"
             | "json.decode"
             | "json.tryTextToData"
+            | "json.get"
             | "http.head"
             | "http.options"
             | "http.postJson"

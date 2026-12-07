@@ -1646,12 +1646,10 @@ impl MirBuilder {
                     }
                 }
 
-                // `Class()` with no arguments for a class whose automatic
-                // constructor takes its fields (decision 2.10) is the old
-                // form, kept until the old forms are removed: a field with a
-                // starting value keeps it, the others start at their zero
-                // value, as before the automatic constructor. The type
-                // checker accepts no other short call of a constructor.
+                // A constructor call that leaves out trailing arguments:
+                // each one left out has a default (the field's starting
+                // value for the automatic constructor, decision 2.10); the
+                // type checker rejects a call that leaves out one without.
                 if is_constructor_target {
                     let constructor_params: Vec<(MirType, Option<TastExpression>)> = context
                         .all_classes
@@ -1673,18 +1671,17 @@ impl MirBuilder {
                     // The instance pointer is the first MIR argument.
                     let given = mir_arguments.len().saturating_sub(1);
                     for (param_type, default) in constructor_params.into_iter().skip(given) {
-                        let operand = match default {
-                            Some(default_expr) => {
-                                MirOperand::Value(self.build_expression(context, &default_expr)?)
-                            }
-                            None => MirOperand::Constant(match param_type {
-                                MirType::F32 | MirType::F64 => MirConstant::Float(0.0),
-                                MirType::Bool => MirConstant::Boolean(false),
-                                MirType::I64 | MirType::U64 => MirConstant::Integer64(0),
-                                _ => MirConstant::Integer(0),
-                            }),
+                        let Some(default_expr) = default else {
+                            return Err(vec![CompilerError::validation_error(
+                                format!(
+                                    "Missing a constructor argument of type {param_type:?}: the field has no starting value"
+                                ),
+                                expression.location.clone(),
+                            )]);
                         };
-                        mir_arguments.push(operand);
+                        mir_arguments.push(MirOperand::Value(
+                            self.build_expression(context, &default_expr)?,
+                        ));
                     }
                 }
 

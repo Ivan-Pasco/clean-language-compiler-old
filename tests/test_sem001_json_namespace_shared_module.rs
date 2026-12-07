@@ -41,7 +41,9 @@ fn json_namespace_available_in_shared_module_with_frame_server() {
         }
     };
 
-    // Shared logic module: uses json.get — no frame.server plugin
+    // Shared logic module: uses the json namespace — no frame.server plugin
+    // Updated: convergence decision 03 STD-40 — `json.get` path strings were
+    // removed; the module reads the field with a dot on the parsed data.
     // Updated: convergence decision 01-core-syntax 2.12 — `input` is a
     // reserved module name, so the parameter is `text`.
     let helper_source = "\
@@ -49,7 +51,7 @@ libraries: data
 
 functions:
 \tstring get_name(string text)
-\t\treturn json.get(text, \"name\")
+\t\treturn json.textToData(text).name.asString() onError \"\"
 ";
 
     // Entry module: frame.server — defines a load function
@@ -83,7 +85,7 @@ functions:
     let result = compiler.build_from_sources("entry", &sources);
 
     match result {
-        Ok(_) => {} // success — json.get resolved correctly
+        Ok(_) => {} // success — the json namespace resolved correctly
         Err(errors) => {
             for e in &errors {
                 eprintln!("Error: {e}");

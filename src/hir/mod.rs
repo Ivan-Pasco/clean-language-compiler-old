@@ -98,6 +98,8 @@ pub struct HirFunction {
 pub struct HirParameter {
     pub name: String,
     pub param_type: HirType,
+    /// `.line` / `.pile` / `.unique` of a list parameter (TYP-21, TYP-22).
+    pub list_behavior: crate::ast::ListBehavior,
     pub default_value: Option<HirExpression>,
     pub location: SourceLocation,
 }

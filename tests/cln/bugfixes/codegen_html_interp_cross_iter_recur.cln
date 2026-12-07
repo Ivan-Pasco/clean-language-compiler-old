@@ -39,19 +39,23 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`, so each
 // text field is taken out with `.asString() onError ""` before it is stored
 // in a `string` local; the string codegen shape this pin guards is unchanged.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string j = "{\"data\":{\"rows\":[{\"a\":\"a0\",\"b\":\"b0\",\"c\":\"c0\",\"d\":\"d0\",\"e\":\"e0\",\"f\":\"f0\"},{\"a\":\"a1\",\"b\":\"b1\",\"c\":\"c1\",\"d\":\"d1\",\"e\":\"e1\",\"f\":\"f1\"},{\"a\":\"a2\",\"b\":\"b2\",\"c\":\"c2\",\"d\":\"d2\",\"e\":\"e2\",\"f\":\"f2\"},{\"a\":\"a3\",\"b\":\"b3\",\"c\":\"c3\",\"d\":\"d3\",\"e\":\"e3\",\"f\":\"f3\"},{\"a\":\"a4\",\"b\":\"b4\",\"c\":\"c4\",\"d\":\"d4\",\"e\":\"e4\",\"f\":\"f4\"},{\"a\":\"a5\",\"b\":\"b5\",\"c\":\"c5\",\"d\":\"d5\",\"e\":\"e5\",\"f\":\"f5\"},{\"a\":\"a6\",\"b\":\"b6\",\"c\":\"c6\",\"d\":\"d6\",\"e\":\"e6\",\"f\":\"f6\"},{\"a\":\"a7\",\"b\":\"b7\",\"c\":\"c7\",\"d\":\"d7\",\"e\":\"e7\",\"f\":\"f7\"}]}}"
+	any data = json.textToData(j)
 	string rows = ""
 	integer i = 0
 	while i < 8
 		string idx = i.toString()
-		string a = json.get(j, "data.rows." + idx + ".a").asString() onError ""
-		string b = json.get(j, "data.rows." + idx + ".b").asString() onError ""
-		string c = json.get(j, "data.rows." + idx + ".c").asString() onError ""
-		string d = json.get(j, "data.rows." + idx + ".d").asString() onError ""
-		string e = json.get(j, "data.rows." + idx + ".e").asString() onError ""
-		string f = json.get(j, "data.rows." + idx + ".f").asString() onError ""
+		any row = data.data.rows[i]
+		string a = row.a.asString() onError ""
+		string b = row.b.asString() onError ""
+		string c = row.c.asString() onError ""
+		string d = row.d.asString() onError ""
+		string e = row.e.asString() onError ""
+		string f = row.f.asString() onError ""
 		if i > 0
 			rows = rows + "|"
 		rows = rows + "R" + idx + "[a=" + a + ",b=" + b + ",c=" + c + ",d=" + d + ",e=" + e + ",f=" + f + "]"

@@ -272,12 +272,9 @@ pub(crate) fn params_to_wasm_shape(params: &[String], expand_strings: bool) -> V
             "string" | "ptr" => shape.push("i32"), // single lp-ptr
             // "any" is a single i32 pointing at a 12-byte boxed struct
             // `[tag@0:i32][value1@4:i32][value2@8:i32]`. The wrapper is a
-            // pass-through: the host reads the tag and dispatches. This
-            // matches the compiler-stdlib json.get contract
-            // (`__json_get_path(obj_boxed_ptr, ...)`) so a plugin that
-            // declares `params=["any", "string"]` shares its ABI shape
-            // with the builtin json.get and never conflicts with the
-            // Any-boxing MIR-builder emission.
+            // pass-through: the host reads the tag and dispatches, and
+            // the shape never conflicts with the Any-boxing MIR-builder
+            // emission.
             //
             // `expand_strings` is intentionally ignored for `any` — it
             // has no meaning here (no length prefix to unpack; the tag
@@ -551,10 +548,8 @@ mod tests {
     fn wasm_shape_any_matches_string_ptr_shape() {
         // Both `any` and `string` (without expand_strings) lower to a
         // single i32 that points at a length-prefixed / tag-prefixed
-        // buffer. The compiler's json.get stdlib is defined against a
-        // boxed-Any first arg (`__json_get_path(obj_boxed_ptr, ...)`),
-        // and this equivalence lets a plugin.toml bridge declaration
-        // `_json_get(any, string) -> any` register a raw WASM import
+        // buffer. This equivalence lets a plugin.toml bridge
+        // declaration with an `any` param register a raw WASM import
         // whose shape matches what MIR-builder call sites emit after
         // BoxAny.
         assert_eq!(

@@ -15,7 +15,7 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | Codes | Category | Phase |
 |-------|----------|-------|
 | SYN001–SYN008, SYN100–SYN101 | Syntax (parser) | Parsing |
-| SEM001–SEM016, SEM023 | Semantic (type, scope, access, capabilities, constants, `any`) | HIR validation, resolver, type checker |
+| SEM001–SEM016, SEM022, SEM023 | Semantic (type, scope, access, capabilities, constants, `any`) | HIR validation, resolver, type checker |
 | SCOPE001–SCOPE007 | Scope rules | Resolver, type checker |
 | FUNC001–FUNC012 | Function rules | HIR validation, resolver |
 | CLASS001–CLASS012 | Class and contract rules | Parser, HIR validation, type checker |
@@ -223,6 +223,7 @@ The type of an expression does not match what the context requires.
 - The two sides of `==`, `!=` or `is` have unrelated types — the same check as for `<`, `>`, `<=`, `>=`. Compatible pairs are: the same type; types with an implicit conversion between them (`integer` and `number`, a child class and its parent, a class and a capability it claims); `T?` and `T`; and `T?` and `none`. `true == 1`, `"5" == 5` and `[1] == 1` are SEM001 ("Cannot unify types: boolean and integer"). An `any` operand is SEM023, not SEM001
 - The condition of `if`, `else if` or `while` is not `boolean` — `"A condition must be true or false; this `if` condition is {type}"` (`while` for a `while` condition) (decision 02 Group 1, CF-08). An `any` condition is SEM023
 - A range bound or step is not an integer — `"The start of a range must be an integer, not number"` (CF-07)
+- A list stored in a variable or field declared with another list behavior (`.line`, `.pile`, `.unique`, or none) — `"A `list<T>.line` cannot be stored in a `list<T>.pile`: the behavior is part of the type"` (TYP-22, type-system.md §List Behavior Modes)
 
 **Example (passes):**
 ```clean
@@ -604,6 +605,20 @@ constant:
 **Message:** `"Constant '{name}' must be fixed at build time: {reason}"`
 
 A constant's name is used by no parameter, variable, loop variable, field or state variable of the same file (SEM003, `"Variable 'LIMIT' has the name of a constant of this file"`), and a constant is never assigned (SCOPE007).
+
+### SEM022 — Next Item of a List Without a Behavior
+
+`remove()` and `peek()` without an index take "the next item", which only a `.line` list (its front) or a `.pile` list (its top) has (gap TYP-21). The behavior is part of the list's type (type-system.md §List Behavior Modes). The number is the new project's.
+
+**Condition (SEM022):** `items.remove()` or `items.peek()` where `items` is a variable, parameter or field whose declared type is a plain list or a `.unique` list.
+
+**Message:** ``"`remove()` without an index takes the next item of a `.line` or `.pile` list; on a plain list write `removeLast()`"`` (`peek()` → `last()`; on a `.unique` list `remove(0)` / `first()`).
+
+**Example:** with `list<integer> items = [1, 2, 3]`, `items.remove()` is SEM022 (write `items.removeLast()`), while on `list<integer>.pile stack = [1, 2, 3]`, `stack.remove()` is fine and gives `3`.
+
+`cln migrate` (rule `list-next`) rewrites the old form: plain `remove()` / `peek()` → `removeLast()` / `last()`, `.unique` → `remove(0)` / `first()`.
+
+---
 
 ### SEM023 — `any` Used Without Conversion
 

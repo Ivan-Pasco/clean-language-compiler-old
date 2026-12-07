@@ -15,15 +15,17 @@
 // element is turned back into JSON text with `json.encode(...)` (a missing
 // one is "null") so the reassigned source is still a string, and the name is
 // taken out with `asString()`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string listValue = "[{\"name\":\"alpha\",\"n\":1},{\"name\":\"beta\",\"n\":2},{\"name\":\"gamma\",\"n\":3},{\"name\":\"delta\",\"n\":4},{\"name\":\"omega\",\"n\":5}]"
 	string acc = ""
 	integer i = 0
-	string item = json.dataToText(json.get(listValue, "0"))
+	string item = json.dataToText(json.textToData(listValue)[0])
 	while item != "null"
-		string name = json.get(item, "name").asString() onError ""
+		string name = json.textToData(item).name.asString() onError ""
 		acc = acc + name + ","
 		i = i + 1
-		item = json.dataToText(json.get(listValue, i.toString()))
+		item = json.dataToText(json.textToData(listValue)[i])
 	print(acc)

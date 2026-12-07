@@ -13,11 +13,13 @@
 //   200
 //   -4
 //   7
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
-	print(json.get("{\"f\":2e3}", "f"))
-	print(json.get("{\"g\":2.5E-1}", "g"))
-	print(json.get("[1.5e2, 3]", "0"))
-	print(json.get("{\"a\":[2E+2]}", "a.0"))
-	print(json.get("{\"n\":-4,\"m\":7}", "n"))
-	print(json.get("{\"n\":-4,\"m\":7}", "m"))
+	print(json.textToData("{\"f\":2e3}").f)
+	print(json.textToData("{\"g\":2.5E-1}").g)
+	print(json.textToData("[1.5e2, 3]")[0])
+	print(json.textToData("{\"a\":[2E+2]}").a[0])
+	print(json.textToData("{\"n\":-4,\"m\":7}").n)
+	print(json.textToData("{\"n\":-4,\"m\":7}").m)

@@ -1,0 +1,21 @@
+// Test: bugfixes/list_behavior_is_part_of_the_type
+// Grammar: variable_declaration, list_behavior
+// Semantic: SEM001 — a list cannot be stored in a variable declared with
+//   another behavior (decision TYP-22)
+// Fixed in: compiler 0.33.213
+// Expected output:
+// Expected error:
+//   error[SEM001]: A `list<integer>.line` cannot be stored in a `list<integer>.pile`
+//   error[SEM001]: A `list<integer>.line` cannot be stored in a `list<integer>`
+//   error[SEM001]: A `list<integer>` cannot be stored in a `list<integer>.line`
+//
+// cln migrate: keep — the old forms this test checks are rejected.
+
+start:
+	list<integer>.line queue = [1, 2, 3]
+	list<integer>.pile stack = queue
+	list<integer> plain = queue
+	list<integer> other = [4]
+	queue = other
+	print(stack.length())
+	print(plain.length())

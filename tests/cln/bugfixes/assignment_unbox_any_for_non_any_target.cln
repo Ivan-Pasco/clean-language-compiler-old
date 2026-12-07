@@ -1,4 +1,6 @@
 // Test: bugfixes/assignment_unbox_any_for_non_any_target
+// Semantic: type-system.md §9 — an `any` is converted before it is stored in a `string`
+// Fixed in: compiler 0.33.213
 // Regression: CMP-SSR-MALLOC-OOM-PAGE-RENDER (root cause, 2026-06-26)
 //
 // Before the fix, a re-assignment `c = json.get(...)` where `c` was declared
@@ -15,7 +17,7 @@
 // This test exercises the four shapes that exposed the bug:
 //   1. `c = json.get(arr, "1")` on indices beyond 0 — was returning wrapper.
 //   2. `c.length()` on a re-assigned outer-scope c — must be 1 (was 4).
-//   3. `while c != ""` loop driven by `c = json.get(arr, i.toString())` —
+//   3. `while c != ""` loop driven by `c = json.textToData(arr)[i]` —
 //      must complete the natural number of iterations.
 //   4. Sequential re-assignments — each must produce the inner string ptr.
 //
@@ -27,32 +29,34 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; each
 // element is taken out with `.asString() onError ""` (a missing one gives "",
 // which still ends the loops), so the re-assigned string variables remain.
+// The four lengths of case 1 are joined into one line (the `print(x) +`
+// that kept them on one line was removed by decision 2.3).
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	// Case 1: re-assignment of outer-scope `c` to json.get result.
 	// Each c.length() must be 1 (the inner string length), NOT 4 (the wrapper tag).
 	string j = "[\"a\",\"b\",\"c\",\"d\"]"
-	string c = json.get(j, "0").asString() onError ""
-	print(c.length().toString())
-	print(" ")
-	c = json.get(j, "1").asString() onError ""
-	print(c.length().toString())
-	print(" ")
-	c = json.get(j, "2").asString() onError ""
-	print(c.length().toString())
-	print(" ")
-	c = json.get(j, "3").asString() onError ""
-	print(c.length().toString())
+	string c = json.textToData(j)[0].asString() onError ""
+	string lengths = c.length().toString()
+	c = json.textToData(j)[1].asString() onError ""
+	lengths = lengths + " " + c.length().toString()
+	c = json.textToData(j)[2].asString() onError ""
+	lengths = lengths + " " + c.length().toString()
+	c = json.textToData(j)[3].asString() onError ""
+	lengths = lengths + " " + c.length().toString()
+	print(lengths)
 
 	// Case 2: while-loop driven by `c != ""` with `c = json.get` in body.
 	// Must complete 3 iterations (one for each array element) before
 	// json.get(j2, "3") returns null/empty and the loop exits.
 	string j2 = "[\"x\",\"y\",\"z\"]"
 	integer iters = 0
-	string c2 = json.get(j2, "0").asString() onError ""
+	string c2 = json.textToData(j2)[0].asString() onError ""
 	while c2 != ""
 		iters = iters + 1
-		c2 = json.get(j2, iters.toString()).asString() onError ""
+		c2 = json.textToData(j2)[iters].asString() onError ""
 	print(iters.toString())
 
 	// Case 3: SSR-style accumulator. Must run 2 iterations (matching the
@@ -61,9 +65,9 @@ start:
 	string j3 = "[\"a\",\"b\"]"
 	string acc = ""
 	integer i = 0
-	string c3 = json.get(j3, "0").asString() onError ""
+	string c3 = json.textToData(j3)[0].asString() onError ""
 	while c3 != ""
 		acc = acc + "[X]"
 		i = i + 1
-		c3 = json.get(j3, i.toString()).asString() onError ""
+		c3 = json.textToData(j3)[i].asString() onError ""
 	print(i.toString())

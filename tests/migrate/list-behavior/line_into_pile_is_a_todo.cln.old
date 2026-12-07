@@ -1,0 +1,7 @@
+// Migrate: list-behavior (decision TYP-22)
+// Expected todo: cannot be stored in a `list<integer>.pile`
+
+start:
+	list<integer>.line queue = [1, 2, 3]
+	list<integer>.pile stack = queue
+	print(stack.remove())

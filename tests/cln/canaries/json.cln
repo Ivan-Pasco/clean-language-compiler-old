@@ -16,11 +16,13 @@
 //
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: the name
 // is taken out with `asString()` and the age with `asInteger()`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string doc = "{\"name\":\"Alice\",\"age\":30}"
-	string n = json.get(doc, "name").asString() onError ""
+	string n = json.textToData(doc).name.asString() onError ""
 	print("name:" + n)
-	integer a = json.get(doc, "age").asInteger() onError 0
+	integer a = json.textToData(doc).age.asInteger() onError 0
 	print("age:" + a.toString())
 	print("ok")

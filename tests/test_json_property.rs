@@ -1,5 +1,8 @@
 //! Property-based tests for JSON stdlib (`json.textToData`, `json.dataToText`,
-//! `json.get`).
+//! reading with dots and brackets).
+//!
+//! Updated: convergence decision 03 STD-40 — `json.get` path strings were
+//! removed; the properties read `json.textToData(j)[i].k` instead.
 //!
 //! These tests drive Clean Language source through the real compile → execute
 //! pipeline (via `compile_multi_file_with_memory_tier` + `wasmtime_runner`).
@@ -125,6 +128,8 @@ fn escape_for_cln_literal(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
+            '{' => out.push_str("\\{"),
+            '}' => out.push_str("\\}"),
             c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
             c => out.push(c),
         }
@@ -159,7 +164,7 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    /// Property: `json.get(j, "k")` must return the same value no matter how
+    /// Property: `json.textToData(j)[0].k` must return the same value no matter how
     /// many times it is called against the same `j`. Drives the parse-cache
     /// path that leaked memory pre-0.30.369 (CMP-SSR-MALLOC-OOM-CONDITIONAL-HELPER).
     /// 1000 iterations on a non-trivial JSON exercises the cache without
@@ -173,7 +178,7 @@ proptest! {
         // Build a JSON array of {"k": "<value>"} objects from the strategy.
         let mut json_items = Vec::with_capacity(values.len());
         for v in &values {
-            json_items.push(format!("{{\\\"k\\\":\\\"{}\\\"}}", escape_for_cln_literal(v)));
+            json_items.push(format!("\\{{\\\"k\\\":\\\"{}\\\"\\}}", escape_for_cln_literal(v)));
         }
         let json_literal = format!("[{}]", json_items.join(","));
         let expected = values[0].clone();
@@ -184,9 +189,9 @@ r#"start:
 	integer i = 0
 	string last = ""
 	while i < 1000
-		last = json.get(j, "0.k")
+		last = json.textToData(j)[0].k.asString() onError ""
 		i = i + 1
-	print(last) +
+	print(last)
 "#
         );
 
@@ -197,16 +202,16 @@ r#"start:
 
         // Cannot use `trim_end()` here — the strategy generates strings that
         // may end in whitespace, and trimming the program output before the
-        // ends_with check would falsely reject them. The print() + form
-        // appends one trailing '\n' that we strip explicitly.
+        // ends_with check would falsely reject them. `print` appends one
+        // trailing '\n' that we strip explicitly.
         let trimmed = out.strip_suffix('\n').unwrap_or(&out);
         prop_assert!(
             trimmed.ends_with(&expected),
-            "json.get must be idempotent: expected trailing {expected:?}, got {out:?}"
+            "reading `[0].k` must be idempotent: expected trailing {expected:?}, got {out:?}"
         );
     }
 
-    /// Property: `json.get` against valid array indices returns the value at
+    /// Property: reading `[i]` at valid array indices returns the value at
     /// that index. Guards against the regression where indices > 0 on object
     /// arrays returned the first element (5325ab5c).
     #[test]
@@ -217,7 +222,7 @@ r#"start:
 
         let mut json_items = Vec::with_capacity(values.len());
         for v in &values {
-            json_items.push(format!("{{\\\"k\\\":\\\"{}\\\"}}", escape_for_cln_literal(v)));
+            json_items.push(format!("\\{{\\\"k\\\":\\\"{}\\\"\\}}", escape_for_cln_literal(v)));
         }
         let json_literal = format!("[{}]", json_items.join(","));
 
@@ -227,8 +232,8 @@ r#"start:
         let source = format!(
 r#"start:
 	string j = "{json_literal}"
-	string v = json.get(j, "{last_index}.k")
-	print(v) +
+	string v = json.textToData(j)[{last_index}].k.asString() onError ""
+	print(v)
 "#
         );
 
@@ -238,11 +243,11 @@ r#"start:
         let out = extract_program_output(&raw);
 
         // Same trailing-whitespace concern as prop_json_get_is_idempotent —
-        // strip only the single trailing newline emitted by `print(…) +`.
+        // strip only the single trailing newline emitted by `print(…)`.
         let trimmed = out.strip_suffix('\n').unwrap_or(&out);
         prop_assert!(
             trimmed.ends_with(&expected),
-            "json.get index {last_index} must select that element: expected {expected:?}, got {out:?}"
+            "index {last_index} must select that element: expected {expected:?}, got {out:?}"
         );
     }
 
@@ -264,10 +269,10 @@ r#"start:
 
         let source = format!(
 r#"start:
-	string j = "{{\"{key_esc}\":\"{val_esc}\"}}"
+	string j = "\{{\"{key_esc}\":\"{val_esc}\"\}}"
 	any parsed = json.textToData(j)
 	string back = json.dataToText(parsed)
-	print(back) +
+	print(back)
 "#
         );
 

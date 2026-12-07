@@ -1139,6 +1139,32 @@ fn call_rewrite_edits(
                 all.join(", ")
             ))
         }
+        CallForm::JsonPath { steps, text_source } => {
+            if args.len() != 2 || args[1].0 != args[1].1 || toks[args[1].0].kind != Kind::Str {
+                return Err(fail());
+            }
+            let access: String = steps.iter().map(|step| json_step(step)).collect();
+            let (a, b) = args[0];
+            let source_text = &source[toks[a].start..toks[b].end];
+            if !*text_source {
+                let subject = if scan::is_postfix_chain(&toks, source, a, b) {
+                    source_text.to_string()
+                } else {
+                    format!("({source_text})")
+                };
+                return replace(format!("{subject}{access}"));
+            }
+            // JSON text: the old call gave every value as text (a string as
+            // it is, a number, boolean, list or object as its JSON text, ""
+            // when missing). Which `asX()` the value needs depends on the
+            // JSON, which only a person knows.
+            Err(format!(
+                "`json.get` on JSON text gave every value as text: read it with dots and \
+                 brackets on the data, `json.textToData({source_text}){access}`, then \
+                 `.asString()` for a string, `json.dataToText(...)` for the text of another \
+                 value"
+            ))
+        }
         CallForm::OnErrorNone { function } => {
             let all: Vec<String> = (0..args.len()).map(|i| arg(i).to_string()).collect();
             let text = format!(
@@ -1156,6 +1182,33 @@ fn call_rewrite_edits(
                 format!("({text})")
             })
         }
+    }
+}
+
+/// One step of a `json.get` path as dot or bracket access: an index
+/// `[0]`, a name `.title`, or any other key `["first name"]`.
+fn json_step(step: &str) -> String {
+    if let Some(index) = step
+        .bytes()
+        .all(|b| b.is_ascii_digit())
+        .then(|| step.parse::<u32>().ok())
+        .flatten()
+    {
+        return format!("[{index}]");
+    }
+    let mut chars = step.chars();
+    let name = chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !crate::parser::token_parser::old_forms::VALUE_WORDS.contains(&step);
+    if name {
+        format!(".{step}")
+    } else {
+        format!(
+            "[\"{}\"]",
+            step.replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('{', "\\{")
+        )
     }
 }
 

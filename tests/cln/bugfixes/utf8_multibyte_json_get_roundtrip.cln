@@ -1,4 +1,6 @@
 // Test: bugfixes/utf8_multibyte_json_get_roundtrip
+// Semantic: stdlib-reference.md §8 — multi-byte text survives decoding
+// Fixed in: before compiler 0.33.213 (version not recorded; updated for STD-40 there)
 // Spec: foundation/spec/stdlib-reference.md — json.get, string.length, string concat
 //
 // Regression guard for the compiler half of NSR002 (dashboard fingerprint
@@ -27,6 +29,8 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""` (a missing element gives "",
 // which still ends the loop), so the reassigned string variables remain.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string body = "{\"rows\":["
@@ -37,10 +41,10 @@ start:
 		body = body + "{\"title\":\"Item " + k.toString() + " — entry → with 你好\"}"
 		k = k + 1
 	body = body + "]}"
+	any data = json.textToData(body)
 	integer i = 0
 	while i < 30
-		string path = "rows." + i.toString() + ".title"
-		string val = json.get(body, path).asString() onError ""
+		string val = data.rows[i].title.asString() onError ""
 		print(val)
 		i = i + 1
 	print("DONE")

@@ -14,7 +14,7 @@ validate userSchema:
 		email: "Bad email"
 
 start:
-	pairs formData = {name: "Alice", email: "alice@example.com", age: 25}
+	pairs<string, any> formData = {name: "Alice", email: "alice@example.com", age: 25}
 
 	userSchema.check formData:
 		ok: print("valid")

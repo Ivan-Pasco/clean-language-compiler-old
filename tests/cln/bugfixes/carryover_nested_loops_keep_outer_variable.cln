@@ -14,6 +14,8 @@
 // Expected output:
 //   [basics|variables|declare][basics|print|output][basics|comments|notes]
 //   [control|if/else|branch][control|while|repeat]
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string all = "[{\"title\":\"basics\",\"items\":[{\"title\":\"variables\",\"description\":\"declare\"},{\"title\":\"print\",\"description\":\"output\"},{\"title\":\"comments\",\"description\":\"notes\"}]},{\"title\":\"control\",\"items\":[{\"title\":\"if/else\",\"description\":\"branch\"},{\"title\":\"while\",\"description\":\"repeat\"}]}]"
@@ -27,7 +29,7 @@ class Category
 
 	functions:
 		string label()
-			string name = json.get(sectionJson, "title").asString() onError ""
+			string name = json.textToData(sectionJson).title.asString() onError ""
 			return name.toLowerCase()
 
 		public:
@@ -39,23 +41,23 @@ class Category
 				string catName = label()
 				string acc = ""
 				integer i = 0
-				string itemName = json.get(sectionJson, "items.0.title").asString() onError ""
+				string itemName = json.textToData(sectionJson).items[0].title.asString() onError ""
 				while itemName != ""
 					string idx = i.toString()
-					string itemDesc = json.get(sectionJson, "items." + idx + ".description").asString() onError ""
+					string itemDesc = json.textToData(sectionJson).items[i].description.asString() onError ""
 					acc = acc + card(catName, itemName, itemDesc)
 					i = i + 1
-					itemName = json.get(sectionJson, "items." + i.toString() + ".title").asString() onError ""
+					itemName = json.textToData(sectionJson).items[i].title.asString() onError ""
 				return acc
 
 functions:
 	string buildAll(string categoriesJson)
 		string acc = ""
 		integer i = 0
-		string catJson = json.dataToText(json.get(categoriesJson, "0"))
+		string catJson = json.dataToText(json.textToData(categoriesJson)[0])
 		while catJson != "null"
 			Category cat = Category(catJson)
 			acc = acc + cat.buildCards() + "\n"
 			i = i + 1
-			catJson = json.dataToText(json.get(categoriesJson, i.toString()))
+			catJson = json.dataToText(json.textToData(categoriesJson)[i])
 		return acc

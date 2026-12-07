@@ -1,0 +1,15 @@
+// Test: bugfixes/json_get_path_string_removed
+// Grammar: method_call (json namespace)
+// Semantic: FUNC001 — `json.get(data, path)` was removed (decision STD-40);
+//   JSON is read with dots and brackets on the data
+// Fixed in: compiler 0.33.213
+// Expected output:
+// Expected error:
+//   error[FUNC001]: `json.get(data, path)` was removed
+//
+// cln migrate: keep — the old form this test checks is rejected.
+
+start:
+	any data = json.textToData("\{\"a\": \{\"b\": 1\}\}")
+	any b = json.get(data, "a.b")
+	print(b)

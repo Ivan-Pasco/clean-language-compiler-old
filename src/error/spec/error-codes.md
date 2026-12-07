@@ -83,6 +83,7 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM014 | `CapabilityDefaultUnknownMember` | A capability default body uses a method that is not part of the same capability | Error | semantic-rules.md §SEM014 |
 | SEM015 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) | Error | semantic-rules.md §SEM015 |
 | SEM016 | `ConstantNotFixed` | A constant of the top-level `constant:` section has a value not known at build time (not literals, operators and earlier constants), overflows or divides by zero, or a type other than integer, number, string, boolean | Error | semantic-rules.md §SEM016 |
+| SEM022 | `NextItemWithoutBehavior` | `remove()` or `peek()` without an index on a list that is not `.line` or `.pile` (number taken from the new project) | Error | semantic-rules.md §SEM022 |
 | SEM023 | `AnyUsedWithoutConversion` | An `any` value used without a conversion: an operator, a condition, a method other than `typeName()` / `asX()`, a typed declaration, assignment, argument, return or list item, an index, a range bound, an `iterate` source (number taken from the new project) | Error | semantic-rules.md §SEM023 |
 
 ### Scope Codes (SCOPE)
@@ -293,7 +294,7 @@ The following code numbers are reserved for future use. Do not assign them witho
 |-------|--------|
 | SYN010, SYN013–SYN099 | Reserved |
 | SYN102–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
-| SEM017–SEM022, SEM024–SEM099 | Reserved (SEM023 takes the new project's number) |
+| SEM017–SEM021, SEM024–SEM099 | Reserved (SEM022 and SEM023 take the new project's numbers) |
 | SCOPE008–SCOPE099 | Reserved |
 | FUNC007 | Retired (now SEM001); never reassigned |
 | FUNC013–FUNC099 | Reserved |

@@ -1,0 +1,8 @@
+// Migrate: json-path (decision STD-40)
+// Expected todo: the path is built at run time
+
+start:
+	any rows = json.textToData("[\{\"t\": \"a\"\}]")
+	integer i = 0
+	string title = json.get(rows, i.toString() + ".t").asString() onError ""
+	print(title)

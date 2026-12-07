@@ -15,7 +15,7 @@
 //   while item != ""
 //       acc = acc + "row-" + item + ";"
 //       i = i + 1
-//       item = json.get(arrJson, i.toString())
+//       item = json.textToData(arrJson)[i]
 //
 // leaks O(N) main-heap bytes because the HIR accumulator-rewrite
 // deliberately excludes `item` from the transient arena (it's declared
@@ -41,7 +41,7 @@
 //
 // A 3000-iteration flat loop is enough to observe the linear-memory
 // exhaustion pre-fix while staying well under CI time budgets. The
-// index wraps `i = 0` when `i >= 10` so `json.get(arrJson, i.toString())`
+// index wraps `i = 0` when `i >= 10` so `json.textToData(arrJson)[i]`
 // always finds a valid element and the loop only exits when `total`
 // reaches 3000.
 //
@@ -51,18 +51,20 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""` before it is stored in the
 // reassigned string variable.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string arrJson = "[\"r0\",\"r1\",\"r2\",\"r3\",\"r4\",\"r5\",\"r6\",\"r7\",\"r8\",\"r9\"]"
 	string acc = ""
 	integer i = 0
-	string item = json.get(arrJson, "0").asString() onError ""
+	string item = json.textToData(arrJson)[0].asString() onError ""
 	integer total = 0
 	while total < 3000
 		acc = acc + "row-" + item + ";"
 		i = i + 1
 		if i >= 10
 			i = 0
-		item = json.get(arrJson, i.toString()).asString() onError ""
+		item = json.textToData(arrJson)[i].asString() onError ""
 		total = total + 1
 	print(acc.length().toString())

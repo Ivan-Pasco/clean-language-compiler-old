@@ -1,4 +1,6 @@
 // Test: bugfixes/return_any_unboxes_to_concrete
+// Semantic: type-system.md §9 — an `any` returned as a concrete type is converted
+// Fixed in: compiler 0.33.213
 // Regression: CODEGEN-RETURN-ANY-NOT-UNBOXED-TO-CONCRETE-RETURN-TYPE
 //
 // Before the fix: a function declared to return a concrete type (e.g. `string`)
@@ -26,6 +28,8 @@
 //
 // Updated: convergence decision 02 TYP-13 — returning an `any` from a `string`
 // function is SEM023; the text is taken out with `.asString() onError ""`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	Demo d = Demo("{\"title\":\"Basics\"}")
@@ -40,4 +44,4 @@ class Demo
 	functions:
 		public:
 			string slug()
-				return json.get(sectionJson, "title").asString() onError ""
+				return json.textToData(sectionJson).title.asString() onError ""

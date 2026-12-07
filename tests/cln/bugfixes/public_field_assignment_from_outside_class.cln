@@ -14,6 +14,8 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""` before it is stored in the
 // typed field.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	Box b = Box(7)
@@ -23,7 +25,7 @@ start:
 	b.label = "renamed"
 	print(b.label)
 	string payload = "\{\"name\":\"zed\"\}"
-	b.label = json.get(payload, "name").asString() onError ""
+	b.label = json.textToData(payload).name.asString() onError ""
 	print(b.label)
 
 class Box

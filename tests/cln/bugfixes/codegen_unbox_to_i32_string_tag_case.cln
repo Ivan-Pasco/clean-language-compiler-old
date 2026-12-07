@@ -35,6 +35,8 @@
 // branches in the MIR builder. Chaining without the intermediate `any`
 // binding routes through a different lowering path that this fix does
 // not touch (tracked separately in TASKS.md).
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	// integer via .toInteger() on json.get result (exact reporter shape)
@@ -46,9 +48,9 @@ start:
 
 	// number via .toNumber() on Any-typed local
 	string nblob = "{\"a\":\"1.5\",\"b\":\"2.5\",\"c\":\"3.5\"}"
-	any ra = json.get(nblob, "a")
-	any rb = json.get(nblob, "b")
-	any rc = json.get(nblob, "c")
+	any ra = json.textToData(nblob).a
+	any rb = json.textToData(nblob).b
+	any rc = json.textToData(nblob).c
 	number na = ra.asString().toNumber()
 	number nb = rb.asString().toNumber()
 	number nc = rc.asString().toNumber()
@@ -56,20 +58,20 @@ start:
 
 	// boolean via .toBoolean() on Any-typed local
 	string bblob = "{\"a\":\"true\",\"b\":\"false\",\"c\":\"true\"}"
-	any bra = json.get(bblob, "a")
-	any brb = json.get(bblob, "b")
-	any brc = json.get(bblob, "c")
+	any bra = json.textToData(bblob).a
+	any brb = json.textToData(bblob).b
+	any brc = json.textToData(bblob).c
 	boolean ba = bra.asString().toBoolean()
 	boolean bb = brb.asString().toBoolean()
 	boolean bc = brc.asString().toBoolean()
 	print(ba.toString() + " " + bb.toString() + " " + bc.toString())
 
 	// the string tag never unboxes as another type
-	integer ia = json.get(blob, "a").asInteger() onError -1
+	integer ia = json.textToData(blob).a.asInteger() onError -1
 	number nn = ra.asNumber() onError -1.0
 	boolean bt = bra.asBoolean() onError false
 	print(ia.toString() + " " + nn.toString() + " " + bt.toString())
 
 functions:
 	integer digits_of(string blob, string key)
-		return json.get(blob, key).asString().toInteger()
+		return json.textToData(blob)[key].asString().toInteger()

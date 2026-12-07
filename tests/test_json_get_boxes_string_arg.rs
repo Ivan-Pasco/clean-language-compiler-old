@@ -31,6 +31,11 @@
 //! with the module's own `__malloc` (exported as `malloc`, MEMORY_MODEL.md
 //! "Allocation", #40), so the allocation is a call to that function. The
 //! behaviour checked is unchanged; only the allocator the rule names is.
+//!
+//! Updated: convergence decision 03 STD-40 — `json.get` was removed. The
+//! rule this pins (a `string` passed to a built-in `any` parameter is boxed
+//! before the call) is checked on `json.dataToText(any)`, the remaining
+//! built-in that takes `any`.
 
 use std::fs;
 use tempfile::TempDir;
@@ -40,8 +45,8 @@ use clean_language_compiler::MemoryTier;
 
 const REPRO: &str = r#"start:
 	string s = "{\"x\": 1}"
-	any v = json.get(s, "x")
-	print(v)
+	string t = json.dataToText(s)
+	print(t)
 "#;
 
 #[test]
@@ -138,7 +143,7 @@ fn json_get_string_arg_is_boxed_before_call() {
     // `start` allocates for the string literal (`"{"x": 1}"`) via
     // `get_or_create_string_offset` — that's a data-section blob, not a
     // __malloc call. Any additional __malloc call is the BoxAny op for
-    // the json.get first argument, plus possibly one for the return-side
+    // the json.dataToText argument, plus possibly one for the return-side
     // unbox scratch.
     //
     // Pre-fix (without the resolver guard, with a hypothetical plugin
@@ -148,11 +153,10 @@ fn json_get_string_arg_is_boxed_before_call() {
     // Post-fix: at least one __malloc call (the BoxAny for the receiver).
     assert!(
         malloc_call_count >= 1,
-        "expected `start` to call `__malloc` at least once for the json.get \
-         first-arg BoxAny, but the function body contains no such call. \
-         This is the CODEGEN-STRING-ARG-ALIAS-JSONGET regression — a plugin \
-         narrowing json.get(any, string) to json.get(string, string) is \
-         being permitted through the resolver, disabling the MIR builder's \
-         needs_boxing emission at the call site."
+        "expected `start` to call `__malloc` at least once for the \
+         json.dataToText argument's BoxAny, but the function body contains \
+         no such call. This is the CODEGEN-STRING-ARG-ALIAS-JSONGET \
+         regression — a string passed to a built-in `any` parameter is not \
+         boxed at the call site."
     );
 }

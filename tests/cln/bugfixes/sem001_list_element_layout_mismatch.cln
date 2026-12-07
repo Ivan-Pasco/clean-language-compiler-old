@@ -12,7 +12,14 @@
 // Expected output:
 // Expected error:
 //   A value of type Array<number> cannot be used as Array<integer>
-//   sem001_list_element_layout_mismatch.cln:25:
+//   sem001_list_element_layout_mismatch.cln:32:
+//   A `list<integer>` is not a `list<number>`
+//
+// Updated: convergence decision 02-types-functions-modules TYP-25 — the
+// hidden copy of a `list<integer>` into a `list<number>` was removed, so
+// line 26 is SEM001 again.
+//
+// cln migrate: keep — the old forms this test checks are rejected.
 //
 // Regression: list element types unified both ways and the element layouts
 // were never converted, so both assignments printed garbage.

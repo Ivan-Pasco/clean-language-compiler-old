@@ -678,6 +678,7 @@ impl NameResolver {
                 symbol_id: param_symbol_id,
                 param_type: cap_param.param_type.clone(),
                 default_value: None,
+                list_behavior: cap_param.list_behavior,
                 location: cap_param.location.clone(),
             });
             argument_exprs.push(ResolvedHirExpression::Variable {
@@ -1514,6 +1515,7 @@ impl NameResolver {
                 symbol_id,
                 param_type: param.param_type.clone(),
                 default_value,
+                list_behavior: param.list_behavior,
                 location: param.location.clone(),
             });
         }
@@ -1827,6 +1829,7 @@ impl NameResolver {
                 symbol_id: field_symbol_id,
                 field_type: field.field_type.clone(),
                 initializer: resolved_initializer,
+                list_behavior: field.list_behavior,
                 location: field.location.clone(),
             });
         }
@@ -2084,6 +2087,7 @@ impl NameResolver {
                     symbol_id: SymbolId(10000 + idx), // Synthetic ID for external params
                     param_type: p.param_type.clone(),
                     default_value: None,
+                    list_behavior: p.list_behavior,
                     location: p.location.clone(),
                 })
                 .collect();
@@ -5869,6 +5873,7 @@ mod scope_tests {
                 name: "claims".to_string(),
                 param_type: HirType::String,
                 default_value: None,
+                list_behavior: crate::ast::ListBehavior::Default,
                 location: loc(),
             }],
             return_type: Some(HirType::String),

@@ -1569,22 +1569,6 @@ host_class = "all"
 semantics  = "wired"
 source     = "clean-server/src/bridges/json.rs, clean-framework runtime browser JS"
 
-# _json_get: extract a value from an already-parsed boxed-Any (typically an
-# object produced by _json_decode, or a raw db.query row) using a
-# dot-separated path. Path is a single length-prefixed pointer (LP: 4-byte
-# length + content bytes). Returns a boxed-Any pointer for the leaf value, or
-# a null-tag boxed-Any if the path does not resolve. Never raises on missing
-# keys — extraction failures return null, not an error (a raise would
-# strand every JSON consumer behind onError). See BOXED_ANY_ABI.md.
-[[bridge]]
-name       = "_json_get"
-module     = "env"
-params     = ["i32", "i32"]     # boxed-Any pointer, LP path pointer
-returns    = "i32"              # boxed-Any pointer (null-tag on miss)
-host_class = "all"
-semantics  = "wired"
-source     = "clean-server/src/bridges/json.rs, clean-framework runtime browser JS"
-
 # =============================================================================
 # Group: build_state
 # Source: src/plugins/wasm_adapter.rs::register_build_state_bridges (free fn line 4989)

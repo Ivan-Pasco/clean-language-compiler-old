@@ -49,6 +49,8 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`, so each
 // text field is taken out with `.asString() onError ""` before it is stored
 // in a `string` local; the string codegen shape this pin guards is unchanged.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string filter_val = "error"
@@ -65,9 +67,9 @@ start:
 	string list_result = "{\"data\": {\"rows\": [{\"task_id\": \"T-1\", \"title\": \"first\"}]}}"
 	string cnt_result = "{\"data\": {\"rows\": [{\"cnt\": \"7\"}]}}"
 
-	string first_id = json.get(list_result, "data.rows.0.task_id").asString() onError ""
-	string first_title = json.get(list_result, "data.rows.0.title").asString() onError ""
-	string cnt_val = json.get(cnt_result, "data.rows.0.cnt").asString() onError ""
+	string first_id = json.textToData(list_result).data.rows[0].task_id.asString() onError ""
+	string first_title = json.textToData(list_result).data.rows[0].title.asString() onError ""
+	string cnt_val = json.textToData(cnt_result).data.rows[0].cnt.asString() onError ""
 
 	print("first_id=[" + first_id + "]")
 	print("first_title=[" + first_title + "]")

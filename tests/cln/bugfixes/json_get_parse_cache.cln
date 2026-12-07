@@ -1,4 +1,6 @@
 // Test: bugfixes/json_get_parse_cache
+// Semantic: stdlib-reference.md §8 — repeated JSON reads do not exhaust memory
+// Fixed in: compiler 0.33.213
 // Regression: CMP-SSR-MALLOC-OOM-CONDITIONAL-HELPER (fp e4c682d19d00, 2026-06-27)
 //
 // Before the fix, every json.get(j, path) call re-ran the recursive-descent
@@ -32,14 +34,20 @@
 //
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""` before it is stored as `string`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
+// There is no parse cache any more: the text is parsed once into data and
+// the 50K reads walk that data, which must not allocate per read. Case 3
+// reads a second document and then the first again.
 
 start:
 	// Case 1: 50K calls on a stable 10-element JSON.
 	string j1 = "[{\"k\":\"v0\"},{\"k\":\"v1\"},{\"k\":\"v2\"},{\"k\":\"v3\"},{\"k\":\"v4\"},{\"k\":\"v5\"},{\"k\":\"v6\"},{\"k\":\"v7\"},{\"k\":\"v8\"},{\"k\":\"v9\"}]"
+	any d1 = json.textToData(j1)
 	integer hits = 0
 	integer i = 0
 	while i < 50000
-		string v = json.get(j1, "5.k").asString() onError ""
+		string v = d1[5].k.asString() onError ""
 		if v == "v5"
 			hits = hits + 1
 		i = i + 1
@@ -47,13 +55,13 @@ start:
 
 	// Case 2: cache key = source ptr, not path. Several distinct paths must
 	// all return the right value when the cached tree is reused.
-	string a0 = json.get(j1, "0.k").asString() onError ""
-	string a5 = json.get(j1, "5.k").asString() onError ""
-	string a9 = json.get(j1, "9.k").asString() onError ""
+	string a0 = d1[0].k.asString() onError ""
+	string a5 = d1[5].k.asString() onError ""
+	string a9 = d1[9].k.asString() onError ""
 	print(a0 + a5 + a9)
 
 	// Case 3: switch source — cache must invalidate and re-parse.
 	string j2 = "[{\"k\":\"42\"}]"
-	string b42 = json.get(j2, "0.k").asString() onError ""
-	string b0 = json.get(j1, "0.k").asString() onError ""
+	string b42 = json.textToData(j2)[0].k.asString() onError ""
+	string b0 = d1[0].k.asString() onError ""
 	print(b42 + b0)

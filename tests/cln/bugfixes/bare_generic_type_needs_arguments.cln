@@ -1,0 +1,14 @@
+// Test: bugfixes/bare_generic_type_needs_arguments
+// Grammar: list_type, pairs_type, matrix_type (type arguments required)
+// Semantic: SYN002 — a bare `list`, `pairs` or `matrix` type was removed;
+//   `any?` and `void?` are not types (decisions TYP-09, TYP-10)
+// Fixed in: compiler 0.33.213
+// Expected output:
+// Expected error:
+//   error[SYN002]: `list` needs its type arguments: write `list<any>`
+//
+// cln migrate: keep — the old forms this test checks are rejected.
+
+start:
+	list xs = [1, 2]
+	print(xs.length())

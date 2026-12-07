@@ -98,6 +98,16 @@ pub struct TypeInference<'a> {
     /// literals) carry no position of their own; their diagnostics point at
     /// the statement instead of `:0:0`.
     statement_location: Option<SourceLocation>,
+
+    /// The `.line` / `.pile` / `.unique` behavior written in the declared
+    /// type of each list variable, parameter and field (TYP-21, TYP-22):
+    /// part of the type, so `.peek()` / `remove()` know which end they use
+    /// and a list cannot move to a variable of another behavior.
+    list_behaviors: HashMap<SymbolId, crate::ast::ListBehavior>,
+
+    /// The behavior of the list variable the next declaration declares
+    /// (the HIR builder writes it as a `setFlags` call after it).
+    pending_list_behavior: Option<crate::ast::ListBehavior>,
 }
 
 /// A built-in method's signature (see `TypeInference::builtin_method_signature`).
@@ -141,6 +151,8 @@ impl<'a> TypeInference<'a> {
             recursion_depth: 0,
             narrowed: HashMap::new(),
             statement_location: None,
+            list_behaviors: HashMap::new(),
+            pending_list_behavior: None,
         }
     }
 
@@ -1343,6 +1355,8 @@ impl<'a> TypeInference<'a> {
         for field in &class.fields {
             let field_type = self.hir_type_to_concrete(&field.field_type);
             self.type_env.insert(field.symbol_id, field_type);
+            self.list_behaviors
+                .insert(field.symbol_id, field.list_behavior);
         }
 
         // Register method signatures
@@ -1419,14 +1433,11 @@ impl<'a> TypeInference<'a> {
             return;
         };
         // `Class()` with no arguments, for a class whose automatic
-        // constructor takes its fields (decision 2.10), is the old form:
-        // the fields keep their starting or zero values. It stays until the
-        // old forms are removed.
+        // constructor needs a field without a starting value (decision
+        // 2.10), is the old form: the field kept its zero value. Plugin
+        // code is held to the same rule (its classes give every field a
+        // starting value).
         if arguments.is_empty() && self.automatic_constructors.contains(&callee) {
-            // Code a plugin generated builds its own classes this way.
-            if !crate::ast::is_user_source_location(location) {
-                return;
-            }
             let required = self
                 .required_param_counts
                 .get(&callee)
@@ -1774,6 +1785,7 @@ impl<'a> TypeInference<'a> {
         }
         self.fit_to_expected_type(value, target);
         Self::widen_literal_to_declared_type(value, target);
+        self.check_list_copy(value, target, location);
         Self::widen_integer_list_to_number_list(value, target);
         Self::box_list_into_any_list(value, target);
         // The elements of a list literal and the values of a pairs literal
@@ -2411,6 +2423,8 @@ impl<'a> TypeInference<'a> {
         for (index, param) in function.parameters.iter().enumerate() {
             let param_type = self.hir_type_to_concrete(&param.param_type);
             self.type_env.insert(param.symbol_id, param_type.clone());
+            self.list_behaviors
+                .insert(param.symbol_id, param.list_behavior);
 
             tast_parameters.push(TastParameter {
                 symbol_id: param.symbol_id,
@@ -2531,6 +2545,8 @@ impl<'a> TypeInference<'a> {
         for (index, param) in constructor.parameters.iter().enumerate() {
             let param_type = self.hir_type_to_concrete(&param.param_type);
             self.type_env.insert(param.symbol_id, param_type.clone());
+            self.list_behaviors
+                .insert(param.symbol_id, param.list_behavior);
 
             tast_parameters.push(TastParameter {
                 symbol_id: param.symbol_id,
@@ -2576,6 +2592,8 @@ impl<'a> TypeInference<'a> {
         for (index, param) in method.parameters.iter().enumerate() {
             let param_type = self.hir_type_to_concrete(&param.param_type);
             self.type_env.insert(param.symbol_id, param_type.clone());
+            self.list_behaviors
+                .insert(param.symbol_id, param.list_behavior);
 
             tast_parameters.push(TastParameter {
                 symbol_id: param.symbol_id,
@@ -3263,6 +3281,8 @@ impl<'a> TypeInference<'a> {
 
         let statement_count = block.statements.len();
         for (i, statement) in block.statements.iter().enumerate() {
+            self.pending_list_behavior =
+                Self::declared_list_behavior(statement, block.statements.get(i + 1));
             let tast_statement = self.infer_statement(statement)?;
             let is_last_statement = i == statement_count - 1;
 
@@ -3712,6 +3732,12 @@ impl<'a> TypeInference<'a> {
 
                 // Add variable to type environment
                 self.type_env.insert(*symbol_id, effective_type.clone());
+                if let Some(declared) = self.pending_list_behavior.take() {
+                    self.list_behaviors.insert(*symbol_id, declared);
+                    if let Some(init) = &tast_initializer {
+                        self.check_list_behavior_store(declared, init, location);
+                    }
+                }
 
                 Ok(TastStatement::VariableDeclaration {
                     symbol_id: *symbol_id,
@@ -4037,6 +4063,9 @@ impl<'a> TypeInference<'a> {
                         // Only add constraint if not an empty literal (already handled)
                         if !is_empty_literal {
                             self.require_assignable(&mut tast_value, &target_type, location);
+                        }
+                        if let Some(&declared) = self.list_behaviors.get(symbol_id) {
+                            self.check_list_behavior_store(declared, &tast_value, location);
                         }
                         if let Some(declared) = self.declared_hir_type(*symbol_id) {
                             self.check_sized_conversion(
@@ -5060,6 +5089,9 @@ impl<'a> TypeInference<'a> {
             function_symbol_id.0 == 0 || self.symbol_table.is_builtin(*function_symbol_id);
         if is_builtin {
             self.check_one_name_function(function, location);
+            if function == "json.get" {
+                self.check_json_get(&tast_arguments, location);
+            }
         }
         if let Some(list_fn) = function.strip_prefix("list.").filter(|_| is_builtin) {
             if !matches!(list_fn, "concat" | "range" | "fill" | "join") {
@@ -5728,6 +5760,7 @@ impl<'a> TypeInference<'a> {
             tast_arguments.len(),
             location,
         );
+        self.check_list_next(&tast_receiver, method, &tast_arguments, location);
         self.check_builtin_method_call(
             &resolved_receiver_type,
             method,

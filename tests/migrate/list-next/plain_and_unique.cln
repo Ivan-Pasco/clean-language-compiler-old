@@ -1,0 +1,18 @@
+// Migrate: list-next (decision TYP-21)
+// Expected output:
+//   3
+//   3
+//   2
+//   7
+//   7
+//   8
+
+start:
+	list<integer> items = [1, 2, 3]
+	print(items.last())
+	print(items.removeLast())
+	print(items.length())
+	list<integer>.unique seen = [7, 8]
+	print(seen.first())
+	print(seen.remove(0))
+	print(seen.first())

@@ -40,6 +40,8 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`: the count
 // is taken out with `asInteger()`, text fields with `asString()`, and the
 // row id stays `any` (tested with `is none`, shown with a `{placeholder}`).
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 libraries: data, server
 
@@ -59,20 +61,21 @@ functions:
 			params_arr = "[" + "\"" + origin_filter + "\"" + "]"
 		string cnt_sql = "SELECT COUNT(*) as cnt FROM tasks WHERE " + where_clause
 		string cnt_result = db.query(cnt_sql, params_arr)
-		integer total = json.get(cnt_result, "data.rows.0.cnt").asInteger() onError 0
+		integer total = json.textToData(cnt_result).data.rows[0].cnt.asInteger() onError 0
 		string list_sql = ("SELECT task_id, origin, title FROM tasks WHERE " + where_clause
 			+ " ORDER BY task_id DESC LIMIT 5")
 		string list_result = db.query(list_sql, params_arr)
+		any rows = json.textToData(list_result).data.rows
 		string rows_html = ""
 		integer i = 0
 		while i < 5
-			string idx = i.toString()
-			any r_id = json.get(list_result, "data.rows." + idx + ".task_id")
+			any row = rows[i]
+			any r_id = row.task_id
 			if r_id is none
 				i = 5
 			else
-				string r_origin = json.get(list_result, "data.rows." + idx + ".origin").asString() onError ""
-				string r_title = json.get(list_result, "data.rows." + idx + ".title").asString() onError ""
+				string r_origin = row.origin.asString() onError ""
+				string r_title = row.title.asString() onError ""
 				rows_html = rows_html + "<tr><td>{r_id}</td><td>" + r_origin + "</td><td>" + r_title + "</td></tr>"
 				i = i + 1
 		return "<p>total: " + total.toString() + "</p><table>" + rows_html + "</table>"

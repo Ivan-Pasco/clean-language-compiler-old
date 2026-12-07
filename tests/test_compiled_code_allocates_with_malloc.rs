@@ -23,13 +23,15 @@ use clean_language_compiler::MemoryTier;
 
 // Updated: convergence decision 03 STD-39 — `json.dataToText` (was `json.encode`).
 // Updated: convergence decision 2.9 — a pairs key that is a valid name is written bare.
+// Updated: convergence decision 03 STD-40 — `json.get(s, "x")` path strings
+// were removed: the value is read with a dot on the parsed data.
 const PROGRAM: &str = r#"start:
 	Point p = Point(1, 2)
 	list<Point> points = [p, (Point(3, 4))]
 	any boxed = makeAny()
 	any obj = {name: "box", size: 3}
 	string s = "{\"x\": 1}"
-	any v = json.get(s, "x")
+	any v = json.textToData(s).x
 	integer? maybe = 5
 	integer rules = validator.create()
 	print(json.dataToText(p))

@@ -1,0 +1,44 @@
+// Test: bugfixes/list_line_pile_next_item
+// Grammar: method_call, list_behavior
+// Semantic: TYP-21 — `remove()` / `peek()` take the front of a `.line` list
+//   and the top of a `.pile` list, also through a parameter and a field;
+//   a new list fits any behavior (TYP-22)
+// Fixed in: compiler 0.33.213
+// Expected output:
+//   1
+//   1
+//   30
+//   30
+//   2
+//   5
+//   front
+
+start:
+	list<integer>.line queue = [1, 2, 3]
+	print(queue.peek())
+	print(queue.remove())
+	list<integer>.pile stack = [10, 20, 30]
+	print(stack.peek())
+	print(stack.remove())
+	print(takeNext(queue))
+	list<integer>.line fresh = [5, 6]
+	print(fresh.remove())
+	Waiting w = Waiting()
+	w.join("front")
+	w.join("back")
+	print(w.next())
+
+class Waiting
+	list<string>.line names = []
+
+	functions:
+		public:
+			string next()
+				return names.remove()
+
+			void join(string name)
+				names.add(name)
+
+functions:
+	integer takeNext(list<integer>.line q)
+		return q.remove()

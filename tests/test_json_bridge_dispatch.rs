@@ -24,19 +24,23 @@ use clean_language_compiler::MemoryTier;
 /// Minimal Clean program exercising the JSON entry points:
 ///   * `json.encode(x)`  → `_json_encode_v2`
 ///   * `json.decode(s)`  → `_json_decode_v2`
-///   * `json.get(s, p)`  → `_json_get`
+///   * `data.n` / `data[0]` → compiled into the module, no bridge
 ///
 // Updated: convergence decision 03 STD-39 — `json.encode` / `json.decode`
 // are removed (one name each), so the program calls `json.dataToText` /
 // `json.textToData`.
 // Updated: convergence decision 02 TYP-13 — `json.get` gives an `any`,
 // converted with `asString()` before it is stored in a `string`.
+// Updated: convergence decision 03 STD-40 (compiler-old #143) — `json.get`
+// path strings were removed: a value is read with dots and brackets, which
+// the module does itself, so no `_json_get` import exists for hosts to
+// disagree on.
 const REPRO: &str = r#"start:
 	string encoded = json.dataToText("hello")
 	print(encoded)
 	any decoded = json.textToData("{\"a\": 1}")
 	print(json.dataToText(decoded))
-	string name = json.get("{\"n\": \"x\"}", "n").asString() onError ""
+	string name = json.textToData("{\"n\": \"x\"}").n.asString() onError ""
 	print(name)
 "#;
 
@@ -106,8 +110,8 @@ fn json_calls_emit_bridge_imports() {
             .collect::<Vec<_>>()
     );
     assert!(
-        imports.contains("_json_get"),
-        "json.get must import `_json_get`. Imports: {:?}",
+        !imports.contains("_json_get"),
+        "reading a field must not import `_json_get`. Imports: {:?}",
         imports
             .iter()
             .filter(|n| n.starts_with("_json"))

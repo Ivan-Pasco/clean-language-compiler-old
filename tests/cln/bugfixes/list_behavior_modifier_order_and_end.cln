@@ -15,6 +15,8 @@
 //
 // Regression: `.pile.unique` was rejected as out of canonical order, and
 // `.unique` remove()/peek() took the back element instead of the front.
+//
+// Updated: convergence decision 02-types-functions-modules TYP-21 — `remove()` / `peek()` without an index are for `.line` / `.pile` lists: a plain list uses `removeLast()` / `last()`, a `.unique` list `remove(0)` / `first()`.
 
 start:
 	list<integer>.pile.unique uniqueStack = []
@@ -26,8 +28,8 @@ start:
 	visitors.add("Bob")
 	visitors.add("Alice")
 	visitors.add("Charlie")
-	print(visitors.peek())
-	print(visitors.remove())
+	print(visitors.first())
+	print(visitors.remove(0))
 	print(visitors)
 
 	list<integer>.pile.unique stack = []

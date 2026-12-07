@@ -1,0 +1,18 @@
+// Test: bugfixes/list_integer_to_list_number_is_explicit
+// Grammar: variable_declaration
+// Semantic: SEM001 — a `list<integer>` is not stored where a `list<number>`
+//   is expected: the old hidden copy changed sharing without a sign in the
+//   code (decision TYP-25)
+// Fixed in: compiler 0.33.213
+// Expected output:
+// Expected error:
+//   error[SEM001]: A `list<integer>` is not a `list<number>`
+//
+// cln migrate: keep — the old form this test checks is rejected.
+
+start:
+	list<integer> ints = [1, 2, 3]
+	list<number> nums = ints
+	list<number> literal = [1, 2]
+	print(nums.length())
+	print(literal.length())

@@ -119,6 +119,14 @@ pub enum CallForm {
     /// `ns.f(args...)` → `ns.function(args...) onError none` (in brackets
     /// unless it is the whole value of its line).
     OnErrorNone { function: String },
+    /// `json.get(source, "a.0.b")` → dot and bracket access (STD-40):
+    /// `source.a[0].b`. With `text_source` the source is JSON text: the old
+    /// call gave every value of it as text, so the rewrite needs a person
+    /// (a to-do naming the access on `json.textToData(source)`).
+    JsonPath {
+        steps: Vec<String>,
+        text_source: bool,
+    },
 }
 
 /// What a declared name names, which decides where its uses are.

@@ -28,6 +28,8 @@
 // with `asInteger()` / `asString()` (no text conversion by assignment) and
 // tested with `is none` (no `== null`); the decoded integers must still
 // come back whole.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	integer n = -5
@@ -51,14 +53,14 @@ start:
 		print("null member is not null")
 	string emptyText = d.empty.asString() onError ""
 	print("[" + emptyText + "]")
-	integer age = json.get(d, "user.age").asInteger() onError 0
+	integer age = d.user.age.asInteger() onError 0
 	print(age)
-	any missing = json.get(d, "user.missing")
+	any missing = d.user.missing
 	if missing is none
 		print("missing is null")
 	else
 		print("missing is not null")
-	string name = json.get(d, "user.name").asString() onError ""
+	string name = d.user.name.asString() onError ""
 	print("[" + name + "]")
 
 	Person p = Person("Ann", -41)

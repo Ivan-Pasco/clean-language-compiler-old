@@ -141,10 +141,12 @@ mod tests {
         // in [P2-cont-2b]. Legacy _json_encode / _json_decode remain.
         // Bumped 157 → 158 for _json_get: every json.get call lowers to the
         // bridge (stdlib-reference §8), so plugins can import it too.
+        // Back to 157: _json_get removed with json.get path strings
+        // (STD-40); JSON is read with dots and brackets in the module.
         assert_eq!(
             bridges.len(),
-            158,
-            "v1.toml must catalogue exactly 158 bridges (matches \
+            157,
+            "v1.toml must catalogue exactly 157 bridges (matches \
              `grep -c 'func_wrap(' src/plugins/wasm_adapter.rs` at authoring \
              time). Update this assertion AND wasm_adapter.rs together when \
              adding entries."

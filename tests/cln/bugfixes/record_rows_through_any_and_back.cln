@@ -23,6 +23,8 @@
 // `any` is not assigned to a class variable (SEM023): the rows are read
 // with `asList()` and `asInteger()` / `asString()`, and the record is
 // reached again with `is Post` narrowing, which must see the same record.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string result = "{\"data\":{\"rows\":[{\"id\":3,\"title\":\"C\",\"viewCount\":20},{\"id\":2,\"title\":\"B\",\"viewCount\":5}]}}"
@@ -60,7 +62,7 @@ class Post
 functions:
 	list<Post> parseRows(string text)
 		list<Post> result = []
-		any rows = json.get(json.get(text, "data"), "rows")
+		any rows = json.textToData(text).data.rows
 		list<any> rowList = rows.asList() onError []
 		iterate rowData in rowList
 			Post row = Post()

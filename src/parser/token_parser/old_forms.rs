@@ -525,6 +525,58 @@ impl TokenParser {
         }
     }
 
+    /// A bare `list`, `pairs` or `matrix` type (decision TYP-09): the type
+    /// arguments are written, `list<any>`.
+    pub(super) fn check_bare_generic(
+        &self,
+        type_token: &crate::lexer::specification_token::Token,
+        written: &str,
+    ) -> Result<(), CompilerError> {
+        let name = type_token.text.as_str();
+        self.old_form(
+            "type-arguments",
+            type_token.location.clone(),
+            SiteKind::Replace {
+                old: name.to_string(),
+                new: written.to_string(),
+            },
+            old_form_error(
+                "SYN002",
+                format!("`{name}` needs its type arguments: write `{written}`"),
+                "list<any> items = []",
+                type_token.location.clone(),
+            ),
+        )
+    }
+
+    /// `any?` or `void?` (decision TYP-10): `any` already holds none and
+    /// `void` has no value, so the `?` means nothing.
+    pub(super) fn check_optional_any(
+        &self,
+        type_name: &str,
+        question: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        let why = if type_name == "void" {
+            "`void` has no value"
+        } else {
+            "`any` already holds none"
+        };
+        self.old_form(
+            "optional-any",
+            question.clone(),
+            SiteKind::Replace {
+                old: "?".to_string(),
+                new: String::new(),
+            },
+            old_form_error(
+                "SYN002",
+                format!("`{type_name}?` is not a type: {why}; write `{type_name}`"),
+                "any value = none",
+                question.clone(),
+            ),
+        )
+    }
+
     /// `null` (decision 1.6): the token is the `none` keyword spelled `null`.
     pub(super) fn check_null_spelling(
         &self,
@@ -856,11 +908,8 @@ impl TokenParser {
     }
 
     /// The `handler` type (decision 2.6 of batch 2): functions are not
-    /// values. Code a plugin generated keeps it (library wiring).
+    /// values, in user code and in code a plugin generates alike.
     pub(super) fn check_handler_type(&mut self, location: &SourceLocation) {
-        if is_plugin_generated(location) {
-            return;
-        }
         let error = old_form_error(
             "SYN002",
             "The `handler` type was removed: functions are not values; call the function by name"

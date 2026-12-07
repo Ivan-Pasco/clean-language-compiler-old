@@ -12,7 +12,10 @@
 //! | `_json_encode_v2`        | `(any) -> lp`    | compact RFC 8259 text, insertion order |
 //! | `_json_encode_pretty_v2` | `(any) -> lp`    | same, 2-space indentation |
 //! | `_json_decode_v2`        | `(ptr, len) -> any` | boxed-Any tree, or 0 on a parse failure |
-//! | `_json_get`              | `(any, lp) -> any` | value at a dot-separated path, null-tag on a miss |
+//!
+//! Reading a value out of decoded JSON (`data.user.name`, `data[0]`) is
+//! compiled into the module and needs no host (STD-40, compiler-old #143:
+//! the removed `_json_get` bridge read JSON text differently on each host).
 //!
 //! Encoding an invalid boxed-Any traps (D5) instead of returning `"null"`.
 
@@ -32,8 +35,8 @@ const TAG_STRING: i32 = 4;
 const TAG_ARRAY: i32 = 5;
 const TAG_OBJECT: i32 = 6;
 
-/// Register `_json_encode_v2`, `_json_encode_pretty_v2`, `_json_decode_v2`
-/// and `_json_get` on `linker`, allocating results with `alloc`.
+/// Register `_json_encode_v2`, `_json_encode_pretty_v2` and
+/// `_json_decode_v2` on `linker`, allocating results with `alloc`.
 pub fn register_json_bridges<T: 'static>(
     linker: &mut Linker<T>,
     alloc: JsonAlloc<T>,
@@ -76,48 +79,7 @@ pub fn register_json_bridges<T: 'static>(
                 .map_err(|e| wasmtime::format_err!("_json_decode_v2: {e}"))
         },
     )?;
-    linker.func_wrap(
-        "env",
-        "_json_get",
-        move |mut caller: Caller<'_, T>, source: i32, path: i32| -> wasmtime::Result<i32> {
-            let path = read_lp_string(&mut caller, path)
-                .map_err(|e| wasmtime::format_err!("_json_get: path: {e}"))?;
-            let source = json_get_source(&mut caller, source)
-                .map_err(|e| wasmtime::format_err!("_json_get: {e}"))?;
-            let leaf = source.as_ref().and_then(|v| json_get_path(v, &path));
-            write_boxed_any(&mut caller, alloc, leaf.unwrap_or(&Value::Null))
-                .map_err(|e| wasmtime::format_err!("_json_get: {e}"))
-        },
-    )?;
     Ok(())
-}
-
-/// The value `_json_get` walks. A string source holds JSON text and is
-/// parsed; any other value is used as it is. `None` when the source is
-/// null or its text is not valid JSON — every path then misses.
-fn json_get_source<T>(caller: &mut Caller<'_, T>, boxed: i32) -> Result<Option<Value>, String> {
-    if boxed == 0 {
-        return Ok(None);
-    }
-    match read_boxed_any(caller, boxed)? {
-        Value::Null => Ok(None),
-        Value::String(text) => Ok(serde_json::from_str(&text).ok()),
-        other => Ok(Some(other)),
-    }
-}
-
-/// Follow a dot-separated `path` through `value`. A segment selects an
-/// object member by name, or an array element when it is a decimal index.
-pub fn json_get_path<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
-    path.split('.')
-        .try_fold(value, |current, segment| match current {
-            Value::Object(map) => map.get(segment),
-            Value::Array(items) => segment
-                .parse::<usize>()
-                .ok()
-                .and_then(|index| items.get(index)),
-            _ => None,
-        })
 }
 
 fn memory<T>(caller: &mut Caller<'_, T>) -> Result<Memory, String> {
@@ -304,35 +266,4 @@ fn widen(word: i32) -> [u8; 8] {
     let mut out = [0u8; 8];
     out[..4].copy_from_slice(&word.to_le_bytes());
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::json_get_path;
-    use serde_json::json;
-
-    #[test]
-    fn path_walks_objects_and_array_indices() {
-        let doc = json!({"data": {"rows": [{"name": "Welcome"}, {"name": "Two"}]}});
-        assert_eq!(json_get_path(&doc, "data.rows.1.name"), Some(&json!("Two")));
-        assert_eq!(
-            json_get_path(&doc, "data.rows.0"),
-            Some(&json!({"name": "Welcome"}))
-        );
-    }
-
-    #[test]
-    fn path_misses_return_none() {
-        let doc = json!({"items": ["a", "b"], "n": 1});
-        assert_eq!(json_get_path(&doc, "items.2"), None);
-        assert_eq!(json_get_path(&doc, "items.x"), None);
-        assert_eq!(json_get_path(&doc, "n.child"), None);
-        assert_eq!(json_get_path(&doc, "missing"), None);
-    }
-
-    #[test]
-    fn numeric_segment_on_an_object_is_a_member_name() {
-        let doc = json!({"0": "zero"});
-        assert_eq!(json_get_path(&doc, "0"), Some(&json!("zero")));
-    }
 }

@@ -1,0 +1,17 @@
+// Test: bugfixes/list_next_item_needs_line_or_pile
+// Grammar: method_call, list_behavior
+// Semantic: SEM022 — `remove()` / `peek()` without an index take the next
+//   item of a `.line` or `.pile` list only (decision TYP-21)
+// Fixed in: compiler 0.33.213
+// Expected output:
+// Expected error:
+//   error[SEM022]: `remove()` without an index takes the next item of a `.line` or `.pile` list; on a plain list write `removeLast()`
+//   error[SEM022]: `peek()` without an index takes the next item of a `.line` or `.pile` list; on a `.unique` list write `first()`
+//
+// cln migrate: keep — the old forms this test checks are rejected.
+
+start:
+	list<integer> items = [1, 2, 3]
+	print(items.remove())
+	list<integer>.unique seen = [7, 8]
+	print(seen.peek())

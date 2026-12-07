@@ -1,0 +1,7 @@
+// Migrate: json-path (decision STD-40)
+// Expected todo: `json.get` on JSON text gave every value as text
+
+start:
+	string text = "\{\"count\": 3\}"
+	string count = json.get(text, "count").asString() onError ""
+	print(count)

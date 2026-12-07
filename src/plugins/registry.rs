@@ -844,7 +844,7 @@ impl PluginRegistry {
 
             // Phase 2: Auto-derive dot-notation aliases from ALL bridge functions
             // whose names follow the "_namespace_method" convention.
-            // e.g. "_http_respond" → "http.respond", "_json_get" → "json.get"
+            // e.g. "_http_respond" → "http.respond"
             // Also generate camelCase variants: "_auth_get_session" → "auth.getSession"
             // Skip if already mapped in phase 1.
             for bf in &manifest.bridge.functions {

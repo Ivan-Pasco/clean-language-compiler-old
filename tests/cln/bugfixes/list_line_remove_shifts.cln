@@ -11,6 +11,8 @@
 //   1 2 3 1
 //   1.25 2.25 1
 //   3 2 1
+//
+// Updated: convergence decision 02-types-functions-modules TYP-21 — `remove()` / `peek()` without an index are for `.line` / `.pile` lists: a plain list uses `removeLast()` / `last()`, a `.unique` list `remove(0)` / `first()`.
 
 start:
 	list<string>.line q = []
@@ -33,6 +35,6 @@ start:
 	number n1 = qn.remove()
 	print(n1.toString() + " " + qn.peek().toString() + " " + qn.length().toString())
 	list<integer> st = [1, 2, 3]
-	integer s1 = st.remove()
+	integer s1 = st.removeLast()
 	integer s2 = st.removeLast()
 	print(s1.toString() + " " + s2.toString() + " " + st.length().toString())

@@ -2156,6 +2156,13 @@ list<string>.unique names = []    // Set: no duplicates allowed
 
 // Combined behaviors (canonical order: .line then .unique then .pile)
 list<integer>.line.unique uniqueQueue = []
+
+// remove() / peek() without an index take the next item of a .line or .pile
+// list only (SEM022 elsewhere); on any list: removeLast(), first(), last()
+string next = queue.remove()
+integer last = nums.removeLast()
+// The behavior is part of the type: a .line list cannot be stored in a
+// .pile (or plain) variable (SEM001)
 ```
 
 ## Classes
@@ -2475,6 +2482,11 @@ string jsonStr = json.dataToText(data)
 any parsed = json.textToData(jsonStr)
 any safe = json.textToData(maybeJson) onError none
 
+// Read with dots and brackets: `parsed.user.name`, `parsed["first name"]`,
+// `parsed.items[0]` give `any`; a missing field or element is none
+// (there is no path string: `json.get(data, "a.b")` was removed)
+string city = parsed.user.address.city.asString() onError ""
+
 // Reading an `any`: test it, ask its tag, or convert it (never parses text)
 // Any other use of an `any` (operators, conditions, methods, typed places) is SEM023
 any age = parsed.age
@@ -2573,7 +2585,7 @@ Call `list_plugins` to see what each plugin provides:
 - Plugin dot-notation (req.query, http.respond, db.query) ✓
 - iterate i in 0 to count ✓
 - iterate item in list ✓
-- json.get() for JSON field access ✓
+- JSON field access with dots and brackets (`json.textToData(text).user.name`) ✓
 - Response helpers (json(), html(), redirect()) ✓
 - html: block returns the page it builds ✓
 - {var} and {!var} interpolation in html: blocks ✓
@@ -2664,13 +2676,13 @@ Never repeat a SQL query that another function in the same file already performs
 // WRONG — duplicates the query from get_user()
 string get_user_display_name(integer id)
     string sql = "SELECT first_name, last_name FROM users WHERE id = ?"
-    string row = db.query(sql, id.toString())
-    return json.get(row, "first_name").asString() + " " + json.get(row, "last_name").asString()
+    any row = json.textToData(db.query(sql, id.toString())).data.rows[0]
+    return row.first_name.asString() + " " + row.last_name.asString()
 
 // CORRECT — reuse the existing function, transform the result
 string get_user_display_name(integer id)
-    string row = get_user(id)
-    return json.get(row, "first_name").asString() + " " + json.get(row, "last_name").asString()
+    any row = json.textToData(get_user(id)).data.rows[0]
+    return row.first_name.asString() + " " + row.last_name.asString()
 ```
 
 ### Rule C — One resource per endpoints file (frame.server)
@@ -2760,14 +2772,14 @@ For sections with repeating items (cards, lists, grids):
 
 2. Query count:
     string count_sql = "SELECT CAST(COUNT(*) AS CHAR) as cnt FROM ... JSON_TABLE(...)"
-    integer count = json.get(db.query(count_sql, params), "cnt").asString().toInteger()
+    integer count = json.textToData(db.query(count_sql, params)).data.rows[0].cnt.asString().toInteger()
 
 3. Iterate and render:
+    any rows = json.textToData(items).data.rows
     string items_html = ""
     iterate i in 0 to count - 1
-        string idx = i.toString()
-        string title = json.get(items, idx + ".title").asString() onError ""
-        string desc = json.get(items, idx + ".description").asString() onError ""
+        string title = rows[i].title.asString() onError ""
+        string desc = rows[i].description.asString() onError ""
         items_html = items_html + render_card(title, desc)
 
 4. Insert into page template:
@@ -3248,7 +3260,7 @@ fn tool_get_architecture(id: serde_json::Value, args: &serde_json::Value) -> Jso
 - `_json_decode_v2(ptr, len) -> any` — Parse JSON text to a boxed-Any tree (0 on a parse failure)
 - `_json_encode_v2(any) -> string` — Compact JSON text of a boxed-Any value
 - `_json_encode_pretty_v2(any) -> string` — 2-space indented JSON text
-- `_json_get(any, path) -> any` — Value at a dot-separated path (null-tag on a miss)
+- Reading a value (`data.user.name`, `data["key"]`, `data[0]`) is compiled into the module: no bridge
 
 ### WAT Spec Compliance
 - String parameters: `(ptr: i32, len: i32)` pairs

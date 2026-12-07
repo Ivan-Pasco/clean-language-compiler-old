@@ -29,6 +29,8 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`, so each
 // text field is taken out with `.asString() onError ""` before it is stored
 // in a `string` local; the string codegen shape this pin guards is unchanged.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string fixture = "{\"data\":{\"rows\":[{\"id\":\"1\",\"origin\":\"error\",\"title\":\"one\",\"status\":\"open\",\"priority\":\"50\",\"components_json\":\"[]\",\"last_activity_at\":\"2026-07-12\",\"event_count\":\"1\"}]}}"
@@ -37,14 +39,15 @@ start:
 
 functions:
 	string render_row(string list_result, string idx)
-		string r_id = json.get(list_result, "data.rows." + idx + ".id").asString() onError ""
-		string r_origin = json.get(list_result, "data.rows." + idx + ".origin").asString() onError ""
-		string r_title = json.get(list_result, "data.rows." + idx + ".title").asString() onError ""
-		string r_status = json.get(list_result, "data.rows." + idx + ".status").asString() onError ""
-		string r_prio = json.get(list_result, "data.rows." + idx + ".priority").asString() onError ""
-		string r_comps = json.get(list_result, "data.rows." + idx + ".components_json").asString() onError ""
-		string r_activity = json.get(list_result, "data.rows." + idx + ".last_activity_at").asString() onError ""
-		string r_evc = json.get(list_result, "data.rows." + idx + ".event_count").asString() onError ""
+		any row = json.textToData(list_result).data.rows[idx.toInteger()]
+		string r_id = row.id.asString() onError ""
+		string r_origin = row.origin.asString() onError ""
+		string r_title = row.title.asString() onError ""
+		string r_status = row.status.asString() onError ""
+		string r_prio = row.priority.asString() onError ""
+		string r_comps = row.components_json.asString() onError ""
+		string r_activity = row.last_activity_at.asString() onError ""
+		string r_evc = row.event_count.asString() onError ""
 		return ("<tr>"
 			+ "<td>#" + r_id + "</td>"
 			+ "<td>" + r_origin + "</td>"

@@ -2275,8 +2275,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 // JSON bridges (stdlib-reference §8, BOXED_ANY_ABI.md)
 // ---------------------------------------------------------------------------
 //
-// `_json_encode_v2` / `_json_encode_pretty_v2` / `_json_decode_v2` /
-// `_json_get` come from the crate's shared host implementation, the same
+// `_json_encode_v2` / `_json_encode_pretty_v2` / `_json_decode_v2` come
+// from the crate's shared host implementation, the same
 // one the plugin sandbox uses. Results are allocated with the module's own
 // `malloc` export so they stay coherent with its heap bookkeeping.
 

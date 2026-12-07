@@ -1,8 +1,7 @@
 // Test: bugfixes/list_integer_widens_to_list_number
 // Grammar: variable_declaration, assignment, return_statement, function_call
-// Semantic: type-system.md §5 — `list<integer>` is assignable to
-//   `list<number>`; the elements are copied into a new list of numbers at a
-//   declaration, an assignment, an argument and a return.
+// Semantic: type-system.md §5 — a `list<number>` made from a `list<integer>`
+//   is a new, independent list of numbers.
 // Fixed in: compiler 0.33.178
 // Expected output:
 //   2
@@ -13,15 +12,20 @@
 //   4
 //   7.5
 //   0
+//
+// Updated: convergence decision 02-types-functions-modules TYP-25 — a
+// `list<integer>` is no longer copied into a `list<number>` by itself (the
+// copy is SEM001, bugfixes/list_integer_to_list_number_is_explicit.cln); the
+// program copies with `numbers(...)`, and the copies stay independent.
 
 start:
 	list<integer> ints = [1, 2, 3]
-	list<number> nums = ints
+	list<number> nums = numbers(ints)
 	print(nums[1])
-	print(total(ints))
+	print(total(numbers(ints)))
 	list<number> made = make()
 	print(made[0])
-	nums = ints
+	nums = numbers(ints)
 	print(nums.length())
 	ints.add(4)
 	print(nums.length())
@@ -29,10 +33,16 @@ start:
 	nums.add(1.5)
 	print(nums[3] + 6.0)
 	list<integer> nothing = []
-	list<number> empty = nothing
+	list<number> empty = numbers(nothing)
 	print(empty.length())
 
 functions:
+	list<number> numbers(list<integer> values)
+		list<number> copy = []
+		iterate value in values
+			copy.add(value)
+		return copy
+
 	number total(list<number> xs)
 		number sum = 0.0
 		iterate x in xs
@@ -41,4 +51,4 @@ functions:
 
 	list<number> make()
 		list<integer> values = [1, 2]
-		return values
+		return numbers(values)

@@ -1,6 +1,7 @@
 // Test: bugfixes/ssr_reclaim_no_live_pointer_corruption
 // Grammar: while_statement, variable_declaration, assignment, binary_expression
 // Semantic: tracking CMP-SSR-RECLAIM-FREES-LIVE-POINTER
+// Fixed in: compiler 0.33.213
 //
 // Guards the cross-iter live-pointer corruption that the 0.30.373/0.30.374
 // `string_builder_reclaim` placement introduced. Shape:
@@ -9,7 +10,7 @@
 //     while head != ""
 //         acc = acc + "[" + head + "]"     // chained-RHS rewrite fires
 //         i = i + 1
-//         head = json.get(j, i.toString()) // outer-scope head reassign
+//         head = json.textToData(j)[i] // outer-scope head reassign
 //     return acc
 //
 // The 0.30.374 emission appended `string_builder_reclaim(__sb, mark)` at
@@ -32,15 +33,17 @@
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""` (a missing element gives "",
 // which still ends the loop), so the reassigned string variables remain.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	string itemsJson = "[\"a\",\"b\",\"c\"]"
 	string acc = ""
 	integer i = 0
-	string head = json.get(itemsJson, "0").asString() onError ""
+	string head = json.textToData(itemsJson)[0].asString() onError ""
 	while head != ""
 		acc = acc + "[" + head + "]"
 		i = i + 1
-		head = json.get(itemsJson, i.toString()).asString() onError ""
+		head = json.textToData(itemsJson)[i].asString() onError ""
 	print(acc.length().toString())
 	print(acc)

@@ -14,24 +14,26 @@
 // assignment on an `any` are SEM023: text is taken out with
 // `.asString() onError ""`, a number is shown with a `{placeholder}`, and
 // absence is tested with `is none`.
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	// Simple object — json.get as a function call (not .field syntax)
 	any obj1 = json.textToData("{\"name\":\"Alice\",\"age\":30}")
-	any nameVal = json.get(obj1, "name")
+	any nameVal = obj1.name
 	string nameStr = nameVal.asString() onError ""
 	print("json.get on simple object: " + nameStr)
 
 	// Nested object — chain json.get calls
 	any obj2 = json.textToData("{\"user\":{\"score\":42}}")
-	any userVal = json.get(obj2, "user")
-	any scoreVal = json.get(userVal, "score")
+	any userVal = obj2.user
+	any scoreVal = userVal.score
 	string scoreStr = "{scoreVal}"
 	print("json.get on nested object: " + scoreStr)
 
 	// Null guard — json.get on null must return null without crashing
 	any nullObj = none
-	any nullResult = json.get(nullObj, "key")
+	any nullResult = nullObj.key
 	if nullResult is none
 		print("json.get null guard: pass")
 	else
@@ -39,8 +41,8 @@ start:
 
 	// Chained on deeper nesting
 	any obj3 = json.textToData("{\"a\":{\"b\":{\"c\":\"deep\"}}}")
-	any aVal = json.get(obj3, "a")
-	any bVal = json.get(aVal, "b")
-	any cVal = json.get(bVal, "c")
+	any aVal = obj3.a
+	any bVal = aVal.b
+	any cVal = bVal.c
 	string cStr = cVal.asString() onError ""
 	print("json.get chained: " + cStr)

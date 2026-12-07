@@ -1,0 +1,15 @@
+// Migrate: json-path (decision STD-40)
+// Expected output:
+//   Ada
+//   92
+//   true
+//   none-missing
+
+start:
+	any data = json.textToData("\{\"user\": \{\"name\": \"Ada\"\}, \"scores\": [85, 92], \"first name\": true\}")
+	print(json.get(data, "user.name").asString() onError "")
+	print(json.get(data, "scores.1").asInteger() onError 0)
+	print(json.get(data, "first name").asBoolean() onError false)
+	any missing = json.get(data, "user.age")
+	if missing is none
+		print("none-missing")

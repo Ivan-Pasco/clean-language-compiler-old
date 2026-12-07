@@ -22,6 +22,8 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+//
+// Updated: convergence decision 02-types-functions-modules TYP-21 — `remove()` / `peek()` without an index are for `.line` / `.pile` lists: a plain list uses `removeLast()` / `last()`, a `.unique` list `remove(0)` / `first()`.
 
 start:
 	list<number> a = [1.5, 2.5, 3.5]
@@ -32,7 +34,7 @@ start:
 	print(a[1].toString() + " " + a[0].toString())
 	number f = a.first()
 	number l = a.last()
-	number p = a.peek()
+	number p = a.last()
 	print(f.toString() + " " + l.toString() + " " + p.toString())
 	print(a.contains(9.5).toString() + " " + a.indexOf(3.5).toString() + " " + a.lastIndexOf(9.5).toString())
 	a.add(4.5)
@@ -47,7 +49,7 @@ start:
 	number r1 = a.removeLast()
 	number r2 = a.removeLast()
 	print("last " + r1.toString() + " " + r2.toString() + " " + a.length().toString())
-	number r3 = a.remove()
+	number r3 = a.removeLast()
 	print("remove " + r3.toString() + " " + a.length().toString())
 	list<number> s = a.sort()
 	print(s.length().toString() + " " + a.indexOf(8.5).toString())

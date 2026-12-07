@@ -2164,11 +2164,9 @@ impl TokenParser {
                     };
                     Type::List(Box::new(inner_type), behavior)
                 } else {
-                    // Bare `list` = `list<any>` per root spec 04-type-system.md
-                    // §"Bare Generic Type Shorthand". Previously fell through
-                    // to Type::Object("list") which then failed SEM007 as an
-                    // undefined type (dashboard #015b38a7 for the pairs
-                    // variant; same class of bug for list).
+                    // Bare `list` meant `list<any>`: the type arguments are
+                    // written (decision TYP-09).
+                    self.check_bare_generic(&type_token, "list<any>")?;
                     Type::List(Box::new(Type::Any), ListBehavior::Default)
                 }
             }
@@ -2184,6 +2182,7 @@ impl TokenParser {
                     self.expect(&TokenKind::Greater)?; // expect '>'
                     Type::Matrix(Box::new(inner_type))
                 } else {
+                    self.check_bare_generic(&type_token, "matrix<any>")?;
                     Type::Matrix(Box::new(Type::Any))
                 }
             }
@@ -2203,6 +2202,7 @@ impl TokenParser {
                     self.expect(&TokenKind::Greater)?; // expect '>'
                     Type::Pairs(Box::new(first_type), Box::new(second_type))
                 } else {
+                    self.check_bare_generic(&type_token, "pairs<string, any>")?;
                     Type::Pairs(Box::new(Type::String), Box::new(Type::Any))
                 }
             }
@@ -2313,7 +2313,12 @@ impl TokenParser {
         // Nullable-type suffix: trailing `?` wraps in Type::Nullable.
         // Spec 04-type-system.md §"Nullable Types" and EBNF `type = base_type , [ "?" ]`.
         if matches!(self.current_kind(), TokenKind::Question) {
-            self.bump(); // consume `?`
+            let question = self.bump(); // consume `?`
+            if matches!(sized_type, Type::Any | Type::Void) {
+                // `any` already holds none and `void` has no value (TYP-10).
+                self.check_optional_any(&type_token.text, &question.location)?;
+                return Ok(sized_type);
+            }
             Ok(Type::Nullable(Box::new(sized_type)))
         } else {
             Ok(sized_type)

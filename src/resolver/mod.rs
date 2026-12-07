@@ -102,6 +102,8 @@ pub struct ResolvedHirParameter {
     pub name: String,
     pub symbol_id: SymbolId,
     pub param_type: HirType,
+    /// `.line` / `.pile` / `.unique` of a list parameter (TYP-21, TYP-22).
+    pub list_behavior: crate::ast::ListBehavior,
     pub default_value: Option<ResolvedHirExpression>,
     pub location: SourceLocation,
 }
@@ -131,6 +133,8 @@ pub struct ResolvedHirField {
     pub name: String,
     pub symbol_id: SymbolId,
     pub field_type: HirType,
+    /// `.line` / `.pile` / `.unique` of a list field (TYP-21, TYP-22).
+    pub list_behavior: crate::ast::ListBehavior,
     pub initializer: Option<ResolvedHirExpression>,
     pub location: SourceLocation,
 }

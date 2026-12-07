@@ -2,10 +2,11 @@
 // Semantic: type-system.md §9 — an `any` from `json.get` is converted with `asString()` before it is stored in a `string`
 // Fixed in: compiler 0.30.380
 // Expected output:
-// Expected compile: success
-//   (under the real runtime, `cln run`, it prints {"title":"Basics"}, 18,
-//   oob-empty, <h2>A</h2><h2>B</h2><h2>C</h2> and 30; the pin runner's own
-//   `_json_get` gives "" for an element of JSON text, issue #143)
+//   {"title":"Basics"}
+//   18
+//   oob-empty
+//   <h2>A</h2><h2>B</h2><h2>C</h2>
+//   30
 // Regression: CODEGEN-UNBOX-ANY-TO-STRING-OBJECT-ARRAY-PRODUCES-GARBAGE
 //             (root cause of SSR empty-content surfaced by 0.30.379 OOM fix)
 //
@@ -59,20 +60,30 @@
 // element's text, read with `.asString() onError ""` (a missing element is
 // "", which ends the loop). An earlier update read it with `json.encode`,
 // which quotes the text again and never gives "" — the loop did not end.
+//
+// Updated: convergence decision 03 STD-40 (compiler-old #143) — `json.get`
+// path strings were removed. The JSON is read once with `json.textToData`
+// and walked with brackets; an element's text is `json.dataToText(...)` and
+// a missing element is `none`. The access is compiled into the module, so
+// the pin runner and the real runtime give the same output and this is an
+// output pin again (it was compile-only while the two hosts' `_json_get`
+// disagreed).
+//
+// Updated: convergence decision 03-stdlib-state-async-testing STD-40 — `json.get` path strings were removed: JSON is read with dots and brackets on the data (`json.textToData(text).a[0].b`).
 
 start:
 	// Shape 1: direct index returns JSON text of the object
-	string data = "[{\"title\":\"Basics\"}]"
-	string s = json.get(data, "0").asString() onError ""
+	any data = json.textToData("[{\"title\":\"Basics\"}]")
+	string s = json.dataToText(data[0])
 	print(s)
 	print(s.length().toString())
 
 	// Shape 2: out-of-bounds returns empty
-	string oob = json.get(data, "5").asString() onError ""
-	if oob == ""
+	any oob = data[5]
+	if oob is none
 		print("oob-empty")
 	else
-		print("oob=" + oob)
+		print("oob=" + json.dataToText(oob))
 
 	// Shape 3: outer-loop SSR pattern
 	string data2 = "[{\"title\":\"A\"},{\"title\":\"B\"},{\"title\":\"C\"}]"
@@ -87,17 +98,18 @@ class Demo
 	functions:
 		public:
 			string serve()
-				string name = json.get(sectionJson, "title").asString() onError ""
+				string name = json.textToData(sectionJson).title.asString() onError ""
 				return "<h2>" + name + "</h2>"
 
 functions:
 	string build(string catJson)
+		any cats = json.textToData(catJson)
 		string acc = ""
 		integer i = 0
-		string catJ = json.get(catJson, "0").asString() onError ""
-		while catJ != ""
-			Demo d = Demo(catJ)
+		any cat = cats[0]
+		while cat isnt none
+			Demo d = Demo(json.dataToText(cat))
 			acc = acc + d.serve()
 			i = i + 1
-			catJ = json.get(catJson, i.toString()).asString() onError ""
+			cat = cats[i]
 		return acc
