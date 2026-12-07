@@ -87,10 +87,30 @@ pub enum SiteKind {
     /// The block header on the location's line goes away and the lines of
     /// its block move one tab left (an in-function `constant:`).
     Unwrap,
+    /// A value stored into a smaller or differently-signed sized type
+    /// (decision TYP-05); the location is where the value starts. It gets
+    /// `.method()` appended (in brackets when it has an operator).
+    Convert {
+        method: String,
+        anchor: Option<Anchor>,
+    },
     /// A `require` / `ensure` line (the location is the keyword) becomes a
     /// line of a `before:` / `after:` block: the first of a run of such
     /// lines opens the block (decision 2.8 of batch 2).
     ContractLine { keyword: String, block: String },
+}
+
+/// A word of the value a [`SiteKind::Convert`] site converts, used to find
+/// the value in its statement (the compiler's location is the statement's
+/// for a bare name).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Anchor {
+    /// A bare name: `big`.
+    Name(String),
+    /// A function call: `count(...)`.
+    Call(String),
+    /// A field or method after a dot: `box.size`, `text.length()`.
+    Member(String),
 }
 
 /// How a [`SiteKind::CallRewrite`] call is written in the one form.

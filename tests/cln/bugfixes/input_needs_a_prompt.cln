@@ -1,0 +1,13 @@
+// Test: bugfixes/input_needs_a_prompt
+// Grammar: function_call (input.text)
+// Semantic: stdlib-reference.md Console I/O (STD-36): every input call takes
+//   a prompt, so a call without one is FUNC002.
+// Fixed in: compiler 0.33.214
+// Expected output:
+// Expected error:
+//   error[FUNC002]
+//   input.text() expects 1 argument(s), but 0 were provided
+
+start:
+	string a = input.text()
+	print(a)

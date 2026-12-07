@@ -74,6 +74,11 @@ pub const LIST_TO_ANY_INTEGER64: &str = "__list_to_any_integer64";
 /// has the target `T?` as its type.
 pub const OPTIONAL_BOX: &str = "__optional_box";
 
+/// A value stored into a `number:32` (decision TYP-05): the runtime function
+/// of this name rounds it to 32-bit precision and raises "<value> does not
+/// fit in number:32" when it is beyond the 32-bit range.
+pub const NUMBER_FIT_32: &str = "__number_fit_32";
+
 /// The name prefix of the checks the type checker wraps around a value
 /// stored into a sized integer whose range does not contain every value of
 /// the value's type (`integer:8 small = count` is

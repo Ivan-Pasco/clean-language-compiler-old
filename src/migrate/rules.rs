@@ -251,6 +251,16 @@ pub const RULES: &[Rule] = &[
         summary: "`any?` / `void?` → `any` / `void`",
     },
     Rule {
+        id: "input-text",
+        decision: "1.9, STM-11",
+        summary: "`input(p)` / `input.string(p)` / `input_string(p)` → `input.text(p)`; `input_integer(p)` / `input_number(p)` / `input_yesNo(p)` → `input.integer(p)` / `input.number(p)` / `input.yesNo(p)`",
+    },
+    Rule {
+        id: "narrowing",
+        decision: "TYP-05",
+        summary: "a value stored into a smaller or differently-signed size → `value.toInteger()` / `value.toNumber()`",
+    },
+    Rule {
         id: "list-copy",
         decision: "TYP-25",
         summary: "a `list<integer>` stored where a `list<number>` is expected (a hidden copy) → a to-do (copy the items)",
@@ -309,6 +319,8 @@ pub const ENFORCED: &[&str] = &[
     "type-arguments",
     "optional-any",
     "list-copy",
+    "input-text",
+    "narrowing",
 ];
 
 /// Whether the compiler rejects this rule's old form.
@@ -349,5 +361,10 @@ pub fn removed_builtin(name: &str) -> bool {
             | "http.postWithHeaders"
             | "println"
             | "printl"
+            | "input"
+            | "input_string"
+            | "input_integer"
+            | "input_number"
+            | "input_yesNo"
     )
 }

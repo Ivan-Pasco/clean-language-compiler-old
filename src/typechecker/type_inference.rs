@@ -9,7 +9,8 @@ use super::tast::{
     TastExpression, TastExpressionKind, TastField, TastFunction, TastLiteral, TastObjectField,
     TastParameter, TastProgram, TastStateBlock, TastStateDeclaration, TastStatement,
     TastWatchBlock, TypeConstraint, UnaryOperator, Visibility, INTEGER_FIT_PREFIX, LIST_WIDEN_F64,
-    LIST_WIDEN_I64, LIST_WIDEN_I64_F64, OPTIONAL_BOX, STRING_TO_I64, STRING_TO_U32, STRING_TO_U64,
+    LIST_WIDEN_I64, LIST_WIDEN_I64_F64, NUMBER_FIT_32, OPTIONAL_BOX, STRING_TO_I64, STRING_TO_U32,
+    STRING_TO_U64,
 };
 use crate::ast::SourceLocation;
 use crate::error::CompilerError;
@@ -1499,7 +1500,7 @@ impl<'a> TypeInference<'a> {
             };
             self.require_assignable_as(arg, param_type, &location, role);
         }
-        self.check_sized_arguments(callee, callee_name, arguments, location);
+        self.check_sized_arguments(callee, arguments);
     }
 
     /// SEM001: a `ptr` (byte data) parameter of a plugin function takes text
@@ -1686,15 +1687,9 @@ impl<'a> TypeInference<'a> {
         }
     }
 
-    /// SEM004: sized arguments follow the same widening rules as an
-    /// assignment to the declared parameter (see `check_sized_conversion`).
-    fn check_sized_arguments(
-        &mut self,
-        callee: SymbolId,
-        callee_name: &str,
-        arguments: &mut [TastExpression],
-        location: &SourceLocation,
-    ) {
+    /// Sized arguments follow the same rules as an assignment to the
+    /// declared parameter (`fit_into_sized_integer`, decision TYP-05).
+    fn check_sized_arguments(&mut self, callee: SymbolId, arguments: &mut [TastExpression]) {
         let declared = match self.symbol_table.get_symbol(callee).map(|s| &s.kind) {
             Some(
                 SymbolKind::Function { parameters, .. }
@@ -1703,14 +1698,7 @@ impl<'a> TypeInference<'a> {
             ) => parameters.clone(),
             _ => return,
         };
-        for (index, (param_type, arg)) in declared.iter().zip(arguments.iter_mut()).enumerate() {
-            let arg_location = Self::argument_location(arg, location);
-            self.check_sized_conversion(
-                param_type,
-                Self::value_source_symbol(arg),
-                &format!("argument {} of '{}'", index + 1, callee_name),
-                &arg_location,
-            );
+        for (param_type, arg) in declared.iter().zip(arguments.iter_mut()) {
             self.fit_into_sized_integer(arg, param_type);
         }
     }
@@ -2157,6 +2145,10 @@ impl<'a> TypeInference<'a> {
             }
             return;
         }
+        if matches!(target, HirType::Number32) {
+            self.fit_into_number32(value);
+            return;
+        }
         let Some((suffix, min, max)) = Self::integer_range(target) else {
             return;
         };
@@ -2256,6 +2248,17 @@ impl<'a> TypeInference<'a> {
             }
             return;
         }
+        // TYP-05: a value that may not fit is narrowed explicitly,
+        // `big.toInteger()`; the declared type picks the size. An `any` is
+        // converted by its own rules.
+        if value.expr_type != ConcreteType::Any
+            && !Self::is_explicit_conversion(value, "toInteger")
+            && !Self::is_runtime_handle(value)
+            && !self.fits_without_conversion(value, min, max)
+            && self.report_implicit_narrowing(value, &Self::integer_type_name(suffix), "toInteger")
+        {
+            return;
+        }
         let location = value.location.clone();
         let expr_type = self.hir_type_to_concrete(target);
         let inner = std::mem::replace(
@@ -2284,6 +2287,279 @@ impl<'a> TypeInference<'a> {
             expr_type,
             location,
         };
+    }
+
+    /// `value.toInteger()` / `value.toNumber()`: an explicit conversion, whose
+    /// result the declared type narrows (decision TYP-05).
+    fn is_explicit_conversion(value: &TastExpression, method: &str) -> bool {
+        matches!(
+            &value.kind,
+            TastExpressionKind::MethodCall { method_name, arguments, .. }
+                if method_name == method && arguments.is_empty()
+        )
+    }
+
+    /// A handle from a built-in the compiler's own generated code calls
+    /// (a validator's rules and results, an arena or transient-memory
+    /// mark): stored into the 32-bit variables that code declares. The
+    /// runtime check stays; it is not a narrowing the user wrote.
+    fn is_runtime_handle(value: &TastExpression) -> bool {
+        let TastExpressionKind::FunctionCall { function, .. } = &value.kind else {
+            return false;
+        };
+        let TastExpressionKind::Variable { name, .. } = &function.kind else {
+            return false;
+        };
+        name.starts_with("validator.")
+            || name.starts_with("__")
+            || matches!(
+                name.as_str(),
+                "_arena_scope_push"
+                    | "scope_push"
+                    | "scope_pop_keeping"
+                    | "transient_scope_enter"
+                    | "carryover_pool_new"
+            )
+    }
+
+    /// The declared type of the variable, field, function or method a value
+    /// comes from (`small`, `box.size`, `count()`).
+    fn declared_source_type(&self, value: &TastExpression) -> Option<HirType> {
+        if let Some(symbol) = Self::value_source_symbol(value) {
+            return self.declared_hir_type(symbol);
+        }
+        let symbol = match &value.kind {
+            TastExpressionKind::FunctionCall { function, .. } => match &function.kind {
+                TastExpressionKind::Variable { symbol_id, .. } => *symbol_id,
+                _ => return None,
+            },
+            TastExpressionKind::MethodCall { method_symbol, .. }
+            | TastExpressionKind::StaticMethodCall { method_symbol, .. } => *method_symbol,
+            _ => return None,
+        };
+        if symbol.0 == 0 {
+            return None;
+        }
+        match &self.symbol_table.get_symbol(symbol)?.kind {
+            SymbolKind::Function { return_type, .. } => return_type.clone(),
+            SymbolKind::Method { return_type, .. } => Some(return_type.clone()),
+            _ => None,
+        }
+    }
+
+    /// Whether every value `value` can have lies in `min..=max` without a
+    /// conversion: a constant that fits, a variable, field or call whose
+    /// declared type fits, or arithmetic on such values (`a + b` of two
+    /// `integer:8` stored into an `integer:8`; the runtime check catches
+    /// an overflow).
+    fn fits_without_conversion(&self, value: &TastExpression, min: i128, max: i128) -> bool {
+        if let Some(n) = Self::integer_constant(value) {
+            return n >= min && n <= max;
+        }
+        if let Some((_, low, high)) = self
+            .declared_source_type(value)
+            .as_ref()
+            .and_then(Self::integer_range)
+        {
+            return low >= min && high <= max;
+        }
+        match &value.kind {
+            TastExpressionKind::BinaryOperation {
+                operator:
+                    BinaryOperator::Add
+                    | BinaryOperator::Subtract
+                    | BinaryOperator::Multiply
+                    | BinaryOperator::Divide
+                    | BinaryOperator::Modulo
+                    | BinaryOperator::Power,
+                left,
+                right,
+            } => {
+                self.fits_without_conversion(left, min, max)
+                    && self.fits_without_conversion(right, min, max)
+            }
+            TastExpressionKind::UnaryOperation {
+                operator: UnaryOperator::Negate,
+                operand,
+            } => self.fits_without_conversion(operand, min, max),
+            _ => Self::concrete_integer_range(&value.expr_type)
+                .is_some_and(|(low, high)| low >= min && high <= max),
+        }
+    }
+
+    /// Whether a value stored into a `number:32` needs no conversion: a
+    /// literal, an integer (integers convert to numbers on their own), a
+    /// `number:32` variable, field or call, or arithmetic on such values.
+    fn fits_number32_without_conversion(&self, value: &TastExpression) -> bool {
+        if Self::concrete_integer_range(&value.expr_type).is_some() {
+            return true;
+        }
+        if let Some(declared) = self.declared_source_type(value) {
+            return matches!(declared, HirType::Number32)
+                || Self::integer_range(&declared).is_some();
+        }
+        match &value.kind {
+            TastExpressionKind::Literal { .. } => true,
+            TastExpressionKind::BinaryOperation {
+                operator:
+                    BinaryOperator::Add
+                    | BinaryOperator::Subtract
+                    | BinaryOperator::Multiply
+                    | BinaryOperator::Divide
+                    | BinaryOperator::Modulo
+                    | BinaryOperator::Power,
+                left,
+                right,
+            } => {
+                self.fits_number32_without_conversion(left)
+                    && self.fits_number32_without_conversion(right)
+            }
+            TastExpressionKind::UnaryOperation {
+                operator: UnaryOperator::Negate,
+                operand,
+            } => self.fits_number32_without_conversion(operand),
+            _ => false,
+        }
+    }
+
+    /// A value stored into a `number:32` (decision TYP-05): a 64-bit
+    /// `number` is narrowed explicitly, `value.toNumber()`; every stored
+    /// number is rounded to 32-bit precision (`NUMBER_FIT_32`).
+    fn fit_into_number32(&mut self, value: &mut TastExpression) {
+        if matches!(&value.kind, TastExpressionKind::FunctionCall { function, .. }
+            if matches!(&function.kind, TastExpressionKind::Variable { name, .. } if name == NUMBER_FIT_32))
+        {
+            return;
+        }
+        if matches!(value.expr_type, ConcreteType::Any | ConcreteType::Unknown) {
+            return;
+        }
+        if !Self::is_explicit_conversion(value, "toNumber")
+            && !self.fits_number32_without_conversion(value)
+            && self.report_implicit_narrowing(value, "number:32", "toNumber")
+        {
+            return;
+        }
+        if !matches!(
+            value.expr_type,
+            ConcreteType::Number | ConcreteType::NumberSized { .. }
+        ) {
+            // An integer stored as a number is converted where it is
+            // stored; only a number is rounded.
+            return;
+        }
+        let location = value.location.clone();
+        let inner = std::mem::replace(
+            value,
+            TastExpression {
+                kind: TastExpressionKind::Literal {
+                    value: TastLiteral::Null,
+                },
+                expr_type: ConcreteType::Null,
+                location: location.clone(),
+            },
+        );
+        *value = TastExpression {
+            kind: TastExpressionKind::FunctionCall {
+                function: Box::new(TastExpression {
+                    kind: TastExpressionKind::Variable {
+                        symbol_id: SymbolId(0),
+                        name: NUMBER_FIT_32.to_string(),
+                    },
+                    expr_type: ConcreteType::Unknown,
+                    location: location.clone(),
+                }),
+                arguments: vec![inner],
+                type_args: Vec::new(),
+            },
+            expr_type: ConcreteType::Number,
+            location,
+        };
+    }
+
+    /// The type a value is read as, for messages: its declared type when
+    /// it has one (`integer:16`), else its inferred type.
+    fn stored_type_name(&self, value: &TastExpression) -> String {
+        match self.declared_source_type(value) {
+            Some(declared) => match Self::integer_range(&declared) {
+                Some((suffix, _, _)) => Self::integer_type_name(suffix),
+                None => match declared {
+                    HirType::Number32 => "number:32".to_string(),
+                    HirType::Number64 => "number:64".to_string(),
+                    _ => value.expr_type.source_name(Some(self.symbol_table)),
+                },
+            },
+            None => value.expr_type.source_name(Some(self.symbol_table)),
+        }
+    }
+
+    /// The word `cln migrate` finds a value by (its location is often the
+    /// statement's).
+    fn value_anchor(value: &TastExpression) -> Option<crate::migrate::collector::Anchor> {
+        use crate::migrate::collector::Anchor;
+        Some(match &value.kind {
+            TastExpressionKind::Variable { name, .. } => Anchor::Name(name.clone()),
+            TastExpressionKind::FunctionCall { function, .. } => match &function.kind {
+                TastExpressionKind::Variable { name, .. } => {
+                    Anchor::Call(name.rsplit('.').next().unwrap_or(name).to_string())
+                }
+                _ => return None,
+            },
+            TastExpressionKind::MethodCall { method_name, .. } => {
+                Anchor::Member(method_name.clone())
+            }
+            TastExpressionKind::StaticMethodCall { method_name, .. } => {
+                Anchor::Member(method_name.clone())
+            }
+            TastExpressionKind::PropertyAccess { property_name, .. } => {
+                Anchor::Member(property_name.clone())
+            }
+            _ => return None,
+        })
+    }
+
+    /// An implicit narrowing (decision TYP-05): SEM001 naming the explicit
+    /// form, or under `cln migrate` a site that appends the conversion.
+    /// Returns whether an error was reported (the caller stops there).
+    fn report_implicit_narrowing(
+        &mut self,
+        value: &TastExpression,
+        target: &str,
+        method: &str,
+    ) -> bool {
+        if crate::migrate::collector::active() {
+            crate::migrate::collector::record(
+                "narrowing",
+                // A point inside the value, or on the statement's name
+                // (`convert_edits` finds the value from there).
+                value.location.clone(),
+                crate::migrate::collector::SiteKind::Convert {
+                    method: method.to_string(),
+                    anchor: Self::value_anchor(value),
+                },
+            );
+            return false;
+        }
+        if !crate::migrate::rules::enforced("narrowing") {
+            return false;
+        }
+        let from = self.stored_type_name(value);
+        let shown = match &value.kind {
+            TastExpressionKind::Variable { name, .. } => name.clone(),
+            _ => "value".to_string(),
+        };
+        self.errors.push(CompilerError::type_error(
+            format!(
+                "Narrowing assignment: `{from}` is not narrowed to `{target}` on its own: write \
+                 `{shown}.{method}()`"
+            ),
+            Some(format!(
+                "The declared type picks the size: `{target} x = {shown}.{method}()`. A value \
+                 that does not fit is a failure `onError` handles"
+            )),
+            Some(self.located(&value.location)),
+        ));
+        true
     }
 
     /// The condition of an `if` or `while` is a boolean. A `T?` is not one,
@@ -3684,18 +3960,6 @@ impl<'a> TypeInference<'a> {
                 location,
             } => {
                 let declared_type = self.hir_type_to_concrete(var_type);
-                if let Some(ResolvedHirExpression::Variable {
-                    symbol_id: source, ..
-                }) = initializer
-                {
-                    self.check_sized_conversion(
-                        var_type,
-                        Some(*source),
-                        &format!("variable '{}'", name),
-                        location,
-                    );
-                }
-
                 let tast_initializer = if let Some(init_expr) = initializer {
                     // none (alias null) initializes only a `T?` or an `any`
                     // (type-system.md §8); `require_assignable` below reports
@@ -4159,12 +4423,6 @@ impl<'a> TypeInference<'a> {
                             self.check_list_behavior_store(declared, &tast_value, location);
                         }
                         if let Some(declared) = self.declared_hir_type(*symbol_id) {
-                            self.check_sized_conversion(
-                                &declared,
-                                Self::value_source_symbol(&tast_value),
-                                &format!("variable '{}'", name),
-                                location,
-                            );
                             self.fit_into_sized_integer(&mut tast_value, &declared);
                         }
 
@@ -4246,12 +4504,6 @@ impl<'a> TypeInference<'a> {
                             );
                         }
                         if let Some(declared) = self.declared_hir_type(field_symbol_id) {
-                            self.check_sized_conversion(
-                                &declared,
-                                Self::value_source_symbol(&tast_value),
-                                &format!("field '{}'", field),
-                                location,
-                            );
                             self.fit_into_sized_integer(&mut tast_value, &declared);
                         }
 
@@ -7736,7 +7988,7 @@ impl<'a> TypeInference<'a> {
                         .get_symbol(function_symbol_id)
                         .map(|s| s.name.clone())
                         .unwrap_or_default();
-                    self.check_sized_arguments(function_symbol_id, &name, arguments, location);
+                    self.check_sized_arguments(function_symbol_id, arguments);
                     self.check_validator_input(&name, arguments, location);
                     self.check_validator_rule_target(&name, arguments, location);
                     self.check_validator_name_argument(&name, arguments, location);
@@ -8660,6 +8912,12 @@ impl<'a> TypeInference<'a> {
             // Input static methods
             // input.integer(prompt) -> integer (64-bit, decision 2.9: the
             // host returns i64; `ConcreteType::Integer` is the 32-bit form)
+            // input.text(prompt) -> string: the text input (decision 1.9).
+            // Every input call takes a prompt (STD-36).
+            ("input", "text") | ("input", "string") => {
+                validate_arg_count(1, arg_count, &full_method_name)?;
+                Ok(ConcreteType::String)
+            }
             ("input", "integer") => {
                 validate_arg_count(1, arg_count, &full_method_name)?;
                 Ok(ConcreteType::INTEGER)
@@ -8808,7 +9066,7 @@ impl<'a> TypeInference<'a> {
                 let is_codegen_function = match class_name {
                     "input" => matches!(
                         method_name,
-                        "string" | "integer" | "float" | "number" | "yesNo" | "range"
+                        "text" | "string" | "integer" | "float" | "number" | "yesNo" | "range"
                     ),
                     "http" => crate::stdlib::http_class::HTTP_CLIENT_CODEGEN_FUNCTIONS
                         .contains(&method_name),
@@ -9122,24 +9380,6 @@ impl<'a> TypeInference<'a> {
         }
     }
 
-    /// Explicit precision of a sized HIR type: (is_number, bits, unsigned).
-    /// Unsized `integer` / `number` return None.
-    fn explicit_precision(hir_type: &HirType) -> Option<(bool, u8, bool)> {
-        match hir_type {
-            HirType::Integer8 => Some((false, 8, false)),
-            HirType::Integer8u => Some((false, 8, true)),
-            HirType::Integer16 => Some((false, 16, false)),
-            HirType::Integer16u => Some((false, 16, true)),
-            HirType::Integer32 => Some((false, 32, false)),
-            HirType::Integer32u => Some((false, 32, true)),
-            HirType::Integer64 => Some((false, 64, false)),
-            HirType::Integer64u => Some((false, 64, true)),
-            HirType::Number32 => Some((true, 32, false)),
-            HirType::Number64 => Some((true, 64, false)),
-            _ => None,
-        }
-    }
-
     /// The declared type of a variable, parameter, state variable or field.
     fn declared_hir_type(&self, symbol_id: SymbolId) -> Option<HirType> {
         match &self.symbol_table.get_symbol(symbol_id)?.kind {
@@ -9161,78 +9401,6 @@ impl<'a> TypeInference<'a> {
             } => Some(*property_symbol),
             _ => None,
         }
-    }
-
-    /// type-system.md §5: `integer:N → integer:M` only when M >= N and the
-    /// signedness is the same, and `number:64 → number:32` is precision
-    /// loss. 8–32-bit integers and both number widths share one concrete
-    /// type after inference, so the check compares the declared types of a
-    /// variable, parameter or field stored where a narrower (or differently
-    /// signed) explicit precision is declared: a declaration, assignment or
-    /// argument (SEM004).
-    fn check_sized_conversion(
-        &mut self,
-        target: &HirType,
-        source: Option<SymbolId>,
-        what: &str,
-        location: &SourceLocation,
-    ) {
-        let Some(source_type) = source.and_then(|id| self.declared_hir_type(id)) else {
-            return;
-        };
-        let Some(message) = Self::sized_conversion_error(target, &source_type) else {
-            return;
-        };
-        self.errors.push(CompilerError::Validation {
-            context: Box::new(
-                crate::error::ErrorContext::new(
-                    format!("{} for {}", message, what),
-                    Some(
-                        "Declare the target with the wider type, or convert the value explicitly."
-                            .to_string(),
-                    ),
-                    crate::error::ErrorType::Validation,
-                    Some(self.located(location)),
-                )
-                .with_error_code("SEM004"),
-            ),
-        });
-    }
-
-    /// Why a `source` sized type may not be stored as a `target` sized type
-    /// (see `check_sized_conversion`), or None when it may.
-    fn sized_conversion_error(target: &HirType, source: &HirType) -> Option<String> {
-        let (target_is_number, target_bits, target_unsigned) = Self::explicit_precision(target)?;
-        let (source_is_number, source_bits, source_unsigned) = Self::explicit_precision(source)?;
-        if source_is_number != target_is_number {
-            return None;
-        }
-        let name = |bits: u8, unsigned: bool| {
-            let kind = if source_is_number {
-                "number"
-            } else {
-                "integer"
-            };
-            format!("{kind}:{bits}{}", if unsigned { "u" } else { "" })
-        };
-        let from = name(source_bits, source_unsigned);
-        let to = name(target_bits, target_unsigned);
-        if source_bits > target_bits {
-            return Some(format!(
-                "Narrowing assignment: {from} cannot be assigned to {to} (precision loss)"
-            ));
-        }
-        // 64-bit integers keep their signedness in their concrete type; the
-        // constraint solver reports that mismatch.
-        if !source_is_number
-            && source_unsigned != target_unsigned
-            && !(source_bits == 64 && target_bits == 64)
-        {
-            return Some(format!(
-                "Signedness mismatch: {from} cannot be assigned to {to}"
-            ));
-        }
-        None
     }
 
     /// Convert HIR type to concrete type

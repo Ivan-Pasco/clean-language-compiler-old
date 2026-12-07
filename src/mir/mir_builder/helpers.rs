@@ -49,6 +49,7 @@ impl MirBuilder {
                         | "__err_raise_value"
                         | "__number_to_integer"
                         | "__number_to_integer64"
+                        | crate::typechecker::tast::NUMBER_FIT_32
                         | "math.abs.i32"
                         | "string.toInteger"
                         | "string.toNumber"
@@ -1372,6 +1373,7 @@ impl MirBuilder {
                 TastExpressionKind::Variable { name, .. }
                     if name == crate::typechecker::tast::OPTIONAL_BOX
                         || name.starts_with(crate::typechecker::tast::INTEGER_FIT_PREFIX)
+                        || name == crate::typechecker::tast::NUMBER_FIT_32
             ),
             TastExpressionKind::MethodCall {
                 receiver,

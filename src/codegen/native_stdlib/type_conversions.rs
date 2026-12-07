@@ -963,6 +963,45 @@ pub fn gen_number_to_integer(
     v
 }
 
+/// `__number_fit_32(value: f64) -> f64`: a number stored into a `number:32`
+/// (decision TYP-05), rounded to 32-bit precision. A finite value beyond
+/// the 32-bit range raises `<value> does not fit in number:32`
+/// (`suffix_ptr` is the length-prefixed ` does not fit in number:32`) and
+/// returns 0. Local 1 holds the rounded value.
+pub fn gen_number_fit_32(
+    float_to_string: u32,
+    concat: u32,
+    err_raise: u32,
+    suffix_ptr: u32,
+) -> Vec<Instruction<'static>> {
+    vec![
+        Instruction::LocalGet(0),
+        Instruction::F32DemoteF64,
+        Instruction::F64PromoteF32,
+        Instruction::LocalTee(1),
+        // The rounded value is infinite ...
+        Instruction::F64Abs,
+        Instruction::F64Const(f64::INFINITY),
+        Instruction::F64Eq,
+        // ... and the value was not.
+        Instruction::LocalGet(0),
+        Instruction::F64Abs,
+        Instruction::F64Const(f64::INFINITY),
+        Instruction::F64Ne,
+        Instruction::I32And,
+        Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(0),
+        Instruction::Call(float_to_string),
+        Instruction::I32Const(suffix_ptr as i32),
+        Instruction::Call(concat),
+        Instruction::Call(err_raise),
+        Instruction::F64Const(0.0),
+        Instruction::Return,
+        Instruction::End,
+        Instruction::LocalGet(1),
+    ]
+}
+
 /// The sized integer types a value is checked against when it is stored
 /// into one (`__integer_fit_*`): name suffix, Clean type name, range.
 pub const INTEGER_FIT_TARGETS: [(&str, &str, i64, i64); 9] = [

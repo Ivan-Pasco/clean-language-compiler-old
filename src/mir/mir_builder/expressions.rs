@@ -1186,6 +1186,46 @@ impl MirBuilder {
                     }
                 }
 
+                // A number stored into a `number:32` (TYP-05): rounded to
+                // 32-bit precision; beyond the 32-bit range it raises.
+                if function_name_opt.as_deref() == Some(crate::typechecker::tast::NUMBER_FIT_32)
+                    && arguments.len() == 1
+                {
+                    let value_id = self.build_expression(context, &arguments[0])?;
+                    let value_type = self.convert_concrete_type(&arguments[0].expr_type);
+                    let operand = if value_type == MirType::F64 {
+                        value_id
+                    } else {
+                        let wide_id = ValueId(context.function.next_value_id);
+                        context.function.next_value_id += 1;
+                        self.register_temp_local(
+                            context,
+                            wide_id,
+                            MirType::F64,
+                            expression.location.clone(),
+                        );
+                        self.add_instruction(
+                            context,
+                            MirInstruction {
+                                dest: Some(wide_id),
+                                operation: MirOperation::Cast {
+                                    value: MirOperand::Value(value_id),
+                                    target_type: MirType::F64,
+                                },
+                                location: expression.location.clone(),
+                            },
+                        );
+                        wide_id
+                    };
+                    return Ok(self.emit_named_call(
+                        context,
+                        crate::typechecker::tast::NUMBER_FIT_32,
+                        vec![MirOperand::Value(operand)],
+                        MirType::F64,
+                        &expression.location,
+                    ));
+                }
+
                 // A value stored into a sized integer it may not fit in:
                 // the type checker wrapped it in this check.
                 if let Some(check) = function_name_opt

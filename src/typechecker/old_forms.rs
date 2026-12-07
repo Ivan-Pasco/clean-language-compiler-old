@@ -273,6 +273,26 @@ impl<'a> TypeInference<'a> {
     /// (MTH-02), `string.concat` / `list.concat` (MTH-01, MTH-03) and
     /// `math.pow` (MTH-04).
     pub(super) fn check_one_name_function(&mut self, function: &str, location: &SourceLocation) {
+        // The global input functions: the `input.` module is the one form
+        // (decision 1.9, STM-11).
+        if let Some(kind) = function.strip_prefix("input_") {
+            let new = match kind {
+                "string" => "text",
+                "integer" | "number" | "yesNo" => kind,
+                _ => return,
+            };
+            self.report_one_name(
+                "input-text",
+                SiteKind::Replace {
+                    old: function.to_string(),
+                    new: format!("input.{new}"),
+                },
+                format!("`{function}(prompt)` was removed: write `input.{new}(prompt)`"),
+                "string name = input.text(\"Name: \")",
+                location,
+            );
+            return;
+        }
         let Some((namespace, name)) = function.split_once('.') else {
             return;
         };
@@ -396,6 +416,15 @@ impl<'a> TypeInference<'a> {
                 },
                 format!("`http.{name}(...)` was removed: the http module has `get`, `post`, `put`, `patch` and `delete`"),
                 "string page = http.get(url)",
+            ),
+            ("input", "string") => (
+                "input-text",
+                SiteKind::Replace {
+                    old: ".string".to_string(),
+                    new: ".text".to_string(),
+                },
+                "`input.string(prompt)` was removed: write `input.text(prompt)`".to_string(),
+                "string name = input.text(\"Name: \")",
             ),
             ("math", "pow") => (
                 "math-pow",

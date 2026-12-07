@@ -957,6 +957,22 @@ impl super::CodeGenerator {
             &native_stdlib::type_conversions::gen_uint64_to_string(int64_to_string, concat_idx),
         )?;
         self.add_function_alias("uint64_to_string", uint64_to_string);
+        // A number stored into a `number:32` (decision TYP-05).
+        if self.has_reachable_prefix(crate::typechecker::tast::NUMBER_FIT_32) {
+            let message = self.get_or_create_string_offset(" does not fit in number:32")?;
+            self.register_function_with_locals(
+                crate::typechecker::tast::NUMBER_FIT_32,
+                &[WasmType::F64],
+                Some(WasmType::F64),
+                &[WasmType::F64],
+                &native_stdlib::type_conversions::gen_number_fit_32(
+                    float_to_string_idx,
+                    concat_idx,
+                    err_raise_idx,
+                    message,
+                ),
+            )?;
+        }
         for (suffix, type_name, min, max) in native_stdlib::type_conversions::INTEGER_FIT_TARGETS {
             for unsigned_source in [false, true] {
                 let name = if unsigned_source {

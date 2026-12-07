@@ -27,22 +27,22 @@ start:
 	integer hundred = 100
 	integer big = 300
 	integer negative = -1
-	integer:8 a = hundred
+	integer:8 a = hundred.toInteger()
 	print(a)
 	integer low = -128
-	integer:8 b = low
+	integer:8 b = low.toInteger()
 	print(b)
 	integer top = 255
-	integer:8u c = top
+	integer:8u c = top.toInteger()
 	print(c)
-	integer:8 d = big onError -1
+	integer:8 d = big.toInteger() onError -1
 	print(d)
-	integer:8u e = negative onError 200
+	integer:8u e = negative.toInteger() onError 200
 	print(e)
 	integer:8 f = 0
-	f = big onError -3
+	f = big.toInteger() onError -3
 	print(f)
-	integer g = takeSmall(big) onError -4
+	integer g = takeSmall(big.toInteger()) onError -4
 	print(g)
 	integer h = giveSmall(big) onError -5
 	print(h)
@@ -51,14 +51,14 @@ start:
 	Box box = Box()
 	integer i = storeInBox(box, big) onError -7
 	print(i)
-	integer:8 j = big onError:
+	integer:8 j = big.toInteger() onError:
 		print("caught: " + error)
-	integer:16 k = 70000 - 4465 - 1 onError -8
+	integer:16 k = (70000 - 4465 - 1).toInteger() onError -8
 	print(k)
 	integer wide = 65535
-	integer:16u l = wide
+	integer:16u l = wide.toInteger()
 	print(l)
-	integer:32u m = negative onError 9
+	integer:32u m = negative.toInteger() onError 9
 	print(m)
 	integer:8 n = 7
 	print(n)
@@ -80,8 +80,8 @@ functions:
 		return value
 
 	integer:8 giveSmall(integer value)
-		return value
+		return value.toInteger()
 
 	integer storeInBox(Box box, integer value)
-		box.small = value
+		box.small = value.toInteger()
 		return box.small

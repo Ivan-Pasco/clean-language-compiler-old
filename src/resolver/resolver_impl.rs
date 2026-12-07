@@ -3185,7 +3185,28 @@ impl NameResolver {
         if let Some(symbol) = self.symbol_table.get_symbol(function_symbol_id) {
             if matches!(symbol.kind, SymbolKind::Namespace { .. }) {
                 if function == "input" {
-                    // Rewrite `input(prompt)` → `input.string(prompt)`
+                    // `input(prompt)` was the text input; the one form is
+                    // `input.text(prompt)` (decision 1.9, STM-11). Under
+                    // `cln migrate` the site is recorded and the old
+                    // meaning kept.
+                    if crate::migrate::collector::active() {
+                        crate::migrate::collector::record(
+                            "input-text",
+                            location.clone(),
+                            crate::migrate::collector::SiteKind::Replace {
+                                old: "input(".to_string(),
+                                new: "input.text(".to_string(),
+                            },
+                        );
+                    } else if crate::migrate::rules::enforced("input-text") {
+                        self.error_with_help(
+                            "`input(prompt)` was removed: read text with `input.text(prompt)`",
+                            Some("string name = input.text(\"Name: \")".to_string()),
+                            location.clone(),
+                            "FUNC001",
+                        );
+                    }
+                    // Keep the old meaning: the text input.
                     let input_string_id = self
                         .symbol_table
                         .lookup_symbol("input.string")

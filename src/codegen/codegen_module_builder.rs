@@ -1657,7 +1657,10 @@ impl super::CodeGenerator {
             let input_func_index = self.function_count;
             self.function_map
                 .insert("input".to_string(), input_func_index);
-            // input.string (alias for input) - dotted namespace version
+            // input.text, the text input (and the removed input.string,
+            // which `cln migrate` still compiles)
+            self.function_map
+                .insert("input.text".to_string(), input_func_index);
             self.function_map
                 .insert("input.string".to_string(), input_func_index);
             self.function_count += 1;

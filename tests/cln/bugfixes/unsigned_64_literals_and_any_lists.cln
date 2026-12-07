@@ -46,7 +46,7 @@ functions:
 		list<any> items = value.asList()
 		iterate item in items
 			integer n = item.asInteger()
-			integer:32u element = n
+			integer:32u element = n.toInteger()
 			result.add(element)
 		return result
 
@@ -55,6 +55,6 @@ functions:
 		list<any> items = value.asList()
 		iterate item in items
 			integer n = item.asInteger()
-			integer:64u element = n
+			integer:64u element = n.toInteger()
 			result.add(element)
 		return result

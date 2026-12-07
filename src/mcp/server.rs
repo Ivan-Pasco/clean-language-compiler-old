@@ -1959,6 +1959,7 @@ start:
 
 ## Types
 - `integer` — 64-bit signed integer (`integer:32` is the 32-bit form); overflow stops the program
+- Sized forms: `integer:8`, `integer:16u`, `integer:32`, `number:32`, ... — a smaller or differently-signed size is reached only with `.toInteger()` / `.toNumber()` (`integer:8 small = big.toInteger() onError 0`)
 - `number` — 64-bit float
 - `string` — UTF-8 text
 - `boolean` — true/false
@@ -2047,7 +2048,7 @@ while i < 10
 
 // Repeat loop (infinite — use break to exit)               // ✓ v0.28.0+
 repeat
-	string line = input("Enter text: ")
+	string line = input.text("Enter text: ")
 	if line == "quit"
 		break
 	print(line)
@@ -3201,7 +3202,7 @@ fn tool_get_architecture(id: serde_json::Value, args: &serde_json::Value) -> Jso
 **Rule:** If a function needs external I/O, it belongs in Layer 2+, NOT in the compiler.
 
 ### Compiler Registry (Layer 0 — what belongs here)
-- Language built-ins: print, printl, input
+- Language built-ins: print, input.text / input.integer / input.number / input.yesNo
 - Math operations: math.abs, math.sqrt, math.pow, math.sin, math.cos
 - Type conversions: toString, toInteger, toNumber
 - Namespaces: math.*, string.*, list.*, json.*

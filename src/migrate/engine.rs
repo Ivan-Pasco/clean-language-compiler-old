@@ -1,7 +1,7 @@
 //! Turn the sites the compiler reports into edits, apply them, and repeat
 //! until the file has no old form left (or only to-dos).
 
-use super::collector::{self, CallForm, NameRole, Site, SiteKind};
+use super::collector::{self, Anchor, CallForm, NameRole, Site, SiteKind};
 use super::scan::{self, Kind, Tok};
 use crate::ast::SourceLocation;
 use std::collections::{BTreeSet, HashMap};
@@ -228,6 +228,7 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
     let mut seen = BTreeSet::new();
     let mut plugin_todos = BTreeSet::new();
     let mut helpers_needed: BTreeSet<String> = BTreeSet::new();
+    let mut converted: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut added_imports: BTreeSet<String> = BTreeSet::new();
     let mut import_order: Vec<(&'static str, String)> = Vec::new();
     // A file can be parsed more than once (plugin discovery, then the
@@ -352,6 +353,20 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                 }),
             SiteKind::Reindent { remove } => reindent_edits(source, &starts, location, *remove)
                 .ok_or_else(|| format!("indent this block one tab deeper than its header ({remove} tabs less)")),
+            SiteKind::Convert { method, anchor } => {
+                match convert_edits(source, &starts, location, method, anchor.as_ref()) {
+                    Some(edits) => {
+                        // Two values of one statement with the same word
+                        // are one site with every occurrence converted.
+                        let key = format!("{edits:?}");
+                        if !converted.insert(key) {
+                            continue;
+                        }
+                        Ok(edits)
+                    }
+                    None => Err(format!("convert this value explicitly: `value.{method}()`")),
+                }
+            }
             SiteKind::Insert { text } => scan::offset_of(source, &starts, location.line, location.column)
                 .map(|at| vec![Edit { start: at, end: at, text: text.clone() }])
                 .ok_or_else(|| format!("add `{}` here", text.trim())),
@@ -522,6 +537,187 @@ fn replace_edit(
         end: at + old.len(),
         text: new.to_string(),
     })
+}
+
+/// `value` → `value.method()`, or `(a + b).method()` when the value has an
+/// operator outside brackets (decision TYP-05).
+///
+/// The value is found by its anchor word after the statement's `=` (a
+/// bare name, a call, a member after a dot; every occurrence is converted,
+/// since one site stands for all of them), else from the location: a
+/// declaration or assignment pointed at by its name has the value after
+/// `=`, a `return` the value after the keyword, and otherwise the location
+/// is inside the value. A value runs out to the nearest `,`, unmatched
+/// bracket, `=`, comparison, `:` or `onError` / `and` / `or` word at its
+/// own bracket depth.
+fn convert_edits(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    method: &str,
+    anchor: Option<&Anchor>,
+) -> Option<Vec<Edit>> {
+    let hint = location
+        .byte_start
+        .filter(|&at| at < source.len())
+        .or_else(|| scan::offset_of(source, starts, location.line, location.column))?;
+    let (_, toks) = statement_tokens(source, starts, location.line);
+    let toks: Vec<Tok> = toks
+        .into_iter()
+        .filter(|t| t.kind != Kind::Comment)
+        .collect();
+    if toks.is_empty() {
+        return None;
+    }
+    // Bracket depth before each token.
+    let mut depths = Vec::with_capacity(toks.len());
+    let mut depth = 0isize;
+    for t in &toks {
+        if t.kind == Kind::Close {
+            depth -= 1;
+        }
+        depths.push(depth);
+        if t.kind == Kind::Open {
+            depth += 1;
+        }
+    }
+    let ends_value = |i: usize, base: isize| -> bool {
+        let t = toks[i];
+        if depths[i] != base {
+            return false;
+        }
+        match t.kind {
+            Kind::Comma | Kind::Colon => true,
+            Kind::Op => matches!(t.text(source), "=" | "==" | "!=" | "<" | ">" | "<=" | ">="),
+            Kind::Name => matches!(
+                t.text(source),
+                "onError"
+                    | "and"
+                    | "or"
+                    | "then"
+                    | "else"
+                    | "to"
+                    | "step"
+                    | "in"
+                    | "return"
+                    | "if"
+                    | "while"
+                    | "print"
+            ),
+            _ => false,
+        }
+    };
+    let assign = toks
+        .iter()
+        .enumerate()
+        .position(|(i, t)| depths[i] == 0 && t.kind == Kind::Op && t.text(source) == "=");
+    let value_from = assign.map_or(0, |eq| eq + 1);
+    // The value around token `k`: back to its start at the same depth.
+    let start_of = |k: usize| -> Option<usize> {
+        let base = depths[k];
+        if ends_value(k, base) || toks[k].kind == Kind::Close {
+            return None;
+        }
+        let mut first = k;
+        while first > 0 {
+            let i = first - 1;
+            if depths[i] < base || ends_value(i, base) {
+                break;
+            }
+            first = i;
+        }
+        Some(first)
+    };
+    let mut firsts: Vec<usize> = Vec::new();
+    if let Some(anchor) = anchor {
+        let (word, role) = match anchor {
+            Anchor::Name(w) => (w.as_str(), 0),
+            Anchor::Call(w) => (w.as_str(), 1),
+            Anchor::Member(w) => (w.as_str(), 2),
+        };
+        for i in value_from..toks.len() {
+            let t = toks[i];
+            if t.kind != Kind::Name || t.text(source) != word {
+                continue;
+            }
+            let after_dot = i > 0 && toks[i - 1].kind == Kind::Dot;
+            let called = toks
+                .get(i + 1)
+                .is_some_and(|n| n.kind == Kind::Open && n.text(source) == "(");
+            let fits = match role {
+                0 => !after_dot && !called,
+                1 => called,
+                _ => after_dot,
+            };
+            if fits {
+                if let Some(first) = start_of(i) {
+                    if !firsts.contains(&first) {
+                        firsts.push(first);
+                    }
+                }
+            }
+        }
+    }
+    if firsts.is_empty() {
+        let k = toks.iter().position(|t| t.end > hint)?;
+        let first = match assign {
+            // A declaration or assignment, pointed at by its name: the
+            // value after `=`.
+            Some(eq) if k < eq => eq + 1,
+            _ if toks[0].text(source) == "return" && k == 0 => 1,
+            _ => start_of(k)?,
+        };
+        firsts.push(first);
+    }
+    let mut edits = Vec::new();
+    for first in firsts {
+        if first >= toks.len() {
+            return None;
+        }
+        // Run to the end of the value at the depth of its first token.
+        let base = depths[first];
+        let last = (first..toks.len())
+            .take_while(|&i| depths[i] >= base && !ends_value(i, base))
+            .last()?;
+        let has_operator = (first..=last).any(|i| {
+            depths[i] == base
+                && match toks[i].kind {
+                    Kind::Op => i > first || toks[i].text(source) == "-",
+                    Kind::Name => {
+                        matches!(toks[i].text(source), "default" | "not" | "is" | "isnt")
+                    }
+                    _ => false,
+                }
+        });
+        let start = toks[first].start;
+        let end = toks[last].end;
+        // Already converted (an earlier pass) — nothing to add.
+        if source[..end].ends_with(&format!(".{method}()")) && !has_operator {
+            continue;
+        }
+        if has_operator {
+            edits.push(Edit {
+                start,
+                end: start,
+                text: "(".to_string(),
+            });
+            edits.push(Edit {
+                start: end,
+                end,
+                text: format!(").{method}()"),
+            });
+        } else {
+            edits.push(Edit {
+                start: end,
+                end,
+                text: format!(".{method}()"),
+            });
+        }
+    }
+    if edits.is_empty() {
+        return None;
+    }
+    Some(edits)
 }
 
 /// The tokens of the statement around `line` (the lines it spans while a

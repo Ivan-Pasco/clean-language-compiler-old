@@ -4,15 +4,15 @@
 
 start:
 	// Test case 1: Basic input with prompt
-	string name = input("Enter your name: ")
+	string name = input.text("Enter your name: ")
 	print("Hello, " + name)
 
 	// Test case 2: Input can be assigned to variable
-	string city = input("Enter city: ")
+	string city = input.text("Enter city: ")
 	print("City: " + city)
 
 	// Test case 3: Input result can be concatenated
-	string greeting = "Welcome, " + input("Your name: ")
+	string greeting = "Welcome, " + input.text("Your name: ")
 	print(greeting)
 
 	print("Input text tests completed")

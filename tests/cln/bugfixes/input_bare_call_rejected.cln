@@ -1,0 +1,15 @@
+// Test: bugfixes/input_bare_call_rejected
+// Grammar: function_call
+// Semantic: stdlib-reference.md Console I/O (decision 1.9, STM-11; one name
+//   per operation): the bare `input(prompt)` call is removed.
+// Fixed in: compiler 0.33.214
+// Expected output:
+// Expected error:
+//   error[FUNC001]
+//   `input(prompt)` was removed: read text with `input.text(prompt)`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	string a = input("a: ")
+	print(a)

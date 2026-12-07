@@ -34,14 +34,14 @@ start:
 	print(huge > mid)
 	print(huge < mid)
 	print(huge - mid)
-	integer asInteger = huge onError 5
+	integer asInteger = huge.toInteger() onError 5
 	print("integer {asInteger}")
-	integer small = mid
+	integer small = mid.toInteger()
 	integer fromSmall = small - 11 onError 6
 	integer fromSmallValue = fromSmall + 0
 	print("integer {fromSmallValue}")
 	integer:64u twelve = 12
-	integer twelveAsInteger = twelve
+	integer twelveAsInteger = twelve.toInteger()
 	print(twelveAsInteger)
 	integer:64u half = "9223372036854775808".toInteger()
 	print(half)

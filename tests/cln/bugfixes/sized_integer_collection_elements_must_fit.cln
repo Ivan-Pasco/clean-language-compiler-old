@@ -19,9 +19,9 @@
 start:
 	integer big = 300
 	integer ok = 100
-	list<integer:8> small = [1, 2, ok]
+	list<integer:8> small = [1, 2, ok.toInteger()]
 	print(small.length())
-	list<integer:8> a = [1, big] onError []
+	list<integer:8> a = [1, big.toInteger()] onError []
 	print(a.length() - 1 - 2)
 	integer r = addTo(small, big) onError -2
 	print(r)
@@ -35,25 +35,25 @@ start:
 	integer below = -1
 	integer v = putIn(counts, below) onError -6
 	print(v)
-	small.add(big) onError:
+	small.add(big.toInteger()) onError:
 		print("caught: " + error)
-	small.add(ok)
+	small.add(ok.toInteger())
 	print(small.length())
 	print(small[3])
 
 functions:
 	integer addTo(list<integer:8> items, integer value)
-		items.add(value)
+		items.add(value.toInteger())
 		return 0
 
 	integer insertInto(list<integer:8> items, integer value)
-		items.insert(0, value)
+		items.insert(0, value.toInteger())
 		return 0
 
 	integer setIn(list<integer:8> items, integer value)
-		items[0] = value
+		items[0] = value.toInteger()
 		return 0
 
 	integer putIn(pairs<string, integer:8u> map, integer value)
-		map["b"] = value
+		map["b"] = value.toInteger()
 		return 0

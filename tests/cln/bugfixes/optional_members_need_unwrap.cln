@@ -10,13 +10,13 @@
 // Expected output:
 // Expected error:
 //   error[SEM001]: type mismatch in assignment: `plain` is declared with type `Box`, this expression has type `Box?`
-//   optional_members_need_unwrap.cln:21:
+//   optional_members_need_unwrap.cln:24:
 //   A value of type Box? may be none, so reading its field 'label' needs it unwrapped
-//   optional_members_need_unwrap.cln:38:
-//   A value of type string? may be none, so calling its method 'length' needs it unwrapped
 //   optional_members_need_unwrap.cln:41:
-//   error[IDX005]: cannot index `xs` because it may be `none`: receiver has type `list<integer>?` and may be `none` here
+//   A value of type string? may be none, so calling its method 'length' needs it unwrapped
 //   optional_members_need_unwrap.cln:44:
+//   error[IDX005]: cannot index `xs` because it may be `none`: receiver has type `list<integer>?` and may be `none` here
+//   optional_members_need_unwrap.cln:47:
 
 start:
 	Box? maybe = find(1)

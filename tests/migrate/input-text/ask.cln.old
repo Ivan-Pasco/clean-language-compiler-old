@@ -1,0 +1,22 @@
+// Migrate: input-text (decision 1.9, STM-11)
+// Expected output:
+//   ready
+
+start:
+	print("ready")
+
+functions:
+	string askName()
+		string name = input("Name: ")
+		string again = input.string("Again: ")
+		string third = input_string("Third: ")
+		return "{name}{again}{third}"
+
+	integer askAge()
+		return input_integer("Age: ")
+
+	number askHeight()
+		return input_number("Height: ")
+
+	boolean askSure()
+		return input_yesNo("Sure? ")

@@ -1072,6 +1072,8 @@ impl MirCodeGenerator<'_> {
                 }
             }
             Some("input")
+            | Some("input.text")
+            | Some("input_text")
             | Some("input_string")
             | Some("input_integer")
             | Some("input_float")

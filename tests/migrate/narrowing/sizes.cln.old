@@ -1,0 +1,29 @@
+// Migrate: narrowing (decision TYP-05)
+// Expected output:
+//   100
+//   7
+//   12
+//   0.5
+//   3
+
+start:
+	integer big = 100
+	integer:8 small = big
+	print(small)
+	integer:16 wide = 7
+	integer:8 narrow = 0
+	narrow = wide
+	print(narrow)
+	print(byte(big - 88))
+	number half = 0.5
+	number:32 single = half
+	print(single)
+	integer:32 total = sum(1, 2)
+	print(total)
+
+functions:
+	integer:8 byte(integer:8 v)
+		return v
+
+	integer sum(integer a, integer b)
+		return a + b

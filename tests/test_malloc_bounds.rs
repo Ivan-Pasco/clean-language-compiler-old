@@ -9,8 +9,8 @@
 //! - An allocation that wrapped past the top of the 32-bit address space set
 //!   `__heap_ptr` to the wrapped (low) address.
 //!
-//! `malloc` returns 0 for every allocation it cannot make (its documented
-//! failure value, `native_stdlib::memory::gen_malloc`).
+//! An allocation `malloc` cannot make stops the program with "out of
+//! memory" (a trap, compiler-old #144) and leaves `__heap_ptr` where it was.
 
 use std::fs;
 use tempfile::TempDir;
@@ -89,11 +89,12 @@ fn malloc_rejects_negative_sizes() {
     let (mut store, instance) = instantiate();
     let malloc = malloc(&mut store, &instance);
     let before = heap_ptr(&mut store, &instance);
+    // Updated: compiler-old #144 — a size malloc cannot satisfy stops the
+    // program instead of returning 0.
     for size in [-1, -100, i32::MIN] {
-        assert_eq!(
-            malloc.call(&mut store, size).expect("malloc call"),
-            0,
-            "malloc({size})"
+        assert!(
+            malloc.call(&mut store, size).is_err(),
+            "malloc({size}) must stop the program"
         );
         assert_eq!(
             heap_ptr(&mut store, &instance),
@@ -109,6 +110,11 @@ fn malloc_rejects_allocations_past_the_address_space() {
     let malloc = malloc(&mut store, &instance);
     // 16 bytes below 4 GiB: 64 more bytes would wrap to address 48.
     set_heap_ptr(&mut store, &instance, -16);
-    assert_eq!(malloc.call(&mut store, 64).expect("malloc call"), 0);
+    // Updated: compiler-old #144 — it stops the program instead of
+    // returning 0.
+    assert!(
+        malloc.call(&mut store, 64).is_err(),
+        "malloc must stop the program"
+    );
     assert_eq!(heap_ptr(&mut store, &instance), -16);
 }

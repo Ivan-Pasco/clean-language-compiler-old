@@ -217,6 +217,7 @@ The type of an expression does not match what the context requires.
 - Computed state body: computed body must return the declared type
 - Class field initializer: initializer type must match the field type
 - `none` (alias `null`) stored into a plain type: only a `T?` or an `any` holds none (type-system.md §8) — at all the sites above and as an element of a list or pairs literal stored into a typed list or pairs
+- An implicit narrowing (decision TYP-05): a value stored into a smaller size or the other signedness without `.toInteger()` / `.toNumber()` — `"Narrowing assignment: `{from}` is not narrowed to `{to}` on its own: write `{name}.toInteger()`"`. A constant that fits, a value whose declared type fits and arithmetic on such values are not narrowings
 - A `T?` stored into a plain `T` (a declaration, an assignment, a field initializer, a list item) — `"type mismatch in assignment: `{name}` is declared with type `{T}`, this expression has type `{T}?`"` — or its field read or method called without `!` / `default` (decision 1.10, gap TYP-11). The same value passed as an argument is SEM016, returned is SEM015, used with an operator is SEM004, indexed is IDX005
 - The result of a call to a `void` function used as a value ("returns nothing (void)")
 - `return <value>` in `start:`, in a `void` function or in a `void` method ("A void function cannot return a value (got <type>)"). A bare `return` is fine. (This replaces the retired warning FUNC007.)
@@ -1402,7 +1403,11 @@ Number arithmetic follows IEEE 754 and never raises.
 A run-time value stored into an integer type it does not fit (declaration,
 assignment, argument, return, field, list/pairs element, conversion) raises the
 catchable error `"<value> does not fit in <type>"`, e.g.
-`300 does not fit in integer:8`.
+`300 does not fit in integer:8`. A value of a wider or differently-signed type
+reaches a smaller one only through `.toInteger()` (SEM001 otherwise, decision
+TYP-05); a `number` reaches a `number:32` through `.toNumber()`, which rounds to
+32-bit precision and raises `"<value> does not fit in number:32"` beyond its
+range.
 
 When the value is a compile-time constant, both cases are compile-time errors
 (SEM001): `300 does not fit in integer:8 (-128 to 127)` and

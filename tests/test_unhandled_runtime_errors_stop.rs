@@ -111,7 +111,9 @@ fn invalid_boolean_text_without_on_error_stops_with_message() {
 #[test]
 fn value_that_does_not_fit_a_sized_integer_stops_with_message() {
     let (output, completed) =
-        run("start:\n\tinteger big = 300\n\tinteger:8 small = big\n\tprint(\"after\")\n");
+        // Updated: convergence decision TYP-05 — narrowing is written
+        // `big.toInteger()`.
+        run("start:\n\tinteger big = 300\n\tinteger:8 small = big.toInteger()\n\tprint(\"after\")\n");
     assert!(!completed, "the program must stop");
     assert_eq!(output, "300 does not fit in integer:8\n");
 }
@@ -132,7 +134,9 @@ fn integer_into_integer32_stops_with_message() {
     let (output, completed) =
         // Updated: convergence decision 02 2.9 — `integer:64` is plain
         // `integer`; the narrowing that can fail is into `integer:32`.
-        run("start:\n\tinteger big = 5000000000\n\tinteger:32 small = big\n\tprint(\"after\")\n");
+        // Updated: convergence decision TYP-05 — narrowing is written
+        // `big.toInteger()`.
+        run("start:\n\tinteger big = 5000000000\n\tinteger:32 small = big.toInteger()\n\tprint(\"after\")\n");
     assert!(!completed, "the program must stop");
     assert_eq!(output, "5000000000 does not fit in integer:32\n");
 }
@@ -140,7 +144,9 @@ fn integer_into_integer32_stops_with_message() {
 #[test]
 fn negative_value_into_unsigned_sized_integer_stops_with_message() {
     let (output, completed) =
-        run("start:\n\tinteger below = -1\n\tinteger:16u count = below\n\tprint(\"after\")\n");
+        // Updated: convergence decision TYP-05 — narrowing is written
+        // `below.toInteger()`.
+        run("start:\n\tinteger below = -1\n\tinteger:16u count = below.toInteger()\n\tprint(\"after\")\n");
     assert!(!completed, "the program must stop");
     assert_eq!(output, "-1 does not fit in integer:16u\n");
 }

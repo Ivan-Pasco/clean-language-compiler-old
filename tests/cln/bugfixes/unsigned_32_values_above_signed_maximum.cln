@@ -70,10 +70,10 @@ start:
 	print(total)
 	xs.add(4000000000)
 	print(xs[2])
-	integer:8u tiny = big onError 6
+	integer:8u tiny = big.toInteger() onError 6
 	print("fit {tiny}")
 	integer minusOne = -1
-	integer:32u fromNegative = minusOne onError 7
+	integer:32u fromNegative = minusOne.toInteger() onError 7
 	print("fit {fromNegative}")
 	integer:32u zero = 0
 	print(-zero)

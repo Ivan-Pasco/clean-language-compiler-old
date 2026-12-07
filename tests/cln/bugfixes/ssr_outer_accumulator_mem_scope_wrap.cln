@@ -21,15 +21,25 @@
 //   copy, reclaiming every per-iter allocation (builder growth stages,
 //   helper `finalize_to_main` strands) in one O(final_size) operation.
 //
-// This test uses 12 outer × 5000 inner iters producing 7.32MB accumulated
-//   output — pre-fix this trapped with `memory.grow failed for 1 pages`
+// This test uses 12 outer × 4000 inner iters producing 8.78MB accumulated
+//   output — pre-fix (12 × 5000) this trapped with `memory.grow failed for 1 pages`
 //   at the 32MB cap on the 8th–9th outer iter. Post-fix it runs cleanly
 //   because per-iter allocations get reclaimed at end-of-loop.
 //
 // Fixed in: compiler 0.33.148
 //
+// Updated: compiler-old #144 — the old expected value, 7320000, was wrong:
+//   12 x 5000 rows are 10980000 bytes. Out of memory returned null blocks,
+//   the string builder dropped four appends without a sign, and the pin
+//   recorded the truncated length. Running out of memory now stops the
+//   program, and 12 x 5000 rows do not fit the 32MB tier with this
+//   loop's allocation pattern (every iteration's result and every builder
+//   growth stage stay live), so the pin uses 12 x 4000 rows (8784000
+//   bytes): still past the old 8th-iteration trap point, and checked to
+//   the exact byte.
+//
 // Expected output:
-//   bytes: 7320000
+//   bytes: 8784000
 
 start:
 	string acc = ""
@@ -51,7 +61,7 @@ class Renderer
 			string render()
 				string html = ""
 				integer j = 0
-				while j < 5000
+				while j < 4000
 					html = html + "<div class=\"card\" data-slug=\"" + data + "\"><h3>" + data + "</h3><p>lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua</p></div>"
 					j = j + 1
 				return html

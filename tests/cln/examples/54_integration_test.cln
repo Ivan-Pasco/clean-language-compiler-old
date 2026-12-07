@@ -23,7 +23,7 @@ start:
 	string apiStatus = http.get("https://api.example.com/status")
 
 	// Use input methods with validation chains (simplified)
-	string testInput = input("Enter test data: ")
+	string testInput = input.text("Enter test data: ")
 	string cleanInput = testInput  // Direct assignment until trim is fixed
 	if cleanInput.isEmpty()
 		return
@@ -81,7 +81,7 @@ functions:
 		// Public API exported to other modules.
 		boolean processUserInput()
 			// Get user data with input methods
-			string name = input("Enter your name: ")
+			string name = input.text("Enter your name: ")
 			integer age = input.integer("Enter your age: ")
 			boolean confirmed = input.yesNo("Confirm registration? ")
 

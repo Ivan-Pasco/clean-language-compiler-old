@@ -10,7 +10,7 @@ functions:
 	void testInputMethods()
 
 		// Test basic input method
-		string userInput = input("Enter your name: ")
+		string userInput = input.text("Enter your name: ")
 		print("You entered: ")
 		print(userInput)
 

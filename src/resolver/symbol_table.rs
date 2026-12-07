@@ -370,6 +370,7 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
         "input",
         &[
             "input",
+            "input_text",
             "input_string",
             "input_integer",
             "input_number",
@@ -1417,6 +1418,7 @@ impl GlobalSymbolTable {
             ("db.rollback", vec![], HirType::Boolean),
             // Input namespace functions (input(), input.integer(), input.yesNo(), etc.)
             ("input", vec![HirType::String], HirType::String),
+            ("input_text", vec![HirType::String], HirType::String),
             ("input_string", vec![HirType::String], HirType::String),
             ("input_integer", vec![HirType::String], HirType::Integer),
             ("input_number", vec![HirType::String], HirType::Number),

@@ -72,7 +72,7 @@ start:
 	// Complex iteration with error handling
 	iterate i in 0 to iterations
 		number dim = i.toNumber()
-		Rectangle testRect = Rectangle(dim, dim)
+		Rectangle testRect = Rectangle(dim.toNumber(), dim.toNumber())
 		if testRect.getArea() > precision
 			processed = processed + 1
 		count = count + 1

@@ -1,0 +1,37 @@
+// Test: bugfixes/narrowing_is_explicit
+// Grammar: variable_declaration, method_call (toInteger, toNumber)
+// Semantic: type-system.md Type Conversion (decision TYP-05): a value is
+//   narrowed to a smaller or differently-signed size with `.toInteger()` /
+//   `.toNumber()`; the declared type picks the size; a value that does not
+//   fit is a failure `onError` handles. `number:32` keeps 32-bit precision.
+// Fixed in: compiler 0.33.214
+// Expected output:
+//   100
+//   -1
+//   200
+//   0.10000000149011612
+//   0.10000000149011612
+//   -2
+//   3.375
+
+start:
+	integer big = 100
+	integer:8 small = big.toInteger()
+	print(small)
+	integer huge = 300
+	integer:8 none8 = huge.toInteger() onError -1
+	print(none8)
+	integer:8u byte = (huge - 100).toInteger() onError 0
+	print(byte)
+	number tenth = 0.1
+	number:32 single = tenth.toNumber()
+	print(single)
+	number:32 literal = 0.1
+	print(literal)
+	number far = 1e300
+	number:32 tooFar = far.toNumber() onError -2.0
+	print(tooFar)
+	number:32 a = 1.5
+	number:32 b = 2.25
+	number:32 product = a * b
+	print(product)

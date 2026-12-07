@@ -24,22 +24,22 @@
 start:
 	integer small = 123
 	integer big = 5000000000
-	integer:32 a = small
+	integer:32 a = small.toInteger()
 	print(a)
-	integer:32 b = big onError -1
+	integer:32 b = big.toInteger() onError -1
 	print(b)
 	integer:32 c = big.toInteger() onError -2
 	print(c)
-	integer:32 d = takeInteger32(big) onError -3
+	integer:32 d = takeInteger32(big.toInteger()) onError -3
 	print(d)
 	any data = json.textToData("{\"n\": 5000000000, \"m\": 77}")
-	integer:32 e = data.n.asInteger() onError -4
+	integer:32 e = data.n.asInteger().toInteger() onError -4
 	print(e)
-	integer:32 f = big onError:
+	integer:32 f = big.toInteger() onError:
 		print("caught: " + error)
-	integer:32 g = data.m.asInteger() onError 0
+	integer:32 g = data.m.asInteger().toInteger() onError 0
 	print(g)
-	integer:32 h = data.n.asInteger() onError -5
+	integer:32 h = data.n.asInteger().toInteger() onError -5
 	print(h)
 	integer wide = data.n.asInteger() onError 0
 	print(wide)

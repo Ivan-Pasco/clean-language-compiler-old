@@ -47,12 +47,29 @@ fn wider_sized_integer_to_narrower_is_rejected() {
     assert_narrowing("\tinteger:64 a = 3\n\tinteger:32 b = a\n\tprint(b.toString())\n");
 }
 
+/// Decision TYP-05: every implicit narrowing is an error naming the
+/// explicit form — a plain `integer` (64-bit) or `number` into a smaller
+/// size, and a change of signedness.
+#[test]
+fn unsized_to_smaller_and_sign_changes_are_rejected() {
+    assert_narrowing("\tnumber a = 1.5\n\tnumber:32 b = a\n\tprint(b.toString())\n");
+    assert_narrowing("\tinteger a = 300\n\tinteger:8 b = a\n\tprint(b.toString())\n");
+    assert_narrowing("\tinteger:8 a = 5\n\tinteger:8u b = a\n\tprint(b.toString())\n");
+    let err = compile("\tinteger a = 3\n\tinteger:8 b = a\n").expect_err("narrowing");
+    assert!(
+        err.contains("write `a.toInteger()`"),
+        "the error names the form: {err}"
+    );
+}
+
 #[test]
 fn widening_unsized_and_literals_are_allowed() {
     compile("\tnumber:32 a = 1.5\n\tnumber:64 b = a\n\tprint(b.toString())\n")
         .expect("widening number");
-    compile("\tnumber a = 1.5\n\tnumber:32 b = a\n\tprint(b.toString())\n")
-        .expect("unsized to sized");
+    // Updated: convergence decision 02 TYP-05 — a plain `number` (64-bit)
+    // into `number:32` narrows, so it is written `a.toNumber()`.
+    compile("\tnumber a = 1.5\n\tnumber:32 b = a.toNumber()\n\tprint(b.toString())\n")
+        .expect("unsized to sized, explicit");
     compile("\tinteger:64 a = 5\n\tinteger b = a\n\tprint(b.toString())\n")
         .expect("sized to unsized");
     compile("\tinteger:8 a = 5\n\tinteger:16 b = a\n\tprint(b.toString())\n")

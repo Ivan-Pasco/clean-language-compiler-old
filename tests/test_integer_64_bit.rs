@@ -45,11 +45,13 @@ functions:
 \t\treturn sum
 
 \tinteger smallTimesSmall(integer a)
-\t\tinteger:32 x = a
+\t\t// Updated: convergence decision TYP-05 — narrowing is written `a.toInteger()`.
+\t\tinteger:32 x = a.toInteger()
 \t\treturn x * x
 
 \tinteger:32 narrow(integer a)
-\t\tinteger:32 x = a onError -1
+\t\t// Updated: convergence decision TYP-05 — narrowing is written `a.toInteger()`.
+\t\tinteger:32 x = a.toInteger() onError -1
 \t\treturn x
 ";
 

@@ -21,7 +21,7 @@ start:
 
 	// Test string input (using input() for strings per specification)
 	print("Testing string input:")
-	string userName = input("Enter your name: ")
+	string userName = input.text("Enter your name: ")
 	print("Name entered: " + userName)
 
 	print("Console input test completed")// Console Input Comprehensive Test

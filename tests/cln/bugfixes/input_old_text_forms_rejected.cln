@@ -1,0 +1,19 @@
+// Test: bugfixes/input_old_text_forms_rejected
+// Grammar: function_call
+// Semantic: stdlib-reference.md Console I/O (decision 1.9, STM-11; one name
+//   per operation): `input(prompt)`, `input.string(prompt)` and the global
+//   `input_*` functions are removed; each error names the one form.
+// Fixed in: compiler 0.33.214
+// Expected output:
+// Expected error:
+//   `input_string(prompt)` was removed: write `input.text(prompt)`
+//   `input.string(prompt)` was removed: write `input.text(prompt)`
+//   `input_integer(prompt)` was removed: write `input.integer(prompt)`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	string a = input_string("a: ")
+	string b = input.string("b: ")
+	integer c = input_integer("c: ")
+	print("{a}{b}{c}")
