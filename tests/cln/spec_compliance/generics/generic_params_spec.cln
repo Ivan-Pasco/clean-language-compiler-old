@@ -40,11 +40,11 @@ functions:
 		return value
 
 	any getFirstInt(list<any> items)
-		return items.get(0)
+		return items[0]
 
 	any getLastInt(list<any> items)
 		integer lastIndex = items.length() - 1
-		return items.get(lastIndex)
+		return items[lastIndex]
 
 	void printAnyInt(any value)
 		print("Value: {value}")

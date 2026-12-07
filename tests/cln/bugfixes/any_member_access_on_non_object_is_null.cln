@@ -23,13 +23,13 @@ start:
 	any s = "hello"
 	any v = s["key"]
 	print(describe(v))
-	any d = json.decode("\"text\"")
+	any d = json.textToData("\"text\"")
 	print(describe(d["key"]))
 	print(describe(d["key"]))
 	print(describe(d[0]))
 	any n = 42
 	print(describe(n["key"]))
-	any o = json.decode("{\"key\": 3, \"xs\": [4, 5]}")
+	any o = json.textToData("{\"key\": 3, \"xs\": [4, 5]}")
 	print(describe(o["key"]))
 	print(describe(o.xs[1]))
 	print(describe(o.key[0]))

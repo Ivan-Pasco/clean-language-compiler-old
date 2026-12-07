@@ -22,15 +22,15 @@ start:
 	list<number> made = make()
 	print(made[0])
 	nums = ints
-	print(nums.size())
+	print(nums.length())
 	ints.add(4)
-	print(nums.size())
-	print(ints.size())
+	print(nums.length())
+	print(ints.length())
 	nums.add(1.5)
 	print(nums[3] + 6.0)
 	list<integer> nothing = []
 	list<number> empty = nothing
-	print(empty.size())
+	print(empty.length())
 
 functions:
 	number total(list<number> xs)

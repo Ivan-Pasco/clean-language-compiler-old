@@ -21,12 +21,12 @@
 //   true
 
 start:
-	print(json.encode(returnStringLiteral()))
-	print(json.encode(returnStringVar()))
-	print(json.encode(returnStringCall()))
-	print(json.encode(returnInteger()))
-	print(json.encode(returnNumber()))
-	print(json.encode(returnBoolean()))
+	print(json.dataToText(returnStringLiteral()))
+	print(json.dataToText(returnStringVar()))
+	print(json.dataToText(returnStringCall()))
+	print(json.dataToText(returnInteger()))
+	print(json.dataToText(returnNumber()))
+	print(json.dataToText(returnBoolean()))
 
 functions:
 	any returnStringLiteral()

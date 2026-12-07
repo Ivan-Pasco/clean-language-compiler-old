@@ -17,9 +17,9 @@ start:
 	string built = "re" + "d"
 	tags.add(built)
 	tags.add("blue")
-	print(tags.size())
+	print(tags.length())
 	print(tags.contains(built))
 	list<integer>.unique ids = []
 	ids.add(4)
 	ids.add(4)
-	print(ids.size())
+	print(ids.length())

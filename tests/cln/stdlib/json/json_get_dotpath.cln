@@ -25,7 +25,7 @@ start:
 	print("spec_example:" + spec_example)
 
 	// (2) Single-segment access must still work (back-compat with pre-fix wrapper).
-	any decoded = json.decode(j)
+	any decoded = json.textToData(j)
 	any data = json.get(decoded, "data")
 	any rows = json.get(data, "rows")
 	any first_row = json.get(rows, "0")

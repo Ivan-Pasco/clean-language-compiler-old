@@ -39,7 +39,7 @@ start:
 	list<any> body = []
 	iterate row in rows
 		body.add(row)
-	print("list=" + json.encode(body))
+	print("list=" + json.dataToText(body))
 	any second = body[1]
 	if second is Post
 		print("back=" + second.title + " " + second.viewCount.toString())
@@ -77,7 +77,7 @@ functions:
 		return rows[0]
 
 	string encode(any value)
-		return json.encode(value)
+		return json.dataToText(value)
 
 	Post keep(any value)
 		if value is Post

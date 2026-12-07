@@ -242,12 +242,7 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
     }
     let files = collect_files(paths);
     let (mut changed_files, mut change_count, mut todo_count) = (0, 0, 0);
-    for path in &files {
-        let Ok(text) = std::fs::read_to_string(path) else {
-            eprintln!("{}: cannot read", path.display());
-            continue;
-        };
-        let outcome = migrate_file_text(path, &text, options.rule.as_deref());
+    let mut report = |path: &Path, text: &str, outcome: &Outcome, todos: &mut usize| -> bool {
         let shown = path.display();
         for change in &outcome.changes {
             println!(
@@ -267,6 +262,7 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
         for note in &outcome.notes {
             println!("{shown}: note: {note}");
         }
+        *todos += outcome.todos.len();
         if outcome.changed() {
             changed_files += 1;
             change_count += outcome.changes.len();
@@ -274,9 +270,63 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
                 if let Err(e) = std::fs::write(path, &outcome.source) {
                     eprintln!("{shown}: cannot write: {e}");
                 }
+                return true;
             }
         }
-        todo_count += outcome.todos.len();
+        false
+    };
+    // A page or module that only compiles inside its program is rewritten
+    // from the old forms the compiler found in it while compiling the
+    // program's entry file (`engine::take_foreign_sites`); with `--write`
+    // the round repeats until no such file changes.
+    let _ = engine::take_foreign_sites();
+    for round in 0..4 {
+        let mut foreign_written = false;
+        let mut round_todos = 0;
+        for path in &files {
+            let Ok(text) = std::fs::read_to_string(path) else {
+                eprintln!("{}: cannot read", path.display());
+                continue;
+            };
+            let outcome = migrate_file_text(path, &text, options.rule.as_deref());
+            if round == 0 || outcome.changed() {
+                report(path, &text, &outcome, &mut round_todos);
+            } else {
+                round_todos += outcome.todos.len();
+            }
+        }
+        let foreign = engine::take_foreign_sites();
+        for path in &files {
+            let Ok(canonical) = std::fs::canonicalize(path) else {
+                continue;
+            };
+            let Some(sites) = foreign.get(&canonical) else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(path) else {
+                continue;
+            };
+            if text
+                .lines()
+                .any(|l| l.trim_start().starts_with(KEEP_MARKER))
+                || path.extension().is_some_and(|e| e == "md")
+            {
+                continue;
+            }
+            let outcome = engine::migrate_with_sites(
+                &text,
+                &path.to_string_lossy(),
+                sites,
+                options.rule.as_deref(),
+            );
+            if outcome.changed() || !outcome.todos.is_empty() {
+                foreign_written |= report(path, &text, &outcome, &mut round_todos);
+            }
+        }
+        todo_count = round_todos;
+        if !options.write || !foreign_written {
+            break;
+        }
     }
     let verb = if options.write {
         "rewrote"

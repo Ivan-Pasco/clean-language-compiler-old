@@ -11,7 +11,8 @@ use wasmtime::{Engine, Instance, Linker, Module, Store};
 
 use clean_language_compiler::{compile_multi_file_with_memory_tier, MemoryTier};
 
-const SOURCE: &str = "start:\n\tprint(\"ready\")\n\nfunctions:\n\tinteger codeAt(integer i)\n\t\tstring w = \"abc\"\n\t\treturn w.charCodeAt(i)\n\n\tinteger itemAt(integer i)\n\t\tlist<integer> xs = [10, 20, 30]\n\t\treturn xs.get(i)\n";
+// Updated: convergence decision 02 TYP-07 — `xs[i]` (was `xs.get(i)`).
+const SOURCE: &str = "start:\n\tprint(\"ready\")\n\nfunctions:\n\tinteger codeAt(integer i)\n\t\tstring w = \"abc\"\n\t\treturn w.charCodeAt(i)\n\n\tinteger itemAt(integer i)\n\t\tlist<integer> xs = [10, 20, 30]\n\t\treturn xs[i]\n";
 
 fn instantiate() -> (Store<()>, Instance) {
     let tmp = TempDir::new().expect("tempdir");

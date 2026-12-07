@@ -24,11 +24,11 @@
 //   {"title":"world","doubled":6}
 
 start:
-	string e1 = json.encode(makeWithVar("hello"))
+	string e1 = json.dataToText(makeWithVar("hello"))
 	print(e1)
-	string e2 = json.encode(makeWithBinary(5))
+	string e2 = json.dataToText(makeWithBinary(5))
 	print(e2)
-	string e3 = json.encode(makeWithBoth("world", 3))
+	string e3 = json.dataToText(makeWithBoth("world", 3))
 	print(e3)
 
 functions:

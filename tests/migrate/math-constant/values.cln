@@ -1,0 +1,9 @@
+// Migrate: math-constant (decision STD-01)
+// Expected output:
+//   true
+//   true
+
+start:
+	number half = math.tau / 2.0
+	print(half == math.pi)
+	print(math.e > 2.7)

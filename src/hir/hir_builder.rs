@@ -3033,6 +3033,23 @@ impl HirBuilder {
                 object,
                 property,
                 location,
+            } if matches!(object.as_ref(), Expression::Variable(n) if n == "math")
+                && matches!(property.as_str(), "pi" | "e" | "tau") =>
+            {
+                // `math.pi`, `math.e`, `math.tau`: the constants are values
+                // (decision STD-01); they read the same as the call.
+                self.build_expression(&Expression::MethodCall {
+                    object: object.clone(),
+                    method: property.clone(),
+                    arguments: Vec::new(),
+                    location: location.clone(),
+                })
+            }
+
+            Expression::PropertyAccess {
+                object,
+                property,
+                location,
             } => {
                 let hir_object = self.build_expression(object)?;
 
@@ -9010,7 +9027,7 @@ impl HirBuilder {
                 };
                 let encode = Expression::MethodCall {
                     object: Box::new(Expression::Variable("json".to_string())),
-                    method: "encode".to_string(),
+                    method: "dataToText".to_string(),
                     arguments: vec![object],
                     location: loc.clone(),
                 };
@@ -9095,7 +9112,7 @@ impl HirBuilder {
                         location: loc.clone(),
                     };
                     let decoded = HirExpression::Call {
-                        function: "json.decode".to_string(),
+                        function: "json.textToData".to_string(),
                         arguments: vec![body_expr],
                         location: loc.clone(),
                     };
@@ -9129,7 +9146,7 @@ impl HirBuilder {
                         location: loc.clone(),
                     };
                     let decoded = HirExpression::Call {
-                        function: "json.decode".to_string(),
+                        function: "json.textToData".to_string(),
                         arguments: vec![body_expr],
                         location: loc.clone(),
                     };

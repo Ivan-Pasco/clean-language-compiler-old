@@ -40,9 +40,9 @@ start:
 	// Test 7: Access list elements
 	list<integer> vals = [10, 20, 30]
 	// Fixed: was list.get(l, i), spec defines l.get(i)
-	integer first = vals.get(0)
-	integer second = vals.get(1)
-	integer third = vals.get(2)
+	integer first = vals[0]
+	integer second = vals[1]
+	integer third = vals[2]
 	print("Elements: " + first.toString() + ", " + second.toString() + ", " + third.toString())
 
 	// Test 8: Iterate over list

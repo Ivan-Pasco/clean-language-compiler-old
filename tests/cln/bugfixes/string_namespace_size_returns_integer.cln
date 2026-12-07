@@ -15,5 +15,5 @@ start:
 	string word = "abcde"
 	integer n = string.size(word)
 	print(n)
-	print(string.substring("hello", 1, 3))
-	print(string.contains("hello", "ell"))
+	print("hello".substring(1, 3))
+	print("hello".contains("ell"))

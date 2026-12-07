@@ -26,40 +26,40 @@
 
 start:
 	list<boolean> url0 = [("https://example.com".matches("url")), ("http://localhost:8080/a?b=1".matches("url")), ("http://10.0.0.1/x".matches("url")), ("https://a.b.co/p#f".matches("url"))]
-	print(json.encode(url0))
+	print(json.dataToText(url0))
 	list<boolean> url2 = [("http://x".matches("url")), ("ftp://example.com".matches("url")), ("https://exa mple.com".matches("url")), ("http://example.com:99999".matches("url"))]
-	print(json.encode(url2))
+	print(json.dataToText(url2))
 	list<boolean> phone4 = [("+1 555 123 4567".matches("phone")), ("(030) 123-4567".matches("phone")), ("5551234567".matches("phone"))]
-	print(json.encode(phone4))
+	print(json.dataToText(phone4))
 	list<boolean> phone6 = [("abc1234567".matches("phone")), ("12345".matches("phone")), ("555--1234567".matches("phone"))]
-	print(json.encode(phone6))
+	print(json.dataToText(phone6))
 	list<boolean> date8 = [("2026-12-06".matches("date")), ("2024-02-29".matches("date"))]
-	print(json.encode(date8))
+	print(json.dataToText(date8))
 	list<boolean> date10 = [("2026-13-45".matches("date")), ("2025-02-29".matches("date")), ("2026-04-31".matches("date"))]
-	print(json.encode(date10))
+	print(json.dataToText(date10))
 	list<boolean> time12 = [("23:59".matches("time")), ("08:05:09".matches("time")), ("24:00".matches("time")), ("12:60".matches("time"))]
-	print(json.encode(time12))
+	print(json.dataToText(time12))
 	list<boolean> email14 = [("ada@example.com".matches("email")), ("first.last+tag@mail.example.org".matches("email"))]
-	print(json.encode(email14))
+	print(json.dataToText(email14))
 	list<boolean> email16 = [("ada@x".matches("email")), (".ada@example.com".matches("email")), ("ada@@example.com".matches("email"))]
-	print(json.encode(email16))
+	print(json.dataToText(email16))
 	list<boolean> uuid18 = [("123e4567-e89b-12d3-a456-426614174000".matches("uuid")), ("123e4567-e89b-92d3-a456-426614174000".matches("uuid")), ("123e4567e89b12d3a456426614174000".matches("uuid"))]
-	print(json.encode(uuid18))
+	print(json.dataToText(uuid18))
 	list<boolean> ipv420 = [("192.168.0.1".matches("ipv4")), ("256.1.1.1".matches("ipv4")), ("01.2.3.4".matches("ipv4"))]
-	print(json.encode(ipv420))
+	print(json.dataToText(ipv420))
 	list<boolean> hex22 = [("#fff".matches("hexColor")), ("#A1B2C3".matches("hexColor")), ("#abcd".matches("hexColor"))]
-	print(json.encode(hex22))
+	print(json.dataToText(hex22))
 	list<boolean> slug24 = [("my-post-2".matches("slug")), ("my--post".matches("slug"))]
-	print(json.encode(slug24))
+	print(json.dataToText(slug24))
 	list<boolean> alpha26 = [("Hello".matches("alpha")), ("abc1".matches("alpha"))]
-	print(json.encode(alpha26))
+	print(json.dataToText(alpha26))
 	list<boolean> numeric28 = [("0123".matches("numeric")), ("-1".matches("numeric"))]
-	print(json.encode(numeric28))
+	print(json.dataToText(numeric28))
 	list<boolean> number30 = [("-4.25".matches("number")), ("1e3".matches("number"))]
-	print(json.encode(number30))
+	print(json.dataToText(number30))
 	validate v:
 		b: string match: url
 		d: string match: phone
 		e: string match: date
 	pairs<string, any> y = {"b": "http://x", "d": "abc1234567", "e": "2026-13-45"}
-	print(json.encode(validator.getErrors(validator.run(v, y))))
+	print(json.dataToText(validator.getErrors(validator.run(v, y))))

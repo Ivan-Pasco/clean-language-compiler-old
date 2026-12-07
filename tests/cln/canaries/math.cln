@@ -29,7 +29,7 @@
 
 start:
 	print("sqrt:" + math.sqrt(16.0).toString())
-	print("pow:" + math.pow(2.0, 3.0).toString())
+	print("pow:" + (2.0 ^ 3.0).toString())
 	print("abs:" + math.abs(-5.0).toString())
 	print("min:" + math.min(2.0, 7.0).toString())
 	print("max:" + math.max(2.0, 7.0).toString())
@@ -56,8 +56,8 @@ start:
 		number e2 = math.exp2(0.0)
 		number tr = math.trunc(1.5)
 		number sg = math.sign(-1.0)
-		number pi = math.pi()
-		number e = math.e()
+		number pi = math.pi
+		number e = math.e
 		print(s.toString())
 		print(c.toString())
 		print(t.toString())

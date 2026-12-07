@@ -1,0 +1,25 @@
+// Test: bugfixes/list_plus_and_words_join
+// Grammar: binary_expression (`+` on two lists), method_call (`words.join(sep)`)
+// Semantic: decisions MTH-02, MTH-03 — `+` joins two lists of one element type; a `list<string>` joins with `words.join(sep)`
+// Fixed in: compiler 0.33.210
+// Expected output:
+//   [1,2,3,4]
+//   [1.5,2.5]
+//   ["a","b","c"]
+//   a-b-c
+//   4
+//   3
+
+start:
+	list<integer> a = [1, 2]
+	list<integer> b = [3, 4]
+	list<integer> all = a + b
+	print(all)
+	list<number> n = [1.5] + [2.5]
+	print(n)
+	list<string> words = ["a", "b"] + ["c"]
+	print(words)
+	print(words.join("-"))
+	print(all.length())
+	pairs<string, integer> p = {"x": 1, "y": 2, "z": 3}
+	print(p.length())

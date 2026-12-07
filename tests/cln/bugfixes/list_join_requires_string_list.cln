@@ -1,15 +1,18 @@
 // Test: bugfixes/list_join_requires_string_list
-// Grammar: namespace_function_call
-// Semantic: SEM001 — list.join(items, sep) is the same operation as
-//   string.join and takes a list<string> (stdlib-reference.md §5)
+// Grammar: method_call
+// Semantic: FUNC001 — `join` joins a `list<string>`; a list of other
+//   elements has no `join` (stdlib-reference.md §5)
 // Fixed in: compiler 0.33.190
 // Expected output:
 // Expected error:
-//   cannot be used as
+//   error[FUNC001]: Method 'join' not found on a list value
+//   `join` joins a `list<string>`
 //
 // Regression: list.join on list<integer> compiled and returned ",," because
 // every element was read as a string pointer.
+// Updated: convergence decision 02 MTH-02 — `list.join(nums, sep)` is now
+// the method `nums.join(sep)`, still rejected on a list that is not text.
 
 start:
 	list<integer> nums = [1, 2, 3]
-	print("[" + list.join(nums, ",") + "]")
+	print("[" + nums.join(",") + "]")

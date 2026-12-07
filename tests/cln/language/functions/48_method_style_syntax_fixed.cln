@@ -50,7 +50,7 @@ start:
 	// Test empty/not empty methods
 	list<integer> numbers = [1, 2, 3]
 	boolean isEmpty = numbers.isEmpty()
-	boolean notEmpty = numbers.isNotEmpty()
+	boolean notEmpty = not numbers.isEmpty()
 	print("Numbers empty: ")
 	print(isEmpty.toString())
 	print("Numbers not empty: ")

@@ -11,12 +11,12 @@
 
 start:
 	pairs<string, string> words = {}
-	words.set("1", "one")
-	words.set("2", "two")
-	words.set("3", "three")
-	print(words.get("1"))
-	print(words.get("2"))
-	print(words.get("3"))
-	print(words.len().toString())
+	words["1"] = "one"
+	words["2"] = "two"
+	words["3"] = "three"
+	print(words["1"])
+	print(words["2"])
+	print(words["3"])
+	print(words.length().toString())
 	print(words.has("1").toString())
 	print(words.has("999").toString())

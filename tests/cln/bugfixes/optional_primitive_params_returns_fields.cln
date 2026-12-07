@@ -44,10 +44,10 @@ start:
 	print(it.flag is none)
 	print(it.preset!)
 	print(pick(false) is none)
-	print(json.encode(it))
+	print(json.dataToText(it))
 	Item other = Item()
 	other.ratio = 2.5
-	print(json.encode(other))
+	print(json.dataToText(other))
 	print(twice(none) is none)
 	print(twice(0)!)
 

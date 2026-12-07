@@ -23,7 +23,7 @@ functions:
 endpoints:
 	GET "/users":
 		list<string> users = listUsers()
-		return list.join(users, ", ")
+		return users.join(", ")
 
 	GET "/users/:id":
 		return getUser(req.param("id"))

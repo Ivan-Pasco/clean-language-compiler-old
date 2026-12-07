@@ -41,7 +41,7 @@ functions:
 		print("math.round(" + decimal.toString() + ") = " + math.round(decimal).toString())
 		print("math.trunc(" + decimal.toString() + ") = " + math.trunc(decimal).toString())
 		// Trigonometric functions
-		number angle = math.pi() / 4.0
+		number angle = math.pi / 4.0
 		print("math.sin(pi/4) = " + math.sin(angle).toString())
 		print("math.cos(pi/4) = " + math.cos(angle).toString())
 		print("math.tan(pi/4) = " + math.tan(angle).toString())
@@ -51,9 +51,9 @@ functions:
 		print("math.log10(" + value.toString() + ") = " + math.log10(value).toString())
 		print("math.exp(1.0) = " + math.exp(1.0).toString())
 		// Constants
-		print("math.pi() = " + math.pi().toString())
-		print("math.e() = " + math.e().toString())
-		print("math.tau() = " + math.tau().toString())
+		print("math.pi() = " + math.pi.toString())
+		print("math.e() = " + math.e.toString())
+		print("math.tau() = " + math.tau.toString())
 
 	void testStringOperations()
 		print("=== String Operations - Specification Compliant ===")
@@ -64,26 +64,26 @@ functions:
 		print("text.toUpperCase() = " + text.toUpperCase())
 		print("text.toLowerCase() = " + text.toLowerCase())
 		// String utility functions (lowercase namespace)
-		boolean containsResult = string.contains(text, search)
+		boolean containsResult = text.contains(search)
 		print("string.contains result = " + containsResult.toString())
-		integer indexResult = string.indexOf(text, search)
+		integer indexResult = text.indexOf(search)
 		print("string.indexOf result = " + indexResult.toString())
-		integer lastIndexResult = string.lastIndexOf(text, "l")
+		integer lastIndexResult = text.lastIndexOf("l")
 		print("string.lastIndexOf result = " + lastIndexResult.toString())
-		boolean startsWithResult = string.startsWith(text, "Hello")
+		boolean startsWithResult = text.startsWith("Hello")
 		print("string.startsWith result = " + startsWithResult.toString())
-		boolean endsWithResult = string.endsWith(text, "World!")
+		boolean endsWithResult = text.endsWith("World!")
 		print("string.endsWith result = " + endsWithResult.toString())
 		// String manipulation with utility functions
 		string padded = "  trim test  "
 		print("Original string: " + padded)
-		print("string.trim result: " + string.trim(padded))
-		print("string.trimStart result: " + string.trimStart(padded))
-		print("string.trimEnd result: " + string.trimEnd(padded))
+		print("string.trim result: " + padded.trim())
+		print("string.trimStart result: " + padded.trimStart())
+		print("string.trimEnd result: " + padded.trimEnd())
 		// String replacement
 		string original = "The quick brown fox"
-		print("string.replace result = " + string.replace(original, "quick", "slow"))
-		print("string.substring result = " + string.substring(original, 4, 9))
+		print("string.replace result = " + original.replace("quick", "slow"))
+		print("string.substring result = " + original.substring(4, 9))
 
 	void testListOperations()
 		print("=== List Operations - Specification Compliant ===")

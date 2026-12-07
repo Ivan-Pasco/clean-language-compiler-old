@@ -19,7 +19,7 @@
 start:
 	list<string> a = ["x", "y"]
 	list<string> b = ["p", "q"]
-	print(json.encode(a))
-	print(json.encode(b))
+	print(json.dataToText(a))
+	print(json.dataToText(b))
 	// `a` must remain undisturbed by `b`'s allocation — assert via length too.
 	print(a.length().toString())

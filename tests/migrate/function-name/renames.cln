@@ -1,0 +1,13 @@
+// Migrate: function-name (decision STD-04, STD-39)
+// Expected output:
+//   0
+//   [1,2]
+//   [1,2]
+
+start:
+	print(math.ln(1.0))
+	list<integer> xs = [1, 2]
+	string text = json.dataToText(xs)
+	print(text)
+	any back = json.textToData(text)
+	print(json.dataToText(back))

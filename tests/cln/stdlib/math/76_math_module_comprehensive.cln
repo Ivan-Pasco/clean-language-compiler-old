@@ -29,7 +29,7 @@ start:
 	print("ceil(19.99567) = " + ceiled.toString())
 	print("trunc(19.99567) = " + truncated.toString())
 	// Trigonometric functions
-	number angle = math.pi() / 4.0  // 45 degrees in radians
+	number angle = math.pi / 4.0  // 45 degrees in radians
 	number sine = math.sin(angle)
 	number cosine = math.cos(angle)
 	number tangent = math.tan(angle)
@@ -44,7 +44,7 @@ start:
 	print("acos(0.5) = " + arcCosine.toString())
 	print("atan(1.0) = " + arcTangent.toString())
 	// Logarithmic and exponential functions
-	number natural = math.ln(math.e())
+	number natural = math.ln(math.e)
 	number log10 = math.log10(100.0)
 	number log2 = math.log2(8.0)
 	number exp = math.exp(1.0)
@@ -55,9 +55,9 @@ start:
 	print("exp(1) = " + exp.toString())
 	print("exp2(3) = " + exp2.toString())
 	// Mathematical constants
-	number pi = math.pi()
-	number e = math.e()
-	number tau = math.tau()
+	number pi = math.pi
+	number e = math.e
+	number tau = math.tau
 	print("π = " + pi.toString())
 	print("e = " + e.toString())
 	print("τ = " + tau.toString())

@@ -18,8 +18,8 @@
 
 start:
 	list<integer> a = [1, 2, 3]
-	a.set(0, 8)
-	a.set(1, 9)
+	a[0] = 8
+	a[1] = 9
 	print(a[0].toString() + " " + a[1].toString() + " " + a[2].toString())
 	a.add(4)
 	a.add(5)
@@ -33,4 +33,4 @@ start:
 	list<string> w = ["x", "y", "z"]
 	string last = w.removeLast()
 	string gone = w.remove(1)
-	print(w.get(0) + " " + last + " " + w.length().toString())
+	print(w[0] + " " + last + " " + w.length().toString())

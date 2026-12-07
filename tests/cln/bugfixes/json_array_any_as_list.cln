@@ -59,9 +59,9 @@ start:
 	print("anyLength=" + idsList.length().toString())
 	any small = json.textToData("{\"a\": 1, \"b\": 2}")
 	pairs<string, any> smallPairs = small.asPairs() onError {}
-	print("objectLength=" + smallPairs.size().toString())
+	print("objectLength=" + smallPairs.length().toString())
 	items.add("x")
-	print("added=" + json.encode(items))
+	print("added=" + json.dataToText(items))
 	if data.none is none
 		print("null list")
 	integer notList = countOf(data.n) onError -1

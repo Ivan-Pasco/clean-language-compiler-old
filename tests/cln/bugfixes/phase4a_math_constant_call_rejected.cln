@@ -1,0 +1,12 @@
+// Test: bugfixes/phase4a_math_constant_call_rejected
+// Grammar: property_access (`math.pi` is a value)
+// Semantic: decision STD-01 — the math constants are values; SYN002
+// Fixed in: compiler 0.33.210
+// Expected output:
+// Expected error:
+//   error[SYN002]: `math.pi` is a value: write `math.pi`, without `()`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print(math.pi() > 3.0)

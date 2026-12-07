@@ -36,7 +36,7 @@ functions:
 		return 3.14159 * radius * radius
 
 	string processInput(string inputValue)
-		if string.isEmpty(inputValue)
+		if inputValue.isEmpty()
 			error("Input cannot be empty")
 		return "processed: " + inputValue
 
@@ -77,12 +77,12 @@ tests:
 	calculateArea(3.0) == 28.27431
 
 	// String operations testing
-	string.length("Hello") == 5
-	string.toUpperCase("hello") == "HELLO"
-	string.toLowerCase("WORLD") == "world"
-	string.contains("Hello World", "World") == true
-	string.startsWith("Clean Language", "Clean") == true
-	string.endsWith("test.txt", ".txt") == true
+	"Hello".length() == 5
+	"hello".toUpperCase() == "HELLO"
+	"WORLD".toLowerCase() == "world"
+	"Hello World".contains("World") == true
+	"Clean Language".startsWith("Clean") == true
+	"test.txt".endsWith(".txt") == true
 
 	// List operations testing
 	[1, 2, 3].length() == 3
@@ -102,7 +102,7 @@ tests:
 
 	// Complex expression testing
 	"complex calculation": (add(5, 3) * multiply(2, 4)) == 64
-	"nested function calls": formatName(string.toUpperCase("john"), string.toLowerCase("DOE")) == "JOHN doe"
+	"nested function calls": formatName("john".toUpperCase(), "DOE".toLowerCase()) == "JOHN doe"
 
 	// Boolean logic testing
 	"logical and true": (true and true) == true

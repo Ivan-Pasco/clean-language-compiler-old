@@ -7,8 +7,8 @@
 start:
 	list<integer> xs = [10, 20, 30]
 
-	integer first = xs.get(0)
-	boolean has   = xs.isNotEmpty()
+	integer first = xs[0]
+	boolean has   = not xs.isEmpty()
 
 	print(first)
 	print(has)

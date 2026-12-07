@@ -23,11 +23,11 @@ start:
 	string nameStr = nameVal.asString() onError ""
 	print("get from string: " + nameStr)
 
-	string encoded = json.encode(nameVal)
+	string encoded = json.dataToText(nameVal)
 	print("encode after get: " + encoded)
 
 	any ageVal = json.get(raw, "age")
-	string ageEncoded = json.encode(ageVal)
+	string ageEncoded = json.dataToText(ageVal)
 	print("encode integer: " + ageEncoded)
 
 	string nested = "{\"user\": {\"score\": 42}}"

@@ -1,0 +1,19 @@
+// Migrate: method-name (decision MTH-06)
+// Expected output:
+//   5
+//   2
+//   1
+//   3
+//   [1,2]
+
+start:
+	string t = "hello"
+	list<integer> xs = [1, 2]
+	pairs<string, integer> p = {"a": 1}
+	print(t.length())
+	print(xs.length())
+	print(p.length())
+	xs.add(3)
+	integer last = xs.removeLast()
+	print(last)
+	print(xs)

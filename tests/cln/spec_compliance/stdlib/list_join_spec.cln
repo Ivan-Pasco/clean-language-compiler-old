@@ -4,17 +4,17 @@
 start:
 	// Test 1: Join with comma
 	list<string> fruits = ["apple", "banana", "cherry"]
-	string result = list.join(fruits, ", ")
+	string result = fruits.join(", ")
 	print("Fruits: " + result)
 
 	// Test 2: Join with dash
 	list<string> words = ["Clean", "Language", "Compiler"]
-	string dashed = list.join(words, "-")
+	string dashed = words.join("-")
 	print("Dashed: " + dashed)
 
 	// Test 3: Join with space
 	list<string> sentence = ["Hello", "World", "from", "Clean"]
-	string text = list.join(sentence, " ")
+	string text = sentence.join(" ")
 	print("Sentence: " + text)
 
 	print("list.join test completed")

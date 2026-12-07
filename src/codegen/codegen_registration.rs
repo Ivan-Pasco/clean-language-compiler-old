@@ -1590,6 +1590,7 @@ impl super::CodeGenerator {
             Some(WasmType::I32),
             &pairs_len_instructions,
         )?;
+        self.add_function_alias("pairs.length", pairs_len_idx);
         self.add_function_alias("pairs.len", pairs_len_idx);
         self.add_function_alias("pairs.size", pairs_len_idx);
 

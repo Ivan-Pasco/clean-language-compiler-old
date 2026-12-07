@@ -8,7 +8,7 @@
 
 start:
 	pairs<string, string> p = {}
-	p.set("hello", "world")
-	print(p.get("hello"))
+	p["hello"] = "world"
+	print(p["hello"])
 	print(p.has("hello").toString())
-	print(p.len().toString())
+	print(p.length().toString())

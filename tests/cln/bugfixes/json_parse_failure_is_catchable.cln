@@ -23,7 +23,7 @@ start:
 	any data = json.textToData("not json") onError none
 	boolean dataMissing = data is none
 	print("fallback=" + dataMissing.toString())
-	any other = json.decode("[1,") onError none
+	any other = json.textToData("[1,") onError none
 	boolean otherMissing = other is none
 	print("decode=" + otherMissing.toString())
 	print("caught=" + messageOf("nope"))
@@ -43,4 +43,4 @@ functions:
 
 	string parseOrMessage(string text)
 		any value = json.textToData(text)
-		return json.encode(value)
+		return json.dataToText(value)

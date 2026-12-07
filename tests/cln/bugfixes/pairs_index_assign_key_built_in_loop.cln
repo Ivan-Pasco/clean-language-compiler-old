@@ -1,0 +1,20 @@
+// Test: bugfixes/pairs_index_assign_key_built_in_loop
+// Grammar: assignment_target (`name[key] = value`)
+// Semantic: decision TYP-07 — `p[key] = value` is the one way to write a pairs element; a key built in a loop survives the iteration
+// Fixed in: compiler 0.33.210
+// Expected output:
+//   {"k0":0,"k1":1,"k2":2}
+//   3
+//
+// `many["k" + i.toString()] = i` inside a `while` freed the key text at the
+// end of each iteration (the per-iteration scope did not see that a pairs
+// write keeps its key), so the map read garbage; `many.set(...)` was safe.
+
+start:
+	pairs<string, integer> many = {}
+	integer i = 0
+	while i < 3
+		many["k" + i.toString()] = i
+		i = i + 1
+	print(many)
+	print(many.length())

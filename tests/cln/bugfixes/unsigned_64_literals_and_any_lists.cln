@@ -28,17 +28,17 @@ start:
 	print(top - half)
 	any data = json.textToData("[3000000000, 7]")
 	list<integer:32u> xs = small(data)
-	print(xs.get(0))
+	print(xs[0])
 	list<integer:32u> ys = small(json.textToData("[4294967296]")) onError [1]
-	print(ys.get(0))
+	print(ys[0])
 	list<integer:32u> zs = small(json.textToData("[-1]")) onError [2]
-	print(zs.get(0))
+	print(zs[0])
 	list<integer:64u> ws = large(data)
-	print(ws.get(0))
+	print(ws[0])
 	list<integer:64u> ns = large(json.textToData("[-1]")) onError [3]
-	print(ns.get(0))
+	print(ns[0])
 	list<integer:64u> limit = large(json.textToData("[4294967295]"))
-	print(limit.get(0))
+	print(limit[0])
 
 functions:
 	list<integer:32u> small(any value)

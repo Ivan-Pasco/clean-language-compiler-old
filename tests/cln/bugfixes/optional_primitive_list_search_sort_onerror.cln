@@ -28,9 +28,9 @@ start:
 	print(xs.contains(none))
 	print(xs.indexOf(0))
 	print(xs.lastIndexOf(3))
-	print(json.encode(xs.sort()))
+	print(json.dataToText(xs.sort()))
 	list<number?> ns = [2.5, none, 1]
-	print(json.encode(ns.sort()))
+	print(json.dataToText(ns.sort()))
 	print(ns.contains(1))
 	integer? failed = risky() onError none
 	print(failed is none)

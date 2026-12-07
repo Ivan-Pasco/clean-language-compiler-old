@@ -1,0 +1,12 @@
+// Migrate: math-pow (decision MTH-04)
+// Expected output:
+//   1024
+//   16
+//   true
+
+start:
+	integer side = 3
+	print(math.pow(2, 10))
+	print(math.pow(side + 1, 2))
+	number half = math.pow(2.0, 0.5) * 2.0
+	print(half > 2.8)

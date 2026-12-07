@@ -67,9 +67,10 @@ fn hello_world_keeps_only_what_it_calls() {
     assert_eq!(run(&wasm), "hi\n");
 }
 
+// Updated: convergence decision 02 TYP-07 — `sorted[0]` (was `sorted.get(0)`).
 #[test]
 fn helpers_reached_through_calls_are_kept() {
-    let source = "start:\n\tstring name = \"Ada\"\n\tprint(name.toUpperCase())\n\tlist<integer> xs = [3, 1, 2]\n\tlist<integer> sorted = xs.sort()\n\tprint(sorted.get(0).toString())\n\tprint(twice(21).toString())\n\nfunctions:\n\tinteger twice(integer n)\n\t\treturn n * 2\n";
+    let source = "start:\n\tstring name = \"Ada\"\n\tprint(name.toUpperCase())\n\tlist<integer> xs = [3, 1, 2]\n\tlist<integer> sorted = xs.sort()\n\tprint(sorted[0].toString())\n\tprint(twice(21).toString())\n\nfunctions:\n\tinteger twice(integer n)\n\t\treturn n * 2\n";
     let wasm = clean_language_compiler::compile(source).expect("compiles");
     assert_eq!(run(&wasm), "ADA\n1\n42\n");
 }

@@ -18,5 +18,5 @@ functions:
 		return { v: r.headers.host }
 
 	string rc()
-		any o = { headers: json.decode("{\"host\":\"x\"}") }
-		return json.encode(get(o))
+		any o = { headers: json.textToData("{\"host\":\"x\"}") }
+		return json.dataToText(get(o))

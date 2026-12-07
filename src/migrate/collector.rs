@@ -48,8 +48,32 @@ pub enum SiteKind {
         role: NameRole,
         scope: Option<(usize, usize)>,
     },
+    /// A call written with a name the language dropped (one name per
+    /// operation); the location is the `.` before `name`, the name as
+    /// written after it (`string.length(t)`: `length`; `xs.get(0)`: `get`).
+    CallRewrite { name: String, form: CallForm },
     /// No safe rewrite; `message` says what to do by hand.
     Todo { message: String },
+}
+
+/// How a [`SiteKind::CallRewrite`] call is written in the one form.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CallForm {
+    /// `ns.f(a, rest...)` → `a.method(rest...)`.
+    NamespaceToMethod { method: String },
+    /// `ns.f(a, b)` → `a op b`.
+    NamespaceToOperator { op: String },
+    /// `a.m(b)` → `a op b`.
+    MethodToOperator { op: String },
+    /// `a.get(i)` → `a[i]`.
+    IndexRead,
+    /// `a.set(i, v)` as a statement → `a[i] = v`.
+    IndexWrite,
+    /// `a.isNotEmpty()` → `not a.isEmpty()`.
+    NotIsEmpty,
+    /// `t.m(args...)` → `helper(t, args...)`, with the helper function
+    /// added to the file (`indexFrom`, `lastIndexFrom`, `repeatText`).
+    Helper { helper: String },
 }
 
 /// What a declared name names, which decides where its uses are.

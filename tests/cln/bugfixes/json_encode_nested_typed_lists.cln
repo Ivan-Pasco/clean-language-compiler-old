@@ -21,19 +21,19 @@
 
 start:
 	list<list<integer>> xs = [[1, 2], [3]]
-	print(json.encode(xs))
+	print(json.dataToText(xs))
 	list<list<string>> ys = [["a"], ["b", "c"]]
-	print(json.encode(ys))
+	print(json.dataToText(ys))
 	list<list<number>> zs = [[1.5], [2.25, 3.0]]
-	print(json.encode(zs))
+	print(json.dataToText(zs))
 	list<list<list<integer>>> deep = [[[1], [2, 3]]]
-	print(json.encode(deep))
+	print(json.dataToText(deep))
 	Cell seven = Cell(7)
 	list<list<any>> mixed = [([seven]), ([1])]
-	print(json.encode(mixed))
+	print(json.dataToText(mixed))
 	Grid g = Grid()
-	print(json.encode(g.cells))
-	print(json.encode(g))
+	print(json.dataToText(g.cells))
+	print(json.dataToText(g))
 	any boxed = xs
 	list<any> back = boxed.asList() onError []
 	list<any> second = back[1].asList() onError []

@@ -22,10 +22,10 @@
 
 start:
 	list<string> w = ["a", "bb", "c"]
-	print(list.join(w, ", "))
-	print(string.join(w, "-"))
+	print(w.join(", "))
+	print(w.join("-"))
 	list<string> empty = []
-	print("[" + list.join(empty, ",") + "]")
+	print("[" + empty.join(",") + "]")
 	print("abc".charAt(1))
 	print("abc".charAt(0) + "abc".charAt(2))
 	print("  \t ".isBlank().toString())

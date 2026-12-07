@@ -6,5 +6,14 @@
 
 start:
 	string s = "ab"
-	string r = s.repeat(3)
+	string r = repeatText(s, 3)
 	print("repeat ok")
+
+functions:
+	string repeatText(string text, integer count)
+		string repeated = ""
+		integer done = 0
+		while done < count
+			repeated = repeated + text
+			done = done + 1
+		return repeated

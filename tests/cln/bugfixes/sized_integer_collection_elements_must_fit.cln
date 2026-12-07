@@ -39,7 +39,7 @@ start:
 		print("caught: " + error)
 	small.add(ok)
 	print(small.length())
-	print(small.get(3))
+	print(small[3])
 
 functions:
 	integer addTo(list<integer:8> items, integer value)
@@ -51,9 +51,9 @@ functions:
 		return 0
 
 	integer setIn(list<integer:8> items, integer value)
-		items.set(0, value)
+		items[0] = value
 		return 0
 
 	integer putIn(pairs<string, integer:8u> map, integer value)
-		map.set("b", value)
+		map["b"] = value
 		return 0

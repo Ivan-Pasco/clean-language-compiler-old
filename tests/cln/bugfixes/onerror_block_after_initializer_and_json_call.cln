@@ -26,7 +26,7 @@ start:
 	y = risky(true) onError:
 		print("caught assignment")
 	print(y.toString())
-	json.decode("\{") onError:
+	json.textToData("\{") onError:
 		print("caught json")
 	print("end")
 

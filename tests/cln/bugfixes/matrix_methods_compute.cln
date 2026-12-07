@@ -26,7 +26,7 @@ start:
 	print(a.inverse())
 	matrix<integer> b = [[1, 2, 3], [4, 5, 6]]
 	print(b.rows())
-	print(b.cols())
+	print(b.columns())
 	print(b.transpose())
 	matrix<integer> c = [[1, 2, 3], [4, 5, 6], [7, 8, 10]]
 	print(c.determinant())

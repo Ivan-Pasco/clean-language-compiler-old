@@ -39,7 +39,7 @@ start:
 	pairs<string, any> padded = {"name": "  Ada  "}
 	r = validator.run(name, padded)
 	print(validator.isOk(r))
-	print(json.encode(validator.getValue(r)))
+	print(json.dataToText(validator.getValue(r)))
 
 	integer age = validator.field(validator.create(), "age")
 	age = validator.type(age, "integer")

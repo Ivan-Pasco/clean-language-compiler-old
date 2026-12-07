@@ -25,15 +25,15 @@ start:
 	print(d.price.typeName())
 	print(d.e.typeName())
 	print(d.big.typeName())
-	print(json.encode(d))
+	print(json.dataToText(d))
 	list<integer> xs = [1, 2, 3]
 	print(xs)
-	print(json.encode(xs))
+	print(json.dataToText(xs))
 	list<number> ns = [1.0, 2.5]
 	print(ns)
 	pairs<string, integer> p = {"a": 1}
 	print(p)
-	print(json.encode(p))
+	print(json.dataToText(p))
 	list<string> ss = ["a", "b\"c"]
 	print(ss)
 	print(d)

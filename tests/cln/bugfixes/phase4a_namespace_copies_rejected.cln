@@ -1,0 +1,23 @@
+// Test: bugfixes/phase4a_namespace_copies_rejected
+// Grammar: method_call (one calling style per operation)
+// Semantic: decisions MTH-01, MTH-02, MTH-04, MTH-05 — the namespace copies of the methods are gone; FUNC001
+// Fixed in: compiler 0.33.210
+// Expected output:
+// Expected error:
+//   error[FUNC001]: `string.length(text, ...)` was removed: call the method, `text.length(...)`
+//   error[FUNC001]: `list.join(words, sep)` was removed: write `words.join(sep)`
+//   error[FUNC001]: `string.concat(a, b)` was removed: join with `+`, `a + b`
+//   error[FUNC001]: `list.concat(a, b)` was removed: join with `+`, `a + b`
+//   error[FUNC001]: `math.pow(a, b)` was removed: write `a ^ b`
+
+// cln migrate: keep (this pin checks that the old forms are rejected)
+
+start:
+	string t = "abc"
+	list<string> words = ["a", "b"]
+	list<integer> xs = [1]
+	print(string.length(t))
+	print(list.join(words, "-"))
+	print(string.concat(t, "d"))
+	print(list.concat(xs, [2]))
+	print(math.pow(2, 3))

@@ -54,10 +54,12 @@ fn body_and_header_are_passed_to_the_request() {
         HirExpression::MethodCall {
             method, arguments, ..
         } => {
-            assert_eq!(method, "encode");
+            // Updated: convergence decision 03 STD-39 — the body is
+            // `json.dataToText` of the fields (`json.encode` is removed).
+            assert_eq!(method, "dataToText");
             assert!(matches!(arguments[0], HirExpression::ObjectLiteral { .. }));
         }
-        other => panic!("body should be json.encode of the fields, got {other:?}"),
+        other => panic!("body should be json.dataToText of the fields, got {other:?}"),
     }
     assert_eq!(string_literal(&args[3]), Some("Authorization"));
     assert_eq!(string_literal(&args[4]), Some("Bearer t"));

@@ -13,9 +13,12 @@
 //      "'X' is a namespace, not a function — use 'X.function_name()' syntax".
 //      Also added a defensive guard in type_inference.rs for the same case.
 //
-// This test verifies that valid namespace function calls (math.sqrt, string.length)
+// This test verifies that valid namespace function calls (math.sqrt)
 // still compile correctly after the fix.
+// Updated: convergence decision 02 MTH-05 — `s.length()` (was the namespace
+// copy `string.length(s)`, removed).
 //
+// Fixed in: compiler 0.30.96
 // Expected output:
 //   1.4142135623730951
 //   5
@@ -24,5 +27,5 @@ start:
 	number sqrtResult = math.sqrt(2.0)
 	print(sqrtResult.toString())
 	string s = "hello"
-	integer len = string.length(s)
+	integer len = s.length()
 	print(len.toString())

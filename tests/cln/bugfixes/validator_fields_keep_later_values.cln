@@ -18,7 +18,7 @@
 start:
 	integer rules = validator.create()
 	list<string> names = ["alpha", "beta", "gamma"]
-	string label = "before " + names.get(0)
+	string label = "before " + names[0]
 	// Changed in 0.33.184: validator.field(v, name) holds no value and
 	// validator.required(v) takes no flag (developer decision)
 	validator.field(rules, "email")
@@ -26,5 +26,5 @@ start:
 	validator.field(rules, "age")
 	validator.minLength(rules, 3)
 	print(label)
-	print(names.get(1))
-	print(names.size())
+	print(names[1])
+	print(names.length())

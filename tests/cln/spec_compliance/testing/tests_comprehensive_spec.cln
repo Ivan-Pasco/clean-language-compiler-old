@@ -70,7 +70,7 @@ tests:
 	"maximum of two": math.max(15, 23) == 23
 	"minimum of two": math.min(15, 23) == 15
 	"square root": math.sqrt(25.0) == 5.0
-	"power": math.pow(2.0, 3.0) == 8.0
+	"power": (2.0 ^ 3.0) == 8.0
 
 	// Anonymous tests
 	10 + 5 == 15

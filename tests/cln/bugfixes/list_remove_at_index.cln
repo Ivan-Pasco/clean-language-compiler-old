@@ -31,18 +31,18 @@ start:
 	list<string> s = ["x", "y", "z"]
 	string r = s.remove(2)
 	print("r=" + r)
-	print(list.join(s, ","))
+	print(s.join(","))
 	list<integer> n = [5, 6, 7]
 	integer q = n.remove(1)
 	print("q=" + q.toString())
-	print(n.get(0).toString() + "," + n.get(1).toString())
+	print(n[0].toString() + "," + n[1].toString())
 	list<string> letters = ["a", "b", "c", "d"]
 	string first = letters.remove(0)
 	print("first=" + first)
-	print(list.join(letters, ","))
+	print(letters.join(","))
 	string mid = letters.remove(1)
 	print("mid=" + mid)
-	print(list.join(letters, ","))
+	print(letters.join(","))
 	list<number> nums = [1.5, 2.5, 3.5]
 	number removed = nums.remove(1)
 	print(removed.toString())
@@ -52,7 +52,7 @@ start:
 	print(nums.first().toString() + " " + nums.length().toString())
 	list<integer> one = [10, 20, 30]
 	print(one.remove(0).toString())
-	print(one.get(0).toString() + "," + one.get(1).toString())
+	print(one[0].toString() + "," + one[1].toString())
 	integer gone = one.remove(1)
 	gone = one.remove(0)
 	print(one.length().toString())

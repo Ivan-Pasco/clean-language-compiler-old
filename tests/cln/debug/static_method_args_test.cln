@@ -5,5 +5,5 @@ start:
 	number floatMax = math.max(5.5, 3.2)
 	print(floatMax.toString())
 
-	integer length = string.length("hello")
+	integer length = "hello".length()
 	print(length.toString())

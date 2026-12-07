@@ -61,7 +61,7 @@ start:
 	pairs<string, any> good = {"name": "Ada", "address": {"street": "Main", "city": "  Lima  "}}
 	r = validator.run(user, good)
 	print(validator.isOk(r))
-	print(json.encode(validator.getValue(r)))
+	print(json.dataToText(validator.getValue(r)))
 
 	// b's optional "name" replaces a's required one; a is unchanged
 	integer relaxed = validator.optional(validator.field(validator.create(), "name"))

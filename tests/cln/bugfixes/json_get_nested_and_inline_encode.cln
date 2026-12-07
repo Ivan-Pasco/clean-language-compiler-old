@@ -32,7 +32,7 @@ start:
 	integer nested = json.get(nrow, "count").asInteger() onError -1
 	print("nested:  " + nested.toString())
 	any data = json.textToData("{\"i\":3}")
-	print("inline=[" + json.encode(json.get(data, "i")) + "]")
+	print("inline=[" + json.dataToText(json.get(data, "i")) + "]")
 	any v = json.get(data, "i")
-	print("viavar=[" + json.encode(v) + "]")
-	print("rows=" + json.encode(json.get(json.get(doc, "data"), "rows")))
+	print("viavar=[" + json.dataToText(v) + "]")
+	print("rows=" + json.dataToText(json.get(json.get(doc, "data"), "rows")))

@@ -21,7 +21,7 @@ start:
 	any m = d.missing
 	boolean absent = m is none
 	print(absent)
-	print(json.encode(m))
+	print(json.dataToText(m))
 	any o = d.l[5]
-	print(json.encode(o))
+	print(json.dataToText(o))
 	print(json.dataToText(m))

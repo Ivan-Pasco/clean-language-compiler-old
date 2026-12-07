@@ -17,10 +17,10 @@
 // parse. An `integer:64` state also needs an i64 global.
 
 start:
-	print(items.size())
+	print(items.length())
 	print(items[1])
 	items.add("c")
-	print(items.size())
+	print(items.length())
 	print(big)
 	big = big + 1
 	print(big)

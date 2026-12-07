@@ -32,14 +32,14 @@
 start:
 	integer n = -5
 	any boxed = n
-	print(json.encode(boxed))
+	print(json.dataToText(boxed))
 	list<integer> xs = [1, 2]
 	xs.add(0 - 7)
-	print(json.encode(xs))
-	any ordered = json.decode("{\"b\":2,\"a\":1}")
-	print(json.encode(ordered))
+	print(json.dataToText(xs))
+	any ordered = json.textToData("{\"b\":2,\"a\":1}")
+	print(json.dataToText(ordered))
 
-	any d = json.decode("{\"big\":1730000000000,\"neg\":-3,\"none\":null,\"user\":{\"name\":\"Ann\",\"age\":41}}")
+	any d = json.textToData("{\"big\":1730000000000,\"neg\":-3,\"none\":null,\"user\":{\"name\":\"Ann\",\"age\":41}}")
 	integer big = d.big.asInteger() onError 0
 	print(big)
 	integer neg = d.neg.asInteger() onError 0
@@ -62,7 +62,7 @@ start:
 	print("[" + name + "]")
 
 	Person p = Person("Ann", -41)
-	print(json.encode(p))
+	print(json.dataToText(p))
 
 class Address
 	string city

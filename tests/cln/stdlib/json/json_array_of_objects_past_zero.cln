@@ -20,7 +20,7 @@
 
 start:
 	// (1) Chained json.get — the canonical user-reported repro.
-	any j = json.decode("[{\"a\":\"one\"},{\"a\":\"two\"}]")
+	any j = json.textToData("[{\"a\":\"one\"},{\"a\":\"two\"}]")
 	any e1 = json.get(j, "1")
 	string a1 = json.get(e1, "a").asString() onError ""
 	print("chained_a1:" + a1)
@@ -31,6 +31,6 @@ start:
 	print("dotpath_1_name:" + dotpath_1_name)
 
 	// (3) Primitive array must still work (parser path that always worked).
-	any arr = json.decode("[\"x\",\"y\",\"z\"]")
+	any arr = json.textToData("[\"x\",\"y\",\"z\"]")
 	string p1 = json.get(arr, "1").asString() onError ""
 	print("prim_arr_1:" + p1)

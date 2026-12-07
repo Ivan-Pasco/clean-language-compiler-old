@@ -27,6 +27,7 @@ pub const REMOVED_FORM_MESSAGES: &[&str] = &[
     "A placeholder holds a name or a field path",
     "is not an expression: set a variable",
     "a name starts with a letter",
+    "is a value: write `math.",
     "is reserved and cannot be",
 ];
 
@@ -316,6 +317,33 @@ impl TokenParser {
                 scope: None,
             },
             error,
+        ) {
+            self.errors.push(error);
+        }
+        Ok(())
+    }
+
+    /// `math.pi()` (decision STD-01): the math constants are values.
+    /// `location` is the `.` before the name.
+    pub(super) fn check_math_constant_call(
+        &mut self,
+        name: &str,
+        location: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        // The call still reads the constant, so the parse goes on.
+        if let Err(error) = self.old_form(
+            "math-constant",
+            location.clone(),
+            SiteKind::Replace {
+                old: format!(".{name}()"),
+                new: format!(".{name}"),
+            },
+            old_form_error(
+                "SYN002",
+                format!("`math.{name}` is a value: write `math.{name}`, without `()`"),
+                "number area = math.pi * r * r",
+                location.clone(),
+            ),
         ) {
             self.errors.push(error);
         }

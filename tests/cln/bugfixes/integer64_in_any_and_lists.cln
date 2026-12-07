@@ -48,13 +48,13 @@ start:
 
 	list<integer:64> xs = [3, (0 - 1), big]
 	xs.add(7)
-	print(xs.size())
+	print(xs.length())
 	print(xs[2])
-	print(xs.get(1))
+	print(xs[1])
 	print(xs.contains(big))
 	print(xs.contains(4))
 	print(xs.indexOf(0 - 1))
-	xs.set(0, 6000000000)
+	xs[0] = 6000000000
 	print(xs[0])
 	xs[1] = 2
 	print(xs[1])
@@ -70,13 +70,13 @@ start:
 	seen.add(big)
 	seen.add(big)
 	seen.add(1)
-	print(seen.size())
+	print(seen.length())
 	print(list.fill(2, 9000000000).last())
 	list<integer:64> pair = [5000000000, 2]
 	any boxed = pair
 	print(json.dataToText(boxed))
 
 	list<number> ns = [1, 2]
-	print(ns.get(1))
+	print(ns[1])
 	ns.add(3)
-	print(ns.get(2))
+	print(ns[2])

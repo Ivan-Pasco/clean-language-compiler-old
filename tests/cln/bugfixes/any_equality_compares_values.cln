@@ -17,13 +17,13 @@
 // the pin now checks that every comparison is rejected.
 
 start:
-	any a = json.decode("12")
-	any b = json.decode("12")
-	any c = json.decode("13")
-	any s = json.decode("\"12\"")
-	any t = json.decode("\"12\"")
-	any o1 = json.decode("{\"k\":1}")
-	any o2 = json.decode("{\"k\":1}")
+	any a = json.textToData("12")
+	any b = json.textToData("12")
+	any c = json.textToData("13")
+	any s = json.textToData("\"12\"")
+	any t = json.textToData("\"12\"")
+	any o1 = json.textToData("{\"k\":1}")
+	any o2 = json.textToData("{\"k\":1}")
 	boolean sameInt = a == b
 	print("same int: " + sameInt.toString())
 	boolean diffInt = a == c

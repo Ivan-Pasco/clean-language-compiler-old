@@ -47,7 +47,7 @@ start:
 	integer index = 0
 	while index < 400
 		string line = "L" + index.toString()
-		block_lines.push(line)
+		block_lines.add(line)
 		index = index + 1
 
 	print("count=" + block_lines.length().toString())

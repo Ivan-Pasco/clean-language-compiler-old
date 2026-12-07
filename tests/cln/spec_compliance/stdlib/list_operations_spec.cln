@@ -21,18 +21,18 @@ start:
 	// Test 3: list.get with different indices
 	list<integer> values = [10, 20, 30, 40, 50]
 	// Fixed: was list.get(l, i), spec defines l.get(i)
-	integer first = values.get(0)
-	integer middle = values.get(2)
-	integer last = values.get(4)
+	integer first = values[0]
+	integer middle = values[2]
+	integer last = values[4]
 	print("First: " + first.toString())
 	print("Middle: " + middle.toString())
 	print("Last: " + last.toString())
 
 	// Test 4: list.set - modifying elements
 	list<integer> data = [1, 2, 3]
-	data.set(1, 99)
+	data[1] = 99
 	// Fixed: was list.get(l, i), spec defines l.get(i)
-	integer modified = data.get(1)
+	integer modified = data[1]
 	print("Modified element: " + modified.toString())
 
 	// Test 5: list.first and list.last

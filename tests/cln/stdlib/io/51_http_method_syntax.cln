@@ -44,7 +44,7 @@ start:
 
 	// Test HTTP methods with validation
 	string userList = http.get("https://api.example.com/users")
-	boolean isEmpty = string.isEmpty(userList)
+	boolean isEmpty = userList.isEmpty()
 	string message
 	if isEmpty
 		message = "Warning: User list is empty"

@@ -65,8 +65,8 @@ functions:
 		list<string> names = ["variables:", "a", "b", "global:", "c"]
 		integer i = 0
 		while i < 5
-			integer indent = indents.get(i)
-			string line = names.get(i)
+			integer indent = indents[i]
+			string line = names[i]
 			if section_indent == -1 or indent <= section_indent
 				if line == "variables:"
 					section = "variables"

@@ -32,4 +32,4 @@ start:
 	m["b"] = 6
 	print(m["a"].toString())
 	print(m["b"].toString())
-	print(m.len().toString())
+	print(m.length().toString())

@@ -10,7 +10,7 @@ start:
 
 	// Test 2: string.length
 	string text = "Clean Language"
-	integer len = string.length(text)
+	integer len = text.length()
 	print("Length of 'Clean Language': " + len.toString())
 
 	// Test 3: Multiple concatenations
@@ -22,7 +22,7 @@ start:
 
 	// Test 4: Empty string operations
 	string empty = ""
-	integer emptyLen = string.length(empty)
+	integer emptyLen = empty.length()
 	print("Empty string length: " + emptyLen.toString())
 
 	// Test 5: Concatenation with empty string

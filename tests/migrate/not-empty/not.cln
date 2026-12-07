@@ -1,0 +1,16 @@
+// Migrate: not-empty (decision STD-09)
+// Expected output:
+//   true
+//   none
+//   false
+
+start:
+	string t = "x"
+	list<integer> xs = []
+	print(not t.isEmpty())
+	if not xs.isEmpty()
+		print("items")
+	else
+		print("none")
+	boolean both = not t.isEmpty() and not xs.isEmpty()
+	print(both)

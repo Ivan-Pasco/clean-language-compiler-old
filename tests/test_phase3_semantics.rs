@@ -209,14 +209,16 @@ fn a_list_index_outside_the_list_stops_the_program() {
             "\txs[5] = 9\n",
             "index 5 is outside a list of length 3",
         ),
+        // Updated: convergence decision 02 TYP-07 — `get(i)` / `set(i, x)`
+        // are removed; their cases read and write with brackets.
         (
             "get",
-            "\tinteger v = xs.get(7) onError -1\n\tprint(v)\n",
+            "\tinteger v = xs[7] onError -1\n\tprint(v)\n",
             "index 7 is outside a list of length 3",
         ),
         (
             "set",
-            "\txs.set(4, 1)\n",
+            "\txs[4] = 1\n",
             "index 4 is outside a list of length 3",
         ),
         (
@@ -332,6 +334,9 @@ fn a_range_step_of_zero_at_run_time_stops_the_program() {
 // ---------------------------------------------------------------------------
 
 #[test]
+// Updated: convergence decision 03 3.6 — `indexOf` / `lastIndexOf` take
+// no start position; the searches from a position use `substring` (code
+// point positions too), so the first prints its position in the rest.
 fn text_counts_unicode_code_points() {
     let source = program(
         "\tstring s = \"h\u{e9}llo w\u{f6}rld \u{20ac}\u{1d11e}\"
@@ -344,8 +349,8 @@ fn text_counts_unicode_code_points() {
 \tprint(s.indexOf(\"l\"))
 \tprint(s.indexOf(\"\u{f6}\"))
 \tprint(s.lastIndexOf(\"l\"))
-\tprint(s.indexOf(\"l\", 4))
-\tprint(s.lastIndexOf(\"l\", 8))
+\tprint(s.substring(4, s.length()).indexOf(\"l\"))
+\tprint(s.substring(0, 9).lastIndexOf(\"l\"))
 \tprint(s.indexOf(\"zz\"))
 \tprint(\"\u{e9}\".padStart(4, \"\u{fc}\"))
 \tprint(\"ab\".padEnd(7, \"x\u{ff}z\"))
@@ -376,7 +381,7 @@ fn text_counts_unicode_code_points() {
             "2",
             "7",
             "9",
-            "9",
+            "5",
             "3",
             "-1",
             "\u{fc}\u{fc}\u{fc}\u{e9}",

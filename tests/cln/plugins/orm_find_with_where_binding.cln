@@ -34,4 +34,4 @@ start:
 		where:
 			is_active == true
 		order: is_default desc
-	print(result.size())
+	print(result.length())

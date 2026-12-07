@@ -31,4 +31,4 @@ start:
 	print(ys.length())
 	print(ok)
 	print(w default 4)
-	print(ages.get("alice"))
+	print(ages["alice"])

@@ -10,4 +10,4 @@
 start:
 	integer m = validator.match(validator.field(validator.create(), "c"), "iban")
 	pairs<string, any> z = {"c": "anything"}
-	print(json.encode(validator.getErrors(validator.run(m, z))))
+	print(json.dataToText(validator.getErrors(validator.run(m, z))))

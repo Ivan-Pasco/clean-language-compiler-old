@@ -474,6 +474,24 @@ impl MirBuilder {
                     }
                 }
 
+                // `a + b` on two lists: `list.concat(a, b)` (decision MTH-03).
+                if let (ConcreteType::Array(element), ConcreteType::Array(_), BinaryOperator::Add) =
+                    (&left.expr_type, &right.expr_type, operator)
+                {
+                    // 8-byte elements use the `.f64` / `.i64` body.
+                    let function = Self::list_method_variant("concat", element)
+                        .unwrap_or_else(|| "list.concat".to_string());
+                    let left_id = self.build_expression(context, left)?;
+                    let right_id = self.build_expression(context, right)?;
+                    return Ok(self.emit_matrix_call(
+                        context,
+                        function,
+                        vec![left_id, right_id],
+                        &expression.expr_type,
+                        &expression.location,
+                    ));
+                }
+
                 // `A + B`, `A - B` and `A * B` on two matrices.
                 if let (
                     ConcreteType::Matrix(element),
@@ -1913,11 +1931,17 @@ impl MirBuilder {
                 if let ConcreteType::Matrix(element) = &receiver_actual_type {
                     if matches!(
                         method_name.as_str(),
-                        "rows" | "cols" | "transpose" | "determinant" | "inverse"
+                        "rows" | "cols" | "columns" | "transpose" | "determinant" | "inverse"
                     ) {
-                        let name = Self::matrix_function_name(method_name, element);
+                        // `columns()` is the column count (`matrix.cols`).
+                        let function = if method_name == "columns" {
+                            "cols"
+                        } else {
+                            method_name.as_str()
+                        };
+                        let name = Self::matrix_function_name(function, element);
                         let result_type = match method_name.as_str() {
-                            "rows" | "cols" => ConcreteType::Integer,
+                            "rows" | "cols" | "columns" => ConcreteType::Integer,
                             "determinant" => ConcreteType::Number,
                             _ => expression.expr_type.clone(),
                         };
@@ -3874,7 +3898,7 @@ impl MirBuilder {
                         "toString" => ConcreteType::String,
                         "determinant" => ConcreteType::Number,
                         "transpose" | "inverse" => receiver.expr_type.clone(),
-                        "rows" | "cols" | "size" => ConcreteType::Integer,
+                        "rows" | "cols" | "columns" | "size" => ConcreteType::Integer,
                         _ => expression.expr_type.clone(),
                     }
                 } else if let ConcreteType::Pairs(_, value_type) = &receiver.expr_type {
@@ -3882,7 +3906,7 @@ impl MirBuilder {
                     match method_name.as_str() {
                         "get" => (**value_type).clone(),
                         "has" => ConcreteType::Boolean,
-                        "len" | "size" => ConcreteType::Integer,
+                        "length" | "len" | "size" => ConcreteType::Integer,
                         "set" | "remove" => ConcreteType::Undefined,
                         _ => expression.expr_type.clone(),
                     }

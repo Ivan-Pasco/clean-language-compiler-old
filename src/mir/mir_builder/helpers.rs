@@ -1280,6 +1280,13 @@ impl MirBuilder {
                             !inner.contains(symbol_id)
                                 && Self::is_arena_alloc_type(&target.expr_type)
                         }
+                        // `pairs[key] = value` also stores the key: a key
+                        // text built this iteration must outlive the pop.
+                        TastExpressionKind::ArrayAccess { array, .. }
+                            if matches!(array.expr_type, ConcreteType::Pairs(_, _)) =>
+                        {
+                            true
+                        }
                         TastExpressionKind::PropertyAccess { .. }
                         | TastExpressionKind::ArrayAccess { .. } => {
                             Self::is_arena_alloc_type(&target.expr_type) || may_store(target)

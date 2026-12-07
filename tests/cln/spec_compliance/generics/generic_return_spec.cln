@@ -55,4 +55,4 @@ functions:
 			return falseVal
 
 	any getElement(list<any> items, integer index)
-		return items.get(index)
+		return items[index]

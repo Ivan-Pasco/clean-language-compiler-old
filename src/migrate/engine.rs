@@ -1,7 +1,7 @@
 //! Turn the sites the compiler reports into edits, apply them, and repeat
 //! until the file has no old form left (or only to-dos).
 
-use super::collector::{self, NameRole, Site, SiteKind};
+use super::collector::{self, CallForm, NameRole, Site, SiteKind};
 use super::scan::{self, Kind, Tok};
 use crate::ast::SourceLocation;
 use std::collections::{BTreeSet, HashMap};
@@ -138,6 +138,30 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     outcome
 }
 
+/// Take the old forms found in other files so far (see [`FOREIGN`]).
+pub fn take_foreign_sites() -> HashMap<std::path::PathBuf, Vec<Site>> {
+    FOREIGN.with(|f| std::mem::take(&mut *f.borrow_mut()))
+}
+
+/// Rewrite `source` (the file `path`) from old forms the compiler found
+/// while compiling another file of the program, in one pass.
+pub fn migrate_with_sites(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Outcome {
+    let origin: Vec<usize> = (1..=source.split('\n').count()).collect();
+    let planned = plan(source, path, sites, only);
+    let mut outcome = Outcome {
+        todos: planned.todos,
+        ..Outcome::default()
+    };
+    if planned.groups.is_empty() {
+        outcome.source = source.to_string();
+        return outcome;
+    }
+    let (next, _, changes) = apply(source, &origin, planned.groups);
+    outcome.changes = changes;
+    outcome.source = next;
+    outcome
+}
+
 struct Planned {
     groups: Vec<Group>,
     todos: Vec<Todo>,
@@ -203,6 +227,7 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
     }
     let mut seen = BTreeSet::new();
     let mut plugin_todos = BTreeSet::new();
+    let mut helpers_needed: BTreeSet<String> = BTreeSet::new();
     // A file can be parsed more than once (plugin discovery, then the
     // build); the last parse is the one the typechecker saw, so its sites
     // win.
@@ -245,6 +270,18 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
             }) {
                 // A source file a plugin adds to the build.
                 plugin_todos.insert((site.rule, plugin));
+            } else if Path::new(&location.file).is_file() {
+                // Another file of the program (a page or module that only
+                // compiles inside the app): kept for that file.
+                if let Ok(other) = std::fs::canonicalize(&location.file) {
+                    FOREIGN.with(|f| {
+                        let mut f = f.borrow_mut();
+                        let list = f.entry(other).or_default();
+                        if !list.iter().any(|s: &Site| site_key(s) == site_key(site)) {
+                            list.push(site.clone());
+                        }
+                    });
+                }
             }
             continue;
         }
@@ -261,6 +298,13 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                 .map(|e| vec![e])
                 .ok_or_else(|| format!("could not find `{old}` here: write `{new}`")),
             SiteKind::Todo { message } => Err(message.clone()),
+            SiteKind::CallRewrite { name, form } => {
+                let result = call_rewrite_edits(source, &starts, location, name, form);
+                if let (Ok(_), CallForm::Helper { helper }) = (&result, form) {
+                    helpers_needed.insert(helper.clone());
+                }
+                result
+            }
             SiteKind::Rename { old, role, scope } => {
                 match rename_edits(source, &starts, location, old, *role, *scope) {
                     Ok((edits, new)) => {
@@ -294,6 +338,11 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
             }),
             Err(message) => todos.push(todo(message)),
         }
+    }
+    // The helper functions the call rewrites use, added once at the end of
+    // the file when it does not declare them yet.
+    if let Some(group) = helper_group(source, &helpers_needed) {
+        groups.push(group);
     }
     for (rule, plugin) in plugin_todos {
         todos.push(Todo {
@@ -740,7 +789,368 @@ fn collect_renames(
     }
 }
 
+/// The token index of the first token of the postfix chain that ends just
+/// before token `dot` (the receiver of `.method(...)`): names, field and
+/// method steps, calls, indexes and one literal.
+fn chain_start(toks: &[Tok], source: &str, dot: usize) -> Option<usize> {
+    let mut i = dot.checked_sub(1)?;
+    loop {
+        match toks[i].kind {
+            Kind::Close => {
+                // Back to the matching open bracket.
+                let mut depth = 0usize;
+                loop {
+                    match toks[i].kind {
+                        Kind::Close => depth += 1,
+                        Kind::Open => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i = i.checked_sub(1)?;
+                }
+                // `f(...)` / `a[...]`: the step before the bracket belongs
+                // to the chain; a bare `( ... )` is the start.
+                if i > 0 && matches!(toks[i - 1].kind, Kind::Name | Kind::Close) {
+                    let open = toks[i].text(source);
+                    if toks[i - 1].kind == Kind::Name
+                        && scan::is_boundary_word(toks[i - 1].text(source))
+                    {
+                        return Some(i);
+                    }
+                    let _ = open;
+                    i -= 1;
+                    continue;
+                }
+                return Some(i);
+            }
+            Kind::Name => {
+                if scan::is_boundary_word(toks[i].text(source)) {
+                    return None;
+                }
+                if i >= 2 && toks[i - 1].kind == Kind::Dot {
+                    i -= 2;
+                    continue;
+                }
+                return Some(i);
+            }
+            Kind::Str | Kind::Number => return Some(i),
+            _ => return None,
+        }
+    }
+}
+
+/// The arguments of the call whose `(` is token `open`: each one's token
+/// range, and the index of the `)`.
+fn call_arguments(toks: &[Tok], open: usize) -> Option<(usize, Vec<(usize, usize)>)> {
+    let mut depth = 0usize;
+    let mut args = Vec::new();
+    let mut first = open + 1;
+    for (i, t) in toks.iter().enumerate().skip(open) {
+        match t.kind {
+            Kind::Open => depth += 1,
+            Kind::Close => {
+                depth -= 1;
+                if depth == 0 {
+                    if i > first {
+                        args.push((first, i - 1));
+                    }
+                    return Some((i, args));
+                }
+            }
+            Kind::Comma if depth == 1 => {
+                if i > first {
+                    args.push((first, i - 1));
+                }
+                first = i + 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The text of an operand of `op`, in brackets unless it is a postfix
+/// chain or a literal.
+fn operand_text(toks: &[Tok], source: &str, (a, b): (usize, usize), op: &str) -> String {
+    let text = &source[toks[a].start..toks[b].end];
+    let simple = scan::is_postfix_chain(toks, source, a, b)
+        || (a == b && matches!(toks[a].kind, Kind::Number | Kind::Str));
+    if simple
+        || (op == "+"
+            && !toks[a..=b].iter().any(|t| {
+                t.kind == Kind::Op
+                    && t.text(source) != "*"
+                    && t.text(source) != "/"
+                    && t.text(source) != "^"
+                    && t.text(source) != "%"
+            })
+            && toks[a..=b]
+                .iter()
+                .all(|t| !(t.kind == Kind::Name && scan::is_boundary_word(t.text(source)))))
+    {
+        text.to_string()
+    } else {
+        format!("({text})")
+    }
+}
+
+/// Whether an operator expression put in place of tokens `[first, last]`
+/// needs brackets: anything but a whole right side, argument, item or
+/// condition does.
+fn needs_brackets(toks: &[Tok], source: &str, first: usize, last: usize) -> bool {
+    let before_ok = first == 0
+        || matches!(toks[first - 1].kind, Kind::Open | Kind::Comma)
+        || (toks[first - 1].kind == Kind::Op && toks[first - 1].text(source) == "=")
+        || (toks[first - 1].kind == Kind::Name
+            && matches!(
+                toks[first - 1].text(source),
+                "return" | "if" | "while" | "print"
+            ));
+    let after_ok = last + 1 >= toks.len()
+        || matches!(
+            toks[last + 1].kind,
+            Kind::Close | Kind::Comma | Kind::Comment
+        );
+    !(before_ok && after_ok)
+}
+
+/// A call written with a dropped name → the one form (one name per
+/// operation).
+fn call_rewrite_edits(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    name: &str,
+    form: &CallForm,
+) -> Result<Vec<Edit>, String> {
+    let fail = || match form {
+        CallForm::IndexWrite => {
+            "write the element with `items[i] = x` on a variable (a `set(...)` that is not a \
+             whole statement, or on a field of another value: write it in a method of its class)"
+                .to_string()
+        }
+        _ => format!("write the call `.{name}(...)` in its one form by hand"),
+    };
+    let dot = locate(source, starts, location, &format!(".{name}")).ok_or_else(fail)?;
+    let line = starts.partition_point(|&s| s <= dot);
+    let (_, toks) = statement_tokens(source, starts, line);
+    let d = scan::token_at(&toks, dot).ok_or_else(fail)?;
+    if toks.get(d + 1).map(|t| t.text(source)) != Some(name)
+        || toks.get(d + 2).map(|t| t.text(source)) != Some("(")
+    {
+        return Err(fail());
+    }
+    let (close, args) = call_arguments(&toks, d + 2).ok_or_else(fail)?;
+    let first = chain_start(&toks, source, d).ok_or_else(fail)?;
+    let receiver = &source[toks[first].start..toks[d].start];
+    let arg = |i: usize| -> &str {
+        let (a, b) = args[i];
+        &source[toks[a].start..toks[b].end]
+    };
+    let replace = |text: String| {
+        Ok(vec![Edit {
+            start: toks[first].start,
+            end: toks[close].end,
+            text,
+        }])
+    };
+    let bracketed = |text: String| {
+        if needs_brackets(&toks, source, first, close) {
+            format!("({text})")
+        } else {
+            text
+        }
+    };
+    match form {
+        CallForm::NamespaceToMethod { method } => {
+            let (&subject, rest) = args.split_first().ok_or_else(fail)?;
+            let subject_text = if scan::is_postfix_chain(&toks, source, subject.0, subject.1)
+                && !matches!(toks[subject.0].kind, Kind::Number)
+            {
+                source[toks[subject.0].start..toks[subject.1].end].to_string()
+            } else {
+                format!("({})", &source[toks[subject.0].start..toks[subject.1].end])
+            };
+            let rest: Vec<&str> = rest
+                .iter()
+                .map(|&(a, b)| &source[toks[a].start..toks[b].end])
+                .collect();
+            replace(format!("{subject_text}.{method}({})", rest.join(", ")))
+        }
+        CallForm::NamespaceToOperator { op } => {
+            if args.len() != 2 {
+                return Err(fail());
+            }
+            let text = format!(
+                "{} {op} {}",
+                operand_text(&toks, source, args[0], op),
+                operand_text(&toks, source, args[1], op)
+            );
+            replace(bracketed(text))
+        }
+        CallForm::MethodToOperator { op } => {
+            if args.len() != 1 {
+                return Err(fail());
+            }
+            let text = format!(
+                "{} {op} {}",
+                receiver.trim_end(),
+                operand_text(&toks, source, args[0], op)
+            );
+            replace(bracketed(text))
+        }
+        CallForm::IndexRead => {
+            if args.len() != 1 {
+                return Err(fail());
+            }
+            replace(format!("{}[{}]", receiver.trim_end(), arg(0)))
+        }
+        CallForm::IndexWrite => {
+            let whole_statement =
+                first == 0 && (close + 1 == toks.len() || toks[close + 1].kind == Kind::Comment);
+            // `items[i] = x` assigns into a name only (grammar.ebnf
+            // `assignment_target`): `obj.items.set(i, x)` has no such form.
+            if args.len() != 2 || !whole_statement || first + 1 != d {
+                return Err(fail());
+            }
+            replace(format!("{}[{}] = {}", receiver.trim_end(), arg(0), arg(1)))
+        }
+        CallForm::NotIsEmpty => {
+            let text = format!("not {}.isEmpty()", receiver.trim_end());
+            let plain_before = first == 0
+                || matches!(toks[first - 1].kind, Kind::Open | Kind::Comma)
+                || (toks[first - 1].kind == Kind::Op && toks[first - 1].text(source) == "=")
+                || (toks[first - 1].kind == Kind::Name
+                    && matches!(
+                        toks[first - 1].text(source),
+                        "return" | "if" | "while" | "and" | "or" | "print"
+                    ));
+            replace(if plain_before {
+                text
+            } else {
+                format!("({text})")
+            })
+        }
+        CallForm::Helper { helper } => {
+            let mut all = vec![receiver.trim_end().to_string()];
+            all.extend((0..args.len()).map(|i| arg(i).to_string()));
+            replace(format!("{helper}({})", all.join(", ")))
+        }
+    }
+}
+
+/// The source of a helper function a call rewrite uses (one tab deep, as
+/// in a `functions:` section).
+fn helper_source(helper: &str) -> Option<&'static str> {
+    Some(match helper {
+        "indexFrom" => {
+            "\tinteger indexFrom(string text, string search, integer position)\n\
+             \t\tinteger n = text.length()\n\
+             \t\tinteger m = search.length()\n\
+             \t\tinteger i = math.max(0, position)\n\
+             \t\twhile i + m <= n\n\
+             \t\t\tboolean same = true\n\
+             \t\t\tinteger k = 0\n\
+             \t\t\twhile same and k < m\n\
+             \t\t\t\tif text.charCodeAt(i + k) != search.charCodeAt(k)\n\
+             \t\t\t\t\tsame = false\n\
+             \t\t\t\tk = k + 1\n\
+             \t\t\tif same\n\
+             \t\t\t\treturn i\n\
+             \t\t\ti = i + 1\n\
+             \t\treturn -1\n"
+        }
+        "lastIndexFrom" => {
+            "\tinteger lastIndexFrom(string text, string search, integer position)\n\
+             \t\tinteger m = search.length()\n\
+             \t\tinteger i = math.min(position, text.length() - m)\n\
+             \t\twhile i >= 0\n\
+             \t\t\tboolean same = true\n\
+             \t\t\tinteger k = 0\n\
+             \t\t\twhile same and k < m\n\
+             \t\t\t\tif text.charCodeAt(i + k) != search.charCodeAt(k)\n\
+             \t\t\t\t\tsame = false\n\
+             \t\t\t\tk = k + 1\n\
+             \t\t\tif same\n\
+             \t\t\t\treturn i\n\
+             \t\t\ti = i - 1\n\
+             \t\treturn -1\n"
+        }
+        "repeatText" => {
+            "\tstring repeatText(string text, integer count)\n\
+             \t\tstring repeated = \"\"\n\
+             \t\tinteger done = 0\n\
+             \t\twhile done < count\n\
+             \t\t\trepeated = repeated + text\n\
+             \t\t\tdone = done + 1\n\
+             \t\treturn repeated\n"
+        }
+        _ => return None,
+    })
+}
+
+/// An edit adding the helpers in `needed` that the file does not declare
+/// yet, at the end of its last `functions:` section (or a new one).
+fn helper_group(source: &str, needed: &BTreeSet<String>) -> Option<Group> {
+    let declared = |name: &str| {
+        source.lines().any(|l| {
+            let t = l.trim_start();
+            t.split_whitespace()
+                .nth(1)
+                .is_some_and(|w| w.starts_with(&format!("{name}(")))
+        })
+    };
+    let missing: Vec<&str> = needed
+        .iter()
+        .map(String::as_str)
+        .filter(|h| !declared(h))
+        .collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let last_section = source
+        .lines()
+        .rfind(|l| {
+            !l.starts_with(['\t', ' ']) && !l.trim().is_empty() && !l.trim_start().starts_with("//")
+        })
+        .unwrap_or("");
+    let mut text = String::new();
+    if !source.is_empty() && !source.ends_with('\n') {
+        text.push('\n');
+    }
+    if last_section.trim_end() != "functions:" {
+        text.push_str("\nfunctions:\n");
+    } else {
+        text.push('\n');
+    }
+    let bodies: Vec<&str> = missing.iter().filter_map(|h| helper_source(h)).collect();
+    text.push_str(&bodies.join("\n"));
+    let rule = if missing == ["repeatText"] {
+        "text-repeat"
+    } else {
+        "index-from"
+    };
+    Some(Group {
+        rule,
+        edits: vec![Edit {
+            start: source.len(),
+            end: source.len(),
+            text,
+        }],
+        summary: Some(("(helper)".to_string(), missing.join(", "))),
+    })
+}
+
 thread_local! {
+    /// Old forms the compiler found in other files while it compiled a
+    /// file (by canonical path): a page or module that only compiles inside
+    /// its program is rewritten from these.
+    static FOREIGN: std::cell::RefCell<HashMap<std::path::PathBuf, Vec<Site>>> =
+        std::cell::RefCell::new(HashMap::new());
     /// New names given by renames in the current pass, with their scope
     /// (byte range).
     static RENAMED: std::cell::RefCell<Vec<(String, usize, usize)>> =

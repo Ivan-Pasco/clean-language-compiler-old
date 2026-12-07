@@ -52,10 +52,10 @@ functions:
 	string buildAll(string categoriesJson)
 		string acc = ""
 		integer i = 0
-		string catJson = json.encode(json.get(categoriesJson, "0"))
+		string catJson = json.dataToText(json.get(categoriesJson, "0"))
 		while catJson != "null"
 			Category cat = Category(catJson)
 			acc = acc + cat.buildCards() + "\n"
 			i = i + 1
-			catJson = json.encode(json.get(categoriesJson, i.toString()))
+			catJson = json.dataToText(json.get(categoriesJson, i.toString()))
 		return acc

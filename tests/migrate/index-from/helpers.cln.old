@@ -1,0 +1,32 @@
+// Migrate: index-from (decision 3.6)
+// Expected output:
+//   7
+//   13
+//   -1
+//   -1
+//   4
+//   0
+//   3
+//   2
+
+start:
+	string t = "hello world, hello"
+	print(t.indexOf("o", 5))
+	print(t.indexOf("hello", 1))
+	print(t.indexOf("z", 3))
+	print(t.indexOf("h", 99))
+	print(t.lastIndexOf("o", 6))
+	print(t.lastIndexOf("hello", 12))
+	integer at = 0
+	at = t.indexOf("l", at + 3)
+	print(at)
+	print(count("a,b,c"))
+
+functions:
+	integer count(string text)
+		integer found = 0
+		integer pos = text.indexOf(",")
+		while pos != -1
+			found = found + 1
+			pos = text.indexOf(",", pos + 1)
+		return found

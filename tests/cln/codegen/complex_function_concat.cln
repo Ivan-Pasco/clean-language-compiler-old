@@ -13,13 +13,29 @@ functions:
 		string result = ""
 		integer pos = 0
 		while pos < inputValue.length()
-			integer openPos = inputValue.indexOf("(", pos)
+			integer openPos = indexFrom(inputValue, "(", pos)
 			if openPos == -1
 				break
-			integer closePos = inputValue.indexOf(")", openPos)
+			integer closePos = indexFrom(inputValue, ")", openPos)
 			if closePos == -1
 				break
 			string inner = inputValue.substring(openPos + 1, closePos)
 			result = result + "[" + inner + "]"
 			pos = closePos + 1
 		return result
+
+	integer indexFrom(string text, string search, integer position)
+		integer n = text.length()
+		integer m = search.length()
+		integer i = math.max(0, position)
+		while i + m <= n
+			boolean same = true
+			integer k = 0
+			while same and k < m
+				if text.charCodeAt(i + k) != search.charCodeAt(k)
+					same = false
+				k = k + 1
+			if same
+				return i
+			i = i + 1
+		return -1

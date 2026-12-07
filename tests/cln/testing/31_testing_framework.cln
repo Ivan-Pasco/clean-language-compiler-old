@@ -75,12 +75,12 @@ tests:
 	"division by zero": divide(5.0, 0.0) == 0.0
 
 	// Anonymous tests (no description)
-	string.length("hello") == 5
-	string.toUpperCase("world") == "WORLD"
-	string.toLowerCase("TEST") == "test"
-	string.contains("hello world", "world") == true
-	string.startsWith("prefix_test", "prefix") == true
-	string.endsWith("test_suffix", "suffix") == true
+	"hello".length() == 5
+	"world".toUpperCase() == "WORLD"
+	"TEST".toLowerCase() == "test"
+	"hello world".contains("world") == true
+	"prefix_test".startsWith("prefix") == true
+	"test_suffix".endsWith("suffix") == true
 
 	math.abs(-42) == 42
 	math.max(10, 20) == 20

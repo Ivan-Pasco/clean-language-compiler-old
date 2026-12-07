@@ -452,6 +452,14 @@ impl TokenParser {
                             property,
                             location,
                         } => {
+                            // `math.pi()`: a constant is a value, `math.pi`
+                            // (decision STD-01).
+                            if arguments.is_empty()
+                                && matches!(object.as_ref(), Expression::Variable(n) if n == "math")
+                                && matches!(property.as_str(), "pi" | "e" | "tau")
+                            {
+                                self.check_math_constant_call(&property, &location)?;
+                            }
                             // Method call: object.method(args)
                             Expression::MethodCall {
                                 object,

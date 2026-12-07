@@ -33,7 +33,7 @@ start:
 		print("Score must be <= 100")
 
 	string email = "user@example.com"
-	if string.isEmpty(email)
+	if email.isEmpty()
 		print("Email cannot be empty")
 
 	string password = "secret123"

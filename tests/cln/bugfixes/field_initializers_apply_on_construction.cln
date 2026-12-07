@@ -20,8 +20,12 @@ start:
 	print(b.w.toString() + " " + b.tail.toString() + " " + b.label)
 	Bag g = Bag()
 	g.items.add("x")
-	g.counts.set("a", 1)
-	print(g.counts.get("a").toString() + " " + g.items.get(1))
+	// Updated: convergence decision 02 TYP-07 — `set` is removed and an
+	// element is written with `name[key] = value`, so the map is reached
+	// through a variable (same map: it does not grow here).
+	pairs<string, integer> counts = g.counts
+	counts["a"] = 1
+	print(g.counts["a"].toString() + " " + g.items[1])
 	Child c = Child()
 	print(c.size.toString() + " " + c.name + " " + c.depth.toString())
 	print(g.items.length().toString())

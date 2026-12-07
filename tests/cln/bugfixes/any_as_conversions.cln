@@ -43,7 +43,7 @@ start:
 	print(data.age.asNumber())
 	print(data.ok.asBoolean())
 	print(data.tags.asList().length())
-	print(data.asPairs().size())
+	print(data.asPairs().length())
 	print(data.whole.asInteger())
 	integer a = data.name.asInteger() onError:
 		print(error)

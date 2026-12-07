@@ -1,5 +1,13 @@
+// Test: bugfixes/multiple_break_indexof
+// Grammar: while_statement, break_statement
+// Fixed in: compiler 0.30.50
+// Expected output:
+//   test(abc)xyz(def)
+//
 // Bugfix test: multiple break with indexOf (exact reproduction from TASKS.md)
 // TASKS.md: CRITICAL - Multiple break produces unreachable trap
+// Updated: convergence decision 03 3.6 — `indexOf` takes no start position;
+// the search from a position calls `indexFrom` (added by cln migrate).
 
 start:
 	string r = my_fn("test(abc)xyz(def)")
@@ -10,11 +18,27 @@ functions:
 		string result = code
 		integer pos = 0
 		while pos < result.length()
-			integer a = result.indexOf("xyz", pos)
+			integer a = indexFrom(result, "xyz", pos)
 			if a == -1
 				break
-			integer b = result.indexOf(")", a + 3)
+			integer b = indexFrom(result, ")", a + 3)
 			if b == -1
 				break
 			pos = b + 1
 		return result
+
+	integer indexFrom(string text, string search, integer position)
+		integer n = text.length()
+		integer m = search.length()
+		integer i = math.max(0, position)
+		while i + m <= n
+			boolean same = true
+			integer k = 0
+			while same and k < m
+				if text.charCodeAt(i + k) != search.charCodeAt(k)
+					same = false
+				k = k + 1
+			if same
+				return i
+			i = i + 1
+		return -1

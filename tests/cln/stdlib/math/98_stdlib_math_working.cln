@@ -29,8 +29,8 @@ functions:
 		print("min(10.5, 7.2) = " + minResult.toString())
 	void testMathConstants()
 		print("=== Mathematical Constants ===")
-		number piValue = math.pi()
-		number eValue = math.e()
+		number piValue = math.pi
+		number eValue = math.e
 
 		print("π (pi) = " + piValue.toString())
 		print("e (Euler's number) = " + eValue.toString())
@@ -38,7 +38,7 @@ functions:
 		print("=== Practical Math Applications ===")
 		// Circle area calculation
 		number radius = 5.0
-		number pi = math.pi()
+		number pi = math.pi
 		number radiusSquared = radius * radius
 		number area = pi * radiusSquared
 		print("Circle area (radius=5): " + area.toString())

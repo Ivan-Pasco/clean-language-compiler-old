@@ -1,0 +1,20 @@
+// Test: bugfixes/phase4a_std_names_rejected
+// Grammar: method_call, namespace call
+// Semantic: decisions STD-04, STD-20, STD-39 — one name per standard-library operation; FUNC001
+// Fixed in: compiler 0.33.210
+// Expected output:
+// Expected error:
+//   error[FUNC001]: `math.log(x)` was removed: write `math.ln(x)`
+//   error[FUNC001]: `json.encode(...)` was removed: write `json.dataToText(...)`
+//   error[FUNC001]: `json.decode(...)` was removed: write `json.textToData(...)`
+//   error[FUNC001]: `cols()` was removed: write `columns()`
+
+// cln migrate: keep (this pin checks that the old forms are rejected)
+
+start:
+	print(math.log(2.0))
+	list<integer> xs = [1]
+	string text = json.encode(xs)
+	any back = json.decode(text)
+	matrix<integer> m = [[1, 2]]
+	print(m.cols())

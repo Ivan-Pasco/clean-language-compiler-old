@@ -1,0 +1,19 @@
+// Test: bugfixes/math_constants_are_values
+// Grammar: property_access (`math.pi` without parentheses)
+// Semantic: decision STD-01 — the math constants are values; decision STD-20 — `A.columns()`
+// Fixed in: compiler 0.33.210
+// Expected output:
+//   true
+//   true
+//   true
+//   3
+//   2
+
+start:
+	number area = math.pi * 2.0 * 2.0
+	print(area > 12.5)
+	print(math.e > 2.7)
+	print(math.tau > 6.28)
+	matrix<integer> m = [[1, 2, 3], [4, 5, 6]]
+	print(m.columns())
+	print(m.rows())

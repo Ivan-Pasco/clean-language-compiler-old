@@ -22,8 +22,8 @@ functions:
 	public:
 		// Public API exported to other modules.
 		string processData(string inputValue)
-			string cleaned = string.trim(inputValue)
-			string uppercased = string.toUpperCase(cleaned)
+			string cleaned = inputValue.trim()
+			string uppercased = cleaned.toUpperCase()
 			return "Processed: " + uppercased
 
 		integer calculateSum(integer a, integer b, integer c)

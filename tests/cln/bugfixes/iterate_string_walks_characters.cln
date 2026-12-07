@@ -78,7 +78,7 @@ start:
 		last = g
 	string filler = "0123456789012345678901234567890123456789"
 	string more = filler + filler
-	print("joined: " + list.join(letters, ""))
+	print("joined: " + letters.join(""))
 	print("last: " + last)
 
 	iterate h in "qrs"

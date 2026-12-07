@@ -17,13 +17,13 @@
 
 start:
 	// Simple object — json.get as a function call (not .field syntax)
-	any obj1 = json.decode("{\"name\":\"Alice\",\"age\":30}")
+	any obj1 = json.textToData("{\"name\":\"Alice\",\"age\":30}")
 	any nameVal = json.get(obj1, "name")
 	string nameStr = nameVal.asString() onError ""
 	print("json.get on simple object: " + nameStr)
 
 	// Nested object — chain json.get calls
-	any obj2 = json.decode("{\"user\":{\"score\":42}}")
+	any obj2 = json.textToData("{\"user\":{\"score\":42}}")
 	any userVal = json.get(obj2, "user")
 	any scoreVal = json.get(userVal, "score")
 	string scoreStr = "{scoreVal}"
@@ -38,7 +38,7 @@ start:
 		print("json.get null guard: fail")
 
 	// Chained on deeper nesting
-	any obj3 = json.decode("{\"a\":{\"b\":{\"c\":\"deep\"}}}")
+	any obj3 = json.textToData("{\"a\":{\"b\":{\"c\":\"deep\"}}}")
 	any aVal = json.get(obj3, "a")
 	any bVal = json.get(aVal, "b")
 	any cVal = json.get(bVal, "c")

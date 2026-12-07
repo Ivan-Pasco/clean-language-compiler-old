@@ -334,10 +334,21 @@ fn power_operator_imports_math_pow_only() {
     assert_eq!(math, vec!["math_pow"], "math imports: {math:?}");
 }
 
+// Updated: convergence decision 03 STD-04 — the natural logarithm has one
+// name, `math.ln`: it imports `math_ln`, and `math.log` is rejected.
 #[test]
 fn math_log_alias_imports_math_ln() {
-    let source = "start:\n\tnumber x = math.log(2.0)\n\tprint(x)\n";
+    let source = "start:\n\tnumber x = math.ln(2.0)\n\tprint(x)\n";
     let imports = list_imports(&compile_source(source));
     let math: Vec<&String> = imports.iter().filter(|n| n.starts_with("math")).collect();
     assert_eq!(math, vec!["math_ln"], "math imports: {math:?}");
+    let errors =
+        clean_language_compiler::compile("start:\n\tnumber x = math.log(2.0)\n\tprint(x)\n")
+            .expect_err("math.log is removed");
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.to_string().contains("write `math.ln(x)`")),
+        "{errors:?}"
+    );
 }

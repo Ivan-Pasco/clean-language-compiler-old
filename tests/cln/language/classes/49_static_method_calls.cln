@@ -35,19 +35,19 @@ functions:
 		print("string.size('Hello World'): ")
 		print(textLength.toString())
 
-		string upperText = string.toUpperCase("hello")
+		string upperText = "hello".toUpperCase()
 		print("string.toUpperCase('hello'): ")
 		print(upperText)
 
-		string lowerText = string.toLowerCase("WORLD")
+		string lowerText = "WORLD".toLowerCase()
 		print("string.toLowerCase('WORLD'): ")
 		print(lowerText)
 
-		boolean contains = string.contains("Hello World", "World")
+		boolean contains = "Hello World".contains("World")
 		print("string.contains('Hello World', 'World'): ")
 		print(contains.toString())
 
-		string trimmed = string.trim("  spaced  ")
+		string trimmed = "  spaced  ".trim()
 		print("string.trim('  spaced  '): '")
 		print(trimmed)
 		print("'")
@@ -59,7 +59,7 @@ functions:
 		print(myListLength.toString())
 
 		// Fixed: was list.get(l, i), spec defines l.get(i)
-		integer firstItem = numbers.get(0)
+		integer firstItem = numbers[0]
 		print("list.get(numbers, 0): ")
 		print(firstItem.toString())
 

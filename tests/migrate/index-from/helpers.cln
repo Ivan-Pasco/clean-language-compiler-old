@@ -1,0 +1,63 @@
+// Migrate: index-from (decision 3.6)
+// Expected output:
+//   7
+//   13
+//   -1
+//   -1
+//   4
+//   0
+//   3
+//   2
+
+start:
+	string t = "hello world, hello"
+	print(indexFrom(t, "o", 5))
+	print(indexFrom(t, "hello", 1))
+	print(indexFrom(t, "z", 3))
+	print(indexFrom(t, "h", 99))
+	print(lastIndexFrom(t, "o", 6))
+	print(lastIndexFrom(t, "hello", 12))
+	integer at = 0
+	at = indexFrom(t, "l", at + 3)
+	print(at)
+	print(count("a,b,c"))
+
+functions:
+	integer count(string text)
+		integer found = 0
+		integer pos = text.indexOf(",")
+		while pos != -1
+			found = found + 1
+			pos = indexFrom(text, ",", pos + 1)
+		return found
+
+	integer indexFrom(string text, string search, integer position)
+		integer n = text.length()
+		integer m = search.length()
+		integer i = math.max(0, position)
+		while i + m <= n
+			boolean same = true
+			integer k = 0
+			while same and k < m
+				if text.charCodeAt(i + k) != search.charCodeAt(k)
+					same = false
+				k = k + 1
+			if same
+				return i
+			i = i + 1
+		return -1
+
+	integer lastIndexFrom(string text, string search, integer position)
+		integer m = search.length()
+		integer i = math.min(position, text.length() - m)
+		while i >= 0
+			boolean same = true
+			integer k = 0
+			while same and k < m
+				if text.charCodeAt(i + k) != search.charCodeAt(k)
+					same = false
+				k = k + 1
+			if same
+				return i
+			i = i - 1
+		return -1

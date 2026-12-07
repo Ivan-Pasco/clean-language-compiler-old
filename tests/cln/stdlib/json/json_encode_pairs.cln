@@ -25,21 +25,21 @@
 start:
 	// 1. Pairs<string, string> literal — full serialization
 	pairs<string, string> data = { title: "hello" }
-	print(json.encode(data))
+	print(json.dataToText(data))
 
 	// 2. Pairs<string, integer> — int values dispatch correctly
 	pairs<string, integer> counts = { a: 1, b: 2 }
-	print(json.encode(counts))
+	print(json.dataToText(counts))
 
 	// 3. Empty pairs literal
 	pairs<string, string> empty = {}
-	print(json.encode(empty))
+	print(json.dataToText(empty))
 
 	// 4. Pairs values flowing through Any inside an object literal — null + string
 	any mixed = { x: none, y: "hi" }
-	print(json.encode(mixed))
+	print(json.dataToText(mixed))
 
 	// 5. After the literal fix, pairs.get/set also work on typed-literal-init pairs.
 	pairs<string, string> kvs = { a: "first", b: "second" }
-	print(kvs.get("a"))
-	print(kvs.get("b"))
+	print(kvs["a"])
+	print(kvs["b"])

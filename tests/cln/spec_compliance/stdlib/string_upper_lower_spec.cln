@@ -4,19 +4,19 @@
 start:
 	// Test 1: toUpperCase
 	string lower = "hello world"
-	string upper = string.toUpperCase(lower)
+	string upper = lower.toUpperCase()
 	print("Uppercase: " + upper)
 
 	// Test 2: toLowerCase
 	string mixed = "Hello WORLD"
-	string lowered = string.toLowerCase(mixed)
+	string lowered = mixed.toLowerCase()
 	print("Lowercase: " + lowered)
 
 	// Test 3: Case normalization
 	string email1 = "USER@EXAMPLE.COM"
 	string email2 = "user@example.com"
-	string norm1 = string.toLowerCase(email1)
-	string norm2 = string.toLowerCase(email2)
+	string norm1 = email1.toLowerCase()
+	string norm2 = email2.toLowerCase()
 	if norm1 == norm2
 		print("Emails match after normalization")
 

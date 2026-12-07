@@ -7,9 +7,9 @@
 
 start:
 	Person alice = Person("Alice", 30)
-	print(json.encode(alice))
+	print(json.dataToText(alice))
 	Point p = Point(1, 2)
-	print(json.encode(p))
+	print(json.dataToText(p))
 
 class Person
 	string name

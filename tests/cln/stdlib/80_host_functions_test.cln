@@ -14,7 +14,7 @@ start:
 	string absStr = absResult.toString()
 	print("Absolute value of -42: " + absStr)
 
-	number powResult = math.pow(2.0, 3.0)
+	number powResult = 2.0 ^ 3.0
 	string powStr = powResult.toString()
 	print("2 to the power of 3: " + powStr)
 

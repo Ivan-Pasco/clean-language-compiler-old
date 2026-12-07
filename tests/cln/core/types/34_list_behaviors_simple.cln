@@ -18,6 +18,6 @@ functions:
 		boolean empty = myList.isEmpty()
 		print("Is empty: " + empty.toString())
 
-		boolean notEmpty = myList.isNotEmpty()
+		boolean notEmpty = not myList.isEmpty()
 		print("Is not empty: " + notEmpty.toString())
 

@@ -20,10 +20,10 @@ start:
 	print(classifyTag("span"))
 	print(classifyTag("p"))
 	print(buildAttr("class", "container"))
-	print(string.substring("hello world", 2, 5))
-	print(string.substring("hello world", 0, 3))
-	print(string.startsWith("hello", "h"))
-	print(string.startsWith("hello", "z"))
+	print("hello world".substring(2, 5))
+	print("hello world".substring(0, 3))
+	print("hello".startsWith("h"))
+	print("hello".startsWith("z"))
 
 functions:
 	string classifyTag(string tag)

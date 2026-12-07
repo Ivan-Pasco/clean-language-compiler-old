@@ -19,7 +19,7 @@
 // parsed by `toInteger()`, which calls the same runtime helper.
 
 start:
-	any data = json.decode("{\"n\": \"5\"}")
+	any data = json.textToData("{\"n\": \"5\"}")
 	integer n = data.n.asString().toInteger() onError -1
 	print(n)
 

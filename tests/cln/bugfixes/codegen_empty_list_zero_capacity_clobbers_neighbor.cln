@@ -1,4 +1,5 @@
 // Test: bugfixes/codegen_empty_list_zero_capacity_clobbers_neighbor
+// Semantic: an empty list literal gets room for its first elements
 // Regression: SYN001 fingerprint c4d6481f (compiler 0.33.41). The reported
 //   symptom was the frame.ui plugin's assemble_typed producing a
 //   __plugin_frame_ui__/companion_routes.cln whose content byte-for-byte
@@ -53,8 +54,8 @@
 start:
 	list<string> names = []
 	list<string> bodies = []
-	names.push("A")
-	bodies.push("BA")
+	names.add("A")
+	bodies.add("BA")
 
 	string src = ""
 	src = src + names[0]

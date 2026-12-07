@@ -35,7 +35,7 @@ start:
 	print("With empty: " + withEmpty)
 
 	// Test 7: using string.concat function
-	string concat1 = string.concat("Hello", "World")
+	string concat1 = "Hello" + "World"
 	print("Concat function: " + concat1)
 
 	// Test 8: Concatenation in expressions

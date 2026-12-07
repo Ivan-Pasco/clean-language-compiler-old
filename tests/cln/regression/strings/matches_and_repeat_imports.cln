@@ -15,7 +15,7 @@
 //   ok
 
 start:
-	string r = "ab".repeat(4)
+	string r = repeatText("ab", 4)
 	print("reps=" + r)
 
 	boolean isEmail = "user@example.com".matches("email")
@@ -31,3 +31,12 @@ start:
 		print("nomatch=false")
 
 	print("ok")
+
+functions:
+	string repeatText(string text, integer count)
+		string repeated = ""
+		integer done = 0
+		while done < count
+			repeated = repeated + text
+			done = done + 1
+		return repeated

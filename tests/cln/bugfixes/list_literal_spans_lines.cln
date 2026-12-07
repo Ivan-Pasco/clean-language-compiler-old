@@ -21,10 +21,10 @@ start:
 		"a": 1,
 		"b": 2
 	}
-	print(p.get("b"))
+	print(p["b"])
 	list<string> names = [
 		"a", "b",
 		"c"
 	]
 	print(names.length())
-	print(names.get(0))
+	print(names[0])

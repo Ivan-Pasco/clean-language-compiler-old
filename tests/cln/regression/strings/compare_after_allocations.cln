@@ -17,7 +17,7 @@
 start:
 	string a = "hello world".substring(0, 5)
 	string b = "hello"
-	string c = "ab".repeat(3)
+	string c = repeatText("ab", 3)
 	string d = "ababab"
 	string e = "x" + "y" + "z"
 	string f = "xyz"
@@ -41,3 +41,12 @@ start:
 		print("eq4=true")
 	else
 		print("eq4=false")
+
+functions:
+	string repeatText(string text, integer count)
+		string repeated = ""
+		integer done = 0
+		while done < count
+			repeated = repeated + text
+			done = done + 1
+		return repeated

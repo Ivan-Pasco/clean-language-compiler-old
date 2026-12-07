@@ -114,7 +114,7 @@ functions:
 		print("Empty list isEmpty: " + empty.toString())
 
 		numbers.add(42)
-		boolean notEmpty = numbers.isNotEmpty()
+		boolean notEmpty = not numbers.isEmpty()
 		print("Non-empty list isNotEmpty: " + notEmpty.toString())
 
 

@@ -10,8 +10,8 @@ start:
 	list<integer> numbers = [1, 2, 3, 4, 5]
 	integer size = numbers.length()
 	// Fixed: was list.get(l, i), spec defines l.get(i)
-	integer first = numbers.get(0)
-	integer last = numbers.get(4)
+	integer first = numbers[0]
+	integer last = numbers[4]
 	print("List: [1, 2, 3, 4, 5]")
 	print("Length: " + size.toString())
 	print("First: " + first.toString())
@@ -45,12 +45,12 @@ start:
 	// List concatenation
 	list<string> list1 = ["a", "b"]
 	list<string> list2 = ["c", "d"]
-	list<string> combined = list.concat(list1, list2)
+	list<string> combined = list1 + list2
 	print("Combined length: " + combined.length().toString())
 	// Utility operations
 	list<integer> empty = [0]  // Initialize with dummy value
 	boolean isEmpty = empty.isEmpty()
-	boolean isNotEmpty = numbers.isNotEmpty()
+	boolean isNotEmpty = not numbers.isEmpty()
 	print("Empty list is empty: " + isEmpty.toString())
 	print("Numbers list is not empty: " + isNotEmpty.toString())
 	// First and last element access
@@ -60,7 +60,7 @@ start:
 	print("Last fruit: " + lastFruit)
 	// String joining
 	list<string> words = ["Clean", "Language", "is", "awesome"]
-	string sentence = list.join(words, " ")
+	string sentence = words.join(" ")
 	print("Joined sentence: " + sentence)
 	// List creation helpers
 	list<string> filled = list.fill(3, "hello")

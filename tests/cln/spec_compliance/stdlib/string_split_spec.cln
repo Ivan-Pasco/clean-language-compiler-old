@@ -4,21 +4,21 @@
 start:
 	// Test 1: Split by comma
 	string csv = "apple,banana,cherry"
-	list<string> fruits = string.split(csv, ",")
+	list<string> fruits = csv.split(",")
 	print("Split by comma: ")
 	iterate fruit in fruits
 		print(fruit + " ")
 
 	// Test 2: Split by space
 	string sentence = "Hello World from Clean"
-	list<string> words = string.split(sentence, " ")
+	list<string> words = sentence.split(" ")
 	print("Split by space: ")
 	iterate word in words
 		print(word + " ")
 
 	// Test 3: Split by dash
 	string date = "2025-11-27"
-	list<string> parts = string.split(date, "-")
+	list<string> parts = date.split("-")
 	print("Date parts: ")
 	iterate part in parts
 		print(part + " ")

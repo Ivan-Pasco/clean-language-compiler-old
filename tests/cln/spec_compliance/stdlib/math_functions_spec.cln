@@ -57,7 +57,7 @@ start:
 	print("math.round(3.7) = " + roundVal.toString())
 
 	// Test 8: Mathematical constants
-	number piVal = math.pi()
+	number piVal = math.pi
 	print("math.pi() = " + piVal.toString())
 
 	print("Math functions test completed")

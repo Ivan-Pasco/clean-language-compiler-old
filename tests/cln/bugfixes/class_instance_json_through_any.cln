@@ -35,7 +35,7 @@
 start:
 	Post p = Post("T", 3)
 	print("param=" + encode(p))
-	print("direct=" + json.encode(p))
+	print("direct=" + json.dataToText(p))
 	list<any> mixed = []
 	mixed.add(p)
 	mixed.add(Tag("x"))
@@ -45,15 +45,15 @@ start:
 	// none (type-system.md §8).
 	Post? nothing = lookup(false)
 	mixed.add(nothing)
-	print("mixed=" + json.encode(mixed))
+	print("mixed=" + json.dataToText(mixed))
 	Post s = Featured("S", 1, "gold")
 	print("sub=" + encode(s))
-	print("sub=" + json.encode(s))
+	print("sub=" + json.dataToText(s))
 	any holder = { post: p, n: 2 }
-	print("nested=" + json.encode(holder))
+	print("nested=" + json.dataToText(holder))
 	Wrapper w = Wrapper("W")
 	w.extra = Tag("y")
-	print("field=" + json.encode(w))
+	print("field=" + json.dataToText(w))
 	list<any> tags = []
 	tags.add(Tag("x"))
 	print("literal=" + encode({ who: Tag("z"), list: tags }))
@@ -69,7 +69,7 @@ start:
 	Post? gone = unwrap(boxedNull)
 	if gone is none
 		print("gone=null")
-	print("after=" + json.encode(p))
+	print("after=" + json.dataToText(p))
 
 class Tag
 	public:
@@ -107,7 +107,7 @@ class Wrapper
 
 functions:
 	string encode(any value)
-		return json.encode(value)
+		return json.dataToText(value)
 
 	any wrap(any value)
 		return value

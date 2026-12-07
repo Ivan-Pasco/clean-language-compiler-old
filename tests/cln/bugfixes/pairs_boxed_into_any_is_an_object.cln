@@ -13,7 +13,7 @@
 start:
 	pairs<string, string> ab = {"name": "ab"}
 	any boxed = ab
-	print(json.encode(boxed))
+	print(json.dataToText(boxed))
 	pairs<string, string> place = {"code": "xyz", "city": "Lima"}
 	any other = place
-	print(json.encode(other))
+	print(json.dataToText(other))

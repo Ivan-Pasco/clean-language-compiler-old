@@ -101,4 +101,4 @@ functions:
 		return d.ids.asList()
 
 	integer keyCount(pairs<string, any> p)
-		return p.size()
+		return p.length()

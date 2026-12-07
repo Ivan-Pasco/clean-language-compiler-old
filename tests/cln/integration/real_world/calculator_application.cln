@@ -34,7 +34,7 @@ class Calculator
 				return a / b
 
 			number power(number baseValue, number exponent)
-				return math.pow(baseValue, exponent)
+				return baseValue ^ exponent
 
 			number sqrt(number value)
 				return math.sqrt(value)

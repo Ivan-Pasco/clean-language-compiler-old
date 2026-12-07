@@ -1,0 +1,11 @@
+// Migrate: text-repeat (decision 3.6)
+// Expected output:
+//   ababab
+//   [-----]
+//   0
+
+start:
+	print("ab".repeat(3))
+	string line = "-".repeat(5)
+	print("[{line}]")
+	print("x".repeat(0).length())

@@ -19,7 +19,7 @@
 start:
 	list<integer>.pile.unique uniqueStack = []
 	uniqueStack.add(1)
-	print(uniqueStack.size())
+	print(uniqueStack.length())
 
 	list<string>.unique visitors = []
 	visitors.add("Alice")
@@ -43,5 +43,5 @@ start:
 	uq.add(7)
 	uq.add(7)
 	uq.add(9)
-	print(uq.size() - 1)
+	print(uq.length() - 1)
 	print(uq.peek())

@@ -32,8 +32,8 @@ start:
 	list<boolean> bs = [true, false, true]
 	list<number> fs = [1.5, 2.5, 3.5]
 	list<string> empty = []
-	print(json.encode(ss))
-	print(json.encode(ns))
-	print(json.encode(bs))
-	print(json.encode(fs))
-	print(json.encode(empty))
+	print(json.dataToText(ss))
+	print(json.dataToText(ns))
+	print(json.dataToText(bs))
+	print(json.dataToText(fs))
+	print(json.dataToText(empty))

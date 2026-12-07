@@ -1,4 +1,5 @@
 // Test: bugfixes/codegen_body_local_string_escapes_via_list_push
+// Semantic: a string pushed into an outer list outlives the iteration (transient arena)
 // Regression: hardening added alongside the CODEGEN000 substring-clamp
 //   fix (fingerprint 74837f51f68b, compiler 0.33.52).
 //
@@ -59,10 +60,10 @@ functions:
 				tag = "e"
 			if i == 5
 				tag = "f"
-			names.push(tag + "_render")
+			names.add(tag + "_render")
 			string body_source = ""
 			body_source = body_source + "body_" + tag
-			bodies.push(body_source)
+			bodies.add(body_source)
 			accumulator = accumulator + tag
 			i = i + 1
 

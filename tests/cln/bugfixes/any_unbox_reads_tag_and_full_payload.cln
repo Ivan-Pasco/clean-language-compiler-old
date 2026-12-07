@@ -36,7 +36,7 @@
 
 start:
 	string text = "{\"big\": 10000000000, \"yes\": true, \"no\": false, \"huge\": 1e300, \"tiny\": -1e300, \"neg\": -7, \"half\": 0.5, \"seven\": 7, \"flag\": \"true\", \"zero\": 0}"
-	any data = json.decode(text)
+	any data = json.textToData(text)
 
 	number big = data.big.asNumber() onError 0.0
 	print(big)

@@ -21,6 +21,7 @@ use wasmparser::{Operator, Parser as WasmParser, Payload};
 
 use clean_language_compiler::MemoryTier;
 
+// Updated: convergence decision 03 STD-39 — `json.dataToText` (was `json.encode`).
 const PROGRAM: &str = r#"start:
 	Point p = Point(1, 2)
 	list<Point> points = [p, (Point(3, 4))]
@@ -30,9 +31,9 @@ const PROGRAM: &str = r#"start:
 	any v = json.get(s, "x")
 	integer? maybe = 5
 	integer rules = validator.create()
-	print(json.encode(p))
-	print(json.encode(points))
-	print(json.encode(obj))
+	print(json.dataToText(p))
+	print(json.dataToText(points))
+	print(json.dataToText(obj))
 	print(boxed)
 	print(v)
 	print(maybe default 0)

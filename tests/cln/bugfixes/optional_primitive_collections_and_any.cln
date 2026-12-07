@@ -43,20 +43,20 @@
 start:
 	list<integer?> xs = [1, none, 0]
 	print(xs.length())
-	print(xs.get(1) is none)
-	print(xs.get(2) is none)
-	print(xs.get(2)!)
+	print(xs[1] is none)
+	print(xs[2] is none)
+	print(xs[2]!)
 	xs.add(none)
 	xs.add(9)
-	print(xs.get(3) is none)
-	print(xs.get(4)!)
-	print(json.encode(xs))
+	print(xs[3] is none)
+	print(xs[4]!)
+	print(json.dataToText(xs))
 	list<number?> ys = [1.5, none]
-	print(json.encode(ys))
+	print(json.dataToText(ys))
 	pairs<string, integer?> m = {"a": 0, "b": none}
-	print(m.get("a") is none)
-	print(m.get("b") is none)
-	print(json.encode(m))
+	print(m["a"] is none)
+	print(m["b"] is none)
+	print(json.dataToText(m))
 	list<any> zs = json.textToData("[1,null,0]").asList() onError []
 	print(zs.length())
 	print(zs[1] is none)
@@ -71,8 +71,8 @@ start:
 	print(k is none)
 	integer? zero = 0
 	any boxed = zero
-	print(json.encode(boxed))
+	print(json.dataToText(boxed))
 	integer? nothing = none
 	any empty = nothing
-	print(json.encode(empty))
+	print(json.dataToText(empty))
 	print(empty is none)

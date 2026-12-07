@@ -17,33 +17,33 @@
 
 start:
 	// Empty string — SEM-JSON-ENCODE-TRAP: should produce "" not trap
-	string s1 = json.encode("")
+	string s1 = json.dataToText("")
 	print(s1)
 
 	// Non-empty string literal — SEM-JSON-ENCODE-TRAP: should produce "hello" not trap
-	string s2 = json.encode("hello")
+	string s2 = json.dataToText("hello")
 	print(s2)
 
 	// String variable (not literal)
 	string src = "open"
-	string s3 = json.encode(src)
+	string s3 = json.dataToText(src)
 	print(s3)
 
 	// Integer
-	string s4 = json.encode(42)
+	string s4 = json.dataToText(42)
 	print(s4)
 
 	// Number
-	string s5 = json.encode(3.14)
+	string s5 = json.dataToText(3.14)
 	print(s5)
 
 	// Boolean true/false
-	string s6 = json.encode(true)
+	string s6 = json.dataToText(true)
 	print(s6)
-	string s7 = json.encode(false)
+	string s7 = json.dataToText(false)
 	print(s7)
 
 	// String with special chars that need escaping
 	string special = "has \"quotes\""
-	string s8 = json.encode(special)
+	string s8 = json.dataToText(special)
 	print(s8)

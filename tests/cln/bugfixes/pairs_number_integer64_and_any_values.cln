@@ -33,32 +33,32 @@
 start:
 	pairs<string, number> p = {"a": 1.5}
 	p["b"] = 2.25
-	p.set("c", 4)
+	p["c"] = 4
 	print(p["a"].toString())
 	print(p["b"].toString())
-	print(p.get("c").toString())
+	print(p["c"].toString())
 	print(p.has("b"))
-	print(json.encode(p))
+	print(json.dataToText(p))
 	pairs<string, integer:64> q = {"x": 9000000000123}
 	q["y"] = 5
 	print(q["x"].toString())
-	print(q.get("y").toString())
-	print(json.encode(q))
+	print(q["y"].toString())
+	print(json.dataToText(q))
 	pairs<string, any> pa = {"k": 1}
 	pa["s"] = "t"
-	pa.set("n", 2.5)
-	print(json.encode(pa))
+	pa["n"] = 2.5
+	print(json.dataToText(pa))
 	print(pa["s"])
 	any boxed = p
-	print(json.encode(boxed))
+	print(json.dataToText(boxed))
 	Report r = Report()
-	print(json.encode(r))
-	pairs<string, any> decoded = json.decode("{\"a\": 2, \"b\": 1.5}").asPairs() onError {}
+	print(json.dataToText(r))
+	pairs<string, any> decoded = json.textToData("{\"a\": 2, \"b\": 1.5}").asPairs() onError {}
 	number da = decoded["a"].asNumber() onError -1.0
 	print(da.toString())
 	number db = decoded["b"].asNumber() onError -1.0
 	print(db.toString())
-	pairs<string, any> wide = json.decode("{\"n\": 12345678901234}").asPairs() onError {}
+	pairs<string, any> wide = json.textToData("{\"n\": 12345678901234}").asPairs() onError {}
 	integer:64 wn = wide["n"].asInteger() onError -1
 	print(wn.toString())
 

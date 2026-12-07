@@ -150,15 +150,16 @@ fn adding_a_wrong_typed_value_to_a_list_is_rejected() {
     );
 }
 
-/// FUNC001: joining a list is the namespace function `list.join(items, sep)`;
-/// the method form `items.join(sep)` is not part of the language
-/// (method-style syntax: every operation has one name). It used to compile
-/// and print "null" at runtime.
+/// FUNC001: `join` joins a `list<string>` (`words.join(sep)`); on a list
+/// of another element type it is not a method. It used to compile and
+/// print "null" at runtime.
+// Updated: convergence decision 02 MTH-02 — `words.join(sep)` is the one
+// form now, so the rejected case is a list that is not text.
 #[test]
 fn list_join_method_form_is_rejected() {
     expect_rejected(
         "list_join_method",
-        "start:\n\tlist<string> items = [\"a\", \"b\"]\n\tprint(items.join(\", \"))\n",
+        "start:\n\tlist<integer> items = [1, 2]\n\tprint(items.join(\", \"))\n",
         &["FUNC001"],
     );
 }
@@ -172,7 +173,7 @@ fn assigning_a_list_property_is_rejected() {
         expect_rejected(
             "list_property_assignment",
             &format!(
-                "start:\n\tlist<{element}> items = []\n\titems.type = \"unique\"\n\tprint(items.size())\n"
+                "start:\n\tlist<{element}> items = []\n\titems.type = \"unique\"\n\tprint(items.length())\n"
             ),
             &["SEM004"],
         );

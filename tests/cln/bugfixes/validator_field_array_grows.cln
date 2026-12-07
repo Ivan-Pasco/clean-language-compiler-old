@@ -25,5 +25,5 @@ start:
 	integer r = validator.run(v, noLast)
 	print(validator.isOk(r))
 	print(validator.getFirstError(r))
-	print(names.get(10))
-	print(names.size())
+	print(names[10])
+	print(names.length())

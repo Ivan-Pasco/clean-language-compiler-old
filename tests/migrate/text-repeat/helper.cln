@@ -1,0 +1,20 @@
+// Migrate: text-repeat (decision 3.6)
+// Expected output:
+//   ababab
+//   [-----]
+//   0
+
+start:
+	print(repeatText("ab", 3))
+	string line = repeatText("-", 5)
+	print("[{line}]")
+	print(repeatText("x", 0).length())
+
+functions:
+	string repeatText(string text, integer count)
+		string repeated = ""
+		integer done = 0
+		while done < count
+			repeated = repeated + text
+			done = done + 1
+		return repeated

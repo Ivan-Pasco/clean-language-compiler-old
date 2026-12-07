@@ -1,0 +1,23 @@
+// Migrate: namespace-call (decision MTH-01, MTH-02, MTH-05)
+// Expected output:
+//   11
+//   HELLO WORLD!
+//   Hell0 W0rld
+//   a-b-c
+//   a, b, c
+//   abcd
+//   [1,2,3]
+
+start:
+	string t = "Hello World"
+	print(string.length(t))
+	print(string.toUpperCase(t + "!"))
+	print(string.replace(t, "o", "0"))
+	list<string> words = ["a", "b", "c"]
+	print(list.join(words, "-"))
+	print(string.join(words, ", "))
+	string both = string.concat("ab", "cd")
+	print(both)
+	list<integer> first = [1, 2]
+	list<integer> all = list.concat(first, [3])
+	print(all)

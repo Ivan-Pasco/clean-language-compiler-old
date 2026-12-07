@@ -55,10 +55,10 @@ start:
 	print(s.lastIndexOf("a").toString())
 
 	list<integer> d = [1, 2]
-	list<integer> dd = d.concat([3])
+	list<integer> dd = d + [3]
 	print(dd.length().toString() + ":" + dd[2].toString())
 	list<number> e = [1.5]
-	list<number> ee = e.concat([2.5, 3.5])
+	list<number> ee = e + [2.5, 3.5]
 	print(ee.length().toString() + ":" + ee[2].toString())
 
 	list<integer> r = list.range(2, 6)

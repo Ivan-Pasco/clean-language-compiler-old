@@ -30,7 +30,7 @@ functions:
 					string beforeValue = remaining.substring(0, brace_start)
 					result = result + "__html = __html + \"" + beforeValue + "\"\n"
 
-				integer brace_end = remaining.indexOf("\}", brace_start + 1)
+				integer brace_end = indexFrom(remaining, "\}", brace_start + 1)
 
 				if brace_end == -1
 					result = result + "__html = __html + \"" + remaining + "\""
@@ -50,3 +50,19 @@ functions:
 					remaining = remaining.substring(brace_end + 1, remaining.length())
 
 		return result
+
+	integer indexFrom(string text, string search, integer position)
+		integer n = text.length()
+		integer m = search.length()
+		integer i = math.max(0, position)
+		while i + m <= n
+			boolean same = true
+			integer k = 0
+			while same and k < m
+				if text.charCodeAt(i + k) != search.charCodeAt(k)
+					same = false
+				k = k + 1
+			if same
+				return i
+			i = i + 1
+		return -1

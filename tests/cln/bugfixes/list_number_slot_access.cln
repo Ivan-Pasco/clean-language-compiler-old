@@ -25,11 +25,11 @@
 
 start:
 	list<number> a = [1.5, 2.5, 3.5]
-	number x = a.get(2)
-	print(a.get(1).toString() + " " + x.toString())
-	a.set(1, 9.5)
-	a.set(0, 8.5)
-	print(a[1].toString() + " " + a.get(0).toString())
+	number x = a[2]
+	print(a[1].toString() + " " + x.toString())
+	a[1] = 9.5
+	a[0] = 8.5
+	print(a[1].toString() + " " + a[0].toString())
 	number f = a.first()
 	number l = a.last()
 	number p = a.peek()
@@ -41,7 +41,7 @@ start:
 	a.insert(0, 0.5)
 	a.insert(1, 0.25)
 	print(a[0].toString() + " " + a[1].toString())
-	number p1 = a.pop()
+	number p1 = a.removeLast()
 	number p2 = a.removeLast()
 	print("pop " + p1.toString() + " " + p2.toString() + " " + a.length().toString())
 	number r1 = a.removeLast()
@@ -53,4 +53,4 @@ start:
 	print(s.length().toString() + " " + a.indexOf(8.5).toString())
 	list<number> b = [2.5, 1.5]
 	list<number> sorted = b.sort()
-	print(sorted.get(0).toString() + " " + b.reverse().get(0).toString())
+	print(sorted[0].toString() + " " + b.reverse()[0].toString())

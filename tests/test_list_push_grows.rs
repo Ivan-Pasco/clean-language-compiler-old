@@ -21,7 +21,8 @@ use wasmtime::{Engine, Linker, Module, Store};
 
 use clean_language_compiler::{compile_multi_file_with_memory_tier, MemoryTier};
 
-const SOURCE: &str = "start:\n\tprint(checksum(3).toString())\n\nfunctions:\n\tinteger checksum(integer n)\n\t\tlist<integer> xs = []\n\t\tlist<integer> ys = []\n\t\tinteger i = 0\n\t\twhile i < n\n\t\t\txs.push(i)\n\t\t\tys.push(1)\n\t\t\ti = i + 1\n\t\tinteger total = 0\n\t\titerate v in xs\n\t\t\ttotal = total + v\n\t\tinteger ones = 0\n\t\titerate w in ys\n\t\t\tones = ones + w\n\t\treturn total * 1000 + xs.length() + ones * 1000000\n";
+// Updated: convergence decision 02 MTH-06 — `add` (was `push`, its second name).
+const SOURCE: &str = "start:\n\tprint(checksum(3).toString())\n\nfunctions:\n\tinteger checksum(integer n)\n\t\tlist<integer> xs = []\n\t\tlist<integer> ys = []\n\t\tinteger i = 0\n\t\twhile i < n\n\t\t\txs.add(i)\n\t\t\tys.add(1)\n\t\t\ti = i + 1\n\t\tinteger total = 0\n\t\titerate v in xs\n\t\t\ttotal = total + v\n\t\tinteger ones = 0\n\t\titerate w in ys\n\t\t\tones = ones + w\n\t\treturn total * 1000 + xs.length() + ones * 1000000\n";
 
 #[test]
 fn push_past_capacity_keeps_every_element() {

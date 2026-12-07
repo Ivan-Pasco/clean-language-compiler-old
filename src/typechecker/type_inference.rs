@@ -4055,6 +4055,20 @@ impl<'a> TypeInference<'a> {
                             index_location,
                         );
                         self.require_assignable(&mut tast_value, &element_type, location);
+                        // A value stored into a sized-integer element must
+                        // fit, as for `add` and `insert` (type-system.md §6):
+                        // `items[i] = x` is the one way to write an element
+                        // (decision TYP-07).
+                        let declared_element = Self::value_source_symbol(&tast_array)
+                            .and_then(|id| self.declared_hir_type(id))
+                            .and_then(|declared| match declared {
+                                HirType::List(element) => Some(*element),
+                                HirType::Pairs(_, value) => Some(*value),
+                                _ => None,
+                            });
+                        if let Some(element) = declared_element {
+                            self.fit_into_sized_integer(&mut tast_value, &element);
+                        }
 
                         TastExpression {
                             kind: TastExpressionKind::ArrayAccess {
@@ -4923,6 +4937,9 @@ impl<'a> TypeInference<'a> {
 
         let is_builtin =
             function_symbol_id.0 == 0 || self.symbol_table.is_builtin(*function_symbol_id);
+        if is_builtin {
+            self.check_one_name_function(function, location);
+        }
         if let Some(list_fn) = function.strip_prefix("list.").filter(|_| is_builtin) {
             if !matches!(list_fn, "concat" | "range" | "fill" | "join") {
                 return Err(Self::list_namespace_error(list_fn, location));
@@ -5584,6 +5601,12 @@ impl<'a> TypeInference<'a> {
             )?;
         }
 
+        self.check_one_name_method(
+            &resolved_receiver_type,
+            method,
+            tast_arguments.len(),
+            location,
+        );
         self.check_builtin_method_call(
             &resolved_receiver_type,
             method,
@@ -7005,6 +7028,24 @@ impl<'a> TypeInference<'a> {
             }
         }
 
+        // `a + b` on two lists of one element type: a new list with the
+        // items of `a`, then those of `b` (decision MTH-03).
+        if let (HirBinaryOp::Add, ConcreteType::Array(left_elem), ConcreteType::Array(right_elem)) =
+            (operator, left_type, right_type)
+        {
+            if left_elem == right_elem {
+                return Ok(left_type.clone());
+            }
+            return Err(CompilerError::type_error(
+                format!(
+                    "`+` joins two lists of one element type, not '{}' and '{}'",
+                    left_type, right_type
+                ),
+                None,
+                Some(location.clone()),
+            ));
+        }
+
         // Matrix arithmetic: `matrix + matrix`, `matrix - matrix` and
         // `matrix * matrix` of the same element type (06-expressions.md
         // §Matrix Operations); nothing else is defined for a matrix.
@@ -7679,7 +7720,7 @@ impl<'a> TypeInference<'a> {
             // Matrix methods (stdlib-reference.md "Matrix Methods"):
             // `inverse` and `determinant` are numeric, so the inverse is
             // always a `matrix<number>`.
-            (T::Matrix(_), "rows" | "cols") => none(T::Integer),
+            (T::Matrix(_), "rows" | "cols" | "columns") => none(T::Integer),
             (T::Matrix(_), "transpose") => none(receiver.clone()),
             (T::Matrix(_), "determinant") => none(T::Number),
             (T::Matrix(_), "inverse") => none(T::Matrix(Box::new(T::Number))),
@@ -7733,6 +7774,11 @@ impl<'a> TypeInference<'a> {
             (T::Array(_), "reverse" | "sort") => none(receiver.clone()),
             (T::Array(_), "slice") => sig(vec![T::Integer, T::Integer], 2, receiver.clone()),
             (T::Array(_), "concat") => sig(vec![receiver.clone()], 1, receiver.clone()),
+            // `words.join(sep)`: a `list<string>` joined into one text
+            // (decision MTH-02).
+            (T::Array(element), "join") if matches!(**element, T::String) => {
+                sig(vec![T::String], 1, T::String)
+            }
 
             (T::Pairs(key, value), "get") => sig(vec![(**key).clone()], 1, (**value).clone()),
             (T::Pairs(key, _), "has") => sig(vec![(**key).clone()], 1, T::Boolean),
@@ -7740,7 +7786,7 @@ impl<'a> TypeInference<'a> {
                 sig(vec![(**key).clone(), (**value).clone()], 2, T::Undefined)
             }
             (T::Pairs(key, _), "remove") => sig(vec![(**key).clone()], 1, T::Undefined),
-            (T::Pairs(_, _), "len" | "size") => none(T::Integer),
+            (T::Pairs(_, _), "length" | "len" | "size") => none(T::Integer),
             // The readable text of a collection (as `json.encode` writes it).
             (T::Pairs(_, _) | T::Matrix(_), "toString") => none(T::String),
 
@@ -7870,10 +7916,7 @@ impl<'a> TypeInference<'a> {
             _ => return,
         };
         let Some(signature) = Self::builtin_method_signature(receiver, method) else {
-            // `join` is a namespace utility (`list.join(items, sep)`,
-            // `string.join(parts, sep)`); the method form is not part of the
-            // language (method-style syntax: "every operation has one name"),
-            // although the namespace functions are registered as `type.join`.
+            // `join` joins a `list<string>` only (`words.join(sep)`).
             let namespace_only = method == "join";
             let registered = !namespace_only
                 && (Self::is_method_style_utility(receiver, method)
@@ -7887,7 +7930,9 @@ impl<'a> TypeInference<'a> {
                     || matches!(receiver, ConcreteType::Number))
                     && matches!(method, "abs" | "round" | "floor" | "ceil");
                 let hint = if namespace_only {
-                    "Join a list with the namespace function: `list.join(items, sep)`".to_string()
+                    "`join` joins a `list<string>`: `words.join(sep)`; convert the items to \
+                     text first"
+                        .to_string()
                 } else if math_function {
                     // Numbers have no math methods (decision MTH-07).
                     format!("Use the math function: `math.{}(x)`", method)

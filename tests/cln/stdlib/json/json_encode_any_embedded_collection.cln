@@ -28,10 +28,10 @@
 
 start:
 	any d1 = { items: ["a", "b", "c"] }
-	print(json.encode(d1))
+	print(json.dataToText(d1))
 	any d2 = { counts: [1, 2, 3], name: "test" }
-	print(json.encode(d2))
+	print(json.dataToText(d2))
 	any d3 = { flags: [true, false, true] }
-	print(json.encode(d3))
+	print(json.dataToText(d3))
 	any d4 = { scores: [1.5, 2.5, 3.5] }
-	print(json.encode(d4))
+	print(json.dataToText(d4))

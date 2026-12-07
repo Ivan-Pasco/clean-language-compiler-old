@@ -99,7 +99,7 @@ start:
 	print("  Area variance: " + (maxArea - minArea).toString())
 
 	// Final demonstration of method chaining and complex expressions
-	string finalReport = string.concat(string.concat("Integration test completed with ", processed.toString()), string.concat(" shapes processed out of ", count.toString()))
+	string finalReport = ("Integration test completed with " + processed.toString()) + (" shapes processed out of " + count.toString())
 	print(finalReport)
 
 	print("All Clean Language features tested successfully!")// Complex integration test combining multiple Clean Language features
@@ -162,7 +162,7 @@ class Circle is Shape
 	constructor(number:64 r)
 		base("Circle")
 		radius = r
-		area = math.pi() * radius * radius
+		area = math.pi * radius * radius
 
 	functions:
 		number:64 getRadius()
@@ -170,10 +170,10 @@ class Circle is Shape
 
 		void setRadius(number:64 newRadius)
 			radius = newRadius
-			area = math.pi() * radius * radius
+			area = math.pi * radius * radius
 
 		number:64 getCircumference()
-			return 2.0 * math.pi() * radius
+			return 2.0 * math.pi * radius
 
 // Generic utility functions
 functions:
@@ -185,7 +185,7 @@ functions:
 		return result
 	any findShapeByName(list<Shape> shapes, string targetName)
 		iterate shape in shapes
-			if string.contains(shape.getName(), targetName)
+			if shape.getName().contains(targetName)
 				return shape
 		return ""
 	number:64 calculateTotalArea(list<Shape> shapes)
@@ -195,8 +195,8 @@ functions:
 		return total
 	string formatShapeReport(Shape shape)
 		string report = "Shape Report:"
-		report = string.concat(report, " Name: " + shape.getName())
-		report = string.concat(report, ", Area: " + shape.getArea().toString())
+		report = report + (" Name: " + shape.getName())
+		report = report + (", Area: " + shape.getArea().toString())
 		return report
 	void processShapes(list<Shape> shapes)
 		print("Error processing shapes - using default handling")

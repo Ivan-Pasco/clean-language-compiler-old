@@ -34,5 +34,5 @@ start:
 	print(n1.toString() + " " + qn.peek().toString() + " " + qn.length().toString())
 	list<integer> st = [1, 2, 3]
 	integer s1 = st.remove()
-	integer s2 = st.pop()
+	integer s2 = st.removeLast()
 	print(s1.toString() + " " + s2.toString() + " " + st.length().toString())

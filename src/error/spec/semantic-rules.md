@@ -730,6 +730,8 @@ Functions must be defined (in a `functions:` block or as a class method) before 
 
 A call `ns.f(...)` on a namespace (`time.`, `auth.`, `ui.`, `api.`, `ease.`, ...) whose function no built-in and no loaded plugin declares is FUNC001 at type checking, with the call's location — `"Function 'time.bogusThing' not found"`; when no loaded plugin provides the namespace at all, the help names the missing `plugins:` entry (issue #121; it used to pass the check and fail in code generation).
 
+It also covers the names the language dropped so every operation has one name (convergence Phase 4A), each with a message that names the one form: the `string.` copies of the text methods (`` "`string.length(text, ...)` was removed: call the method, `text.length(...)`" ``), `string.concat` / `list.concat` (`a + b`), `string.join` / `list.join` (`words.join(sep)`), `math.pow` (`a ^ b`), `math.log` (`math.ln`), `json.encode` / `json.decode` (`json.dataToText` / `json.textToData`), and the methods `.size()` / `.len()` (`length()`), `.push()` (`add()`), `.pop()` (`removeLast()`), `.replaceAll()` (`replace()`), `.concat()` (`+`), `.get(i)` / `.set(i, x)` on lists and pairs (`items[i]`, `items[i] = x`), `.isNotEmpty()` (`not x.isEmpty()`), `.repeat(n)`, a start position on `indexOf` / `lastIndexOf`, and `.cols()` (`columns()`) (decisions MTH-01..06, TYP-07, STD-04, STD-09, STD-20, STD-39, 3.6). `math.pi()` / `math.e()` / `math.tau()` are SYN002: the constants are values (STD-01).
+
 ### FUNC002 — Argument Count Must Match Parameter Count
 The number of arguments in a function call must match the number of parameters in the function signature.
 

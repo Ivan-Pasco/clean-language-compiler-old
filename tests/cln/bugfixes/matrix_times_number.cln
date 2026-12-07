@@ -33,7 +33,7 @@ start:
 	matrix<integer> e = [[]]
 	print(e)
 	print(e.rows())
-	print(e.cols())
+	print(e.columns())
 	matrix<integer> over = k * 9223372036854775807 onError:
 		print(error)
 		k

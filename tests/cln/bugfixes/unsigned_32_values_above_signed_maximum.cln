@@ -63,13 +63,13 @@ start:
 	print(xs)
 	pairs<string, integer:32u> m = {"a": big}
 	print(m)
-	print(json.encode(xs))
+	print(json.dataToText(xs))
 	integer:32u total = 0
 	iterate x in xs
 		total = total + x
 	print(total)
 	xs.add(4000000000)
-	print(xs.get(2))
+	print(xs[2])
 	integer:8u tiny = big onError 6
 	print("fit {tiny}")
 	integer minusOne = -1

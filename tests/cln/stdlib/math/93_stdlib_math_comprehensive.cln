@@ -54,7 +54,7 @@ functions:
 		print("round(-2.3) = " + roundNeg.toString())
 	void testTrigonometricFunctions()
 		print("=== Trigonometric Functions ===")
-		number pi = math.pi()
+		number pi = math.pi
 		number angle = pi / 4.0  // 45 degrees in radians
 
 		number sinResult = math.sin(angle)
@@ -76,7 +76,7 @@ functions:
 		print("atan2(1.0, 1.0) = " + atan2Result.toString())
 	void testLogarithmicFunctions()
 		print("=== Logarithmic and Exponential Functions ===")
-		number e = math.e()
+		number e = math.e
 		number value = 10.0
 
 		// Logarithmic functions
@@ -106,9 +106,9 @@ functions:
 		print("tanh(1.0) = " + tanhResult.toString())
 	void testMathematicalConstants()
 		print("=== Mathematical Constants ===")
-		number piValue = math.pi()
-		number eValue = math.e()
-		number tauValue = math.tau()
+		number piValue = math.pi
+		number eValue = math.e
+		number tauValue = math.tau
 
 		print("π (pi) = " + piValue.toString())
 		print("e (Euler's number) = " + eValue.toString())
@@ -123,7 +123,7 @@ functions:
 		print("=== Practical Math Applications ===")
 		// Circle area calculation
 		number radius = 5.0
-		number pi3 = math.pi()
+		number pi3 = math.pi
 		number area = pi3 * (radius ^ 2.0)
 		print("Circle area (radius=5): " + area.toString())
 		// Distance calculation (Pythagorean theorem)
@@ -132,7 +132,7 @@ functions:
 		number distance = math.sqrt((dx ^ 2.0) + (dy ^ 2.0))
 		print("Distance (3,4 to origin): " + distance.toString())
 		// Trigonometry - find triangle sides
-		number pi2 = math.pi()
+		number pi2 = math.pi
 		number angleRad = pi2 / 6.0  // 30 degrees
 		number hypotenuse = 10.0
 		number opposite = hypotenuse * math.sin(angleRad)

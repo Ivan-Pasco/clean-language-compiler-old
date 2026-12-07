@@ -29,7 +29,7 @@ start:
 	// Use input methods with validation chains (simplified)
 	string testInput = input("Enter test data: ")
 	string cleanInput = testInput  // Direct assignment until trim is fixed
-	if string.isEmpty(cleanInput)
+	if cleanInput.isEmpty()
 		return
 
 	// Test method chaining with HTTP results
@@ -59,7 +59,7 @@ start:
 
 	// Final validation with all patterns
 	string finalMessage = "Integration test completed successfully!"
-	boolean messageEmpty = string.isEmpty(finalMessage)
+	boolean messageEmpty = finalMessage.isEmpty()
 	boolean messageValid = string.size(finalMessage) > 0
 
 	print("Final message valid: " + messageValid.toString())
@@ -90,7 +90,7 @@ functions:
 			boolean confirmed = input.yesNo("Confirm registration? ")
 
 			// Validate using basic conditions
-			if string.isEmpty(name)
+			if name.isEmpty()
 				return false
 			if age <= 0
 				return false
@@ -128,11 +128,11 @@ functions:
 
 			list<string> results = []
 
-			if string.isEmpty(data1)
+			if data1.isEmpty()
 				return []
-			if string.isEmpty(data2)
+			if data2.isEmpty()
 				return []
-			if string.isEmpty(data3)
+			if data3.isEmpty()
 				return []
 
 			string processed1 = data1 + "_processed"

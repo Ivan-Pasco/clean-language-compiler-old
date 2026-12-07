@@ -19,11 +19,11 @@
 start:
 	Box bo = Box(7)
 	list<any> xs = [bo]
-	print(json.encode(xs))
+	print(json.dataToText(xs))
 	list<any> ys = [bo, 3, "s"]
-	print(json.encode(ys))
+	print(json.dataToText(ys))
 	ys = [(Box(8))]
-	print(json.encode(ys))
+	print(json.dataToText(ys))
 	any back = xs[0]
 	if back is Box
 		print(back.v.toString())

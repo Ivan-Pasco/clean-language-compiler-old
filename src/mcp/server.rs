@@ -1779,7 +1779,7 @@ fn tool_list_builtins(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
     // A Function or Method symbol as {name, parameters, return_type}.
     let function_json = |sym_id: &crate::resolver::SymbolId| -> Option<serde_json::Value> {
         let sym = all_symbols.get(sym_id)?;
-        if !is_public(&sym.name) {
+        if !is_public(&sym.name) || crate::migrate::rules::removed_builtin(&sym.name) {
             return None;
         }
         let (parameters, ret) = match &sym.kind {
@@ -1945,7 +1945,7 @@ Clean Language uses **dot notation** for all function calls: `text.length()`, `m
 NEVER use underscore-style names like `_ui_update_element` or `string_compare` in Clean Language code.
 Underscore names are internal host bridge identifiers â€” they are NOT part of the Clean Language API.
 Always use the dot-notation form shown in the plugin documentation and this reference.
-Use `items.length()` (not `items.size()`) to get the number of elements in a list. List operations are methods (`items.add(x)`, `items.get(i)`); the `list.` namespace has only `list.concat`, `list.range`, `list.fill` and `list.join`.
+Use `items.length()` to get the number of elements in a list (`size()` is not a method). List operations are methods (`items.add(x)`, `items.removeLast()`); an element is read with `items[i]` and written with `items[i] = x`. Two lists join with `a + b`, a `list<string>` with `words.join(sep)`; the `list.` namespace has only `list.range` and `list.fill`.
 
 Call `get_stack_recommendation` with a project type for a tailored plugin list and file structure.
 
@@ -2111,7 +2111,7 @@ The same `{var}` and `{!var}` (raw HTML) syntax is used inside `html:` blocks â€
 number result = math.sqrt(16.0)
 number sine = math.sin(3.14)
 number cosine = math.cos(0.0)
-number power = math.pow(2.0, 10.0)
+number power = 2.0 ^ 10.0
 number absolute = math.abs(-5.0)
 number rounded = math.round(3.7)
 number floored = math.floor(3.9)

@@ -16,5 +16,5 @@ start:
 	integer v = validator.create()
 	integer w = validator.minLength(v, 3) onError:
 		print("caught: " + error)
-	print(names.get(0))
-	print(validator.getErrors(validator.run(v, 0)).size())
+	print(names[0])
+	print(validator.getErrors(validator.run(v, 0)).length())

@@ -16,14 +16,14 @@
 //   x|y|z|
 
 start:
-	list<string> a = string.split("a,b,c", ",")
+	list<string> a = "a,b,c".split(",")
 	print(a.length().toString())
-	print(string.split("1;2;3", ";").length().toString())
-	print(a.get(1))
-	print(string.join(a, "-"))
-	list<string> words = string.split("one two three four", " ")
+	print("1;2;3".split(";").length().toString())
+	print(a[1])
+	print(a.join("-"))
+	list<string> words = "one two three four".split(" ")
 	print(words.length().toString())
 	string joined = ""
-	iterate part in string.split("x y z", " ")
+	iterate part in "x y z".split(" ")
 		joined = joined + part + "|"
 	print(joined)

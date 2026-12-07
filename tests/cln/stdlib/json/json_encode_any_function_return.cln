@@ -25,14 +25,14 @@
 
 start:
 	// (1) bare any-returning function
-	string e1 = json.encode(makeSimple())
+	string e1 = json.dataToText(makeSimple())
 	print(e1)
 	// (2) any-returning function with object containing nested list
-	string e2 = json.encode(makeNested())
+	string e2 = json.dataToText(makeNested())
 	print(e2)
 	// (3) any-typed parameter chain — closest analogue to the
 	//     `_impl(any)` rewrite the frame.ui auto-route emits
-	string e3 = json.encode(makeNestedWithReq(none))
+	string e3 = json.dataToText(makeNestedWithReq(none))
 	print(e3)
 
 functions:

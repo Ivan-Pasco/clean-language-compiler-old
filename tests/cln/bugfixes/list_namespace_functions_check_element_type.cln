@@ -21,7 +21,7 @@
 start:
 	list<integer> l = [1, 2]
 	l.add("zz")
-	l.set(0, "zz")
+	l[0] = "zz"
 	l.insert(0, "zz")
 	boolean b = l.contains("zz")
 	print(b.toString())
