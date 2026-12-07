@@ -1,0 +1,44 @@
+// Test: bugfixes/optional_used_as_plain_reports_new_codes
+// Grammar: variable_declaration, function_call, return_statement, binary_expression, index_expression
+// Semantic: semantic-rules.md SEM001, SEM015, SEM016, SEM004, IDX005 (decision
+//   1.10, gap TYP-11): a `T?` used as a `T` is reported with the code of the
+//   place it is used in, and the new project's message.
+// Fixed in: compiler 0.33.214
+// Expected output:
+// Expected error:
+//   error[SEM001]: type mismatch in assignment: `n` is declared with type `integer`, this expression has type `integer?`
+//   error[SEM016]: argument `1` of `twice` has the wrong type: this argument has type `integer?`, parameter `value` is declared with type `integer`
+//   error[SEM015]: return type mismatch in `get`: this expression has type `integer?`, function declares return type `integer`
+//   error[SEM004]: operator `+` does not apply to `integer?`: `integer?` does not support this operation
+//   error[IDX005]: cannot index `items` because it may be `none`: receiver has type `list<integer>?` and may be `none` here
+
+start:
+	integer? maybe = find()
+	integer n = maybe
+	print(n)
+	print(twice(maybe))
+	print(get())
+	print(plusOne())
+	print(first())
+
+functions:
+	integer? find()
+		return none
+
+	list<integer>? findList()
+		return none
+
+	integer twice(integer value)
+		return value * 2
+
+	integer get()
+		integer? m = find()
+		return m
+
+	integer plusOne()
+		integer? m = find()
+		return m + 1
+
+	integer first()
+		list<integer>? items = findList()
+		return items[0]

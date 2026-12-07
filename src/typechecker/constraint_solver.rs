@@ -3,7 +3,7 @@
 //! Implements a constraint-based type inference system using unification
 //! and substitution to solve type constraints generated during type checking.
 
-use super::tast::{ConcreteType, TypeConstraint};
+use super::tast::{AssignRole, ConcreteType, TypeConstraint};
 use crate::ast::SourceLocation;
 use crate::error::CompilerError;
 use std::collections::{HashMap, VecDeque};
@@ -38,6 +38,10 @@ pub struct ConstraintSolver<'a> {
     /// See Clean Language Specification §Capabilities.
     class_conformance:
         HashMap<crate::resolver::SymbolId, std::collections::HashSet<crate::resolver::SymbolId>>,
+
+    /// The slot of the `Subtype` constraint being solved: picks the code of
+    /// a `T?` used as a `T` (decision 1.10, gap TYP-11).
+    role: AssignRole,
 }
 
 /// Result of constraint solving
@@ -56,6 +60,7 @@ impl<'a> ConstraintSolver<'a> {
             errors: Vec::new(),
             symbol_table: None,
             class_conformance: HashMap::new(),
+            role: AssignRole::Other,
         }
     }
 
@@ -67,6 +72,7 @@ impl<'a> ConstraintSolver<'a> {
             errors: Vec::new(),
             symbol_table: Some(symbol_table),
             class_conformance: HashMap::new(),
+            role: AssignRole::Other,
         }
     }
 
@@ -118,7 +124,13 @@ impl<'a> ConstraintSolver<'a> {
                 subtype,
                 supertype,
                 location,
-            } => self.check_subtype(&subtype, &supertype, &location),
+                role,
+            } => {
+                self.role = role;
+                let result = self.check_subtype(&subtype, &supertype, &location);
+                self.role = AssignRole::Other;
+                result
+            }
         }
     }
 
@@ -488,6 +500,63 @@ impl<'a> ConstraintSolver<'a> {
         }
     }
 
+    /// A `T?` stored where a plain `T` is expected (decision 1.10, gap
+    /// TYP-11): SEM001 for an assignment, SEM016 for an argument, SEM015 for
+    /// a returned value, with the new project's headline and labels.
+    fn optional_used_as_plain(
+        &self,
+        actual: &str,
+        expected: &str,
+        location: &SourceLocation,
+    ) -> CompilerError {
+        let help = format!(
+            "A value of type `{actual}` may be none: test it with `if value isnt none`, write `value!` when \
+             it cannot be none, or give a fallback with `value default fallback`"
+        );
+        let (message, code) = match &self.role {
+            AssignRole::Assignment { name: Some(name) } => (
+                format!(
+                    "type mismatch in assignment: `{name}` is declared with type `{expected}`, \
+                     this expression has type `{actual}`"
+                ),
+                "SEM001",
+            ),
+            AssignRole::Assignment { name: None } | AssignRole::Other => (
+                format!(
+                    "type mismatch in assignment: the target has type `{expected}`, this \
+                     expression has type `{actual}`"
+                ),
+                "SEM001",
+            ),
+            AssignRole::Argument {
+                function,
+                index,
+                parameter,
+            } => (
+                match parameter {
+                    Some(parameter) => format!(
+                        "argument `{index}` of `{function}` has the wrong type: this argument \
+                         has type `{actual}`, parameter `{parameter}` is declared with type \
+                         `{expected}`"
+                    ),
+                    None => format!(
+                        "argument `{index}` of `{function}` has the wrong type: this argument \
+                         has type `{actual}`, the parameter is declared with type `{expected}`"
+                    ),
+                },
+                "SEM016",
+            ),
+            AssignRole::Return { function } => (
+                format!(
+                    "return type mismatch in `{function}`: this expression has type \
+                     `{actual}`, function declares return type `{expected}`"
+                ),
+                "SEM015",
+            ),
+        };
+        CompilerError::type_error_with_code(message, Some(help), Some(location.clone()), code)
+    }
+
     /// Check that a value of type `subtype` may be stored where a
     /// `supertype` is expected (assignment, argument, return, operand).
     ///
@@ -538,18 +607,10 @@ impl<'a> ConstraintSolver<'a> {
                         | ConcreteType::Union(_)
                 ) =>
             {
-                Err(CompilerError::type_error(
-                    format!(
-                        "A value of type {}? may be none and cannot be used as {}",
-                        inner.source_name(self.symbol_table),
-                        target.source_name(self.symbol_table)
-                    ),
-                    Some(
-                        "Use `value!` when it cannot be none, `value default fallback` to \
-                         supply one, or declare the target as optional"
-                            .to_string(),
-                    ),
-                    Some(location.clone()),
+                Err(self.optional_used_as_plain(
+                    &format!("{}?", inner.source_name(self.symbol_table)),
+                    &target.source_name(self.symbol_table),
+                    location,
                 ))
             }
 

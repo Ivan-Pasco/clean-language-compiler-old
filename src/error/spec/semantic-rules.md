@@ -15,11 +15,11 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | Codes | Category | Phase |
 |-------|----------|-------|
 | SYN001–SYN008, SYN100–SYN101 | Syntax (parser) | Parsing |
-| SEM001–SEM016, SEM022, SEM023 | Semantic (type, scope, access, capabilities, constants, `any`) | HIR validation, resolver, type checker |
+| SEM001–SEM016, SEM022, SEM023, SEM028, SEM029 | Semantic (type, scope, access, capabilities, constants, `any`) | HIR validation, resolver, type checker |
 | SCOPE001–SCOPE007 | Scope rules | Resolver, type checker |
 | FUNC001–FUNC012 | Function rules | HIR validation, resolver |
 | CLASS001–CLASS012 | Class and contract rules | Parser, HIR validation, type checker |
-| IDX001–IDX004 | Index access rules | Type checker |
+| IDX001–IDX005 | Index access rules | Type checker |
 | STATE003–STATE006 | State rules (STATE001, STATE002 retired) | Type checker, runtime |
 | IMPORT001–IMPORT006 (IMPORT003 retired) | Import rules | Module resolver |
 | PLUGIN001–PLUGIN003, PLUGIN018, PLUGIN019 | Plugin rules | Plugin loader, plugin expansion |
@@ -217,7 +217,7 @@ The type of an expression does not match what the context requires.
 - Computed state body: computed body must return the declared type
 - Class field initializer: initializer type must match the field type
 - `none` (alias `null`) stored into a plain type: only a `T?` or an `any` holds none (type-system.md §8) — at all the sites above and as an element of a list or pairs literal stored into a typed list or pairs
-- A `T?` used as a `T`: stored into a plain `T`, or its field read, method called or element indexed without `!` / `default`
+- A `T?` stored into a plain `T` (a declaration, an assignment, a field initializer, a list item) — `"type mismatch in assignment: `{name}` is declared with type `{T}`, this expression has type `{T}?`"` — or its field read or method called without `!` / `default` (decision 1.10, gap TYP-11). The same value passed as an argument is SEM016, returned is SEM015, used with an operator is SEM004, indexed is IDX005
 - The result of a call to a `void` function used as a value ("returns nothing (void)")
 - `return <value>` in `start:`, in a `void` function or in a `void` method ("A void function cannot return a value (got <type>)"). A bare `return` is fine. (This replaces the retired warning FUNC007.)
 - The two sides of `==`, `!=` or `is` have unrelated types — the same check as for `<`, `>`, `<=`, `>=`. Compatible pairs are: the same type; types with an implicit conversion between them (`integer` and `number`, a child class and its parent, a class and a capability it claims); `T?` and `T`; and `T?` and `none`. `true == 1`, `"5" == 5` and `[1] == 1` are SEM001 ("Cannot unify types: boolean and integer"). An `any` operand is SEM023, not SEM001
@@ -287,6 +287,8 @@ Also SEM004: a list type with both the `.line` and `.pile` behavior suffixes, in
 Also SEM004 (convergence Phase 4A): `x == none` / `x != none` — "Test absence with `is none`, not `== none`" (decision 1.3); and `+` with text on one side and a value that is not text on the other — "`+` joins text with text only, not with a integer: put the value in a placeholder, `"Age: {age}"`" (decision 2.4).
 
 Also SEM004: a type test (`value is T`, `value isnt T`) on a value that is not `any` — "Only an `any` value or an optional value can be type-tested" — or on an optional value against a type other than `none` — "An optional value can only be tested with `is none` or `isnt none`" (decision 1.3).
+
+Also SEM004: an operator other than `==`, `!=`, `is` and `default` with a `T?` operand — `"operator `{op}` does not apply to `{T}?`: `{T}?` does not support this operation"` (decision 1.10, gap TYP-11). Test the value with `isnt none`, write `value!`, or give a fallback with `default`.
 
 Also SEM004: `iterate` over a source that is not a list or a string — `"Cannot iterate over a value of type {type}"` (CF-09); an `any` source is SEM023.
 
@@ -572,39 +574,32 @@ can Describe:
 
 ---
 
-### SEM015 — Code After a Returning Block
+### SEM015 — Return Type Mismatch
 
-A plugin block nested in a function body may end the function: an `html:` block without `var=` returns the HTML it builds. A statement after such a block in the same body would never run, so it is an error instead of being skipped.
+A `return` gives a value whose type does not match the function's declared return type, for a `T?` returned from a function that returns a plain `T` (decision 1.10, gap TYP-11; number and message taken from the new project). Other return mismatches are SEM001.
+
+**Message:** `"return type mismatch in `{function}`: this expression has type `{T}?`, function declares return type `{T}`"`
 
 **Example (fails — SEM015):**
 ```clean
 functions:
-	string page()
-		html:
-			<p>Hello</p>
-		print("after")        // ERROR: never runs
+	integer get()
+		integer? m = find()
+		return m              // m may be none
 ```
 
-**Message:** `"This code never runs: the '{block}:' block before it returns from the function"`
+### SEM016 — Argument Type Mismatch
 
-**Fix:** move the code before the block, or write `html var="page":` and return `page` at the end.
+An argument's type does not match the parameter's declared type, for a `T?` passed where a plain `T` parameter is expected (decision 1.10, gap TYP-11; number and message taken from the new project). Other argument mismatches are SEM001.
 
-### SEM016 — Constant Not Fixed at Build Time
-
-A constant of the file's top-level `constant:` section (decision 3.1, APB-07) has a value that is not known at build time, or a type a constant cannot hold.
-
-**Condition:** a constant's value uses only literals, the operators `+ - * / % ^`, comparisons, `and`, `or`, `not`, and the constants written above it in the section; its type is `integer`, `number`, `string` or `boolean`. Integer arithmetic that overflows or divides by zero is SEM016 too.
+**Message:** `"argument `{n}` of `{function}` has the wrong type: this argument has type `{T}?`, parameter `{name}` is declared with type `{T}`"`
 
 **Example (fails — SEM016):**
 ```clean
-constant:
-	integer LIMIT = math.random()     // computed when the program runs
-	integer LATER = SOON + 1          // SOON is not declared above
+start:
+	integer? maybe = find()
+	print(twice(maybe))      // argument 1 may be none
 ```
-
-**Message:** `"Constant '{name}' must be fixed at build time: {reason}"`
-
-A constant's name is used by no parameter, variable, loop variable, field or state variable of the same file (SEM003, `"Variable 'LIMIT' has the name of a constant of this file"`), and a constant is never assigned (SCOPE007).
 
 ### SEM022 — Next Item of a List Without a Behavior
 
@@ -638,6 +633,44 @@ integer ok = data.age.asInteger() onError 0 // fine
 ```
 
 ---
+
+### SEM028 — Code After a Returning Block
+
+(Was SEM015 before compiler 0.33.214; the new project uses SEM015 for a return type mismatch, decision 1.10.)
+
+A plugin block nested in a function body may end the function: an `html:` block without `var=` returns the HTML it builds. A statement after such a block in the same body would never run, so it is an error instead of being skipped.
+
+**Example (fails — SEM028):**
+```clean
+functions:
+	string page()
+		html:
+			<p>Hello</p>
+		print("after")        // ERROR: never runs
+```
+
+**Message:** `"This code never runs: the '{block}:' block before it returns from the function"`
+
+**Fix:** move the code before the block, or write `html var="page":` and return `page` at the end.
+
+### SEM029 — Constant Not Fixed at Build Time
+
+(Was SEM016 before compiler 0.33.214; the new project uses SEM016 for an argument type mismatch, decision 1.10.)
+
+A constant of the file's top-level `constant:` section (decision 3.1, APB-07) has a value that is not known at build time, or a type a constant cannot hold.
+
+**Condition:** a constant's value uses only literals, the operators `+ - * / % ^`, comparisons, `and`, `or`, `not`, and the constants written above it in the section; its type is `integer`, `number`, `string` or `boolean`. Integer arithmetic that overflows or divides by zero is SEM029 too.
+
+**Example (fails — SEM029):**
+```clean
+constant:
+	integer LIMIT = math.random()     // computed when the program runs
+	integer LATER = SOON + 1          // SOON is not declared above
+```
+
+**Message:** `"Constant '{name}' must be fixed at build time: {reason}"`
+
+A constant's name is used by no parameter, variable, loop variable, field or state variable of the same file (SEM003, `"Variable 'LIMIT' has the name of a constant of this file"`), and a constant is never assigned (SCOPE007).
 
 ## Scope Rules
 
@@ -1054,6 +1087,18 @@ Pairs/map bracket access requires a string key.
 
 ### IDX004 — Cannot Index Non-Indexable Type
 Only list, matrix, pairs, and any types support bracket access.
+
+### IDX005 — Index On None
+Bracket access on a value whose type is `T?` and that may be `none` there (decision 1.10, gap TYP-11; number and message taken from the new project). Test it with `if items isnt none`, write `items!` when it cannot be none, or give a fallback with `default`.
+
+**Message:** `"cannot index `{name}` because it may be `none`: receiver has type `{T}?` and may be `none` here"`
+
+**Example (fails — IDX005):**
+```clean
+functions:
+	integer first(list<integer>? items)
+		return items[0]       // items may be none
+```
 
 ---
 

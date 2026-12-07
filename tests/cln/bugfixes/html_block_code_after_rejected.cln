@@ -1,10 +1,12 @@
 // Test: bugfixes/html_block_code_after_rejected
 // Grammar: html_block
-// Semantic: SEM015 - code after a returning html: block never runs
+// Semantic: SEM028 - code after a returning html: block never runs
+// Updated: convergence decision 01 1.10 — SEM015 is the new project's
+//   return type mismatch, so this rule moved to SEM028.
 // Fixed in: compiler 0.33.199
 // Expected output:
 // Expected error:
-//   SEM015
+//   SEM028
 //   the 'html:' block before it returns from the function
 //
 // Regression (#132): print("after") compiled and never ran.

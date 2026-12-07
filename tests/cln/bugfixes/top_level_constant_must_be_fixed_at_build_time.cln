@@ -1,11 +1,13 @@
 // Test: bugfixes/top_level_constant_must_be_fixed_at_build_time
 // Grammar: constant_section
-// Semantic: semantic-rules.md SEM016 (decision 3.1, APB-07): a constant's
+// Semantic: semantic-rules.md SEM029 (decision 3.1, APB-07): a constant's
 //   value uses only literals, operators and the constants above it.
+// Updated: convergence decision 01 1.10 — SEM016 is the new project's
+//   argument type mismatch, so this rule moved to SEM029.
 // Fixed in: compiler 0.33.202
 // Expected output:
 // Expected error:
-//   error[SEM016]
+//   error[SEM029]
 //   Constant 'LIMIT' must be fixed at build time
 
 start:

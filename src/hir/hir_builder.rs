@@ -825,7 +825,7 @@ impl HirBuilder {
 
     /// Work out the file's top-level `constant:` values. Each is fixed at
     /// build time: its value uses only literals, operators and the constants
-    /// above it (SEM016 otherwise). A constant holds an `integer`, `number`,
+    /// above it (SEM029 otherwise). A constant holds an `integer`, `number`,
     /// `string` or `boolean`. A read of the constant is replaced by its value.
     fn collect_file_constants(&mut self, program: &Program) -> Result<(), CompilerError> {
         let sections = program.statements.iter().filter_map(|s| match s {
@@ -851,7 +851,7 @@ impl HirBuilder {
                                 .to_string(),
                         ),
                         location.clone(),
-                        "SEM016",
+                        "SEM029",
                     )
                 };
                 if self.file_constants.contains_key(&constant.name) {

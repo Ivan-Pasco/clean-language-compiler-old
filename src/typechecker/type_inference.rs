@@ -5,11 +5,11 @@
 
 use super::constraint_solver::ConstraintSolver;
 use super::tast::{
-    BinaryOperator, ConcreteType, TastBlock, TastClass, TastComputedDeclaration, TastExpression,
-    TastExpressionKind, TastField, TastFunction, TastLiteral, TastObjectField, TastParameter,
-    TastProgram, TastStateBlock, TastStateDeclaration, TastStatement, TastWatchBlock,
-    TypeConstraint, UnaryOperator, Visibility, INTEGER_FIT_PREFIX, LIST_WIDEN_F64, LIST_WIDEN_I64,
-    LIST_WIDEN_I64_F64, OPTIONAL_BOX, STRING_TO_I64, STRING_TO_U32, STRING_TO_U64,
+    AssignRole, BinaryOperator, ConcreteType, TastBlock, TastClass, TastComputedDeclaration,
+    TastExpression, TastExpressionKind, TastField, TastFunction, TastLiteral, TastObjectField,
+    TastParameter, TastProgram, TastStateBlock, TastStateDeclaration, TastStatement,
+    TastWatchBlock, TypeConstraint, UnaryOperator, Visibility, INTEGER_FIT_PREFIX, LIST_WIDEN_F64,
+    LIST_WIDEN_I64, LIST_WIDEN_I64_F64, OPTIONAL_BOX, STRING_TO_I64, STRING_TO_U32, STRING_TO_U64,
 };
 use crate::ast::SourceLocation;
 use crate::error::CompilerError;
@@ -1261,6 +1261,10 @@ impl<'a> TypeInference<'a> {
         };
 
         self.type_env.insert(function.symbol_id, function_type);
+        self.param_names.insert(
+            function.symbol_id,
+            function.parameters.iter().map(|p| p.name.clone()).collect(),
+        );
 
         // Track minimum required parameters (those without defaults)
         let required_count = function
@@ -1485,9 +1489,15 @@ impl<'a> TypeInference<'a> {
             ));
             return;
         }
-        for (param_type, arg) in parameters.iter().zip(arguments.iter_mut()) {
+        let parameter_names = self.parameter_names(callee);
+        for (index, (param_type, arg)) in parameters.iter().zip(arguments.iter_mut()).enumerate() {
             let location = Self::argument_location(arg, location);
-            self.require_assignable(arg, param_type, &location);
+            let role = AssignRole::Argument {
+                function: callee_name.to_string(),
+                index: index + 1,
+                parameter: parameter_names.get(index).cloned(),
+            };
+            self.require_assignable_as(arg, param_type, &location, role);
         }
         self.check_sized_arguments(callee, callee_name, arguments, location);
     }
@@ -1750,6 +1760,22 @@ impl<'a> TypeInference<'a> {
         }
     }
 
+    /// The role of a value returned from the function being checked.
+    fn return_role(&self) -> AssignRole {
+        AssignRole::Return {
+            function: self
+                .current_function
+                .and_then(|id| self.symbol_table.get_symbol(id))
+                .map(|s| s.name.clone())
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The parameter names of the function or method `callee`, when known.
+    fn parameter_names(&self, callee: SymbolId) -> Vec<String> {
+        self.param_names.get(&callee).cloned().unwrap_or_default()
+    }
+
     /// `value` is stored where a `target` is expected (assignment, argument,
     /// return): widen a literal to the target type and require the value's
     /// type to be assignable to it (directional, type-system.md §5).
@@ -1758,6 +1784,19 @@ impl<'a> TypeInference<'a> {
         value: &mut TastExpression,
         target: &ConcreteType,
         location: &SourceLocation,
+    ) {
+        self.require_assignable_as(value, target, location, AssignRole::Other);
+    }
+
+    /// `require_assignable` for a slot whose kind picks the error code of a
+    /// `T?` stored as a `T`: SEM001 assignment, SEM016 argument, SEM015
+    /// return (decision 1.10, gap TYP-11).
+    fn require_assignable_as(
+        &mut self,
+        value: &mut TastExpression,
+        target: &ConcreteType,
+        location: &SourceLocation,
+        role: AssignRole,
     ) {
         // An empty `[]` / `{}` takes the type of the slot it is stored in,
         // as in a declaration (`items: []` as an argument, `return []`).
@@ -1922,6 +1961,7 @@ impl<'a> TypeInference<'a> {
             subtype: value_type,
             supertype: target.clone(),
             location: location.clone(),
+            role,
         });
     }
 
@@ -2370,6 +2410,28 @@ impl<'a> TypeInference<'a> {
         })
     }
 
+    /// The source text of a binary operator, for diagnostics.
+    fn operator_text(operator: &HirBinaryOp) -> &'static str {
+        match operator {
+            HirBinaryOp::Add | HirBinaryOp::StringConcat => "+",
+            HirBinaryOp::Subtract => "-",
+            HirBinaryOp::Multiply => "*",
+            HirBinaryOp::Divide => "/",
+            HirBinaryOp::Modulo => "%",
+            HirBinaryOp::Power => "^",
+            HirBinaryOp::Equal => "==",
+            HirBinaryOp::NotEqual => "!=",
+            HirBinaryOp::Less => "<",
+            HirBinaryOp::Greater => ">",
+            HirBinaryOp::LessEqual => "<=",
+            HirBinaryOp::GreaterEqual => ">=",
+            HirBinaryOp::Is => "is",
+            HirBinaryOp::And => "and",
+            HirBinaryOp::Or => "or",
+            HirBinaryOp::NullCoalesce => "default",
+        }
+    }
+
     /// A `T?` may be none, so its members are only reachable through
     /// `value!` (or a `default` fallback): reading a field, calling a method
     /// or indexing it directly is an error (04-type-system.md, Nullable
@@ -2689,7 +2751,8 @@ impl<'a> TypeInference<'a> {
         }
         let line_location = location.clone();
         let location = Self::located_value(&expression.location, location);
-        self.require_assignable(expression, &declared_type, &location);
+        let role = self.return_role();
+        self.require_assignable_as(expression, &declared_type, &location, role);
         self.fit_into_sized_integer(expression, declared);
         // Automatic return was removed (decision 2.5 of batch 2). A call of
         // a function the compiler or a plugin made (`__later_1_body()`, a
@@ -2774,7 +2837,14 @@ impl<'a> TypeInference<'a> {
                     // (type-system.md §8).
                     let mut value = self.infer_expression(init_expr)?;
                     let location = field.location.clone();
-                    self.require_assignable(&mut value, &field_type, &location);
+                    self.require_assignable_as(
+                        &mut value,
+                        &field_type,
+                        &location,
+                        AssignRole::Assignment {
+                            name: Some(field.name.clone()),
+                        },
+                    );
                     Some(value)
                 }
             } else {
@@ -3714,7 +3784,14 @@ impl<'a> TypeInference<'a> {
                                 ),
                             });
                         } else {
-                            self.require_assignable(&mut tast_init, &declared_type, location);
+                            self.require_assignable_as(
+                                &mut tast_init,
+                                &declared_type,
+                                location,
+                                AssignRole::Assignment {
+                                    name: Some(name.clone()),
+                                },
+                            );
                             self.fit_into_sized_integer(&mut tast_init, var_type);
                         }
 
@@ -3788,10 +3865,12 @@ impl<'a> TypeInference<'a> {
                             ));
                         }
                         Some(expected_return_type) => {
-                            self.require_assignable(
+                            let role = self.return_role();
+                            self.require_assignable_as(
                                 &mut tast_expr,
                                 &expected_return_type,
                                 location,
+                                role,
                             );
                             if let Some(declared) = self.current_return_hir_type.clone() {
                                 self.fit_into_sized_integer(&mut tast_expr, &declared);
@@ -3981,6 +4060,13 @@ impl<'a> TypeInference<'a> {
                 value,
                 location,
             } => {
+                let assign_role = AssignRole::Assignment {
+                    name: match target {
+                        ResolvedHirLValue::Variable { name, .. } => Some(name.clone()),
+                        ResolvedHirLValue::FieldAccess { field, .. } => Some(field.clone()),
+                        ResolvedHirLValue::Index { .. } => None,
+                    },
+                };
                 // Determine target type first to handle empty literals correctly
                 let target_type = match target {
                     ResolvedHirLValue::Variable { symbol_id, .. } => self
@@ -4062,7 +4148,12 @@ impl<'a> TypeInference<'a> {
 
                         // Only add constraint if not an empty literal (already handled)
                         if !is_empty_literal {
-                            self.require_assignable(&mut tast_value, &target_type, location);
+                            self.require_assignable_as(
+                                &mut tast_value,
+                                &target_type,
+                                location,
+                                assign_role.clone(),
+                            );
                         }
                         if let Some(&declared) = self.list_behaviors.get(symbol_id) {
                             self.check_list_behavior_store(declared, &tast_value, location);
@@ -4147,7 +4238,12 @@ impl<'a> TypeInference<'a> {
 
                         // Only add constraint if not an empty literal (already handled)
                         if !is_empty_literal {
-                            self.require_assignable(&mut tast_value, &target_type, location);
+                            self.require_assignable_as(
+                                &mut tast_value,
+                                &target_type,
+                                location,
+                                assign_role.clone(),
+                            );
                         }
                         if let Some(declared) = self.declared_hir_type(field_symbol_id) {
                             self.check_sized_conversion(
@@ -4184,7 +4280,12 @@ impl<'a> TypeInference<'a> {
                             &tast_index.expr_type,
                             index_location,
                         );
-                        self.require_assignable(&mut tast_value, &element_type, location);
+                        self.require_assignable_as(
+                            &mut tast_value,
+                            &element_type,
+                            location,
+                            assign_role.clone(),
+                        );
                         // A value stored into a sized-integer element must
                         // fit, as for `add` and `insert` (type-system.md §6):
                         // `items[i] = x` is the one way to write an element
@@ -5201,7 +5302,28 @@ impl<'a> TypeInference<'a> {
     ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
         let tast_array = self.infer_expression(array)?;
         let tast_index = self.infer_expression(index)?;
-        self.reject_optional_receiver(&tast_array.expr_type, "indexing it", location)?;
+        // IDX005 (decision 1.10, gap TYP-11): bracket access on a value
+        // that may be none.
+        if let ConcreteType::Optional(inner) = &tast_array.expr_type {
+            let receiver = match &tast_array.kind {
+                TastExpressionKind::Variable { name, .. } => name.clone(),
+                TastExpressionKind::PropertyAccess { property_name, .. } => property_name.clone(),
+                _ => "value".to_string(),
+            };
+            let name = format!("{}?", inner.source_name(Some(self.symbol_table)));
+            return Err(CompilerError::type_error_with_code(
+                format!(
+                    "cannot index `{receiver}` because it may be `none`: receiver has type \
+                     `{name}` and may be `none` here"
+                ),
+                Some(format!(
+                    "Test it first with `if {receiver} isnt none`, or write `{receiver}!` when \
+                     it cannot be none there"
+                )),
+                Some(self.located(location)),
+                "IDX005",
+            ));
+        }
 
         let element_type =
             self.index_element_type(&tast_array.expr_type, &tast_index.expr_type, location);
@@ -7148,37 +7270,26 @@ impl<'a> TypeInference<'a> {
         );
 
         if !operator_allows_optional {
-            // Check left operand
-            if let ConcreteType::Optional(inner) = left_type {
-                return Err(CompilerError::type_error(
-                    format!(
-                        "value of type '{}?' might be none — use 'default' for a fallback or \
-                         'if' to check before using it",
-                        inner
-                    ),
-                    Some(
-                        "Use: value default fallback, value! when it cannot be none, or guard \
-                         with: if value == none"
-                            .to_string(),
-                    ),
-                    Some(location.clone()),
-                ));
-            }
-            // Check right operand (only if not a none-literal comparison, which is fine)
-            if let ConcreteType::Optional(inner) = right_type {
-                return Err(CompilerError::type_error(
-                    format!(
-                        "value of type '{}?' might be none — use 'default' for a fallback or \
-                         'if' to check before using it",
-                        inner
-                    ),
-                    Some(
-                        "Use: value default fallback, value! when it cannot be none, or guard \
-                         with: if value == none"
-                            .to_string(),
-                    ),
-                    Some(location.clone()),
-                ));
+            // SEM004 (decision 1.10, gap TYP-11): an operator does not apply
+            // to a value that may be none.
+            for operand in [left_type, right_type] {
+                if let ConcreteType::Optional(inner) = operand {
+                    let name = format!("{}?", inner.source_name(Some(self.symbol_table)));
+                    return Err(CompilerError::type_error_with_code(
+                        format!(
+                            "operator `{}` does not apply to `{name}`: `{name}` does not support \
+                             this operation",
+                            Self::operator_text(operator)
+                        ),
+                        Some(format!(
+                            "A value of type `{name}` may be none: test it with `if value isnt none`, write \
+                             `value!` when it cannot be none, or give a fallback with `value \
+                             default fallback`"
+                        )),
+                        Some(location.clone()),
+                        "SEM004",
+                    ));
+                }
             }
         }
 
@@ -7309,12 +7420,14 @@ impl<'a> TypeInference<'a> {
                                     subtype: left_type.clone(),
                                     supertype: ConcreteType::Number,
                                     location: location.clone(),
+                                    role: AssignRole::Other,
                                 });
 
                                 self.add_constraint(TypeConstraint::Subtype {
                                     subtype: right_type.clone(),
                                     supertype: ConcreteType::Number,
                                     location: location.clone(),
+                                    role: AssignRole::Other,
                                 });
 
                                 // Result is the common supertype of operands for numeric addition
@@ -7365,12 +7478,14 @@ impl<'a> TypeInference<'a> {
                             subtype: left_type.clone(),
                             supertype: ConcreteType::Number,
                             location: location.clone(),
+                            role: AssignRole::Other,
                         });
 
                         self.add_constraint(TypeConstraint::Subtype {
                             subtype: right_type.clone(),
                             supertype: ConcreteType::Number,
                             location: location.clone(),
+                            role: AssignRole::Other,
                         });
 
                         // Result is the common supertype of operands
@@ -7595,11 +7710,24 @@ impl<'a> TypeInference<'a> {
                     self.check_generic_list_fn_arguments(&list_fn, arguments, location);
                 }
                 if !is_generic_list_fn && !is_variadic_print_fn {
-                    for (param_type, arg) in parameters.iter().zip(arguments.iter_mut()) {
+                    let function = self
+                        .symbol_table
+                        .get_symbol(function_symbol_id)
+                        .map(|s| s.name.clone())
+                        .unwrap_or_default();
+                    let parameter_names = self.parameter_names(function_symbol_id);
+                    for (index, (param_type, arg)) in
+                        parameters.iter().zip(arguments.iter_mut()).enumerate()
+                    {
                         if is_to_string && arg.expr_type.is_numeric() {
                             continue;
                         }
-                        self.require_assignable(arg, param_type, location);
+                        let role = AssignRole::Argument {
+                            function: function.clone(),
+                            index: index + 1,
+                            parameter: parameter_names.get(index).cloned(),
+                        };
+                        self.require_assignable_as(arg, param_type, location, role);
                     }
                 }
                 if !is_generic_list_fn && !is_variadic_print_fn {
@@ -7653,9 +7781,14 @@ impl<'a> TypeInference<'a> {
             ],
             _ => return,
         };
-        for (target, arg) in expected.iter().zip(arguments.iter_mut()) {
+        for (index, (target, arg)) in expected.iter().zip(arguments.iter_mut()).enumerate() {
             if let Some(target) = target {
-                self.require_assignable(arg, target, location);
+                let role = AssignRole::Argument {
+                    function: function_name.to_string(),
+                    index: index + 1,
+                    parameter: None,
+                };
+                self.require_assignable_as(arg, target, location, role);
             }
         }
     }
@@ -8127,9 +8260,19 @@ impl<'a> TypeInference<'a> {
             ));
             return;
         }
-        for (param, arg) in signature.params.iter().zip(arguments.iter_mut()) {
+        for (index, (param, arg)) in signature
+            .params
+            .iter()
+            .zip(arguments.iter_mut())
+            .enumerate()
+        {
             let arg_location = Self::argument_location(arg, location);
-            self.require_assignable(arg, param, &arg_location);
+            let role = AssignRole::Argument {
+                function: method.to_string(),
+                index: index + 1,
+                parameter: None,
+            };
+            self.require_assignable_as(arg, param, &arg_location, role);
         }
     }
 
@@ -8186,9 +8329,15 @@ impl<'a> TypeInference<'a> {
         if rest.len() < signature.required || rest.len() > signature.params.len() {
             return;
         }
-        for (param, arg) in signature.params.iter().zip(rest.iter_mut()) {
+        for (index, (param, arg)) in signature.params.iter().zip(rest.iter_mut()).enumerate() {
             let arg_location = Self::argument_location(arg, location);
-            self.require_assignable(arg, param, &arg_location);
+            // Argument 1 is the list itself.
+            let role = AssignRole::Argument {
+                function: format!("list.{}", function),
+                index: index + 2,
+                parameter: None,
+            };
+            self.require_assignable_as(arg, param, &arg_location, role);
         }
     }
 
@@ -9347,6 +9496,7 @@ impl<'a> TypeInference<'a> {
                             subtype: element.expr_type.clone(),
                             supertype: (**target_element).clone(),
                             location: element.location.clone(),
+                            role: AssignRole::Other,
                         });
                     }
                     *element_type = (**target_element).clone();

@@ -580,7 +580,28 @@ pub enum TypeConstraint {
         subtype: ConcreteType,
         supertype: ConcreteType,
         location: SourceLocation,
+        /// Where the value is stored; picks the code of a `T?` used as a
+        /// `T` (decision 1.10, gap TYP-11).
+        role: AssignRole,
     },
+}
+
+/// Where a value checked by a `Subtype` constraint is stored.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum AssignRole {
+    /// A declaration initializer or an assignment to `name` (SEM001).
+    Assignment { name: Option<String> },
+    /// Argument `index` (1-based) of a call to `function` (SEM016).
+    Argument {
+        function: String,
+        index: usize,
+        parameter: Option<String>,
+    },
+    /// A value returned from `function` (SEM015).
+    Return { function: String },
+    /// Any other slot: a list item, a field initializer, an operand.
+    #[default]
+    Other,
 }
 
 /// Binary operators with type information

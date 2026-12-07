@@ -70,7 +70,7 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM001 | `TypeMismatch` | Expression type does not match the required type (assignment, declaration initializer, return, argument, ...); a condition that is not `boolean` ("A condition must be true or false; this `if` condition is <type>"); a range bound that is not an integer | Error | semantic-rules.md §SEM001 |
 | SEM002 | `UndefinedSymbol` | Variable, function or class referenced but not declared | Error | semantic-rules.md §SEM002 |
 | SEM003 | `SymbolRedefinition` | Function, class, state, computed state or `external:` name declared twice, or a function named like the start function (files of one namespace count as one scope; modules imported by name do not). A variable redeclared in one scope is SCOPE002 | Error | semantic-rules.md §SEM003 |
-| SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type; a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0` | Error | semantic-rules.md §SEM004 |
+| SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type (including an operator on a `T?`); a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0` | Error | semantic-rules.md §SEM004 |
 | SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
 | SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` | Error | semantic-rules.md §SEM006 |
 | SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; a bad `validate` constraint argument; an unknown `validator.type` name; `onError` after a call that never raises (`fails_by_status`); another validation error with no specific code | Error | semantic-rules.md §SEM007 |
@@ -81,10 +81,12 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM012 | `UndefinedCapability` | A class claims a capability that is not declared | Error | semantic-rules.md §SEM012 |
 | SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with the wrong signature | Error | semantic-rules.md §SEM013 |
 | SEM014 | `CapabilityDefaultUnknownMember` | A capability default body uses a method that is not part of the same capability | Error | semantic-rules.md §SEM014 |
-| SEM015 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) | Error | semantic-rules.md §SEM015 |
-| SEM016 | `ConstantNotFixed` | A constant of the top-level `constant:` section has a value not known at build time (not literals, operators and earlier constants), overflows or divides by zero, or a type other than integer, number, string, boolean | Error | semantic-rules.md §SEM016 |
+| SEM015 | `ReturnTypeMismatch` | A `T?` returned from a function whose return type is a plain `T` (other return mismatches are SEM001) (number taken from the new project, decision 1.10) | Error | semantic-rules.md §SEM015 |
+| SEM016 | `ArgumentTypeMismatch` | A `T?` passed for a parameter of a plain type `T` (other argument mismatches are SEM001) (number taken from the new project, decision 1.10) | Error | semantic-rules.md §SEM016 |
 | SEM022 | `NextItemWithoutBehavior` | `remove()` or `peek()` without an index on a list that is not `.line` or `.pile` (number taken from the new project) | Error | semantic-rules.md §SEM022 |
 | SEM023 | `AnyUsedWithoutConversion` | An `any` value used without a conversion: an operator, a condition, a method other than `typeName()` / `asX()`, a typed declaration, assignment, argument, return or list item, an index, a range bound, an `iterate` source (number taken from the new project) | Error | semantic-rules.md §SEM023 |
+| SEM028 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) (was SEM015 before 0.33.214) | Error | semantic-rules.md §SEM028 |
+| SEM029 | `ConstantNotFixed` | A constant of the top-level `constant:` section has a value not known at build time (not literals, operators and earlier constants), overflows or divides by zero, or a type other than integer, number, string, boolean (was SEM016 before 0.33.214) | Error | semantic-rules.md §SEM029 |
 
 ### Scope Codes (SCOPE)
 
@@ -148,6 +150,7 @@ Emitted by the type checker when bracket access is used.
 | IDX002 | `MatrixIndexNotInteger` | Matrix bracket access uses a non-integer index | Error | semantic-rules.md §IDX002 |
 | IDX003 | `PairsKeyNotString` | Pairs bracket access uses a non-string key | Error | semantic-rules.md §IDX003 |
 | IDX004 | `IndexOnNonIndexable` | Bracket access on a type that is not `list`, `matrix`, `pairs`, or `any` | Error | semantic-rules.md §IDX004 |
+| IDX005 | `IndexOnNone` | Bracket access on a `T?` that may be `none` there (number taken from the new project, decision 1.10) | Error | semantic-rules.md §IDX005 |
 
 ### State Codes (STATE)
 
@@ -294,12 +297,12 @@ The following code numbers are reserved for future use. Do not assign them witho
 |-------|--------|
 | SYN010, SYN013–SYN099 | Reserved |
 | SYN102–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
-| SEM017–SEM021, SEM024–SEM099 | Reserved (SEM022 and SEM023 take the new project's numbers) |
+| SEM017–SEM021, SEM024–SEM027, SEM030–SEM099 | Reserved (SEM015, SEM016, SEM022 and SEM023 take the new project's numbers; SEM024–SEM027 are the new project's) |
 | SCOPE008–SCOPE099 | Reserved |
 | FUNC007 | Retired (now SEM001); never reassigned |
 | FUNC013–FUNC099 | Reserved |
 | CLASS013–CLASS099 | Reserved |
-| IDX005–IDX099 | Reserved |
+| IDX006–IDX099 | Reserved |
 | STATE007–STATE099 | Reserved |
 | IMPORT003 | Retired (single-function imports removed); never reassigned |
 | IMPORT007–IMPORT099 | Reserved |

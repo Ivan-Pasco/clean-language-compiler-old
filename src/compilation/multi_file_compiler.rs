@@ -2175,7 +2175,7 @@ impl MultiFileCompiler {
                             block_name, block_name
                         )),
                         location.clone(),
-                        "SEM015",
+                        "SEM028",
                     );
                 }
                 if let crate::plugins::PluginError::ExpansionCycle {

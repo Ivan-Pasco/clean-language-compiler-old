@@ -322,6 +322,21 @@ impl CompilerError {
         }
     }
 
+    /// A type error tagged with a code other than SEM001 (SEM004, SEM015,
+    /// SEM016, IDX005, ...).
+    pub fn type_error_with_code<T: Into<String>>(
+        message: T,
+        help: Option<String>,
+        location: Option<SourceLocation>,
+        code: &'static str,
+    ) -> Self {
+        CompilerError::Type {
+            context: Box::new(
+                ErrorContext::new(message, help, ErrorType::Type, location).with_error_code(code),
+            ),
+        }
+    }
+
     pub fn memory_error<T: Into<String>>(
         message: T,
         help: Option<String>,

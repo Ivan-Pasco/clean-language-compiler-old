@@ -60,7 +60,7 @@ pub enum PluginError {
         location: Option<SourceLocation>,
     },
     /// Statements follow a nested block whose expansion returns (an
-    /// `html:` block without `var=`): they would never run (SEM015).
+    /// `html:` block without `var=`): they would never run (SEM028).
     CodeAfterReturningBlock {
         block_name: String,
         location: Option<SourceLocation>,

@@ -4,15 +4,18 @@
 //   not a plain `T`: storing it into a `T`, reading a field, calling a
 //   method or indexing it needs `value!` (or a `default` fallback).
 // Fixed in: compiler 0.33.179
+// Updated: convergence decision 01 1.10 (gap TYP-11) — the store is SEM001
+//   "type mismatch in assignment" and the index is IDX005, with the new
+//   project's messages.
 // Expected output:
 // Expected error:
-//   A value of type Box? may be none and cannot be used as Box
+//   error[SEM001]: type mismatch in assignment: `plain` is declared with type `Box`, this expression has type `Box?`
 //   optional_members_need_unwrap.cln:21:
 //   A value of type Box? may be none, so reading its field 'label' needs it unwrapped
 //   optional_members_need_unwrap.cln:38:
 //   A value of type string? may be none, so calling its method 'length' needs it unwrapped
 //   optional_members_need_unwrap.cln:41:
-//   A value of type list<integer>? may be none, so indexing it needs it unwrapped
+//   error[IDX005]: cannot index `xs` because it may be `none`: receiver has type `list<integer>?` and may be `none` here
 //   optional_members_need_unwrap.cln:44:
 
 start:
