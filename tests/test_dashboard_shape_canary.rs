@@ -112,11 +112,11 @@ fn compile_dashboard_canary() -> Result<Vec<u8>, String> {
         .join("cln")
         .join("canaries")
         .join("dashboard_shape.cln");
-    let out = root
-        .join("tests")
-        .join("output")
-        .join("dashboard_shape.wasm");
-    let _ = std::fs::create_dir_all(out.parent().unwrap());
+    // Each call writes its own file: the tests of this file run in
+    // parallel, and a shared path let one test read another's half-written
+    // module.
+    let dir = tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?;
+    let out = dir.path().join("dashboard_shape.wasm");
 
     let status = Command::new(&cln)
         .arg("compile")
@@ -153,8 +153,10 @@ fn compile_or_skip(test_name: &str) -> Option<Vec<u8>> {
 /// Convert the WASM to WAT via the in-crate `wasm2wat` binary. Keeps the
 /// test self-contained (no `wabt` or external dep required in CI).
 fn wasm_to_wat(bytes: &[u8]) -> String {
-    let tmp_wasm = std::env::temp_dir().join("dashboard_shape_canary.wasm");
-    let tmp_wat = std::env::temp_dir().join("dashboard_shape_canary.wat");
+    // A directory of its own per call (the tests run in parallel).
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_wasm = dir.path().join("dashboard_shape_canary.wasm");
+    let tmp_wat = dir.path().join("dashboard_shape_canary.wat");
     std::fs::write(&tmp_wasm, bytes).unwrap();
 
     // Invoke the crate's own wasm2wat binary. Falls back to the system
