@@ -18,10 +18,10 @@ start:
 	Counter c = Counter()
 	poke(c)
 	poke(c)
-	printl(c.n.toString())
+	print(c.n.toString())
 	integer z = 1
 	boolean unused = z > 0 and noisy()
-	printl("end")
+	print("end")
 
 can Bump:
 	integer bump()
@@ -34,7 +34,7 @@ class Counter can Bump
 		public:
 			integer bump()
 				n = n + 1
-				printl("bumped")
+				print("bumped")
 				return n
 
 functions:
@@ -42,5 +42,5 @@ functions:
 		integer ignored = b.bump()
 
 	boolean noisy()
-		printl("noisy")
+		print("noisy")
 		return true

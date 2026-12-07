@@ -28,7 +28,7 @@ screen Greeter:
 			return "Hello from Greeter"
 
 start:
-	printl(Counter.render())
-	printl(Greeter.render())
+	print(Counter.render())
+	print(Greeter.render())
 	Counter.increment()
-	printl(Counter.render())
+	print(Counter.render())

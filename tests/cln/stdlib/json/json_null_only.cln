@@ -1,6 +1,6 @@
 start:
 	testParseNull()
-	print("Test completed") +
+	print("Test completed")
 // Test: JSON module - null only
 // Minimal test to isolate the issue
 
@@ -8,5 +8,5 @@ functions:
 	void testParseNull()
 		// Updated: convergence decision 02 TYP-13 — the parsed value is `any` (assigning it to `integer` is SEM023)
 		any data = json.textToData("null")
-		print("Parsed null") +
+		print("Parsed null")
 

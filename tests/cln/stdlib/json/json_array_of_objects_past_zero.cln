@@ -23,14 +23,14 @@ start:
 	any j = json.decode("[{\"a\":\"one\"},{\"a\":\"two\"}]")
 	any e1 = json.get(j, "1")
 	string a1 = json.get(e1, "a").asString() onError ""
-	print("chained_a1:" + a1) +
+	print("chained_a1:" + a1)
 
 	// (2) Dot-path access — same underlying bug, surfaced via dot-path.
 	string spec = "{\"data\":{\"rows\":[{\"name\":\"Welcome\"},{\"name\":\"Second\"}]}}"
 	string dotpath_1_name = json.get(spec, "data.rows.1.name").asString() onError ""
-	print("dotpath_1_name:" + dotpath_1_name) +
+	print("dotpath_1_name:" + dotpath_1_name)
 
 	// (3) Primitive array must still work (parser path that always worked).
 	any arr = json.decode("[\"x\",\"y\",\"z\"]")
 	string p1 = json.get(arr, "1").asString() onError ""
-	print("prim_arr_1:" + p1) +
+	print("prim_arr_1:" + p1)

@@ -875,10 +875,12 @@ impl TokenParser {
             // that is not wrapped in ( ), [ ] or { } (spec 06-expressions).
             TokenKind::Indent(_) | TokenKind::Dedent(_) => {
                 let token = self.current();
-                Err(CompilerError::parse_error(
-                    "The expression continues on the next line: a multi-line expression must be wrapped in parentheses".to_string(),
-                    Some(token.location.clone()),
+                // Decision 1.10 (EXP-03): a line break outside brackets is SYN002.
+                Err(CompilerError::syntax_error_with_code(
+                    "The expression continues on the next line: a multi-line expression must be wrapped in parentheses",
                     Some("Wrap the whole expression in ( ), for example `integer x = (a +\n\t\t2)`.".to_string()),
+                    Some(token.location.clone()),
+                    "SYN002",
                 ))
             }
             _ => {

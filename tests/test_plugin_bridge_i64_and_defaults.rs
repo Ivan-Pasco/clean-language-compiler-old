@@ -81,7 +81,7 @@ fn namespace_call_fills_param_defaults() {
         eprintln!("skipping: frame.server not installed");
         return;
     }
-    let source = "plugins:\n\tframe.server\n\nstart:\n\tboolean sent = email.send(\"a@example.com\", \"hi\", \"<b>hi</b>\", \"hi\")\n\tprintl(sent)\n";
+    let source = "plugins:\n\tframe.server\n\nstart:\n\tboolean sent = email.send(\"a@example.com\", \"hi\", \"<b>hi</b>\", \"hi\")\n\tprint(sent)\n";
     let wasm = compile(source).unwrap_or_else(|e| panic!("{e}"));
     let params = import_params(&wasm, "_email_send").expect("module imports _email_send");
     assert_eq!(params.len(), 10, "five (ptr, len) string pairs");
@@ -93,7 +93,7 @@ fn email_configure_port_is_i64() {
         eprintln!("skipping: frame.server not installed");
         return;
     }
-    let source = "plugins:\n\tframe.server\n\nserver:\n\tport: 3400\n\tmail:\n\t\thost: \"localhost\"\n\t\tport: 2525\n\t\tsecure: false\n\t\tusername: \"\"\n\t\tpassword: \"\"\n\t\tfrom: \"t@example.com\"\n\nstart:\n\tprintl(\"ready\")\n";
+    let source = "plugins:\n\tframe.server\n\nserver:\n\tport: 3400\n\tmail:\n\t\thost: \"localhost\"\n\t\tport: 2525\n\t\tsecure: false\n\t\tusername: \"\"\n\t\tpassword: \"\"\n\t\tfrom: \"t@example.com\"\n\nstart:\n\tprint(\"ready\")\n";
     let wasm = compile(source).unwrap_or_else(|e| panic!("{e}"));
     let params = import_params(&wasm, "_email_configure").expect("module imports _email_configure");
     assert_eq!(
@@ -109,7 +109,7 @@ fn i18n_t_count_count_is_i64() {
         eprintln!("skipping: frame.locale not installed");
         return;
     }
-    let source = "plugins:\n\tframe.locale\n\nstart:\n\tinteger n = 3\n\tprintl(tc(\"items.count\", n, \"{}\"))\n";
+    let source = "plugins:\n\tframe.locale\n\nstart:\n\tinteger n = 3\n\tprint(tc(\"items.count\", n, \"\\{\\}\"))\n";
     let wasm = compile(source).unwrap_or_else(|e| panic!("{e}"));
     let params = import_params(&wasm, "_i18n_t_count").expect("module imports _i18n_t_count");
     assert_eq!(

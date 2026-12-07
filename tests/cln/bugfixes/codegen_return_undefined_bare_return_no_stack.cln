@@ -43,8 +43,8 @@
 // tail-xxxxx
 
 start:
-	printl(guarded(0))
-	printl(guarded(5))
+	print(guarded(0))
+	print(guarded(5))
 
 functions:
 	string guarded(integer n)

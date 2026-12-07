@@ -6,7 +6,7 @@ start:
 
 functions:
 	void testChainedMethodCalls()
-		print("=== Testing Chained Method Calls ===") +
+		print("=== Testing Chained Method Calls ===")
 
 		// Test basic method chaining
 		number x = 16.0

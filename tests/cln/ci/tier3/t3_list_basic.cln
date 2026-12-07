@@ -4,7 +4,7 @@
 
 start:
 	list<integer> nums = [10, 20, 30]
-	printl(nums[0].toString())
-	printl(nums[1].toString())
-	printl(nums[2].toString())
-	printl(nums.length().toString())
+	print(nums[0].toString())
+	print(nums[1].toString())
+	print(nums[2].toString())
+	print(nums.length().toString())

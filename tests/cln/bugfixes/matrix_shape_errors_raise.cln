@@ -29,11 +29,11 @@ start:
 	matrix<number> sing = [[1.0, 2.0], [2.0, 4.0]]
 	matrix<integer> big = [[2000000000, 0], [0, 2000000000]]
 	matrix<number> inv = sing.inverse() onError:
-		printl(error)
+		print(error)
 	matrix<integer> doubled = big + big onError:
-		printl(error)
+		print(error)
 	print(doubled)
-	printl("after")
+	print("after")
 	matrix<integer> sum = a + b onError:
-		printl(error)
-	printl("not reached")
+		print(error)
+	print("not reached")

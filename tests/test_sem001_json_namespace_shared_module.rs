@@ -62,7 +62,7 @@ plugins:
 
 functions:
 \tany load(Request request)
-\t\treturn null
+\t\treturn none
 ";
 
     let sources = vec![

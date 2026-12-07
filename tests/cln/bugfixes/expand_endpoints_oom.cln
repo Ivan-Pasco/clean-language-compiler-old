@@ -49,5 +49,5 @@ start:
 
 		idx = idx + 1
 
-	printl(result.length())
-	printl(route_calls.length())
+	print(result.length())
+	print(route_calls.length())

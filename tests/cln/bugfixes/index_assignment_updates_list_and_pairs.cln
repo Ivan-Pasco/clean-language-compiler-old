@@ -18,18 +18,18 @@
 start:
 	list<integer> xs = [1, 2, 3]
 	xs[1] = 20
-	printl(xs[0].toString() + " " + xs[1].toString() + " " + xs[2].toString())
+	print(xs[0].toString() + " " + xs[1].toString() + " " + xs[2].toString())
 	list<string> ss = ["a", "b"]
 	ss[0] = "z"
-	printl(ss[0] + " " + ss[1])
+	print(ss[0] + " " + ss[1])
 	list<number> ns = [2.5, 4.0]
 	integer i = 1
 	ns[i] = 9.25
-	printl(ns[0].toString() + " " + ns[1].toString())
+	print(ns[0].toString() + " " + ns[1].toString())
 	pairs<string, integer> m = {"a": 1}
-	printl(m["a"].toString())
+	print(m["a"].toString())
 	m["a"] = 5
 	m["b"] = 6
-	printl(m["a"].toString())
-	printl(m["b"].toString())
-	printl(m.len().toString())
+	print(m["a"].toString())
+	print(m["b"].toString())
+	print(m.len().toString())

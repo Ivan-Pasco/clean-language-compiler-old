@@ -55,6 +55,8 @@ Emitted during parsing. No semantic information is available at this stage — t
 | SYN006 | `IndentationError` | Tab/space mixing detected, or indentation level is wrong for the block | Error | semantic-rules.md §SYN006 |
 | SYN007 | `SectionOutOfOrder` | Core top-level sections appear out of the required order: `import → plugins → start → state → class/can → functions` (`import:` before every other core section); a `build:` block after `start:`, or a second `build:` block in a file | Error | semantic-rules.md §SYN007 |
 | SYN008 | `InvalidPrintBlock` | `print:` block contains no expressions, or a non-expression item | Error | semantic-rules.md §SYN008 |
+| SYN011 | `InvalidPlaceholder` | A placeholder holds more than a name or field path, or a `{` in text opens no valid placeholder (write `\{`) | Error | semantic-rules.md §SYN011 |
+| SYN012 | `SecondStartBlock` | A second `start:` block in a program | Error | semantic-rules.md §SYN012 |
 | SYN100 | `MissingSpecPath` | `spec` AI-metadata statement is missing its string-literal path | Error | semantic-rules.md §SYN100 |
 | SYN101 | `MissingIntentDescription` | `intent` AI-metadata statement is missing its string-literal description | Error | semantic-rules.md §SYN101 |
 
@@ -287,7 +289,7 @@ The following code numbers are reserved for future use. Do not assign them witho
 
 | Range | Status |
 |-------|--------|
-| SYN009–SYN099 | Reserved |
+| SYN009–SYN010, SYN013–SYN099 | Reserved |
 | SYN102–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
 | SEM017–SEM022, SEM024–SEM099 | Reserved (SEM023 takes the new project's number) |
 | SCOPE008–SCOPE099 | Reserved |

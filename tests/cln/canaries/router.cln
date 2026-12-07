@@ -69,4 +69,4 @@ endpoints:
 				string m = ws.message()
 
 start:
-	printl("ok")
+	print("ok")

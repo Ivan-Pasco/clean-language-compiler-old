@@ -35,4 +35,4 @@
 // page-boundary regression test is test_plugin_large_output.rs.
 
 start:
-	printl("page_boundary_ok")
+	print("page_boundary_ok")

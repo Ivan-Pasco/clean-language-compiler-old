@@ -16,12 +16,12 @@ plugins:
 
 start:
 	string h256 = crypto.sha256("hello")
-	printl("sha256:" + h256)
+	print("sha256:" + h256)
 	string h512 = crypto.sha512("hello")
-	printl("sha512:" + h512)
+	print("sha512:" + h512)
 	string mac = crypto.hmac("data", "key", "sha256")
 	if mac.length() > 0
-		printl("hmac:ok")
+		print("hmac:ok")
 	string hex = crypto.randomHex(8)
 	if hex.length() == 16
-		printl("random:ok")
+		print("random:ok")

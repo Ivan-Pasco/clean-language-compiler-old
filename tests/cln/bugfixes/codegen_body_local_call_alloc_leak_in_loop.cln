@@ -63,7 +63,7 @@ start:
 		Payload p = Payload(seed)
 		acc = acc + p.tag()
 		i = i + 1
-	printl(acc.length().toString())
+	print(acc.length().toString())
 
 class Payload
 	string body

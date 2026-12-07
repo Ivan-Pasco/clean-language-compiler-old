@@ -13,7 +13,7 @@
 // was empty and range(1, 5) stopped at 4.
 
 start:
-	printl(list.range(5, 1))
-	printl(list.range(1, 5))
-	printl(list.range(3, 3))
-	printl(list.range(-1, 1))
+	print(list.range(5, 1))
+	print(list.range(1, 5))
+	print(list.range(3, 3))
+	print(list.range(-1, 1))

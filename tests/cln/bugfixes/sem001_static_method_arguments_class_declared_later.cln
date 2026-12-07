@@ -13,7 +13,7 @@
 
 start:
 	integer f = Box.twice("x")
-	printl(f.toString())
+	print(f.toString())
 
 class Box
 	functions:

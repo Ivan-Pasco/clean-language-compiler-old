@@ -55,7 +55,15 @@ pub const RULES: &[Rule] = &[
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
 /// first and is enforced in a later release, once the code that used the
 /// old form has been rewritten (PHASE4_PLAN.md, release train).
-pub const ENFORCED: &[&str] = &[];
+pub const ENFORCED: &[&str] = &[
+    "none-word",
+    "none-compare",
+    "print-one",
+    "text-join",
+    "placeholder-name",
+    "literal-brace",
+    "if-expression",
+];
 
 /// Whether the compiler rejects this rule's old form.
 pub fn enforced(id: &str) -> bool {

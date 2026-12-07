@@ -42,7 +42,7 @@ start:
 	integer a = digits_of(blob, "a")
 	integer b = digits_of(blob, "b")
 	integer c = digits_of(blob, "c")
-	printl(a.toString() + " " + b.toString() + " " + c.toString())
+	print(a.toString() + " " + b.toString() + " " + c.toString())
 
 	// number via .toNumber() on Any-typed local
 	string nblob = "{\"a\":\"1.5\",\"b\":\"2.5\",\"c\":\"3.5\"}"
@@ -52,7 +52,7 @@ start:
 	number na = ra.asString().toNumber()
 	number nb = rb.asString().toNumber()
 	number nc = rc.asString().toNumber()
-	printl(na.toString() + " " + nb.toString() + " " + nc.toString())
+	print(na.toString() + " " + nb.toString() + " " + nc.toString())
 
 	// boolean via .toBoolean() on Any-typed local
 	string bblob = "{\"a\":\"true\",\"b\":\"false\",\"c\":\"true\"}"
@@ -62,13 +62,13 @@ start:
 	boolean ba = bra.asString().toBoolean()
 	boolean bb = brb.asString().toBoolean()
 	boolean bc = brc.asString().toBoolean()
-	printl(ba.toString() + " " + bb.toString() + " " + bc.toString())
+	print(ba.toString() + " " + bb.toString() + " " + bc.toString())
 
 	// the string tag never unboxes as another type
 	integer ia = json.get(blob, "a").asInteger() onError -1
 	number nn = ra.asNumber() onError -1.0
 	boolean bt = bra.asBoolean() onError false
-	printl(ia.toString() + " " + nn.toString() + " " + bt.toString())
+	print(ia.toString() + " " + nn.toString() + " " + bt.toString())
 
 functions:
 	integer digits_of(string blob, string key)

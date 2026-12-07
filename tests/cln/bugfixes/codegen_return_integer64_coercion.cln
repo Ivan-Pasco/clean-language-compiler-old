@@ -12,11 +12,11 @@
 
 start:
 	integer:64 a = big(42)
-	printl(a)
+	print(a)
 	number b = narrow(7)
-	printl(b)
+	print(b)
 	integer c = shrink(5)
-	printl(c)
+	print(c)
 
 functions:
 	integer:64 big(integer x)

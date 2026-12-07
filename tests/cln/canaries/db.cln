@@ -21,6 +21,6 @@ start:
 	if never
 		string r = db.query("SELECT 1", "")
 		integer n = db.execute("UPDATE t SET v = 1", "")
-		printl(r)
-		printl(n.toString())
-	printl("ok")
+		print(r)
+		print(n.toString())
+	print("ok")

@@ -17,4 +17,4 @@ start:
 	any data = json.textToData("{\"name\": \"abc\"}")
 	any name = data.name
 	any upper = name.toUpperCase()
-	printl(upper.toString())
+	print(upper.toString())

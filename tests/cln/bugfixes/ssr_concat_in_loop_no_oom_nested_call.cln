@@ -35,7 +35,7 @@ start:
 	while outer < 50
 		outerAcc = outerAcc + renderRow(outer)
 		outer = outer + 1
-	printl(outerAcc.length().toString())
+	print(outerAcc.length().toString())
 
 functions:
 	string renderRow(integer rowIndex)

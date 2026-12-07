@@ -2055,12 +2055,13 @@ repeat
 
 ## None Handling
 ```
-// `none` is the empty value (`null` is an accepted alias). Only a `T?`
+// `none` is the empty value (there is no `null`). Only a `T?`
 // holds it; every plain type (integer, string, list, class...) rejects it.
 string? nickname = none
 User? found = findUser(42)
 
-// Test for none: `is none` / `isnt none`; inside `isnt none` the value is a plain T
+// Test for none: `is none` / `isnt none` (never `== none`); inside `isnt none`
+// the value is a plain T
 if found is none
 	print("no user")
 if nickname isnt none
@@ -2090,13 +2091,14 @@ integer idx = s.indexOf("world")
 ```
 
 ## String Interpolation
-Regular double-quoted string literals support `{expr}` interpolation — the expression is evaluated, coerced to string via `.toString()`, and substituted in place. Use `\{` and `\}` to include literal braces.
+Regular double-quoted string literals support `{name}` placeholders — a placeholder holds a name or a field path only (`{user.name}`), never a call or math: put such a value in a variable first. The value is turned into text with `.toString()`. Every `{` in text opens a placeholder: write `\{` and `\}` for literal braces.
 ```
 string name = "world"
 string greeting = "hello {name}"          // "hello world"
 integer n = 42
 string msg = "answer: {n}"                // "answer: 42"
-string method = "len: {name.length()}"    // "len: 5" — any logical expression works
+integer size = name.length()
+string method = "len: {size}"             // "len: 5" — calls and math go in a variable first
 string literal = "\{not a var\}"          // "{not a var}" — escaped braces
 string jsonLike = "{\"a\":1}"             // "{\"a\":1}" — `{"` doesn't start an ident, so no interpolation
 ```
@@ -2132,12 +2134,10 @@ integer safe = "abc".toInteger() onError 0
 
 ## Print Output
 ```
-print("text")              // print with newline (default)
-printl("text")             // alias for print(x) — also prints with newline
-print("value: " + x.toString())  // string concatenation
-print("no newline here") + // trailing '+' means CONTINUATION: stays on same line (rare)
+print("text")              // the only print: one value, always ends the line
+print("value: {x}")        // several values: one text with placeholders
 ```
-The trailing `+` continuation form is the opposite of what older code assumed: `print(x)` adds the newline; `print(x) +` suppresses it. Semantics flipped 2026-05-13 (compiler commit 6700d4b9). Prefer plain `print(x)` for line-per-value output.
+`print` takes exactly one value and always ends the line. There is no `printl`/`println`, no `print x`, no `print(a, b)` and no `print(x) +`: build the whole line first, then print it. `+` joins text with text only — `"Age: " + age` is an error; write `"Age: {age}"`.
 
 ## Lists
 ```
@@ -2378,7 +2378,7 @@ tests:
 
 **HTTP methods**: `GET` `POST` `PUT` `DELETE` `PATCH` (contextual — not global reserved words)
 **Assertion operators**: `=` `!=` `<` `>` `<=` `>=`
-**Special assertion**: `json.field != none` — field must be present and not none (`null` is an accepted alias)
+**Special assertion**: `json.field != none` — field must be present and not none
 **Body syntax**: `json(key: value, key2: value2)` — inline JSON object
 **Header syntax**: `header("Key": "Value")` — single header per request
 
@@ -3120,7 +3120,7 @@ class Auth
 
             string? login(string email, string password)
                 User? candidate = User.data.byEmail(email)
-                if candidate == none
+                if candidate is none
                     return none
                 User u = candidate!
                 if not u.verifiesPassword(password)
@@ -3140,7 +3140,7 @@ endpoints:
 
     POST /api/login
         string? token = Auth.login(req.body.email, req.body.password)
-        if token == none
+        if token is none
             return res.status(401).json({ error: "invalid credentials" })
         return json({ token: token! })
 ```

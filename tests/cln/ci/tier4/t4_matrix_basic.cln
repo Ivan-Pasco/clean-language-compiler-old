@@ -5,5 +5,5 @@
 
 start:
 	matrix<integer> grid = [[1, 2], [3, 4]]
-	printl(grid[0][0].toString())
-	printl(grid[1][1].toString())
+	print(grid[0][0].toString())
+	print(grid[1][1].toString())

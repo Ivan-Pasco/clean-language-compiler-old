@@ -15,6 +15,19 @@ pub const MIGRATE_PLACEHOLDER_FILE: &str = "<migrate-placeholder>";
 /// Same for an `if c then a else b` expression.
 pub const MIGRATE_IF_FILE: &str = "<migrate-if>";
 
+/// Text every Phase 4A rejection message contains (one per rule), so a
+/// caller can tell such an error from other parse errors.
+pub const REMOVED_FORM_MESSAGES: &[&str] = &[
+    "is not a Clean word: write `none`",
+    "Test absence with `is",
+    "was removed: write `print(x)`",
+    "`print(x) +` was removed",
+    "`print` takes one value",
+    "A `{` in text opens a placeholder",
+    "A placeholder holds a name or a field path",
+    "is not an expression: set a variable",
+];
+
 /// A syntax error with a code, a message and a help line.
 pub(crate) fn old_form_error(
     code: &str,

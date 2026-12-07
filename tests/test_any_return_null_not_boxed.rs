@@ -48,7 +48,7 @@ const REPRO: &str = r#"start:
 
 functions:
 	any makeAnyNull()
-		return null
+		return none
 "#;
 
 #[test]

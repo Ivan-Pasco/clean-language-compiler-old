@@ -4,6 +4,6 @@
 
 start:
 	string s = "hello"
-	printl(s.length().toString())
-	printl(s.toUpperCase())
-	printl(s.contains("ell").toString())
+	print(s.length().toString())
+	print(s.toUpperCase())
+	print(s.contains("ell").toString())

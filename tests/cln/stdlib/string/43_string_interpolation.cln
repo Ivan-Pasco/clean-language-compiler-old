@@ -16,7 +16,8 @@ functions:
 		print("Integer interpolation: " + countMessage)
 
 		// Test interpolation with expression
-		string calculation = "Sum: {count + 8}"
+		integer countValue = count + 8
+		string calculation = "Sum: {countValue}"
 		print("Expression interpolation: " + calculation)
 
 		// Test multiple interpolations in one string

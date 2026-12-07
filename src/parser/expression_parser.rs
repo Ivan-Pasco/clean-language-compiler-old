@@ -405,6 +405,8 @@ pub fn parse_logical_expression(pair: Pair<Rule>) -> Result<Expression, Compiler
 pub fn parse_comparison_expression(pair: Pair<Rule>) -> Result<Expression, CompilerError> {
     let mut expr_stack = Vec::new();
     let mut op_stack = Vec::new();
+    // `a isnt b` is `not (a is b)` (decision 1.3), as in the token parser.
+    let mut negated: Vec<bool> = Vec::new();
 
     for item in pair.into_inner() {
         match item.as_rule() {
@@ -419,7 +421,7 @@ pub fn parse_comparison_expression(pair: Pair<Rule>) -> Result<Expression, Compi
                     "<=" => BinaryOperator::LessEqual,
                     ">" => BinaryOperator::Greater,
                     ">=" => BinaryOperator::GreaterEqual,
-                    "is" => BinaryOperator::Is,
+                    "is" | "isnt" => BinaryOperator::Is,
                     _ => {
                         return Err(CompilerError::parse_error(
                             format!("Invalid comparison operator: {}", item.as_str()),
@@ -431,6 +433,7 @@ pub fn parse_comparison_expression(pair: Pair<Rule>) -> Result<Expression, Compi
                         ))
                     }
                 };
+                negated.push(item.as_str() == "isnt");
                 op_stack.push(op);
             }
             _ => {
@@ -477,6 +480,9 @@ pub fn parse_comparison_expression(pair: Pair<Rule>) -> Result<Expression, Compi
             Box::new(right),
             crate::ast::OpLocation::none(),
         );
+        if negated.get(i).copied().unwrap_or(false) {
+            result = Expression::Unary(UnaryOperator::Not, Box::new(result));
+        }
         i += 1;
     }
 
@@ -2892,6 +2898,8 @@ pub fn parse_multiline_comparison_expression(
 ) -> Result<Expression, CompilerError> {
     let mut expr_stack = Vec::new();
     let mut op_stack = Vec::new();
+    // `a isnt b` is `not (a is b)` (decision 1.3), as in the token parser.
+    let mut negated: Vec<bool> = Vec::new();
 
     for item in pair.into_inner() {
         match item.as_rule() {
@@ -2918,6 +2926,7 @@ pub fn parse_multiline_comparison_expression(
                         ))
                     }
                 };
+                negated.push(item.as_str() == "isnt");
                 op_stack.push(op);
             }
             _ => {} // Skip whitespace/newlines
@@ -2956,6 +2965,9 @@ pub fn parse_multiline_comparison_expression(
             Box::new(right),
             crate::ast::OpLocation::none(),
         );
+        if negated.get(i).copied().unwrap_or(false) {
+            result = Expression::Unary(UnaryOperator::Not, Box::new(result));
+        }
         i += 1;
     }
 

@@ -76,8 +76,8 @@ start:
 		i = i + 1
 		row = json.encode(json.get(outer, i.toString()))
 
-	printl(i.toString())
-	printl(acc.length().toString())
+	print(i.toString())
+	print(acc.length().toString())
 
 	// Sanity: three distinct sources touched below still work — proves LRU
 	// eviction happens correctly (older entries roll off) and doesn't
@@ -93,6 +93,6 @@ start:
 	// re-touch s1 (evicted by s4 if LRU had 3 slots; still cached with 4)
 	integer v1b = json.get(s1, "a").asInteger() onError 0
 	if v1 == 1 and v2 == 2 and v3 == 3 and v4 == 4 and v1b == 1
-		printl("OK")
+		print("OK")
 	else
-		printl("FAIL")
+		print("FAIL")

@@ -4,8 +4,11 @@
 // Fixed in: compiler 0.33.176
 // Expected output:
 // Expected error:
-//   SEM003
+//   SYN012
 //   start
+//
+// Updated: convergence decision 01-core-syntax 1.10 — error codes and
+// messages follow the new ones (a second `start:` is SYN012).
 
 start:
 	print("one")

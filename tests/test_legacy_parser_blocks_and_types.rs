@@ -53,7 +53,7 @@ fn then_branch(stmt: &Statement) -> &[Statement] {
 #[test]
 fn statement_after_if_break_stays_in_loop_body() {
     let body = start_body(
-        "start:\n\tinteger i = 0\n\twhile i < 5\n\t\tif i == 3\n\t\t\tbreak\n\t\ti = i + 1\n\tprintl(i.toString())\n",
+        "start:\n\tinteger i = 0\n\twhile i < 5\n\t\tif i == 3\n\t\t\tbreak\n\t\ti = i + 1\n\tprint(i.toString())\n",
     );
     assert_eq!(body.len(), 3, "start body: decl, while, printl");
     let loop_body = while_body(&body);
@@ -67,7 +67,7 @@ fn statement_after_if_break_stays_in_loop_body() {
 #[test]
 fn statement_after_if_return_stays_in_loop_body() {
     let body = start_body(
-        "start:\n\tinteger i = 0\n\twhile i < 5\n\t\tif i == 3\n\t\t\treturn 0\n\t\ti = i + 1\n\t\tprintl(i.toString())\n\tprintl(\"end\")\n",
+        "start:\n\tinteger i = 0\n\twhile i < 5\n\t\tif i == 3\n\t\t\treturn 0\n\t\ti = i + 1\n\t\tprint(i.toString())\n\tprint(\"end\")\n",
     );
     assert_eq!(body.len(), 3);
     let loop_body = while_body(&body);
@@ -80,7 +80,7 @@ fn statement_after_if_return_stays_in_loop_body() {
 #[test]
 fn deeper_block_closes_back_to_each_enclosing_level() {
     let body = start_body(
-        "start:\n\tinteger i = 0\n\twhile i < 5\n\t\tif i > 1\n\t\t\tif i == 3\n\t\t\t\tbreak\n\t\t\tprintl(\"inner\")\n\t\ti = i + 1\n\tprintl(\"end\")\n",
+        "start:\n\tinteger i = 0\n\twhile i < 5\n\t\tif i > 1\n\t\t\tif i == 3\n\t\t\t\tbreak\n\t\t\tprint(\"inner\")\n\t\ti = i + 1\n\tprint(\"end\")\n",
     );
     assert_eq!(body.len(), 3);
     let loop_body = while_body(&body);

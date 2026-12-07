@@ -33,11 +33,11 @@ use clean_language_compiler::MemoryTier;
 // converted with `asString()` before it is stored in a `string`.
 const REPRO: &str = r#"start:
 	string encoded = json.encode("hello")
-	printl(encoded)
+	print(encoded)
 	any decoded = json.decode("{\"a\": 1}")
-	printl(json.dataToText(decoded))
+	print(json.dataToText(decoded))
 	string name = json.get("{\"n\": \"x\"}", "n").asString() onError ""
-	printl(name)
+	print(name)
 "#;
 
 fn compile() -> Vec<u8> {

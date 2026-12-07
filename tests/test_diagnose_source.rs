@@ -6,7 +6,7 @@
 use clean_language_compiler::diagnose_source;
 
 const MODULE: &str = "functions:\n\tpublic:\n\t\tinteger twice(integer n)\n\t\t\treturn n * 2\n";
-const USES_MODULE: &str = "import:\n\tmathutil\n\nstart:\n\tprintl(mathutil.twice(4).toString())\n";
+const USES_MODULE: &str = "import:\n\tmathutil\n\nstart:\n\tprint(mathutil.twice(4).toString())\n";
 
 #[test]
 fn imports_resolve_relative_to_the_real_file() {
@@ -27,7 +27,7 @@ fn imports_resolve_when_the_buffer_differs_from_disk() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("mathutil.cln"), MODULE).unwrap();
     let entry = dir.path().join("main.cln");
-    std::fs::write(&entry, "start:\n\tprintl(\"saved\")\n").unwrap();
+    std::fs::write(&entry, "start:\n\tprint(\"saved\")\n").unwrap();
     let result = diagnose_source(USES_MODULE, entry.to_str().unwrap());
     assert!(result.errors.is_empty(), "got {:?}", result.errors);
 }
@@ -47,7 +47,7 @@ fn warnings_are_returned_apart_from_errors_and_carry_codes() {
     let entry = dir.path().join("main.cln");
     let source = "\
 start:
-\tprintl(pick(1).toString())
+\tprint(pick(1).toString())
 
 functions:
 \tinteger pick(integer a)

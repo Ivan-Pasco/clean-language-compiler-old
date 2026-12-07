@@ -26,4 +26,4 @@ component: tag="demo-box"
 		<div onclick="bump">{state.count}</div>
 
 start:
-	printl("boot")
+	print("boot")

@@ -27,9 +27,9 @@
 //   enter:  A-body  B-body  C-body  AFTER  KEEP1  KEEP2
 
 start:
-	printl("skip-A: " + trace(false, false, false))
-	printl("skip-B: " + trace(true, false, false))
-	printl("enter:  " + trace(true, true, true))
+	print("skip-A: " + trace(false, false, false))
+	print("skip-B: " + trace(true, false, false))
+	print("enter:  " + trace(true, true, true))
 
 functions:
 	string trace(boolean a, boolean b, boolean c)

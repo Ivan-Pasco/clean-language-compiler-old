@@ -180,6 +180,7 @@ fn in_file(location: &SourceLocation, path: &str) -> bool {
 }
 
 fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned {
+    RESERVED.with(|r| r.borrow_mut().clear());
     let starts = scan::line_starts(source);
     let mut groups = Vec::new();
     let mut todos = Vec::new();
@@ -232,6 +233,14 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                 plugin_todos.insert((site.rule, plugin.to_string()));
             } else if location.file.starts_with("<plugin-fragment") {
                 plugin_todos.insert((site.rule, "a plugin".to_string()));
+            } else if let Some(plugin) = Path::new(&location.file).components().find_map(|c| {
+                let part = c.as_os_str().to_string_lossy();
+                part.strip_prefix("__plugin_")
+                    .and_then(|p| p.strip_suffix("__"))
+                    .map(|p| p.replace('_', "."))
+            }) {
+                // A source file a plugin adds to the build.
+                plugin_todos.insert((site.rule, plugin));
             }
             continue;
         }
@@ -297,7 +306,7 @@ fn locate(
         }
     }
     if let Some(at) = scan::offset_of(source, starts, location.line, location.column) {
-        if source[at..].starts_with(expected) {
+        if source[at..].starts_with(expected) && whole_word(source, at, expected) {
             return Some(at);
         }
     }
@@ -306,7 +315,11 @@ fn locate(
     let only_place = |line: usize| {
         let (line_start, line_end) = scan::line_range(source, starts, line)?;
         let text = &source[line_start..line_end];
-        let found: Vec<usize> = text.match_indices(expected).map(|(i, _)| i).collect();
+        let found: Vec<usize> = text
+            .match_indices(expected)
+            .map(|(i, _)| i)
+            .filter(|&i| whole_word(text, i, expected))
+            .collect();
         (found.len() == 1).then(|| line_start + found[0])
     };
     if let Some(at) = only_place(location.line) {
@@ -325,6 +338,20 @@ fn locate(
         }
     }
     None
+}
+
+/// Whether `expected` at byte `at` of `text` is not part of a longer name
+/// (`null` inside `ok_null` is not the word `null`).
+fn whole_word(text: &str, at: usize, expected: &str) -> bool {
+    let is_name = |c: char| c.is_alphanumeric() || c == '_';
+    let before_ok =
+        !expected.starts_with(is_name) || !text[..at].chars().next_back().is_some_and(is_name);
+    let after_ok = !expected.ends_with(is_name)
+        || !text[at + expected.len()..]
+            .chars()
+            .next()
+            .is_some_and(is_name);
+    before_ok && after_ok
 }
 
 fn replace_edit(
@@ -547,8 +574,21 @@ fn hoist_blocker(
     None
 }
 
+thread_local! {
+    /// Names given to new locals in the current pass, so two rewrites in
+    /// one pass do not pick the same one.
+    static RESERVED: std::cell::RefCell<BTreeSet<String>> =
+        const { std::cell::RefCell::new(BTreeSet::new()) };
+}
+
 /// A local name for `value` that is not used anywhere in the file.
 fn fresh_name(source: &str, value: &str) -> String {
+    let name = fresh_name_unreserved(source, value);
+    RESERVED.with(|r| r.borrow_mut().insert(name.clone()));
+    name
+}
+
+fn fresh_name_unreserved(source: &str, value: &str) -> String {
     let words: Vec<&str> = scan::tokens(value, 0, value.len())
         .iter()
         .filter(|t| t.kind == Kind::Name)
@@ -567,9 +607,10 @@ fn fresh_name(source: &str, value: &str) -> String {
         }
     };
     let taken = |name: &str| {
-        scan::tokens(source, 0, source.len())
-            .iter()
-            .any(|t| t.kind == Kind::Name && t.text(source) == name)
+        RESERVED.with(|r| r.borrow().contains(name))
+            || scan::tokens(source, 0, source.len())
+                .iter()
+                .any(|t| t.kind == Kind::Name && t.text(source) == name)
     };
     if !taken(&base) {
         return base;
@@ -888,4 +929,33 @@ pub fn is_plugin_source(path: &Path) -> bool {
         .filter(|dir| dir.file_name().is_some_and(|n| n == "src"))
         .and_then(Path::parent)
         .is_some_and(|plugin| plugin.join("plugin.toml").is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_word_inside_a_longer_name_is_not_the_word() {
+        assert!(whole_word("x = null", 4, "null"));
+        assert!(!whole_word("ok_null and y", 3, "null"));
+        assert!(!whole_word("nullable", 0, "null"));
+        assert!(whole_word("a == none", 2, "=="));
+    }
+
+    #[test]
+    fn a_moved_line_is_found_only_by_the_whole_word() {
+        // A plugin placed the old form a line off; the nearby line only has
+        // `null` inside a name, so the site is not rewritten there.
+        let source = "start:\n\tboolean ok_null = true\n\tprint(ok_null)\n";
+        let starts = scan::line_starts(source);
+        let location = SourceLocation {
+            line: 2,
+            column: 1,
+            file: String::new(),
+            byte_start: None,
+            byte_end: None,
+        };
+        assert_eq!(locate(source, &starts, &location, "null"), None);
+    }
 }

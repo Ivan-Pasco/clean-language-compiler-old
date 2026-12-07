@@ -44,5 +44,5 @@ start:
 	while i < 5
 		// Shape 1: integer add as Call arg.
 		// printl on integer
-		printl((i + 1).toString())
+		print((i + 1).toString())
 		i = i + 1

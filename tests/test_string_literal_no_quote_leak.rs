@@ -81,7 +81,7 @@ fn bridge_call_string_literal_has_no_quote_leak_in_data_section() {
 fn page_companion_shaped_bridge_call_has_no_quote_leak() {
     use clean_language_compiler::compile_with_file;
 
-    let source = "external:\n\tstring _ui_render_page(string page_name, string body_json)\n\nstart:\n\tstring r = _ui_render_page(\"app/ui/web/pages/index.html\", \"{}\")\n\tprint(r)\n";
+    let source = "external:\n\tstring _ui_render_page(string page_name, string body_json)\n\nstart:\n\tstring r = _ui_render_page(\"app/ui/web/pages/index.html\", \"\\{\\}\")\n\tprint(r)\n";
 
     let wasm = compile_with_file(source, "repro_page.cln").expect("repro must compile");
 

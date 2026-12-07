@@ -460,11 +460,6 @@ fn an_any_value_is_used_only_after_a_conversion() {
         ),
         ("equality", "\tprint(data.a == 1)\n", "`data.a` is `any`"),
         (
-            "none_equality",
-            "\tprint(data.a == none)\n",
-            "Test an `any` for absence with `data.a is none`",
-        ),
-        (
             "iterate",
             "\titerate x in data.xs\n\t\tprint(x)\n",
             "convert it before using it as `a list or text`",
@@ -492,6 +487,14 @@ fn an_any_value_is_used_only_after_a_conversion() {
     ] {
         assert_rejected(name, &program(&format!("{DATA}{line}")), "SEM023", text);
     }
+    // Updated: convergence decision 01-core-syntax 1.3 — `== none` is rejected
+    // on every value, `any` included, with the message naming `is none`.
+    assert_rejected(
+        "none_equality",
+        &program(&format!("{DATA}\tprint(data.a == none)\n")),
+        "SEM004",
+        "Test absence with `is none`, not `== none`",
+    );
     assert_rejected(
         "argument",
         "start:\n\tany v = json.textToData(\"1\")\n\tprint(f(v))\n\nfunctions:\n\tinteger f(integer x)\n\t\treturn x\n",
@@ -506,7 +509,7 @@ fn an_any_value_is_used_only_after_a_conversion() {
     );
     assert_rejected(
         "class",
-        "start:\n\tany v = json.textToData(\"{}\")\n\tPoint p = v\n\tprint(p)\n\nclass Point\n\tinteger x = 0\n",
+        "start:\n\tany v = json.textToData(\"\\{\\}\")\n\tPoint p = v\n\tprint(p)\n\nclass Point\n\tinteger x = 0\n",
         "SEM023",
         "convert it before using it as `Point`",
     );

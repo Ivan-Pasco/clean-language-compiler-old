@@ -19,7 +19,7 @@ fn jwt_functions_compile_without_plugins() {
     let entry = dir.join("main.cln");
     fs::write(
         &entry,
-        "start:\n\tstring token = jwt.sign(\"{}\", \"secret\", \"HS256\")\n\tprintl(jwt.verify(token, \"secret\", \"HS256\"))\n\tprintl(jwt.decode(token))\n",
+        "start:\n\tstring token = jwt.sign(\"\\{\\}\", \"secret\", \"HS256\")\n\tprint(jwt.verify(token, \"secret\", \"HS256\"))\n\tprint(jwt.decode(token))\n",
     )
     .expect("write source");
 

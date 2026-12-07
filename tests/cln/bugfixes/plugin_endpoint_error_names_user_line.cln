@@ -23,4 +23,4 @@ endpoints:
 		return json({ok: true, value: b})
 
 start:
-	printl("boot")
+	print("boot")

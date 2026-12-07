@@ -34,33 +34,33 @@ start:
 	pairs<string, number> p = {"a": 1.5}
 	p["b"] = 2.25
 	p.set("c", 4)
-	printl(p["a"].toString())
-	printl(p["b"].toString())
-	printl(p.get("c").toString())
-	printl(p.has("b"))
-	printl(json.encode(p))
+	print(p["a"].toString())
+	print(p["b"].toString())
+	print(p.get("c").toString())
+	print(p.has("b"))
+	print(json.encode(p))
 	pairs<string, integer:64> q = {"x": 9000000000123}
 	q["y"] = 5
-	printl(q["x"].toString())
-	printl(q.get("y").toString())
-	printl(json.encode(q))
+	print(q["x"].toString())
+	print(q.get("y").toString())
+	print(json.encode(q))
 	pairs<string, any> pa = {"k": 1}
 	pa["s"] = "t"
 	pa.set("n", 2.5)
-	printl(json.encode(pa))
-	printl(pa["s"])
+	print(json.encode(pa))
+	print(pa["s"])
 	any boxed = p
-	printl(json.encode(boxed))
+	print(json.encode(boxed))
 	Report r = Report()
-	printl(json.encode(r))
+	print(json.encode(r))
 	pairs<string, any> decoded = json.decode("{\"a\": 2, \"b\": 1.5}").asPairs() onError {}
 	number da = decoded["a"].asNumber() onError -1.0
-	printl(da.toString())
+	print(da.toString())
 	number db = decoded["b"].asNumber() onError -1.0
-	printl(db.toString())
+	print(db.toString())
 	pairs<string, any> wide = json.decode("{\"n\": 12345678901234}").asPairs() onError {}
 	integer:64 wn = wide["n"].asInteger() onError -1
-	printl(wn.toString())
+	print(wn.toString())
 
 class Report
 	public:

@@ -15,16 +15,16 @@
 
 start:
 	Plain p = Plain()
-	printl(p.w.toString() + " " + p.tail.toString() + " " + p.label)
+	print(p.w.toString() + " " + p.tail.toString() + " " + p.label)
 	Built b = Built()
-	printl(b.w.toString() + " " + b.tail.toString() + " " + b.label)
+	print(b.w.toString() + " " + b.tail.toString() + " " + b.label)
 	Bag g = Bag()
 	g.items.add("x")
 	g.counts.set("a", 1)
-	printl(g.counts.get("a").toString() + " " + g.items.get(1))
+	print(g.counts.get("a").toString() + " " + g.items.get(1))
 	Child c = Child()
-	printl(c.size.toString() + " " + c.name + " " + c.depth.toString())
-	printl(g.items.length().toString())
+	print(c.size.toString() + " " + c.name + " " + c.depth.toString())
+	print(g.items.length().toString())
 
 class Plain
 	public:

@@ -21,7 +21,7 @@ fn direct_time_now_call_yields_integer() {
     let entry = dir.join("main.cln");
     fs::write(
         &entry,
-        "start:\n\tprintl(expiry(3).toString())\n\nfunctions:\n\tinteger expiry(integer minutes)\n\t\tinteger e = _time_now() + (minutes * 60)\n\t\treturn e\n",
+        "start:\n\tprint(expiry(3).toString())\n\nfunctions:\n\tinteger expiry(integer minutes)\n\t\tinteger e = _time_now() + (minutes * 60)\n\t\treturn e\n",
     )
     .expect("write source");
 

@@ -129,7 +129,7 @@ const SAFE_REPRO: &str = r#"start:
 		if ch == "a"
 			matched = matched + 1
 		i = i + 1
-	printl("matched=" + matched.toString())
+	print("matched=" + matched.toString())
 "#;
 
 /// Unsafe shape: while loop body assigns the iteration's string allocation
@@ -142,7 +142,7 @@ const UNSAFE_REPRO: &str = r#"start:
 	while i < 5
 		acc = acc + "x"
 		i = i + 1
-	printl(acc)
+	print(acc)
 "#;
 
 #[test]

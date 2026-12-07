@@ -18,11 +18,11 @@
 // must still round down.
 
 start:
-	printl(math.round(2.5))
-	printl(math.round(0.5))
-	printl(math.round(-2.5))
-	printl(math.round(-0.5))
-	printl(math.round(1.6))
-	printl(math.round(-1.6))
-	printl(math.round(0.49999999999999994))
-	printl(math.round(0.4))
+	print(math.round(2.5))
+	print(math.round(0.5))
+	print(math.round(-2.5))
+	print(math.round(-0.5))
+	print(math.round(1.6))
+	print(math.round(-1.6))
+	print(math.round(0.49999999999999994))
+	print(math.round(0.4))

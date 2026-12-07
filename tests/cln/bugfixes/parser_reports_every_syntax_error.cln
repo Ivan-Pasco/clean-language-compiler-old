@@ -3,8 +3,11 @@
 // Fixed in: compiler 0.33.195
 // Expected output:
 // Expected error:
-//   'state:' section is out of order
-//   'start:' section is out of order
+//   `state:` must come before
+//   `start:` must come before
+//
+// Updated: convergence decision 01-core-syntax 1.10 — error codes and
+// messages follow the new ones (SYN007 reads "`X` must come before `Y`").
 //
 // Regression: the parser collected every top-level error but the CLI, the
 // JSON output and the MCP parse tool printed only the first one

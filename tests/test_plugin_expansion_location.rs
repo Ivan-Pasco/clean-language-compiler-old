@@ -11,7 +11,7 @@ fn expansion_failure_points_at_the_users_block() {
     install_plugin(p.home.path(), "acme.greet", &["greet"], "@@@ not clean", "");
     p.write(
         "greet5.cln",
-        "plugins:\n\tacme.greet\n\nstart:\n\tprintl(\"a\")\n\ngreet:\n\thello\n",
+        "plugins:\n\tacme.greet\n\nstart:\n\tprint(\"a\")\n\ngreet:\n\thello\n",
     );
     let out = p.compile("greet5.cln");
     let all = text(&out);

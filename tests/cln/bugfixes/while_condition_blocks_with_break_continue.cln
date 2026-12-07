@@ -17,10 +17,13 @@
 // own failing-then-caught expression parses text instead:
 // `pair[b].toInteger() onError -1` fails (catchably) on "x", which ends
 // the inner loop at the same point.
+// Updated: convergence decision 01-core-syntax 1.7 — `if c then a else b`
+// is no longer an expression; the condition builds its own blocks with
+// `onError` instead (a text read back as a number, with a fallback).
 
 start:
 	integer i = 0
-	while (if i < 8 then true else false)
+	while (i.toString().toInteger() onError 99) < 8
 		i = i + 1
 		if i == 2
 			continue
@@ -29,7 +32,7 @@ start:
 		print(i)
 	print("done i=" + i.toString())
 	integer a = 0
-	while (if a < 2 then true else false)
+	while (a.toString().toInteger() onError 99) < 2
 		integer b = 0
 		list<string> pair = ["10", "10", "x"]
 		while (pair[b].toInteger() onError -1) > 0

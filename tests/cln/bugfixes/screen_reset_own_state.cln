@@ -25,15 +25,15 @@ start:
 	Home.bump()
 	Home.bump()
 	Home.setName("bob")
-	printl(Home.describe())
+	print(Home.describe())
 	Home.clearCount()
-	printl(Home.describe())
+	print(Home.describe())
 	Home.clearAll()
-	printl(Home.describe())
+	print(Home.describe())
 	appValue = 7
-	printl("app=" + appValue.toString())
+	print("app=" + appValue.toString())
 	reset appValue
-	printl("app=" + appValue.toString())
+	print("app=" + appValue.toString())
 
 state:
 	integer appValue = 1
@@ -44,7 +44,7 @@ screen Home:
 		string name = ""
 
 	watch count:
-		printl("count now " + count.toString())
+		print("count now " + count.toString())
 
 	functions:
 		void bump()

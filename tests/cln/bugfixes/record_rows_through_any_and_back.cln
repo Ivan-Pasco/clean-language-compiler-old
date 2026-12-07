@@ -27,24 +27,24 @@
 start:
 	string result = "{\"data\":{\"rows\":[{\"id\":3,\"title\":\"C\",\"viewCount\":20},{\"id\":2,\"title\":\"B\",\"viewCount\":5}]}}"
 	list<Post> rows = parseRows(result)
-	printl("rows=" + rows.length().toString())
+	print("rows=" + rows.length().toString())
 	// Fixed: firstRow returns a Post?; `!` gives the Post (type-system.md §8).
 	Post last = firstRow(result)!
-	printl("first=" + last.title + " " + last.viewCount.toString())
+	print("first=" + last.title + " " + last.viewCount.toString())
 	// Fixed: was `Post nothing`; only a `T?` holds the none firstRow returns.
 	Post? nothing = firstRow("{\"data\":{\"rows\":[]}}")
-	if nothing == null
-		printl("none=null")
-	printl("any=" + encode(last))
+	if nothing is none
+		print("none=null")
+	print("any=" + encode(last))
 	list<any> body = []
 	iterate row in rows
 		body.add(row)
-	printl("list=" + json.encode(body))
+	print("list=" + json.encode(body))
 	any second = body[1]
 	if second is Post
-		printl("back=" + second.title + " " + second.viewCount.toString())
-	printl("saved=" + keep(last).title)
-	printl("missing=" + encode(firstRow("{\"data\":{\"rows\":[]}}")))
+		print("back=" + second.title + " " + second.viewCount.toString())
+	print("saved=" + keep(last).title)
+	print("missing=" + encode(firstRow("{\"data\":{\"rows\":[]}}")))
 
 class Post
 	public:
@@ -73,7 +73,7 @@ functions:
 	Post? firstRow(string text)
 		list<Post> rows = parseRows(text)
 		if rows.length() == 0
-			return null
+			return none
 		return rows[0]
 
 	string encode(any value)

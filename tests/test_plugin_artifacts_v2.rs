@@ -63,7 +63,7 @@ fn build_manifest_schema_is_emitted_for_user_code_compiles() {
     // independent of whether any plugin declares [[artifacts]].
     use std::process::Command;
     let tmp = tempfile::TempDir::new().unwrap();
-    std::fs::write(tmp.path().join("hello.cln"), "start:\n\tprintl(\"hi\")\n").unwrap();
+    std::fs::write(tmp.path().join("hello.cln"), "start:\n\tprint(\"hi\")\n").unwrap();
     let status = Command::new(env!("CARGO_BIN_EXE_cln"))
         .args(["compile", "hello.cln", "-o", "hello.wasm"])
         .current_dir(tmp.path())

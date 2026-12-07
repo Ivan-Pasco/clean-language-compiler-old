@@ -13,9 +13,9 @@ plugins:
 
 jobs:
 	SendEmail:
-		job.succeed("{}")
+		job.succeed("\{\}")
 
 endpoints:
 	GET "/x":
-		string ok = queue.enqueue("SendEmail", "{}")
-		return json({id: queue.enqueue("SendEmial", "{}")})
+		string ok = queue.enqueue("SendEmail", "\{\}")
+		return json({id: queue.enqueue("SendEmial", "\{\}")})

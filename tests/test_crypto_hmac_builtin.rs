@@ -20,7 +20,7 @@ fn crypto_hmac_compiles_without_plugins() {
     let entry = dir.join("main.cln");
     fs::write(
         &entry,
-        "start:\n\tstring h = crypto.hmac(\"message\", \"secret-key\", \"sha256\")\n\tprintl(h)\n",
+        "start:\n\tstring h = crypto.hmac(\"message\", \"secret-key\", \"sha256\")\n\tprint(h)\n",
     )
     .expect("write source");
 

@@ -20,11 +20,11 @@ start:
 
 functions:
 	string f(integer a, integer b)
-		string r = "Sum: " + (a + b) + "!"
+		string r = "Sum: " + (a + b).toString() + "!"
 		return r
 
 	string g(integer a, integer b)
-		return "Sum: " + (a + b) + "!"
+		return "Sum: " + (a + b).toString() + "!"
 
 	string show(string s)
 		return s
@@ -33,6 +33,6 @@ functions:
 		integer i = 3
 		string out = ""
 		while i < 4
-			out = out + show(i + 10 + " items")
+			out = out + show((i + 10).toString() + " items")
 			i = i + 1
 		return out

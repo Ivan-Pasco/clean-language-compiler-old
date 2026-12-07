@@ -33,11 +33,11 @@
 start:
 	// URL helpers — deterministic runtime output.
 	string enc = http.encodeUrl("hello world")
-	printl("encode:" + enc)
+	print("encode:" + enc)
 	string dec = http.decodeUrl("hello%20world")
-	printl("decode:" + dec)
+	print("decode:" + dec)
 	string q = http.buildQuery("a=1&b=two")
-	printl("query:" + q)
+	print("query:" + q)
 
 	// Client configuration — top-level so the reachability + void-handling
 	// regression guards fire if either fix is reverted.
@@ -45,12 +45,12 @@ start:
 	http.setTimeout(5000)
 	http.setMaxRedirects(3)
 	http.enableCookies(true)
-	printl("config:ok")
+	print("config:ok")
 
 	// getResponseHeaders — top-level regression guard for the reachability
 	// entry. Runtime stub returns an empty pointer on all hosts.
 	string hdrs = http.getResponseHeaders()
-	printl("headers-len:" + hdrs.length().toString())
+	print("headers-len:" + hdrs.length().toString())
 
 	// Runtime-false guard forces the compiler to emit every remaining bridge
 	// import without executing at runtime.
@@ -63,26 +63,26 @@ start:
 		string _d   = http.delete("http://x")
 		string _h   = http.head("http://x")
 		string _o   = http.options("http://x")
-		string _pj  = http.postJson("http://x", "{}")
-		string _uj  = http.putJson("http://x", "{}")
-		string _paj = http.patchJson("http://x", "{}")
+		string _pj  = http.postJson("http://x", "\{\}")
+		string _uj  = http.putJson("http://x", "\{\}")
+		string _paj = http.patchJson("http://x", "\{\}")
 		string _pf  = http.postForm("http://x", "a=1")
 		string _gwh = http.getWithHeaders("http://x", "H: v")
 		string _pwh = http.postWithHeaders("http://x", "", "H: v")
 		integer code = http.getResponseCode()
-		printl(_g)
-		printl(_p)
-		printl(_u)
-		printl(_pa)
-		printl(_d)
-		printl(_h)
-		printl(_o)
-		printl(_pj)
-		printl(_uj)
-		printl(_paj)
-		printl(_pf)
-		printl(_gwh)
-		printl(_pwh)
-		printl(code.toString())
+		print(_g)
+		print(_p)
+		print(_u)
+		print(_pa)
+		print(_d)
+		print(_h)
+		print(_o)
+		print(_pj)
+		print(_uj)
+		print(_paj)
+		print(_pf)
+		print(_gwh)
+		print(_pwh)
+		print(code.toString())
 
-	printl("ok")
+	print("ok")

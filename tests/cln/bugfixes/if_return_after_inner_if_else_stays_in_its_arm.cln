@@ -21,15 +21,15 @@
 //   loop: one,x,
 
 start:
-	printl("then: " + arm(true))
-	printl("else: " + arm(false))
-	printl("ladder tenant: " + ladder(true, "w"))
-	printl("ladder tenant no where: " + ladder(true, ""))
-	printl("ladder where: " + ladder(false, "w"))
-	printl("ladder plain: " + ladder(false, ""))
-	printl("nested: " + nested(true, false))
-	printl("nested: " + nested(false, true))
-	printl("loop: " + scan(3))
+	print("then: " + arm(true))
+	print("else: " + arm(false))
+	print("ladder tenant: " + ladder(true, "w"))
+	print("ladder tenant no where: " + ladder(true, ""))
+	print("ladder where: " + ladder(false, "w"))
+	print("ladder plain: " + ladder(false, ""))
+	print("nested: " + nested(true, false))
+	print("nested: " + nested(false, true))
+	print("loop: " + scan(3))
 
 functions:
 	string arm(boolean t)

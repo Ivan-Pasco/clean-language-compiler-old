@@ -4,6 +4,6 @@
 
 start:
 	integer neg = -5
-	printl(neg.toString())
+	print(neg.toString())
 	integer pos = 3
-	printl((-pos).toString())
+	print((-pos).toString())

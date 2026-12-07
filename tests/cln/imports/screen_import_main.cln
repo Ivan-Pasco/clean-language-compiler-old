@@ -13,4 +13,4 @@ import:
 start:
 	Counter.increment()
 	Counter.increment()
-	printl(Counter.currentCount().toString())
+	print(Counter.currentCount().toString())

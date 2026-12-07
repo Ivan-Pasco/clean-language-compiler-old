@@ -45,7 +45,11 @@ start:
 	// Test HTTP methods with validation
 	string userList = http.get("https://api.example.com/users")
 	boolean isEmpty = string.isEmpty(userList)
-	string message = if isEmpty then "Warning: User list is empty" else "User list retrieved successfully"
+	string message
+	if isEmpty
+		message = "Warning: User list is empty"
+	else
+		message = "User list retrieved successfully"
 	print(message)
 
 	// Test multiple HTTP operations

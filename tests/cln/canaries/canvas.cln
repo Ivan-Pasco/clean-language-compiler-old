@@ -60,5 +60,5 @@ start:
 		integer hit4 = collision.pointRect(0.0, 0.0, 5.0, 5.0, 10.0, 10.0)
 		integer hit5 = collision.circleRect(0.0, 0.0, 10.0, 5.0, 5.0, 10.0, 10.0)
 		number hit6 = collision.rayCircle(0.0, 0.0, 1.0, 0.0, 10.0, 0.0, 5.0)
-		printl(w.toString())
-	printl("ok")
+		print(w.toString())
+	print("ok")

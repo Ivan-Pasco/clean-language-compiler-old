@@ -5,8 +5,11 @@
 // Expected output:
 // Expected error:
 //   SYN007
-//   'plugins:' section is out of order
-//   plugins_block_after_start_rejected.cln:16:1
+//   `plugins:` must come before `start:`
+//   plugins_block_after_start_rejected.cln:19:1
+//
+// Updated: convergence decision 01-core-syntax 1.10 — error codes and
+// messages follow the new ones (SYN007 reads "`X` must come before `Y`").
 //
 // The grammar puts `plugins:` between `import:` and `start:`; a `plugins:`
 // block after `start:` was accepted.

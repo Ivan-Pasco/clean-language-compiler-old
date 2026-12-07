@@ -26,7 +26,7 @@ fn write_project(root: &std::path::Path) {
 
     std::fs::write(
         root.join("app/web/pages/index.cln"),
-        "start:\n\tprintl(\"hello\")\n",
+        "start:\n\tprint(\"hello\")\n",
     )
     .unwrap();
 
@@ -39,7 +39,7 @@ fn write_project(root: &std::path::Path) {
     // pass-through and the test compiled effectively empty WASM.
     std::fs::write(
         root.join("app/web/components/Btn.cln"),
-        "start:\n\tprintl(\"mounted\")\n",
+        "start:\n\tprint(\"mounted\")\n",
     )
     .unwrap();
 }
@@ -99,11 +99,7 @@ fn client_mode_start_does_not_pull_migration_chain() {
     let root = tmp.path();
 
     // Entry module: has both server start: code and a client component.
-    std::fs::write(
-        root.join("main.cln"),
-        "start:\n\tprintl(\"server start\")\n",
-    )
-    .unwrap();
+    std::fs::write(root.join("main.cln"), "start:\n\tprint(\"server start\")\n").unwrap();
 
     let entry = root.join("main.cln");
     let result = clean_language_compiler::compile_multi_file_client_mode(
@@ -158,7 +154,7 @@ fn client_mode_does_not_leak_server_bridge_imports() {
     // keeps CI self-sufficient (no framework plugin install required).
     std::fs::write(
         root.join("app/web/components/Btn.cln"),
-        "start:\n\tprintl(\"clicked\")\n",
+        "start:\n\tprint(\"clicked\")\n",
     )
     .unwrap();
 
@@ -231,7 +227,7 @@ fn client_mode_orm_mutation_in_user_function_compiles() {
             "\tstring name\n",
             "\n",
             "start:\n",
-            "\tprintl(\"client build\")\n",
+            "\tprint(\"client build\")\n",
             "\n",
             "functions:\n",
             "\tinteger touch_widget()\n",
@@ -348,7 +344,7 @@ fn client_mode_orm_count_in_class_method_compiles() {
     // that preserves preamble helpers called from any retained user code.
     std::fs::write(
         root.join("app/ui/web/pages/dashboard.cln"),
-        "start:\n\tprintl(\"client build\")\n",
+        "start:\n\tprint(\"client build\")\n",
     )
     .unwrap();
 
@@ -449,7 +445,7 @@ fn client_mode_orm_mutation_with_now_compiles() {
             "\tinteger deleted_at\n",
             "\n",
             "start:\n",
-            "\tprintl(\"client build\")\n",
+            "\tprint(\"client build\")\n",
             "\n",
             "functions:\n",
             "\tinteger doc_delete(integer id, integer uid)\n",

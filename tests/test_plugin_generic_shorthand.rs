@@ -49,7 +49,7 @@ fn shorthand_names_the_plugin_emitted_class() {
         return;
     }
     let source = format!(
-        "{MODEL}start:\n\tPagedResult<Item> page = PagedResult_Item()\n\tpage.totalCount = 3\n\tPagedResult_Item same = page\n\tCursorResult<Item> cur = CursorResult_Item()\n\tcur.nextCursor = \"7\"\n\tprintl(same.totalCount.toString() + cur.nextCursor)\n"
+        "{MODEL}start:\n\tPagedResult<Item> page = PagedResult_Item()\n\tpage.totalCount = 3\n\tPagedResult_Item same = page\n\tCursorResult<Item> cur = CursorResult_Item()\n\tcur.nextCursor = \"7\"\n\tprint(same.totalCount.toString() + cur.nextCursor)\n"
     );
     compile(&source).unwrap_or_else(|e| panic!("shorthand did not resolve:\n{e}"));
 }
@@ -61,7 +61,7 @@ fn shorthand_without_emitted_class_is_undefined() {
         return;
     }
     // No `data Missing:` model, so frame.data emits no PagedResult_Missing.
-    let source = format!("{MODEL}start:\n\tPagedResult<Missing> page = PagedResult_Item()\n\tprintl(page.totalCount.toString())\n");
+    let source = format!("{MODEL}start:\n\tPagedResult<Missing> page = PagedResult_Item()\n\tprint(page.totalCount.toString())\n");
     let err = compile(&source).expect_err("an unknown instance class must not compile");
     assert!(
         err.contains("PagedResult_Missing"),

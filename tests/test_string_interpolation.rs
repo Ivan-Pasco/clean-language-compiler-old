@@ -117,7 +117,7 @@ fn string_interpolation_undefined_identifier_is_a_compile_error() {
     let tmp = std::env::temp_dir().join("interp_undefined_regression.cln");
     std::fs::write(
         &tmp,
-        "start:\n\tstring s = \"hello {undefined_xyz}\"\n\tprintl(s)\n",
+        "start:\n\tstring s = \"hello {undefined_xyz}\"\n\tprint(s)\n",
     )
     .expect("write tmp source");
 

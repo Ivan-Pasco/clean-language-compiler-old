@@ -31,7 +31,7 @@ class Dog is Animal
 
 functions:
 	describe(Animal x)
-		printl("animal")
+		print("animal")
 
 	bark(Dog x)
-		printl("dog")
+		print("dog")

@@ -38,7 +38,8 @@ start:
 	print("integer {asInteger}")
 	integer small = mid
 	integer fromSmall = small - 11 onError 6
-	print("integer {fromSmall + 0}")
+	integer fromSmallValue = fromSmall + 0
+	print("integer {fromSmallValue}")
 	integer:64u twelve = 12
 	integer twelveAsInteger = twelve
 	print(twelveAsInteger)

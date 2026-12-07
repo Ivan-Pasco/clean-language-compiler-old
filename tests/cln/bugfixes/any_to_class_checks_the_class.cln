@@ -22,25 +22,25 @@
 start:
 	any a = Cat(1)
 	if a is Dog
-		printl("value is a Dog")
+		print("value is a Dog")
 	else
-		printl("value is not a Dog")
+		print("value is not a Dog")
 	boolean catIsDog = a is Dog
-	printl(catIsDog)
+	print(catIsDog)
 	any p = Puppy("rex")
 	if p is Dog
-		printl(p.name)
+		print(p.name)
 	Animal x = Cat(4)
 	any ax = x
 	if ax is Cat
-		printl(ax.c.toString())
+		print(ax.c.toString())
 	if ax is Animal
-		printl("animal ok")
+		print("animal ok")
 	any shape = Circle()
 	if shape is Circle
 		shape.draw()
 	if ax isnt Circle
-		printl("value is not a Circle")
+		print("value is not a Circle")
 
 can Draw:
 	draw()
@@ -74,4 +74,4 @@ class Circle can Draw
 	functions:
 		public:
 			draw()
-				printl("circle")
+				print("circle")

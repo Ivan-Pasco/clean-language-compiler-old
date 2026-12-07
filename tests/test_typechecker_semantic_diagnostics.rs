@@ -115,7 +115,7 @@ fn unknown_method_on_class_is_func001_error() {
 start:
 \tFoo f = Foo()
 \tf.nope()
-\tprintl(\"ok\")
+\tprint(\"ok\")
 
 class Foo
 \tinteger x
@@ -138,7 +138,7 @@ fn unknown_method_suggests_close_inherited_name() {
     let source = "\
 start:
 \tDog d = Dog()
-\tprintl(d.speek())
+\tprint(d.speek())
 
 class Animal
 \tinteger legs
@@ -174,7 +174,7 @@ fn string_index_into_list_is_idx001_error() {
 start:
 \tlist<integer> xs = [1, 2, 3]
 \tinteger v = xs[\"a\"]
-\tprintl(v.toString())
+\tprint(v.toString())
 ";
     let errors = expect_errors(source);
     assert!(
@@ -190,7 +190,7 @@ fn index_into_integer_is_idx004_error() {
 start:
 \tinteger n = 5
 \tinteger v = n[0]
-\tprintl(v.toString())
+\tprint(v.toString())
 ";
     let errors = expect_errors(source);
     assert!(
@@ -206,7 +206,7 @@ fn binary_type_error_reports_a_real_location() {
 start:
 \tstring s = \"abc\"
 \tboolean b = s.length() and true
-\tprintl(b.toString())
+\tprint(b.toString())
 ";
     let errors = expect_errors(source);
     let located: Vec<_> = errors
@@ -241,7 +241,7 @@ start:
 fn func004_is_reported_once_as_an_error() {
     let source = "\
 start:
-\tprintl(pick(1).toString())
+\tprint(pick(1).toString())
 
 functions:
 \tinteger pick(integer a)
@@ -271,7 +271,7 @@ functions:
 fn stage_warnings_are_returned() {
     let source = "\
 start:
-\tprintl(pick(1).toString())
+\tprint(pick(1).toString())
 
 functions:
 \tinteger pick(integer a)
@@ -298,7 +298,7 @@ fn method_missing_return_is_func004_error() {
     let source = "\
 start:
 \tCounter c = Counter()
-\tprintl(c.next(1).toString())
+\tprint(c.next(1).toString())
 
 class Counter
 \tinteger n
@@ -328,7 +328,7 @@ class Counter
 fn warnings_do_not_fail_compilation() {
     let source = "\
 start:
-\tprintl(pick(1).toString())
+\tprint(pick(1).toString())
 
 functions:
 \tinteger pick(integer a)

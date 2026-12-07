@@ -4,7 +4,19 @@ start:
 functions:
 	void testConditionals()
 		boolean flag = true
-		integer value1 = if flag then 42 else 0
-		string message = if flag then "yes" else "no"
-		integer comparison = if 5 > 3 then 100 else 200
+		integer value1
+		if flag
+			value1 = 42
+		else
+			value1 = 0
+		string message
+		if flag
+			message = "yes"
+		else
+			message = "no"
+		integer comparison
+		if 5 > 3
+			comparison = 100
+		else
+			comparison = 200
 

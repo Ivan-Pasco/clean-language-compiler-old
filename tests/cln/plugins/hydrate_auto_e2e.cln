@@ -24,4 +24,4 @@
 // pipeline directly and asserts the splice happened.
 
 start:
-	printl("hello")
+	print("hello")

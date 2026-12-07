@@ -5,8 +5,8 @@
 
 start:
 	Point p = Point(3, 4)
-	printl(p.x.toString())
-	printl(p.y.toString())
+	print(p.x.toString())
+	print(p.y.toString())
 
 class Point
 	public:

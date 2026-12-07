@@ -14,11 +14,11 @@ start:
 	integer n = 1
 	if n == 1
 		Point inside = makePoint()
-		printl(inside.getX().toString())
+		print(inside.getX().toString())
 	Point outside = makePoint()
-	printl(outside.getX().toString())
+	print(outside.getX().toString())
 	Point built = Point(5)
-	printl(built.getX().toString())
+	print(built.getX().toString())
 
 class Point
 	integer x

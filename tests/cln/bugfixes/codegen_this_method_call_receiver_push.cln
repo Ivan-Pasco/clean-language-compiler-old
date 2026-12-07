@@ -31,8 +31,8 @@
 
 start:
 	Widget w = Widget()
-	printl(w.render())
-	printl(w.renderSSR())
+	print(w.render())
+	print(w.renderSSR())
 
 class Widget
 	integer x

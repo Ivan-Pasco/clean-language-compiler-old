@@ -28,7 +28,7 @@ start:
 		else
 			a = a + "o"
 		a = a + "|"
-	printl(a)
+	print(a)
 
 	string b = ""
 	iterate k in 1 to 4
@@ -38,7 +38,7 @@ start:
 		else
 			b = b + "o"
 		b = b + "|"
-	printl(b)
+	print(b)
 
 	integer n = 0
 	string c = ""
@@ -61,7 +61,7 @@ start:
 					continue
 			c = c + j.toString()
 		c = c + "|"
-	printl(c)
+	print(c)
 
 	integer m = 0
 	string d = ""
@@ -73,7 +73,7 @@ start:
 			d = d + "o"
 			continue
 		d = d + "|"
-	printl(d)
+	print(d)
 
 	string g = ""
 	iterate q in 1 to 6
@@ -86,7 +86,7 @@ start:
 		else
 			g = g + "o"
 		g = g + "|"
-	printl(g)
+	print(g)
 
 	integer t = 0
 	string h = ""
@@ -98,4 +98,4 @@ start:
 		else
 			h = h + "o"
 		h = h + "|"
-	printl(h)
+	print(h)

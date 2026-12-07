@@ -18,14 +18,14 @@
 //   21
 
 start:
-	printl(arms(true).toString())
-	printl(arms(false).toString())
-	printl(chain(0, -1).toString())
-	printl(chain(1, 0).toString())
-	printl(sections())
-	printl(trailing_ifs(2).toString())
-	printl(trailing_ifs(1).toString())
-	printl(trailing_ifs(0).toString())
+	print(arms(true).toString())
+	print(arms(false).toString())
+	print(chain(0, -1).toString())
+	print(chain(1, 0).toString())
+	print(sections())
+	print(trailing_ifs(2).toString())
+	print(trailing_ifs(1).toString())
+	print(trailing_ifs(0).toString())
 
 functions:
 	integer arms(boolean outer)

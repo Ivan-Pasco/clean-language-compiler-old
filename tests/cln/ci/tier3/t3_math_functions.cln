@@ -4,8 +4,8 @@
 
 start:
 	number a = math.abs(-4.0)
-	printl(a.toString())
+	print(a.toString())
 	number b = math.floor(3.9)
-	printl(b.toString())
+	print(b.toString())
 	number c = math.sqrt(9.0)
-	printl(c.toString())
+	print(c.toString())

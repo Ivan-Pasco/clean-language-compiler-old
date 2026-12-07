@@ -19,11 +19,11 @@
 //   done
 
 start:
-	printl(Schema.ready().toString())
-	printl(Schema.create())
+	print(Schema.ready().toString())
+	print(Schema.create())
 	Schema s = Schema()
-	printl(s.ready().toString())
-	printl(Schema.sum(2, 3).toString())
+	print(s.ready().toString())
+	print(Schema.sum(2, 3).toString())
 	viaFunction()
 
 class Schema
@@ -45,11 +45,11 @@ class Schema
 				return a + b
 
 			void log()
-				printl("done")
+				print("done")
 
 functions:
 	void viaFunction()
-		printl(Schema.create())
+		print(Schema.create())
 		integer total = Schema.sum(3, 4)
-		printl(total.toString())
+		print(total.toString())
 		Schema.log()

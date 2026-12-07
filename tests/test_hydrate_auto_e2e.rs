@@ -115,7 +115,7 @@ fn setup_workspace() -> PathBuf {
         .expect("write main.cln");
         fs::write(
             root.join("app/ui/web/pages/index.cln"),
-            "start:\n\tprintl(\"hello\")\n",
+            "start:\n\tprint(\"hello\")\n",
         )
         .expect("write index.cln");
         // events: methods follow `foundation/spec/plugins/frame-ui.ebnf

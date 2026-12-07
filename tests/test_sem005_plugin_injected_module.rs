@@ -34,7 +34,7 @@ impl FrameworkPlugin for RoutesPlugin {
         let mut out = AssembleOutput::default();
         out.injected_sources.push(InjectedSource {
             virtual_path: "__plugin_test_routes__/routes.cln".to_string(),
-            content: "start:\n\tprintl(pageData())\n".to_string(),
+            content: "start:\n\tprint(pageData())\n".to_string(),
         });
         Ok(out)
     }
@@ -75,7 +75,7 @@ fn plugin_injected_module_may_call_private_user_function() {
     let tmp = tempfile::tempdir().unwrap();
     let result = compile(
         tmp.path(),
-        "import:\n\tpage_data\n\nstart:\n\tprintl(\"home\")\n",
+        "import:\n\tpage_data\n\nstart:\n\tprint(\"home\")\n",
     );
     assert!(
         result.is_ok(),
@@ -88,7 +88,7 @@ fn user_file_calling_the_same_private_function_is_sem005() {
     let tmp = tempfile::tempdir().unwrap();
     let errors = compile(
         tmp.path(),
-        "import:\n\tpage_data\n\nstart:\n\tprintl(pageData())\n",
+        "import:\n\tpage_data\n\nstart:\n\tprint(pageData())\n",
     )
     .expect_err("a user file may not call another file's private function");
     let joined = errors.join("\n");

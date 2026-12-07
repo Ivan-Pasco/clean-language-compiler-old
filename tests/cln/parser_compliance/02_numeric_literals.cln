@@ -40,11 +40,11 @@ start:
 	number very_large = 9.99e99
 
 	// Print all values to verify parsing
-	print("Decimals:", decimal_pos, decimal_neg, decimal_zero)
-	print("Hex:", hex_lower, hex_upper, hex_mixed, hex_neg)
-	print("Binary:", bin_lower, bin_upper, bin_neg)
-	print("Octal:", oct_lower, oct_upper, oct_neg)
-	print("Floats:", float_basic, float_neg, float_zero)
-	print("Scientific:", scientific_pos, scientific_neg, scientific_upper)
-	print("Scientific exp:", scientific_pos_exp, scientific_neg_exp)
-	print("Edge cases:", very_small, very_large)
+	print("Decimals:{decimal_pos}{decimal_neg}{decimal_zero}")
+	print("Hex:{hex_lower}{hex_upper}{hex_mixed}{hex_neg}")
+	print("Binary:{bin_lower}{bin_upper}{bin_neg}")
+	print("Octal:{oct_lower}{oct_upper}{oct_neg}")
+	print("Floats:{float_basic}{float_neg}{float_zero}")
+	print("Scientific:{scientific_pos}{scientific_neg}{scientific_upper}")
+	print("Scientific exp:{scientific_pos_exp}{scientific_neg_exp}")
+	print("Edge cases:{very_small}{very_large}")

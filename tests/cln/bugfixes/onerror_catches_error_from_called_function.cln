@@ -32,20 +32,20 @@
 
 start:
 	string d = inner() onError "fallback"
-	printl("direct: " + d)
+	print("direct: " + d)
 	string n = outer() onError "fallback"
-	printl("nested: " + n)
+	print("nested: " + n)
 	blockForm()
 	inner() onError:
-		printl("statement: handled")
+		print("statement: handled")
 	string r = tx(3) onError "outer caught"
-	printl("r=" + r)
+	print("r=" + r)
 	string ok = tx(0) onError "unused"
-	printl("ok=" + ok)
+	print("ok=" + ok)
 	integer total = loopy() onError -7
-	printl("n=" + total.toString())
-	printl("after=" + afterReturn(1).toString())
-	printl("brk=" + breaker())
+	print("n=" + total.toString())
+	print("after=" + afterReturn(1).toString())
+	print("brk=" + breaker())
 
 functions:
 	string inner()
@@ -58,22 +58,22 @@ functions:
 
 	blockForm()
 		string v = inner()
-		printl("unreachable: " + v)
+		print("unreachable: " + v)
 		onError:
-			printl("block: recovered")
+			print("block: recovered")
 
 	string tx(integer failAt)
-		printl("begin")
+		print("begin")
 		integer i = 0
 		while i < 3
 			i = i + 1
 			if i == failAt
 				doStep(i)
-			printl("step " + i.toString())
-		printl("commit")
+			print("step " + i.toString())
+		print("commit")
 		return "done"
 		onError:
-			printl("rollback")
+			print("rollback")
 			error("transaction failed")
 
 	doStep(integer i)
@@ -94,7 +94,7 @@ functions:
 		v = 5
 		return v
 		onError:
-			printl("not reached")
+			print("not reached")
 			// Fixed: the handler fell off the end of an integer function,
 			// which FUNC004 now rejects (semantic-rules.md §FUNC004).
 			return -1

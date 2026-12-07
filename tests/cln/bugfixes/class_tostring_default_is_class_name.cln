@@ -12,9 +12,9 @@
 
 start:
 	Thing t = Thing()
-	printl(t.toString())
+	print(t.toString())
 	Labeled l = Labeled()
-	printl(l.toString())
+	print(l.toString())
 
 class Thing
 	public:

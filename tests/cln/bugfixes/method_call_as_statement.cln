@@ -9,10 +9,10 @@
 start:
 	list<integer> nums = [1, 2, 3]
 	nums.add(4)
-	printl(nums.length().toString())
+	print(nums.length().toString())
 
 	string s = "hello"
 	s.toUpperCase()
-	printl("done")
+	print("done")
 
-	printl("ok")
+	print("ok")

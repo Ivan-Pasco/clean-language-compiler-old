@@ -129,7 +129,7 @@ fn compile_and_run(source: &str, label: &str) -> RunResult {
 /// not trap. `json.dataToText(nullBoxedAny)` then prints "null".
 #[test]
 fn try_decode_returns_null_on_parse_failure() {
-    let src = "start:\n\tany bad = json.tryTextToData(\"[1,2,\")\n\tprintl(json.dataToText(bad))\n";
+    let src = "start:\n\tany bad = json.tryTextToData(\"[1,2,\")\n\tprint(json.dataToText(bad))\n";
     let result = compile_and_run(src, "try_decode_null");
     assert!(result.exit_success, "runner failed: {}", result.stderr);
     let out = extract_program_output(&result.stdout);
@@ -139,7 +139,7 @@ fn try_decode_returns_null_on_parse_failure() {
 /// tryTextToData on valid input must decode normally.
 #[test]
 fn try_decode_returns_value_on_valid_input() {
-    let src = "start:\n\tany ok = json.tryTextToData(\"42\")\n\tprintl(json.dataToText(ok))\n";
+    let src = "start:\n\tany ok = json.tryTextToData(\"42\")\n\tprint(json.dataToText(ok))\n";
     let result = compile_and_run(src, "try_decode_value");
     assert!(result.exit_success, "runner failed: {}", result.stderr);
     let out = extract_program_output(&result.stdout);
@@ -151,7 +151,7 @@ fn try_decode_returns_value_on_valid_input() {
 /// `start.call()` in the runner and returns an error.
 #[test]
 fn text_to_data_raises_on_parse_failure() {
-    let src = "start:\n\tany bad = json.textToData(\"[1,2,\")\n\tprintl(json.dataToText(bad))\n";
+    let src = "start:\n\tany bad = json.textToData(\"[1,2,\")\n\tprint(json.dataToText(bad))\n";
     let result = compile_and_run(src, "text_to_data_raise");
     // Runner returns non-zero when start traps. Some builds may still
     // partially print — what matters is that the process failed AND the
@@ -167,7 +167,7 @@ fn text_to_data_raises_on_parse_failure() {
 #[test]
 fn data_to_text_encodes_object() {
     let src =
-        "start:\n\tany doc = json.textToData(\"{\\\"a\\\":1}\")\n\tprintl(json.dataToText(doc))\n";
+        "start:\n\tany doc = json.textToData(\"{\\\"a\\\":1}\")\n\tprint(json.dataToText(doc))\n";
     let result = compile_and_run(src, "data_to_text");
     assert!(result.exit_success, "runner failed: {}", result.stderr);
     let out = extract_program_output(&result.stdout);
@@ -177,7 +177,7 @@ fn data_to_text_encodes_object() {
 /// prettyDataToText emits 2-space indented output.
 #[test]
 fn pretty_data_to_text_indents() {
-    let src = "start:\n\tany doc = json.textToData(\"{\\\"a\\\":1}\")\n\tprintl(json.prettyDataToText(doc))\n";
+    let src = "start:\n\tany doc = json.textToData(\"{\\\"a\\\":1}\")\n\tprint(json.prettyDataToText(doc))\n";
     let result = compile_and_run(src, "pretty_data_to_text");
     assert!(result.exit_success, "runner failed: {}", result.stderr);
     let out = extract_program_output(&result.stdout);

@@ -16,27 +16,27 @@
 //   7
 
 start:
-	integer? maybe = null
-	print(maybe == null)
+	integer? maybe = none
+	print(maybe is none)
 	maybe = 5
-	print(maybe == null)
+	print(maybe is none)
 	print(maybe! + 1)
 	number? ratio = 2.5
 	print(ratio!)
-	print(ratio == null)
-	boolean? flag = null
-	print(flag == null)
-	print(lookup(0) == null)
+	print(ratio is none)
+	boolean? flag = none
+	print(flag is none)
+	print(lookup(0) is none)
 	// Fixed: was `string text = null`; since 0.33.179 a plain string rejects
 	// none too (type-system.md §8), so the nullable string is `string?`.
-	string? text = null
-	print(text == null)
+	string? text = none
+	print(text is none)
 	print(orZero(7))
 
 functions:
 	integer? lookup(integer key)
 		if key == 0
-			return null
+			return none
 		return key
 
 	integer orZero(integer? value)

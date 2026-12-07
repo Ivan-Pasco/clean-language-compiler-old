@@ -1,0 +1,13 @@
+// Test: bugfixes/phase4a_placeholder_call_rejected
+// Grammar: string_interpolation (name or field path)
+// Semantic: decision 01-core-syntax 2.5 — a placeholder holds a name or field path
+// Fixed in: compiler 0.33.208
+// Expected output:
+// Expected error:
+//   error[SYN011]: A placeholder holds a name or a field path: put the value in a variable first
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	list<string> xs = ["a"]
+	print("n={xs.length()}")

@@ -37,21 +37,21 @@
 
 start:
 	integer? n = 0
-	print(n == none)
 	print(n is none)
-	print(n != none)
+	print(n is none)
+	print(n isnt none)
 	print(n!)
 	print(n default 7)
 	integer? missing = none
-	print(missing == none)
+	print(missing is none)
 	print(missing default 7)
 	number? ratio = 0.0
-	print(ratio == none)
+	print(ratio is none)
 	print(ratio!)
 	ratio = 1.5
 	print(ratio default 9.0)
 	boolean? flag = false
-	print(flag == none)
+	print(flag is none)
 	print(flag!)
 	print(flag default true)
 	print(n == 0)

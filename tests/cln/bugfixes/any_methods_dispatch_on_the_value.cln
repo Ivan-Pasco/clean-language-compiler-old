@@ -34,30 +34,30 @@
 start:
 	any data = json.textToData("{\"n\": 42, \"x\": 2.5, \"b\": true, \"empty\": \"\", \"word\": \"hi\", \"none\": [], \"some\": [1], \"nothing\": null, \"count\": 3}")
 	integer n = data.n.asInteger() onError 0
-	printl("asInteger=" + n.toString())
+	print("asInteger=" + n.toString())
 	number x = data.x.asNumber() onError 0.0
-	printl("asNumber=" + x.toString())
+	print("asNumber=" + x.toString())
 	boolean b = data.b.asBoolean() onError false
-	printl("asBoolean=" + b.toString())
+	print("asBoolean=" + b.toString())
 	any boxed = data.x.asNumber() onError 0.0
-	printl("boxedNumber={boxed}")
+	print("boxedNumber={boxed}")
 	string emptyText = data.empty.asString() onError "x"
-	printl("emptyText=" + emptyText.isEmpty().toString())
+	print("emptyText=" + emptyText.isEmpty().toString())
 	string word = data.word.asString() onError ""
-	printl("text=" + word.isEmpty().toString())
+	print("text=" + word.isEmpty().toString())
 	list<any> noneList = data.none.asList() onError [1]
-	printl("emptyList=" + noneList.isEmpty().toString())
+	print("emptyList=" + noneList.isEmpty().toString())
 	list<any> some = data.some.asList() onError []
 	boolean hasSome = not some.isEmpty()
-	printl("list=" + hasSome.toString())
+	print("list=" + hasSome.toString())
 	boolean nothing = data.nothing is none
-	printl("nullEmpty=" + nothing.toString())
+	print("nullEmpty=" + nothing.toString())
 	boolean defined = data.word isnt none
-	printl("defined=" + defined.toString())
+	print("defined=" + defined.toString())
 	boolean missing = data.unknown is none
-	printl("missing=" + missing.toString())
+	print("missing=" + missing.toString())
 	integer noLength = emptiness(data.count) onError -1
-	printl("noLength=" + noLength.toString())
+	print("noLength=" + noLength.toString())
 
 functions:
 	integer emptiness(any value)

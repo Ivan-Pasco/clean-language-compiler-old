@@ -24,4 +24,4 @@ start:
 	list<integer> xs = [0]
 	xs = ns
 	list<number> ys = ints
-	printl(literal.length().toString())
+	print(literal.length().toString())

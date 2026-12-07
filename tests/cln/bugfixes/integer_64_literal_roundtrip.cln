@@ -9,8 +9,8 @@
 
 start:
 	integer:64 maxv = 9223372036854775807
-	printl(maxv.toString())
+	print(maxv.toString())
 	integer:64 over32 = 3000000000
-	printl(over32.toString())
+	print(over32.toString())
 	integer:64 over_u32 = 4294967296
-	printl(over_u32.toString())
+	print(over_u32.toString())

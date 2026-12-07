@@ -19,10 +19,12 @@
 
 start:
 	string rows = "{\"data\":{\"rows\":[{\"id\":\"7\",\"title\":\"Hello\",\"who\":\"\"},{\"id\":\"8\",\"title\":\"Second\",\"who\":\"Ann\"}],\"count\":2}}"
-	print(column(rows)) +
+	// Updated: convergence decision 01-core-syntax 2.3 — `print(x) +` (no new
+	// line) was removed; the column's own last new line is trimmed instead.
+	print(column(rows).trim())
 	string pair = "{\"x\":\"ex\"}"
-	printl(Card().two(json.get(pair, "x").asString() onError "", "q"))
-	printl(json.get(pair, "x"))
+	print(Card().two(json.get(pair, "x").asString() onError "", "q"))
+	print(json.get(pair, "x"))
 
 class Card
 	string kind

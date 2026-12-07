@@ -14,10 +14,10 @@
 // two equal strings built at runtime compared unequal.
 
 start:
-	printl("same: " + same("ab", "a" + "b").toString())
-	printl("different: " + different("ab", "a" + "b").toString())
+	print("same: " + same("ab", "a" + "b").toString())
+	print("different: " + different("ab", "a" + "b").toString())
 	string s = "xabc".substring(1, 4)
-	printl("viaIf=" + sameNe(s, "abc").toString())
+	print("viaIf=" + sameNe(s, "abc").toString())
 
 functions:
 	boolean same(string p, string q)

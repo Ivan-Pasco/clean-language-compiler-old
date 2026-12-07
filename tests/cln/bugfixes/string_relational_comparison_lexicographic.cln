@@ -16,16 +16,16 @@
 
 start:
 	string first = "S"
-	printl((first >= "A" and first <= "Z").toString())
-	printl(("apple" < "banana").toString())
-	printl(("b" < "a").toString())
-	printl(("same" > "same").toString())
-	printl(("same" >= "same").toString())
-	printl(("abc" < "abd").toString())
+	print((first >= "A" and first <= "Z").toString())
+	print(("apple" < "banana").toString())
+	print(("b" < "a").toString())
+	print(("same" > "same").toString())
+	print(("same" >= "same").toString())
+	print(("abc" < "abd").toString())
 	if is_identifier("SendEmail")
-		printl("valid")
+		print("valid")
 	else
-		printl("invalid")
+		print("invalid")
 
 functions:
 	boolean is_identifier(string s)

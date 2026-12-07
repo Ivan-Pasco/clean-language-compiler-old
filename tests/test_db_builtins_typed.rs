@@ -21,15 +21,15 @@ use clean_language_compiler::{compile_multi_file_with_memory_tier, MemoryTier};
 
 const PROGRAM: &str = r#"start:
 	string rows = db.query("SELECT 1 as v", "")
-	printl(rows)
+	print(rows)
 	integer changed = db.execute("DELETE FROM t", "")
-	printl(changed.toString())
+	print(changed.toString())
 	boolean began = db.begin()
-	printl(began.toString())
+	print(began.toString())
 	boolean committed = db.commit()
-	printl(committed.toString())
+	print(committed.toString())
 	boolean rolled = db.rollback()
-	printl(rolled.toString())
+	print(rolled.toString())
 "#;
 
 const QUERY_RESULT: &str = r#"{"ok":true,"data":{"rows":[{"v":1}],"count":1}}"#;

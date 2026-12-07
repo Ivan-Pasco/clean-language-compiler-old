@@ -5,7 +5,7 @@
 
 start:
 	integer s = 2
-	printl("other " + s.toString())
+	print("other " + s.toString())
 
 functions:
 	// Changed in 0.33.184: an imported module function outside public: (helper) is private, SEM005 per developer decision

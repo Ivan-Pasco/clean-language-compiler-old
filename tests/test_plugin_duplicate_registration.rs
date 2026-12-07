@@ -24,7 +24,7 @@ fn two_plugins_with_conflicting_bridge_signatures_are_plugin002() {
     );
     p.write(
         "br.cln",
-        "plugins:\n\tacme.bra\n\tacme.brb\n\nstart:\n\tprintl(_acme_ping(\"x\"))\n",
+        "plugins:\n\tacme.bra\n\tacme.brb\n\nstart:\n\tprint(_acme_ping(\"x\"))\n",
     );
     let out = p.compile("br.cln");
     let all = text(&out);
@@ -46,8 +46,8 @@ fn two_plugins_with_conflicting_bridge_signatures_are_plugin002() {
 #[test]
 fn two_plugins_handling_the_same_block_are_plugin002() {
     let p = Project::new();
-    install_plugin(p.home.path(), "acme.one", &["greet"], "printl(\"1\")", "");
-    install_plugin(p.home.path(), "acme.two", &["greet"], "printl(\"2\")", "");
+    install_plugin(p.home.path(), "acme.one", &["greet"], "print(\"1\")", "");
+    install_plugin(p.home.path(), "acme.two", &["greet"], "print(\"2\")", "");
     p.write(
         "dup.cln",
         "plugins:\n\tacme.one\n\tacme.two\n\nstart:\n\tgreet:\n\t\thello\n",

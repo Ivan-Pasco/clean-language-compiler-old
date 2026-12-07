@@ -12,10 +12,10 @@
 //   ready=true
 
 start:
-	printl("greeting=" + greeting)
-	printl("shout=" + loud())
-	printl("total=" + total.toString())
-	printl("ready=" + ready.toString())
+	print("greeting=" + greeting)
+	print("shout=" + loud())
+	print("total=" + total.toString())
+	print("ready=" + ready.toString())
 
 state:
 	string greeting = "hello"

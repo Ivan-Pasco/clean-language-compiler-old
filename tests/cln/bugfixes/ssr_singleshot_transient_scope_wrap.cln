@@ -52,8 +52,8 @@ start:
 	while i < 500
 		acc = acc + renderCard("T", "D", "G", "B", "F")
 		i = i + 1
-	printl(i.toString())
-	printl(acc.length().toString())
+	print(i.toString())
+	print(acc.length().toString())
 
 functions:
 	string renderCard(string title, string desc, string tag, string body, string footer)

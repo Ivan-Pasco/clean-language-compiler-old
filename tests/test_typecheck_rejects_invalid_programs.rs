@@ -75,16 +75,16 @@ const POINT: &str =
 /// SEM001: a constructor argument must match the parameter type.
 #[test]
 fn constructor_argument_type_mismatch_is_rejected() {
-    let src = format!("start:\n\tPoint p = Point(\"seven\")\n\tprintl(p.x.toString())\n\n{POINT}");
+    let src = format!("start:\n\tPoint p = Point(\"seven\")\n\tprint(p.x.toString())\n\n{POINT}");
     expect_rejected("ctor_arg_type", &src, &["SEM001"]);
 }
 
 /// FUNC002: a constructor call must pass as many arguments as it declares.
 #[test]
 fn constructor_argument_count_mismatch_is_rejected() {
-    let src = format!("start:\n\tPoint p = Point(1, 2)\n\tprintl(p.x.toString())\n\n{POINT}");
+    let src = format!("start:\n\tPoint p = Point(1, 2)\n\tprint(p.x.toString())\n\n{POINT}");
     expect_rejected("ctor_arg_count", &src, &["FUNC002"]);
-    let src = format!("start:\n\tPoint p = Point()\n\tprintl(p.x.toString())\n\n{POINT}");
+    let src = format!("start:\n\tPoint p = Point()\n\tprint(p.x.toString())\n\n{POINT}");
     expect_rejected("ctor_arg_missing", &src, &["FUNC002"]);
 }
 
@@ -94,7 +94,7 @@ const COUNTER: &str = "class Counter\n\tpublic:\n\t\tinteger x\n\n\tconstructor(
 #[test]
 fn method_argument_type_mismatch_is_rejected() {
     let src = format!(
-        "start:\n\tCounter c = Counter(1)\n\tprintl(c.plus(\"two\").toString())\n\n{COUNTER}"
+        "start:\n\tCounter c = Counter(1)\n\tprint(c.plus(\"two\").toString())\n\n{COUNTER}"
     );
     expect_rejected("method_arg_type", &src, &["SEM001"]);
 }
@@ -103,10 +103,10 @@ fn method_argument_type_mismatch_is_rejected() {
 #[test]
 fn method_argument_count_mismatch_is_rejected() {
     let src =
-        format!("start:\n\tCounter c = Counter(1)\n\tprintl(c.plus().toString())\n\n{COUNTER}");
+        format!("start:\n\tCounter c = Counter(1)\n\tprint(c.plus().toString())\n\n{COUNTER}");
     expect_rejected("method_arg_missing", &src, &["FUNC002"]);
     let src =
-        format!("start:\n\tCounter c = Counter(1)\n\tprintl(c.plus(1, 2).toString())\n\n{COUNTER}");
+        format!("start:\n\tCounter c = Counter(1)\n\tprint(c.plus(1, 2).toString())\n\n{COUNTER}");
     expect_rejected("method_arg_extra", &src, &["FUNC002"]);
 }
 
@@ -115,7 +115,7 @@ fn method_argument_count_mismatch_is_rejected() {
 fn private_field_write_outside_class_is_rejected() {
     expect_rejected(
         "private_field_write",
-        "start:\n\tVault v = Vault(7)\n\tv.secret = 9\n\tprintl(v.x.toString())\n\nclass Vault\n\tinteger secret\n\n\tpublic:\n\t\tinteger x\n\n\tconstructor(integer v)\n\t\tx = v\n\t\tsecret = v\n",
+        "start:\n\tVault v = Vault(7)\n\tv.secret = 9\n\tprint(v.x.toString())\n\nclass Vault\n\tinteger secret\n\n\tpublic:\n\t\tinteger x\n\n\tconstructor(integer v)\n\t\tx = v\n\t\tsecret = v\n",
         &["SEM005"],
     );
 }
@@ -125,7 +125,7 @@ fn private_field_write_outside_class_is_rejected() {
 fn negating_a_boolean_is_rejected() {
     expect_rejected(
         "negate_boolean",
-        "start:\n\tinteger x = -true\n\tprintl(x.toString())\n",
+        "start:\n\tinteger x = -true\n\tprint(x.toString())\n",
         &["SEM004"],
     );
 }
@@ -135,7 +135,7 @@ fn negating_a_boolean_is_rejected() {
 fn list_literal_with_mixed_element_types_is_rejected() {
     expect_rejected(
         "mixed_list_literal",
-        "start:\n\tlist<integer> xs = [1, \"a\"]\n\tprintl(xs.length().toString())\n",
+        "start:\n\tlist<integer> xs = [1, \"a\"]\n\tprint(xs.length().toString())\n",
         &["SEM001"],
     );
 }
@@ -145,7 +145,7 @@ fn list_literal_with_mixed_element_types_is_rejected() {
 fn adding_a_wrong_typed_value_to_a_list_is_rejected() {
     expect_rejected(
         "list_add_wrong_type",
-        "start:\n\tlist<integer> xs = [1, 2]\n\txs.add(\"s\")\n\tprintl(xs.length().toString())\n",
+        "start:\n\tlist<integer> xs = [1, 2]\n\txs.add(\"s\")\n\tprint(xs.length().toString())\n",
         &["SEM001"],
     );
 }

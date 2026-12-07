@@ -49,8 +49,8 @@ start:
 	boolean never = false
 	if never
 		string page = dashboard_page("error")
-		printl(page)
-	printl("ok")
+		print(page)
+	print("ok")
 
 functions:
 	string dashboard_page(string origin_filter)

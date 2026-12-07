@@ -9,7 +9,7 @@
 start:
 	// Named args in canonical parameter order
 	Animal a1 = Animal(name: "Fluffy", age: 5)
-	print("name: " + a1.getName() + " age: " + a1.getAge().toString()) +
+	print("name: " + a1.getName() + " age: " + a1.getAge().toString())
 
 	// Named args in REVERSE order — HIR reorders to canonical before codegen
 	Animal a2 = Animal(age: 5, name: "Fluffy")

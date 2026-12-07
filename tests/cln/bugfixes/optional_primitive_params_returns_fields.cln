@@ -29,26 +29,26 @@
 // none, and json.encode wrote it as null.
 
 start:
-	print(find(0) == none)
-	print(find(1) == none)
+	print(find(0) is none)
+	print(find(1) is none)
 	print(find(1)!)
 	print(orMinus(0))
 	print(orMinus(none))
 	Item it = Item()
-	print(it.count == none)
+	print(it.count is none)
 	it.count = 0
-	print(it.count == none)
+	print(it.count is none)
 	print(it.count!)
-	print(it.flag == none)
+	print(it.flag is none)
 	it.flag = false
-	print(it.flag == none)
+	print(it.flag is none)
 	print(it.preset!)
-	print(pick(false) == none)
-	printl(json.encode(it))
+	print(pick(false) is none)
+	print(json.encode(it))
 	Item other = Item()
 	other.ratio = 2.5
-	printl(json.encode(other))
-	print(twice(none) == none)
+	print(json.encode(other))
+	print(twice(none) is none)
 	print(twice(0)!)
 
 class Item
@@ -71,9 +71,12 @@ functions:
 		return value default -1
 
 	integer? pick(boolean yes)
-		return if yes then 0 else none
+		if yes
+			return 0
+		else
+			return none
 
 	integer? twice(integer? value)
-		if value == none
+		if value is none
 			return none
 		return value! * 2

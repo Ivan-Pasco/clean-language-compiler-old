@@ -48,7 +48,7 @@ use clean_language_compiler::MemoryTier;
 const REPRO: &str = r#"start:
 	Container c = Container()
 	c.set_score(3.14)
-	print(c.render()) +
+	print(c.render())
 
 class Container
 	number score

@@ -14,12 +14,12 @@
 //   Settings: label=Settings count=10
 
 start:
-	printl("app label=" + label)
-	printl(Home.describe())
-	printl(Settings.describe())
+	print("app label=" + label)
+	print(Home.describe())
+	print(Settings.describe())
 	Home.bump()
-	printl(Home.describe())
-	printl(Settings.describe())
+	print(Home.describe())
+	print(Settings.describe())
 
 state:
 	string label = "App"

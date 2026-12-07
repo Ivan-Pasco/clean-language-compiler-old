@@ -94,7 +94,7 @@ fn user_code_build_does_not_carry_abi_stamp() {
     // Non-plugin targets must NOT be stamped — the ABI contract is scoped to
     // plugin WASM per runtime-abi.md §4 ("user code doesn't get the stamp").
     let tmp = TempDir::new().unwrap();
-    std::fs::write(tmp.path().join("hello.cln"), "start:\n\tprintl(\"hi\")\n").unwrap();
+    std::fs::write(tmp.path().join("hello.cln"), "start:\n\tprint(\"hi\")\n").unwrap();
 
     let status = Command::new(cln_binary())
         .args(["compile", "hello.cln", "-o", "hello.wasm"])

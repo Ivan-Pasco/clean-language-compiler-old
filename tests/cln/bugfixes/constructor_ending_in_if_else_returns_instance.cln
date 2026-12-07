@@ -15,11 +15,11 @@
 
 start:
 	Size a = Size(10)
-	printl(a.label + " " + a.value.toString())
+	print(a.label + " " + a.value.toString())
 	Size b = Size(3)
-	printl(b.label + " " + b.value.toString())
+	print(b.label + " " + b.value.toString())
 	Size c = Size(7)
-	printl(c.label + " " + c.value.toString())
+	print(c.label + " " + c.value.toString())
 
 class Size
 	public:

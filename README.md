@@ -18,7 +18,8 @@ functions:
 	string greet(string name, integer visits)
 		if visits == 0
 			return "Welcome, {name}!"
-		return "Welcome back, {name}. Visit number {visits + 1}."
+		integer nextVisit = visits + 1
+		return "Welcome back, {name}. Visit number {nextVisit}."
 ```
 
 Output:

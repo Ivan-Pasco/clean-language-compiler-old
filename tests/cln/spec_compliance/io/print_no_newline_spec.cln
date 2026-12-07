@@ -1,24 +1,26 @@
 // Spec Section: 6.1 - Standard Library (Input/Output)
-// Tests: print without newline
-// Requirement: print without parentheses outputs without newline
+// Tests: building a line before printing it
+// Requirement: `print(x)` always ends the line, so a line made of several
+// values is built first and printed once.
+// Updated: convergence decision 01-core-syntax 2.3 — `print x` (no new line)
+// was removed; the pieces are joined into one text before printing.
 
 start:
-	// Test case 1: Multiple prints without newlines
-	print "Hello"
-	print " "
-	print "World"
-	print("\n")
+	// Test case 1: Several pieces on one line
+	string greeting = "Hello" + " " + "World"
+	print(greeting)
+	print("")
 
 	// Test case 2: Building output piece by piece
-	print "Count: "
 	integer count = 42
-	print count.toString()
-	print("\n")
+	string countLine = "Count: {count}"
+	print(countLine)
+	print("")
 
 	// Test case 3: Mixed output
-	print "Result = "
 	number result = 3.14159
-	print result.toString()
-	print("\n")
+	string resultLine = "Result = {result}"
+	print(resultLine)
+	print("")
 
 	print("Print no-newline tests completed")

@@ -28,12 +28,12 @@ start:
 	print(xs.contains(none))
 	print(xs.indexOf(0))
 	print(xs.lastIndexOf(3))
-	printl(json.encode(xs.sort()))
+	print(json.encode(xs.sort()))
 	list<number?> ns = [2.5, none, 1]
-	printl(json.encode(ns.sort()))
+	print(json.encode(ns.sort()))
 	print(ns.contains(1))
 	integer? failed = risky() onError none
-	print(failed == none)
+	print(failed is none)
 	integer? fallback = risky() onError 0
 	print(fallback!)
 

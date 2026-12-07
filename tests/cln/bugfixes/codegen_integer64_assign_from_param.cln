@@ -9,8 +9,8 @@
 //   -9
 
 start:
-	printl(widen(12))
-	printl(widen(-9))
+	print(widen(12))
+	print(widen(-9))
 
 functions:
 	integer:64 widen(integer x)

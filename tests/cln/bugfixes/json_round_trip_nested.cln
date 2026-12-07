@@ -27,5 +27,5 @@ start:
 		string idx = i.toString()
 		string n = json.get(back, idx + ".name").asString() onError ""
 		string v = json.get(back, idx + ".v").asString() onError ""
-		print(n + ":" + v) +
+		print(n + ":" + v)
 		i = i + 1

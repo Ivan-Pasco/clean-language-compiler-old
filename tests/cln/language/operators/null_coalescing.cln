@@ -7,7 +7,7 @@
 
 start:
 	// Test 1: null default value returns fallback
-	integer test1 = null default 42
+	integer test1 = none default 42
 	print(test1)
 
 	// Test 2: non-null default value returns original
@@ -23,13 +23,13 @@ start:
 	print(test4)
 
 	// Test 5: chained defaults
-	integer test5 = null default null default 100
+	integer test5 = none default none default 100
 	print(test5)
 
 	// Test 6: default with expression
 	// Fixed: was `integer x = null`; a plain integer is never null
 	// (type-system.md §8), so the nullable variable is `integer?`.
-	integer? x = null
+	integer? x = none
 	integer test6 = x default 5 + 3
 	print(test6)
 

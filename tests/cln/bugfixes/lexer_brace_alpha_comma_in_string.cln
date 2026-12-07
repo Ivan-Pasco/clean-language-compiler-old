@@ -15,9 +15,9 @@
 //   prefix {x,y,z} suffix
 
 start:
-	string label = "Hero.{design,behavior}.md"
+	string label = "Hero.\{design,behavior\}.md"
 	print(label)
-	string compact = "{a,b}"
+	string compact = "\{a,b\}"
 	print(compact)
-	string mixed = "prefix {x,y,z} suffix"
+	string mixed = "prefix \{x,y,z\} suffix"
 	print(mixed)

@@ -44,7 +44,7 @@ fn query_of(stmt: &Statement) -> (String, String, String) {
 #[test]
 fn typed_and_untyped_raw_query_blocks_parse() {
     let body = start_body(
-        "start:\n\tlist<Item> typed = db.queryAs(Item):\n\t\tsql: \"SELECT * FROM items\"\n\t\tparams: []\n\tstring r = db.query:\n\t\tsql: \"SELECT 1\"\n\t\tparams: []\n\tprintl(r)\n",
+        "start:\n\tlist<Item> typed = db.queryAs(Item):\n\t\tsql: \"SELECT * FROM items\"\n\t\tparams: []\n\tstring r = db.query:\n\t\tsql: \"SELECT 1\"\n\t\tparams: []\n\tprint(r)\n",
     );
     let (model, verb, content) = query_of(&body[0]);
     assert_eq!(model, "db");

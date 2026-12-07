@@ -30,7 +30,7 @@
 
 start:
 	string s = none
-	list<integer> xs = null
+	list<integer> xs = none
 	pairs<string, integer> m = none
 	Box b = none
 	s = none

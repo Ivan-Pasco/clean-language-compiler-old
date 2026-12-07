@@ -1,0 +1,12 @@
+// Test: bugfixes/phase4a_literal_brace_rejected
+// Grammar: string_literal (escape `\{`)
+// Semantic: decision 01-core-syntax 1.8 — a literal `{` must be escaped
+// Fixed in: compiler 0.33.208
+// Expected output:
+// Expected error:
+//   error[SYN011]: A `{` in text opens a placeholder: write `\{` (and `\}`) for a brace
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print("a set: {a,b}")

@@ -21,24 +21,24 @@
 
 start:
 	list<list<integer>> xs = [[1, 2], [3]]
-	printl(json.encode(xs))
+	print(json.encode(xs))
 	list<list<string>> ys = [["a"], ["b", "c"]]
-	printl(json.encode(ys))
+	print(json.encode(ys))
 	list<list<number>> zs = [[1.5], [2.25, 3.0]]
-	printl(json.encode(zs))
+	print(json.encode(zs))
 	list<list<list<integer>>> deep = [[[1], [2, 3]]]
-	printl(json.encode(deep))
+	print(json.encode(deep))
 	Cell seven = Cell(7)
 	list<list<any>> mixed = [([seven]), ([1])]
-	printl(json.encode(mixed))
+	print(json.encode(mixed))
 	Grid g = Grid()
-	printl(json.encode(g.cells))
-	printl(json.encode(g))
+	print(json.encode(g.cells))
+	print(json.encode(g))
 	any boxed = xs
 	list<any> back = boxed.asList() onError []
 	list<any> second = back[1].asList() onError []
 	integer value = second[0].asInteger() onError -1
-	printl(value.toString())
+	print(value.toString())
 
 class Cell
 	public:

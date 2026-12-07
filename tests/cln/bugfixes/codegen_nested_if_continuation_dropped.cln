@@ -34,7 +34,7 @@
 
 start:
 	string r = build("<X>Y</X>")
-	printl("R=" + r)
+	print("R=" + r)
 
 functions:
 	string build(string html)
@@ -51,7 +51,7 @@ functions:
 				if true
 					piece = "Y"
 				remaining = ""
-			printl("MARKER piece=" + piece)
+			print("MARKER piece=" + piece)
 			if piece != ""
 				if result == ""
 					result = piece

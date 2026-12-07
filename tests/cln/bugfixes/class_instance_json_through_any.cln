@@ -34,8 +34,8 @@
 
 start:
 	Post p = Post("T", 3)
-	printl("param=" + encode(p))
-	printl("direct=" + json.encode(p))
+	print("param=" + encode(p))
+	print("direct=" + json.encode(p))
 	list<any> mixed = []
 	mixed.add(p)
 	mixed.add(Tag("x"))
@@ -45,31 +45,31 @@ start:
 	// none (type-system.md §8).
 	Post? nothing = lookup(false)
 	mixed.add(nothing)
-	printl("mixed=" + json.encode(mixed))
+	print("mixed=" + json.encode(mixed))
 	Post s = Featured("S", 1, "gold")
-	printl("sub=" + encode(s))
-	printl("sub=" + json.encode(s))
+	print("sub=" + encode(s))
+	print("sub=" + json.encode(s))
 	any holder = { post: p, n: 2 }
-	printl("nested=" + json.encode(holder))
+	print("nested=" + json.encode(holder))
 	Wrapper w = Wrapper("W")
 	w.extra = Tag("y")
-	printl("field=" + json.encode(w))
+	print("field=" + json.encode(w))
 	list<any> tags = []
 	tags.add(Tag("x"))
-	printl("literal=" + encode({ who: Tag("z"), list: tags }))
+	print("literal=" + encode({ who: Tag("z"), list: tags }))
 	// Fixed: unwrap returns a Post?; `!` gives the Post it holds.
 	Post back = unwrap(wrap(p))!
-	printl("back=" + back.title + " " + back.views.toString())
-	printl("found=" + encode(lookup(true)))
-	printl("missing=" + encode(lookup(false)))
+	print("back=" + back.title + " " + back.views.toString())
+	print("found=" + encode(lookup(true)))
+	print("missing=" + encode(lookup(false)))
 	any boxedNull = lookup(false)
 	boolean isNull = boxedNull is none
-	printl("isnull=" + isNull.toString())
+	print("isnull=" + isNull.toString())
 	// Fixed: was `Post gone`; the none unwrap returns needs a Post?.
 	Post? gone = unwrap(boxedNull)
-	if gone == null
-		printl("gone=null")
-	printl("after=" + json.encode(p))
+	if gone is none
+		print("gone=null")
+	print("after=" + json.encode(p))
 
 class Tag
 	public:
@@ -115,9 +115,9 @@ functions:
 	Post? unwrap(any value)
 		if value is Post
 			return value
-		return null
+		return none
 
 	Post? lookup(boolean present)
 		if present
 			return Post("T", 3)
-		return null
+		return none

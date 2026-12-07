@@ -8,11 +8,13 @@
 //   {x}
 
 start:
-	print("v={wrap("q")}")
-	print("n={wrap("a") + "b"}")
-	print("a {b" + " c}")
+	string wrapValue = wrap("q")
+	print("v={wrapValue}")
+	string wrapValue2 = wrap("a") + "b"
+	print("n={wrapValue2}")
+	print("a \{b" + " c}")
 	string body = "x"
-	print("{" + body + "}")
+	print("\{" + body + "}")
 
 functions:
 	string wrap(string s)

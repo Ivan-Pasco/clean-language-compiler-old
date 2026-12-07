@@ -17,13 +17,13 @@
 start:
 	string spaces = "    "
 	integer pos = find_first_non_space(spaces)
-	println("pos=" + pos.toString())
-	println("len=" + spaces.length().toString())
+	print("pos=" + pos.toString())
+	print("len=" + spaces.length().toString())
 
 	integer never_count = 0
 	boolean lhs = false
 	boolean result = lhs and increments_counter(never_count)
-	println("side_effect_count=" + never_count.toString())
+	print("side_effect_count=" + never_count.toString())
 
 functions:
 	integer find_first_non_space(string s)

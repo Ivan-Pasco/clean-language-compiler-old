@@ -14,8 +14,8 @@
 start:
 	Factory f = Factory()
 	Item made = f.make(7)
-	printl("label=" + f.make(7).label)
-	printl("size=" + f.make(7).doubleHalf().toString())
+	print("label=" + f.make(7).label)
+	print("size=" + f.make(7).doubleHalf().toString())
 
 class Item
 	public:

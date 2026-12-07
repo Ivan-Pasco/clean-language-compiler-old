@@ -30,8 +30,8 @@
 start:
 	Demo d = Demo("{\"title\":\"Basics\"}")
 	string r = d.slug()
-	printl(r)
-	printl(r.length().toString())
+	print(r)
+	print(r.length().toString())
 
 class Demo
 	string sectionJson

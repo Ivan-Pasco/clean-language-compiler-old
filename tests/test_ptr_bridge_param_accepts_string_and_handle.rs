@@ -33,7 +33,7 @@ start:
 \tinteger b = storage.write(\"b.txt\", read)
 \tinteger handle = 0
 \tinteger c = storage.write(\"c.txt\", handle)
-\tprintl((a + b + c).toString())
+\tprint((a + b + c).toString())
 ";
     let wasm = compile_with_external_plugins_and_opt_level(source, "storage_ptr.cln", 0)
         .unwrap_or_else(|errors| {

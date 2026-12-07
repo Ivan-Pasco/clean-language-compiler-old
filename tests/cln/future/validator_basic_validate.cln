@@ -17,5 +17,5 @@ start:
 	pairs formData = {"name": "Alice", "email": "alice@example.com", "age": 25}
 
 	userSchema.check formData:
-		ok: print "valid"
-		error: print errors[0]
+		ok: print("valid")
+		error: print(errors[0])

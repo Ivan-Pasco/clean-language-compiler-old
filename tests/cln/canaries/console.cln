@@ -13,11 +13,11 @@
 //   ok
 
 start:
-	printl("hello")
+	print("hello")
 	integer n = 42
-	printl(n.toString())
+	print(n.toString())
 	number x = 3.14
-	printl(x.toString())
+	print(x.toString())
 	boolean b = true
-	printl(b.toString())
-	printl("ok")
+	print(b.toString())
+	print("ok")

@@ -42,7 +42,7 @@ start:
 	print(c.length().toString())
 	print(" ")
 	c = json.get(j, "3").asString() onError ""
-	printl(c.length().toString())
+	print(c.length().toString())
 
 	// Case 2: while-loop driven by `c != ""` with `c = json.get` in body.
 	// Must complete 3 iterations (one for each array element) before
@@ -53,7 +53,7 @@ start:
 	while c2 != ""
 		iters = iters + 1
 		c2 = json.get(j2, iters.toString()).asString() onError ""
-	printl(iters.toString())
+	print(iters.toString())
 
 	// Case 3: SSR-style accumulator. Must run 2 iterations (matching the
 	// original /tmp/minimal_bug.cln shape that produced len=6 instead of
@@ -66,4 +66,4 @@ start:
 		acc = acc + "[X]"
 		i = i + 1
 		c3 = json.get(j3, i.toString()).asString() onError ""
-	printl(i.toString())
+	print(i.toString())

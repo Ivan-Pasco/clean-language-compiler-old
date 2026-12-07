@@ -47,7 +47,7 @@ fn wasm_has_import(wasm_bytes: &[u8], name: &str) -> bool {
 /// emit the canonical WASM import.
 #[test]
 fn direct_bridge_call_from_registry_resolves() {
-    let src = "start:\n\tprintl(_dev_snapshot())\n";
+    let src = "start:\n\tprint(_dev_snapshot())\n";
     let wasm = compile_ok(src);
     assert!(
         wasm_has_import(&wasm, "_dev_snapshot"),
@@ -61,7 +61,7 @@ fn direct_bridge_call_from_registry_resolves() {
 /// alias as its own import).
 #[test]
 fn registry_alias_call_resolves_to_canonical_bridge() {
-    let src = "start:\n\tprintl(dev.snapshot())\n";
+    let src = "start:\n\tprint(dev.snapshot())\n";
     let wasm = compile_ok(src);
     assert!(
         wasm_has_import(&wasm, "_dev_snapshot"),
@@ -78,7 +78,7 @@ fn registry_alias_call_resolves_to_canonical_bridge() {
 /// leading-underscore name.
 #[test]
 fn unknown_underscore_call_still_fails_sem007() {
-    let err = compile_err("start:\n\tprintl(_this_is_definitely_not_a_bridge())\n");
+    let err = compile_err("start:\n\tprint(_this_is_definitely_not_a_bridge())\n");
     assert!(
         err.contains("_this_is_definitely_not_a_bridge") && err.contains("SEM002"),
         "unknown _prefixed name must still fail SEM002. Got: {err}"

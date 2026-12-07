@@ -28,21 +28,21 @@
 
 start:
 	string a = fails("one") onError error
-	printl("fallback=" + a)
+	print("fallback=" + a)
 	string b = fails("two") onError "got " + error
-	printl(b)
+	print(b)
 	fails("three") onError:
-		printl("block=" + error)
+		print("block=" + error)
 	standalone()
 	string r = tx() onError "outer=" + error
-	printl(r)
+	print(r)
 	nested()
 	string empty = fails("") onError "[" + error + "]"
-	printl("empty=" + empty)
+	print("empty=" + empty)
 	string ok = good() onError "unused " + error
-	printl("ok=" + ok)
+	print("ok=" + ok)
 	string error = "not the message"
-	printl("local=" + error)
+	print("local=" + error)
 
 functions:
 	string fails(string msg)
@@ -54,20 +54,20 @@ functions:
 
 	standalone()
 		string v = fails("four")
-		printl("unreachable " + v)
+		print("unreachable " + v)
 		onError:
-			printl("standalone=" + error)
+			print("standalone=" + error)
 
 	string tx()
-		printl("begin")
+		print("begin")
 		string v = fails("step failed")
 		return v
 		onError:
-			printl("rollback after " + error)
+			print("rollback after " + error)
 			error("transaction failed")
 
 	nested()
 		fails("outer") onError:
 			fails("inner") onError:
-				printl("inner=" + error)
-			printl("outer=" + error)
+				print("inner=" + error)
+			print("outer=" + error)

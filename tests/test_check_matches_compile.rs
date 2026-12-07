@@ -61,7 +61,7 @@ fn check_reports_type_check_warnings() {
     let entry = dir.path().join("main.cln");
     let source = "\
 start:
-\tprintl(pick(1).toString())
+\tprint(pick(1).toString())
 
 functions:
 \tinteger pick(integer a)

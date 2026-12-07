@@ -28,24 +28,24 @@
 start:
 	any boxed = Person("Ada")
 	if boxed is Person
-		printl("instance=" + boxed.name)
+		print("instance=" + boxed.name)
 	list<any> people = []
 	people.add(Person("Bo"))
 	any group = people
 	list<any> back = group.asList() onError []
 	any first = back[0]
 	if first is Person
-		printl("list=" + first.name)
-	any nothing = null
+		print("list=" + first.name)
+	any nothing = none
 	boolean nobody = nothing is none
-	printl("null=" + nobody.toString())
+	print("null=" + nobody.toString())
 	any data = json.textToData("{\"name\": \"Cy\", \"n\": 3, \"rows\": [{\"name\": \"Di\"}]}")
 	Person fromObject = Person.fromData(data) onError Person("-1")
-	printl("object=" + fromObject.name)
+	print("object=" + fromObject.name)
 	Person fromNumber = Person.fromData(data.n) onError Person("-2")
-	printl("number=" + fromNumber.name)
+	print("number=" + fromNumber.name)
 	Person fromRows = Person.fromData(data.rows) onError Person("-3")
-	printl("listOfObjects=" + fromRows.name)
+	print("listOfObjects=" + fromRows.name)
 
 class Person
 	public:

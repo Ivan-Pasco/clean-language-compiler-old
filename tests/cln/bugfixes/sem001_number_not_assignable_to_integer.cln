@@ -19,7 +19,7 @@ start:
 	number n = 2.5
 	integer x = 1
 	x = n
-	printl(half(3.7).toString())
+	print(half(3.7).toString())
 	number widened = x
 
 functions:

@@ -47,7 +47,7 @@ fn pairs(attributes: &[FrameworkAttribute]) -> Vec<(String, Option<String>)> {
 #[test]
 fn bare_attribute_before_top_level_block() {
     let program = parse(
-        "@auth\nendpoints:\n\tGET \"/users\":\n\t\treturn json(\"x\")\n\nstart:\n\tprintl(\"ok\")\n",
+        "@auth\nendpoints:\n\tGET \"/users\":\n\t\treturn json(\"x\")\n\nstart:\n\tprint(\"ok\")\n",
     )
     .expect("parses");
     let found = blocks(&program.statements);
@@ -96,7 +96,7 @@ fn attribute_before_plugin_keyword_block() {
 #[test]
 fn attribute_before_block_inside_start() {
     let program =
-        parse("start:\n\t@auth\n\thtml:\n\t\t<p>hi</p>\n\tprintl(\"x\")\n").expect("parses");
+        parse("start:\n\t@auth\n\thtml:\n\t\t<p>hi</p>\n\tprint(\"x\")\n").expect("parses");
     let start = program.start_function.expect("start block");
     let found = blocks(&start.body);
     assert_eq!(found.len(), 1);
@@ -106,6 +106,6 @@ fn attribute_before_block_inside_start() {
 
 #[test]
 fn attribute_not_followed_by_block_is_an_error() {
-    let err = parse("@auth\nstart:\n\tprintl(\"x\")\n");
+    let err = parse("@auth\nstart:\n\tprint(\"x\")\n");
     assert!(err.is_err(), "an attribute must precede a framework block");
 }

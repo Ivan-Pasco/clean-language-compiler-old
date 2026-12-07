@@ -19,11 +19,11 @@ start:
 
 	// Print statements (various forms)
 	print(count)
-	print "Direct message"
-	print(count, message, active)
+	print("Direct message")
+	print("{count}{message}{active}")
 	print(count)
-	print("With newline") +
-	print("Print line") +
+	print("With newline")
+	print("Print line")
 
 	// Error statement
 	if count < 0
@@ -49,7 +49,7 @@ class StatementTest
 			value = new_value
 
 			// Print in method
-			print("Value updated to:", value)
+			print("Value updated to:{value}")
 
 		integer processValue()
 			// Local variable declaration

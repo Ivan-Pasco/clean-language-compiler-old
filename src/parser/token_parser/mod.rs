@@ -321,8 +321,9 @@ impl TokenParser {
                         self.errors.push(CompilerError::Syntax {
                             context: Box::new(
                                 ErrorContext::new(
+                                    // Decision 1.10 (FS-10): new wording.
                                     format!(
-                                        "'{}' section is out of order — it must appear before '{}'",
+                                        "`{}` must come before `{}`",
                                         current_name, last_name
                                     ),
                                     Some(
@@ -795,6 +796,23 @@ impl TokenParser {
             Ok(self.bump())
         } else {
             let current = self.current();
+            // Decision 1.10 (EXP-03): a bracket still open at the end of the
+            // line or file is an unclosed construct, SYN004.
+            let unclosed = matches!(
+                kind,
+                TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace
+            ) && matches!(
+                current.kind,
+                TokenKind::Newline | TokenKind::Eof | TokenKind::Indent(_) | TokenKind::Dedent(_)
+            );
+            if unclosed {
+                return Err(CompilerError::syntax_error_with_code(
+                    format!("Expected {:?} before the end of the line: a bracket is not closed", kind),
+                    Some("Close every `(`, `[` and `{` on the line it opens, or before the expression ends".to_string()),
+                    Some(current.location.clone()),
+                    "SYN004",
+                ));
+            }
             Err(CompilerError::parse_error(
                 format!("Expected {:?}, found {:?}", kind, current.kind),
                 Some(current.location.clone()),

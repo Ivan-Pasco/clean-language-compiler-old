@@ -32,18 +32,18 @@
 start:
 	list xs = [1, 2, 3]
 	xs.add(4)
-	printl("list_bare_ok")
+	print("list_bare_ok")
 
 	pairs row = json.textToData("{\"a\":1}").asPairs() onError {}
-	printl("pairs_bare_ok")
+	print("pairs_bare_ok")
 
 	matrix m = [[1, 2], [3, 4]]
-	printl("matrix_bare_ok")
+	print("matrix_bare_ok")
 
 	// Explicit forms must still work (backward-compat guard)
 	list<integer> ys = [10, 20, 30]
 	ys.add(40)
-	printl("list_explicit_ok")
+	print("list_explicit_ok")
 
 	pairs<string, integer> counts = {"a": 1, "b": 2}
-	printl("pairs_explicit_ok")
+	print("pairs_explicit_ok")

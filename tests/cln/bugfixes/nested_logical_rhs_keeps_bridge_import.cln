@@ -14,6 +14,6 @@
 start:
 	boolean a = true
 	boolean b = a and (a and file.exists("/definitely/not/here/x.txt") == false)
-	printl(b.toString())
+	print(b.toString())
 	boolean c = not a or (a or file.exists("/definitely/not/here/y.txt"))
-	printl(c.toString())
+	print(c.toString())

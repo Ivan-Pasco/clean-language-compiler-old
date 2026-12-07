@@ -41,7 +41,7 @@ fn same_function_in_two_imported_modules_coexist() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("main.cln"),
-        "import:\n\tgreetings\n\tfarewells\n\nstart:\n\tprintl(greetings.message())\n\tprintl(farewells.message())\n",
+        "import:\n\tgreetings\n\tfarewells\n\nstart:\n\tprint(greetings.message())\n\tprint(farewells.message())\n",
     )
     .unwrap();
     for (module, text) in [("greetings", "hello"), ("farewells", "bye")] {
@@ -72,7 +72,7 @@ fn same_function_in_two_file_path_imports_is_sem003() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("main.cln"),
-        "import:\n\t\"greetings.cln\"\n\t\"farewells.cln\"\n\nstart:\n\tprintl(message())\n",
+        "import:\n\t\"greetings.cln\"\n\t\"farewells.cln\"\n\nstart:\n\tprint(message())\n",
     )
     .unwrap();
     for (module, text) in [("greetings", "hello"), ("farewells", "bye")] {
@@ -99,7 +99,7 @@ fn private_function_of_two_imported_modules_is_sem005() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("main.cln"),
-        "import:\n\tgreetings\n\tfarewells\n\nstart:\n\tprintl(message())\n",
+        "import:\n\tgreetings\n\tfarewells\n\nstart:\n\tprint(message())\n",
     )
     .unwrap();
     for (module, text) in [("greetings", "hello"), ("farewells", "bye")] {
@@ -126,7 +126,7 @@ fn import_cycle_names_modules_and_import_location() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("main.cln"),
-        "import:\n\tparts\n\nstart:\n\tprintl(\"x\")\n",
+        "import:\n\tparts\n\nstart:\n\tprint(\"x\")\n",
     )
     .unwrap();
     std::fs::write(

@@ -22,17 +22,29 @@ functions:
 
 		// Test basic conditional using standard operators
 		boolean comparison = a > b
-		integer result = if comparison then a else b
+		integer result
+		if comparison
+			result = a
+		else
+			result = b
 		print("Max of 10 and 5: " + result.toString())
 
 		// Test with equality
 		boolean isEqual = a == a
-		integer equal = if isEqual then 100 else 200
+		integer equal
+		if isEqual
+			equal = 100
+		else
+			equal = 200
 		print("Equal test (should be 100): " + equal.toString())
 
 		// Test less than
 		boolean isLess = b < a
-		integer min = if isLess then b else a
+		integer min
+		if isLess
+			min = b
+		else
+			min = a
 		print("Min of 10 and 5: " + min.toString())
 
 	void testNumberConditionals()
@@ -43,12 +55,20 @@ functions:
 
 		// Test number conditional using standard operators
 		boolean numComparison = x > y
-		number maxNum = if numComparison then x else y
+		number maxNum
+		if numComparison
+			maxNum = x
+		else
+			maxNum = y
 		print("Max of 3.14 and 2.71: " + maxNum.toString())
 
 		// Test number equality
 		boolean numEqual = x == x
-		number equalNum = if numEqual then 100.0 else 200.0
+		number equalNum
+		if numEqual
+			equalNum = 100.0
+		else
+			equalNum = 200.0
 		print("Equal test (should be 100.0): " + equalNum.toString())
 
 	void testLogicalOperations()
@@ -85,6 +105,20 @@ functions:
 		boolean gradeB = score >= 80
 		boolean gradeC = score >= 70
 
-		string grade = if gradeA then "A" else if gradeB then "B" else if gradeC then "C" else "F"
+		string pickedValue
+		if gradeC
+			pickedValue = "C"
+		else
+			pickedValue = "F"
+		string pickedValue2
+		if gradeB
+			pickedValue2 = "B"
+		else
+			pickedValue2 = pickedValue
+		string grade
+		if gradeA
+			grade = "A"
+		else
+			grade = pickedValue2
 		print("Score " + score.toString() + " gets grade: " + grade)
 

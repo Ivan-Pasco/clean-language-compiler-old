@@ -10,10 +10,10 @@
 
 start:
 	Gate gate = Gate(1)
-	printl("parsed")
-	printl(gate.can("x").toString())
+	print("parsed")
+	print(gate.can("x").toString())
 	onError:
-		printl("not reached")
+		print("not reached")
 
 class Gate
 	integer level

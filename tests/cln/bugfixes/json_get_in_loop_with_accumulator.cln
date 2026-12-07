@@ -31,4 +31,4 @@ start:
 			acc = acc + "|"
 		acc = acc + av + ":" + bv
 		i = i + 1
-	print(acc) +
+	print(acc)

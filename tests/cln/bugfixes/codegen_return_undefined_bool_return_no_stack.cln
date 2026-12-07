@@ -30,8 +30,8 @@
 // true
 
 start:
-	printl(check(0))
-	printl(check(5))
+	print(check(0))
+	print(check(5))
 
 functions:
 	boolean check(integer n)

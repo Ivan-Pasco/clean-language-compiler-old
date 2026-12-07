@@ -23,16 +23,16 @@
 // the program, so the overflowing product is the last line.
 
 start:
-	printl(0.1 + 0.2 == 0.3)
-	printl(0.1 + 0.2 != 0.3)
+	print(0.1 + 0.2 == 0.3)
+	print(0.1 + 0.2 != 0.3)
 	integer top = 2147483647
-	printl(top + 1 > 0)
+	print(top + 1 > 0)
 	integer wrapped = top + 1
-	printl(wrapped)
+	print(wrapped)
 	integer m = top * top
-	printl(m)
+	print(m)
 	integer big = 9223372036854775807
-	printl(-(0 - big))
-	printl(-7 % 3 + 3)
+	print(-(0 - big))
+	print(-7 % 3 + 3)
 	integer overflowed = big * big * big onError -2
-	printl(overflowed)
+	print(overflowed)

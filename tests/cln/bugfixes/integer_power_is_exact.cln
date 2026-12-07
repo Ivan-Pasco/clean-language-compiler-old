@@ -20,17 +20,17 @@
 start:
 	integer:64 b = 3
 	integer:64 r = b ^ 39
-	printl(r.toString())
+	print(r.toString())
 	integer:64 two = 2
-	printl((two ^ 62).toString())
+	print((two ^ 62).toString())
 	integer s = 2 ^ 10
-	printl(s.toString())
+	print(s.toString())
 	integer a = -2
-	printl((a ^ 3).toString())
-	printl((2 ^ -1).toString())
-	printl(((0 - 1) ^ -3).toString())
-	printl((5 ^ 0).toString())
+	print((a ^ 3).toString())
+	print((2 ^ -1).toString())
+	print(((0 - 1) ^ -3).toString())
+	print((5 ^ 0).toString())
 	number:32 f = 1.5
-	printl((f ^ 2).toString())
-	printl((2 ^ 0.5).toString())
-	printl((2 ^ 3 ^ 2).toString())
+	print((f ^ 2).toString())
+	print((2 ^ 0.5).toString())
+	print((2 ^ 3 ^ 2).toString())

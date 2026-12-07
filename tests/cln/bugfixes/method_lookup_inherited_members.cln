@@ -15,9 +15,9 @@
 
 start:
 	Derived d = Derived()
-	printl(d.greet())
-	printl(d.reveal())
-	printl(d.own())
+	print(d.greet())
+	print(d.reveal())
+	print(d.own())
 
 class Base
 	integer x

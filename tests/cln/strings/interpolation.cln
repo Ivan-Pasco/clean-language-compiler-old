@@ -23,19 +23,19 @@
 
 start:
 	string who = "world"
-	printl("hello {who}")
+	print("hello {who}")
 
 	integer n = 42
-	printl("answer is {n}")
+	print("answer is {n}")
 
 	number r = 3.14
-	printl("ratio is {r}")
+	print("ratio is {r}")
 
-	printl("trailing {who}")
+	print("trailing {who}")
 
 	string a = "A"
 	string b = "B"
-	printl("between {a} and {b}")
+	print("between {a} and {b}")
 
 	// A literal with no interpolation must round-trip unchanged.
-	printl("no interps here")
+	print("no interps here")

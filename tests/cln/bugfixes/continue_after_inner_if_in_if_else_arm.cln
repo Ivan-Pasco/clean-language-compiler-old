@@ -19,13 +19,13 @@ start:
 		i = i + 1
 		if i < 3
 			if i == 1
-				printl("one")
+				print("one")
 			continue
 		else
-			printl("else")
+			print("else")
 		appended = appended + 1
-	printl(appended.toString())
-	printl("[" + collect("a\nkeep1\nb\nkeep2\n") + "]")
+	print(appended.toString())
+	print("[" + collect("a\nkeep1\nb\nkeep2\n") + "]")
 
 functions:
 	string collect(string text)

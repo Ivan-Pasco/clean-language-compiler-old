@@ -38,7 +38,7 @@ start:
 		i1 = i1 + 1
 		kp1 = json.get(j1, i1.toString()).asString() onError ""
 	// 3 iters * ("<li>"=4 + 1-char value) = 15.
-	printl(acc1.length().toString())
+	print(acc1.length().toString())
 
 	// Case 2: 3-fragment chain (mirrors buildKeyPoints).
 	string j2 = "[\"alpha\",\"beta\",\"gamma\"]"
@@ -50,7 +50,7 @@ start:
 		i2 = i2 + 1
 		kp2 = json.get(j2, i2.toString()).asString() onError ""
 	// "<li>"=4 + word + "</li>"=5 per iter. (5+9)+(4+9)+(5+9) = 41.
-	printl(acc2.length().toString())
+	print(acc2.length().toString())
 
 	// Case 3: 6-fragment chain (mirrors buildExamples shape).
 	string j3 = "[\"x\",\"y\",\"z\"]"
@@ -62,4 +62,4 @@ start:
 		i3 = i3 + 1
 		code = json.get(j3, i3.toString()).asString() onError ""
 	// Per iter: 5+1+1+1+1+6 = 15. 3 iters * 15 = 45.
-	printl(acc3.length().toString())
+	print(acc3.length().toString())

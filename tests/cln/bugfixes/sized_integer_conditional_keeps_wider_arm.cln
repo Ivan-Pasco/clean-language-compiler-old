@@ -15,11 +15,20 @@
 
 start:
 	integer:64 big = 9000000000
-	integer:64 a = if big > 5 then big else 0
+	integer:64 a
+	if big > 5
+		a = big
+	else
+		a = 0
 	print(a)
 	print(pick(big))
 	integer:32u u = 4000000000
-	print(if big > 5 then u else 1)
+	integer:32u pickedValue
+	if big > 5
+		pickedValue = u
+	else
+		pickedValue = 1
+	print(pickedValue)
 	integer? none1 = none
 	print(none1 default 2.5)
 	integer:64 e = none1 default big
@@ -27,4 +36,7 @@ start:
 
 functions:
 	integer:64 pick(integer:64 v)
-		return if v > 0 then v else 0
+		if v > 0
+			return v
+		else
+			return 0

@@ -66,8 +66,8 @@ start:
 	while i < 5000
 		accumulator = accumulator + build("a", "b", "c")
 		i = i + 1
-	printl(i.toString())
-	printl(accumulator.length().toString())
+	print(i.toString())
+	print(accumulator.length().toString())
 
 functions:
 	string esc(string s)

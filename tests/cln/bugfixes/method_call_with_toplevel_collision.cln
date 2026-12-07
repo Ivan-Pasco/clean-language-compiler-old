@@ -25,10 +25,10 @@ start:
 	Widget w = Widget()
 	w.render()
 	w.do_thing()
-	printl(render("hello"))
+	print(render("hello"))
 	// State-block receiver — same shape as the frame.ui splice:
 	state_w.render()
-	printl("ok")
+	print("ok")
 
 state:
 	Widget state_w = Widget()
@@ -37,9 +37,9 @@ class Widget
 	functions:
 		public:
 			void render()
-				printl("widget rendered")
+				print("widget rendered")
 			void do_thing()
-				printl("widget did thing")
+				print("widget did thing")
 
 functions:
 	string render(string name)

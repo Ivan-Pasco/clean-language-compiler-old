@@ -65,4 +65,4 @@ start:
 			i = 0
 		item = json.get(arrJson, i.toString()).asString() onError ""
 		total = total + 1
-	printl(acc.length().toString())
+	print(acc.length().toString())

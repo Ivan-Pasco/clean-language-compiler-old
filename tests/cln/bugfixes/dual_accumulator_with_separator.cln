@@ -28,5 +28,5 @@ start:
 		update_set = update_set + "col" + i.toString()
 		insert_cols = insert_cols + "name" + i.toString()
 		i = i + 1
-	printl(update_set)
-	printl(insert_cols)
+	print(update_set)
+	print(insert_cols)

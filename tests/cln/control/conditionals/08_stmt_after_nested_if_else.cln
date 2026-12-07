@@ -24,13 +24,13 @@ start:
 	if true
 		if true
 			if true
-				printl("inner-a")
+				print("inner-a")
 			else
-				printl("inner-b")
+				print("inner-b")
 		else
 			if true
-				printl("inner-c")
+				print("inner-c")
 			else
-				printl("inner-d")
+				print("inner-d")
 
-		printl("AFTER")
+		print("AFTER")

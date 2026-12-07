@@ -18,17 +18,17 @@
 
 start:
 	integer x = risky(true) onError:
-		printl("caught declaration")
-	printl(x.toString())
+		print("caught declaration")
+	print(x.toString())
 	integer y = risky(false) onError:
-		printl("not reached")
-	printl(y.toString())
+		print("not reached")
+	print(y.toString())
 	y = risky(true) onError:
-		printl("caught assignment")
-	printl(y.toString())
-	json.decode("{") onError:
-		printl("caught json")
-	printl("end")
+		print("caught assignment")
+	print(y.toString())
+	json.decode("\{") onError:
+		print("caught json")
+	print("end")
 
 functions:
 	integer risky(boolean fail)

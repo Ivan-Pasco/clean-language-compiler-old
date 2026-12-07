@@ -14,17 +14,37 @@
 
 start:
 	integer x = 3
-	string a = if x > 2 then "yes" else "no"
-	printl(a)
-	string b = if x > 5 then "yes" else "no"
-	printl(b)
-	integer c = if x == 1 then 1 else 2
-	printl("b=" + c.toString())
-	number n = if x > 5 then 1 else 2.5
-	printl("n=" + n.toString())
+	string a
+	if x > 2
+		a = "yes"
+	else
+		a = "no"
+	print(a)
+	string b
+	if x > 5
+		b = "yes"
+	else
+		b = "no"
+	print(b)
+	integer c
+	if x == 1
+		c = 1
+	else
+		c = 2
+	print("b=" + c.toString())
+	number n
+	if x > 5
+		n = 1
+	else
+		n = 2.5
+	print("n=" + n.toString())
 	list<integer> log = []
-	integer picked = if x > 2 then bump(log) else bump(log)
-	printl("calls=" + log.length().toString())
+	integer picked
+	if x > 2
+		picked = bump(log)
+	else
+		picked = bump(log)
+	print("calls=" + log.length().toString())
 
 functions:
 	integer bump(list<integer> log)

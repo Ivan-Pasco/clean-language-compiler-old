@@ -38,36 +38,36 @@ start:
 	string text = "{\"results\": [{\"name\": \"a\"}, {\"name\": \"b\"}, {\"name\": \"c\"}], \"ids\": [1, 2, 3], \"none\": null, \"n\": 5}"
 	any data = json.textToData(text)
 	string indexed = data.results[1].name.asString() onError ""
-	printl("indexed=" + indexed)
+	print("indexed=" + indexed)
 	list<any> items = data.results.asList() onError []
-	printl("count=" + items.length().toString())
+	print("count=" + items.length().toString())
 	any first = items[0]
 	string firstName = first.name.asString() onError ""
-	printl("get=" + firstName)
+	print("get=" + firstName)
 	iterate item in items
-		printl(item.name)
+		print(item.name)
 	string direct = ""
 	list<any> idList = data.ids.asList() onError []
 	iterate id in idList
 		integer idValue = id.asInteger() onError 0
 		direct = direct + " " + idValue.toString()
-	printl("direct=" + direct.trim())
+	print("direct=" + direct.trim())
 	integer param = sumIds(data) onError -9
-	printl("param=" + param.toString())
+	print("param=" + param.toString())
 	any ids = data.ids
 	list<any> idsList = ids.asList() onError []
-	printl("anyLength=" + idsList.length().toString())
+	print("anyLength=" + idsList.length().toString())
 	any small = json.textToData("{\"a\": 1, \"b\": 2}")
 	pairs<string, any> smallPairs = small.asPairs() onError {}
-	printl("objectLength=" + smallPairs.size().toString())
+	print("objectLength=" + smallPairs.size().toString())
 	items.add("x")
-	printl("added=" + json.encode(items))
+	print("added=" + json.encode(items))
 	if data.none is none
-		printl("null list")
+		print("null list")
 	integer notList = countOf(data.n) onError -1
-	printl("notList=" + notList.toString())
+	print("notList=" + notList.toString())
 	integer noLength = data.n.asString().length() onError -2
-	printl("noLength=" + noLength.toString())
+	print("noLength=" + noLength.toString())
 
 functions:
 	integer sumIds(any d)

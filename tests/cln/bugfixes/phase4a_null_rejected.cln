@@ -1,0 +1,13 @@
+// Test: bugfixes/phase4a_null_rejected
+// Grammar: none_literal (grammar.ebnf: `none` only)
+// Semantic: decision 01-core-syntax 1.6 — `null` was removed
+// Fixed in: compiler 0.33.208
+// Expected output:
+// Expected error:
+//   error[SYN002]: `null` is not a Clean word: write `none`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	integer? n = null
+	print(n default 0)

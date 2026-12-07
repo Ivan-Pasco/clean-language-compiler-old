@@ -19,7 +19,7 @@ start:
 	string? name = none
 	string? other = "Ada"
 	print(n == d)
-	print(name == none)
+	print(name is none)
 	print(other == "Ada")
 	print("Ada" == other)
 	print(name == other)

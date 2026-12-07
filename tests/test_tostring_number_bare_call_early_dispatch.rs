@@ -18,7 +18,7 @@ use clean_language_compiler::MemoryTier;
 const REPRO: &str = r#"start:
 	number x = 3.14
 	string s = toString(x)
-	print(s) +
+	print(s)
 "#;
 
 #[test]

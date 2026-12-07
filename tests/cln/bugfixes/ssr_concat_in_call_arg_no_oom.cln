@@ -69,4 +69,4 @@ start:
 		if len > 0
 			i = i
 		i = i + 1
-	printl(acc.length().toString())
+	print(acc.length().toString())

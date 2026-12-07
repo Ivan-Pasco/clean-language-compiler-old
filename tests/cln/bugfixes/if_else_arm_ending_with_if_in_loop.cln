@@ -14,8 +14,8 @@
 // every `if` and codegen uses it.
 
 start:
-	printl("[" + run() + "]")
-	printl("[" + attrs("disabled class") + "]")
+	print("[" + run() + "]")
+	print("[" + attrs("disabled class") + "]")
 
 functions:
 	string run()
@@ -24,7 +24,7 @@ functions:
 		while i < 2
 			boolean second = i == 1
 			if second == false
-				printl("then")
+				print("then")
 				string a = "?"
 				if i == 5
 					a = ""
@@ -33,7 +33,7 @@ functions:
 				if a.length() > 0
 					result = result + a
 			else
-				printl("else")
+				print("else")
 				string b = "?"
 				if i == 7
 					b = ""

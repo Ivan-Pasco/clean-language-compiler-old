@@ -4,15 +4,15 @@
 start:
 	// Test 1: Create a simple validator with field rules
 	integer rules = validator.create()
-	print("Created validator rules") +
+	print("Created validator rules")
 
 	// Test 2: Create validation result with ok
 	integer result = validator.ok(42)
 	boolean isValid = validator.isOk(result)
 	if isValid
-		print("validator.ok works correctly") +
+		print("validator.ok works correctly")
 	else
-		print("ERROR: validator.ok failed") +
+		print("ERROR: validator.ok failed")
 
 	// Test 3: Create validation result with error
 	// Changed in 0.33.184: was `validator.error(list.allocate(1))`; the
@@ -22,15 +22,15 @@ start:
 	integer errorResult = validator.error(rules)
 	boolean hasError = validator.isError(errorResult)
 	if hasError
-		print("validator.isError works correctly") +
+		print("validator.isError works correctly")
 	else
-		print("ERROR: validator.isError failed") +
+		print("ERROR: validator.isError failed")
 
 	// Test 4: Check complementary functions
 	boolean okCheckOnError = validator.isOk(errorResult)
 	if okCheckOnError
-		print("ERROR: validator.isOk should return false for error result") +
+		print("ERROR: validator.isOk should return false for error result")
 	else
-		print("validator.isOk returns false for error result - correct") +
+		print("validator.isOk returns false for error result - correct")
 
-	print("Validator basic tests complete") +
+	print("Validator basic tests complete")

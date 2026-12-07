@@ -19,5 +19,5 @@
 
 start:
 	string? maybe = "hello"
-	if maybe != null
+	if maybe isnt none
 		print(maybe)

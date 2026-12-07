@@ -21,8 +21,10 @@ start:
 
 	string interpolated_simple = "Count: {count}"
 	string interpolated_multiple = "Name: {name}, Count: {count}, Active: {active}"
-	string interpolated_expression = "Sum: {count + 8}"
-	string interpolated_nested = "Result: {count * 2 + 1}"
+	integer countValue = count + 8
+	string interpolated_expression = "Sum: {countValue}"
+	integer countValue2 = count * 2 + 1
+	string interpolated_nested = "Result: {countValue2}"
 
 	// Complex interpolation
 	string complex_interp = "User {name} has {count} items and is {active}"
@@ -35,17 +37,17 @@ start:
 	string mixed = "Start {name} middle text {count} end"
 
 	// Print all strings
-	print("Simple:", simple)
-	print("Empty:", empty)
-	print("Escaped quotes:", with_quotes)
-	print("Escaped backslash:", with_backslash)
-	print("With newline:", with_newline)
-	print("With tab:", with_tab)
+	print("Simple:{simple}")
+	print("Empty:{empty}")
+	print("Escaped quotes:{with_quotes}")
+	print("Escaped backslash:{with_backslash}")
+	print("With newline:{with_newline}")
+	print("With tab:{with_tab}")
 
-	print("Simple interpolation:", interpolated_simple)
-	print("Multiple interpolation:", interpolated_multiple)
-	print("Expression interpolation:", interpolated_expression)
-	print("Nested interpolation:", interpolated_nested)
-	print("Complex interpolation:", complex_interp)
+	print("Simple interpolation:{interpolated_simple}")
+	print("Multiple interpolation:{interpolated_multiple}")
+	print("Expression interpolation:{interpolated_expression}")
+	print("Nested interpolation:{interpolated_nested}")
+	print("Complex interpolation:{complex_interp}")
 	// print("Escaped braces:", escaped_braces) // Commented out - feature not implemented
-	print("Mixed content:", mixed)
+	print("Mixed content:{mixed}")

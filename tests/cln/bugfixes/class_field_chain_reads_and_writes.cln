@@ -27,27 +27,27 @@
 
 start:
 	Request r = Request()
-	printl(r.auth.userId)
-	printl(r.auth.loggedIn)
-	printl(r.auth.count)
-	printl(r.auth.score)
-	printl(r.auth.big)
-	printl(r.auth.tags.length())
-	printl(r.auth.inner.name)
-	printl(r.auth.describe())
+	print(r.auth.userId)
+	print(r.auth.loggedIn)
+	print(r.auth.count)
+	print(r.auth.score)
+	print(r.auth.big)
+	print(r.auth.tags.length())
+	print(r.auth.inner.name)
+	print(r.auth.describe())
 	r.auth.userId = "x"
 	r.auth.count = 9
 	r.auth.inner.name = "deep2"
-	printl(r.auth.userId)
-	printl(r.auth.count)
-	printl(r.auth.inner.name)
-	printl(r.auth.inner.depth())
-	printl(firstUser(r))
+	print(r.auth.userId)
+	print(r.auth.count)
+	print(r.auth.inner.name)
+	print(r.auth.inner.depth())
+	print(firstUser(r))
 	Request fresh = Request()
-	printl(fresh.who())
+	print(fresh.who())
 	Holder h = Holder()
 	h.req = r
-	printl(h.req.auth.inner.name)
+	print(h.req.auth.inner.name)
 
 class Inner
 	public:

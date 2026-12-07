@@ -10,6 +10,6 @@
 //   frame.canvas
 
 start:
-	printl("hi")
+	print("hi")
 
 canvasScene: width=200 height=200 fps=30

@@ -7,11 +7,15 @@
 //   1
 //   2
 //   end i=3
+//
+// Updated: convergence decision 01-core-syntax 1.7 — `if c then a else b`
+// is no longer an expression; the condition builds its own blocks with
+// `onError` instead (a text read back as a number, with a fallback).
 
 start:
 	print("begin")
 	integer i = 0
-	while (if i < 3 then true else false)
+	while (i.toString().toInteger() onError 99) < 3
 		print(i)
 		i = i + 1
 	print("end i=" + i.toString())

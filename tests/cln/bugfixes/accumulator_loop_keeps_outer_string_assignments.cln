@@ -12,10 +12,10 @@
 //   100
 start:
 	string port = parse_port("port: 3400\nany err:\nhandle\n")
-	printl(port)
+	print(port)
 	string other = build_text()
-	printl(port)
-	printl(other.length().toString())
+	print(port)
+	print(other.length().toString())
 
 functions:
 	string parse_port(string body)

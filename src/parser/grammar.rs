@@ -84,9 +84,18 @@ impl CleanParser {
         // class types, field assignment and statements after nested blocks the
         // same way as everywhere else. The pest grammar remains the fallback
         // and the source of diagnostics.
-        let program = match parse_with_token_parser(&wrapped) {
-            Some(p) => p,
-            None => {
+        let program = match parse_with_token_parser_result(&wrapped) {
+            Ok(p) => p,
+            Err(Some(e)) if is_removed_form_error(&e) => {
+                let byte_offset = error_byte_offset(&e)
+                    .map(|b| statement_fragment_offset(trimmed, b))
+                    .unwrap_or(0);
+                return SingleStatementParse::ParseError {
+                    message: e.to_string(),
+                    byte_offset,
+                };
+            }
+            Err(_) => {
                 let mut parser = ErrorRecoveringParser::new(&wrapped, "<plugin-fragment>");
                 match parser.parse_program() {
                     Ok(p) => p,
@@ -406,11 +415,19 @@ pub fn register_fragment_block_header_attributes(
 /// token-driven parser used for regular source files. Returns `None` when the
 /// lexer or parser rejects it.
 fn parse_with_token_parser(wrapped: &str) -> Option<Program> {
+    parse_with_token_parser_result(wrapped).ok()
+}
+
+/// The token parser's result for a wrapped fragment; `Err(None)` when the
+/// fragment does not lex.
+fn parse_with_token_parser_result(wrapped: &str) -> Result<Program, Option<CompilerError>> {
     use crate::lexer::specification_lexer::{SourceCode, SpecificationLexer};
     use crate::parser::SpecificationParser;
 
     let source_code = SourceCode::new(wrapped.to_string(), "<plugin-fragment>".to_string());
-    let tokens = SpecificationLexer::new(&source_code).tokenize().ok()?;
+    let tokens = SpecificationLexer::new(&source_code)
+        .tokenize()
+        .map_err(|_| None)?;
     let keywords = FRAGMENT_BLOCK_KEYWORDS
         .read()
         .map(|k| k.clone())
@@ -420,7 +437,17 @@ fn parse_with_token_parser(wrapped: &str) -> Option<Program> {
         parser.set_block_header_attributes(attributes.clone());
     }
     parser.set_lenient_section_order(true);
-    parser.parse_program().ok()
+    parser.parse_program().map_err(Some)
+}
+
+/// Whether a parse error is the rejection of a form convergence Phase 4A
+/// removed. Such an error is reported as it is: the pest fallback must not
+/// accept the old form (it still knows `null`, `printl`, ...).
+fn is_removed_form_error(error: &CompilerError) -> bool {
+    let text = error.to_string();
+    crate::parser::token_parser::old_forms::REMOVED_FORM_MESSAGES
+        .iter()
+        .any(|m| text.contains(m))
 }
 
 /// Byte offset (into the parsed source) recorded in a parse error's location.

@@ -6,5 +6,5 @@ start:
 	string a = "hello"
 	string b = "hello"
 	string c = "world"
-	printl((a == b).toString())
-	printl((a != c).toString())
+	print((a == b).toString())
+	print((a != c).toString())

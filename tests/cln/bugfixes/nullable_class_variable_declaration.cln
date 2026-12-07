@@ -10,9 +10,9 @@
 
 start:
 	Box? found = find(0)
-	print(found == none)
+	print(found is none)
 	found = find(1)
-	print(found == none)
+	print(found is none)
 	print(found!.label)
 
 class Box

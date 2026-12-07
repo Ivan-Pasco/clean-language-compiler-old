@@ -24,31 +24,31 @@
 start:
 	integer z = 0
 	integer zero = z default 10
-	printl("zero=" + zero.toString())
+	print("zero=" + zero.toString())
 	boolean f = false
 	boolean off = f default true
-	printl("off=" + off.toString())
+	print("off=" + off.toString())
 	number m = 1.5
 	number n = m default 2.5
-	printl("n=" + n.toString())
-	string? missing = null
+	print("n=" + n.toString())
+	string? missing = none
 	string name = missing default "fallback"
-	printl("name=" + name)
+	print("name=" + name)
 	string? present = "set"
 	string kept = present default fallbackText(present)
-	printl("kept=" + kept)
+	print("kept=" + kept)
 	list<integer> log = []
 	string a = present default track(log)
-	printl("calls=" + log.length().toString())
+	print("calls=" + log.length().toString())
 	string b = missing default track(log)
-	printl("calls=" + log.length().toString())
+	print("calls=" + log.length().toString())
 	integer req = z!
-	printl("req=" + req.toString())
+	print("req=" + req.toString())
 	number zn = 0.0
 	number reqn = zn!
-	printl("reqn=" + reqn.toString())
+	print("reqn=" + reqn.toString())
 	boolean reqb = f!
-	printl("reqb=" + reqb.toString())
+	print("reqb=" + reqb.toString())
 
 functions:
 	string fallbackText(string? s)

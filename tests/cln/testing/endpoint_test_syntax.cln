@@ -5,7 +5,7 @@
 //   endpoint_test_syntax: compile-only check
 
 start:
-	print("endpoint_test_syntax: compile-only check") +
+	print("endpoint_test_syntax: compile-only check")
 
 functions:
 	integer add(integer a, integer b)

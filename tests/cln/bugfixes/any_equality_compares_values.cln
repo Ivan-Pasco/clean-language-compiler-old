@@ -25,14 +25,14 @@ start:
 	any o1 = json.decode("{\"k\":1}")
 	any o2 = json.decode("{\"k\":1}")
 	boolean sameInt = a == b
-	printl("same int: " + sameInt.toString())
+	print("same int: " + sameInt.toString())
 	boolean diffInt = a == c
-	printl("diff int: " + diffInt.toString())
+	print("diff int: " + diffInt.toString())
 	boolean sameText = s == t
-	printl("same text: " + sameText.toString())
+	print("same text: " + sameText.toString())
 	boolean intVsText = a == s
-	printl("int vs text: " + intVsText.toString())
+	print("int vs text: " + intVsText.toString())
 	boolean ne = a != c
-	printl("ne: " + ne.toString())
+	print("ne: " + ne.toString())
 	boolean objects = o1 == o2
-	printl("objects: " + objects.toString())
+	print("objects: " + objects.toString())

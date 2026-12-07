@@ -27,15 +27,15 @@ start:
 	a.loggedIn = true
 	Request r = Request()
 	r.auth = a
-	printl(r.auth.userId)
-	printl(r.auth.loggedIn)
-	printl(r.auth.userId.length())
+	print(r.auth.userId)
+	print(r.auth.loggedIn)
+	print(r.auth.userId.length())
 	RequestAuth b = r.auth
-	printl(b.userId)
-	printl(b.loggedIn)
+	print(b.userId)
+	print(b.loggedIn)
 	r.auth.userId = "u7"
 	r.auth.loggedIn = false
 	r.auth.role = "admin"
-	printl(a.userId)
-	printl(r.auth.loggedIn)
-	printl(r.auth.role)
+	print(a.userId)
+	print(r.auth.loggedIn)
+	print(r.auth.role)

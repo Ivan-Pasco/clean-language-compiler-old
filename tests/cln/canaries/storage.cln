@@ -29,4 +29,4 @@ start:
 	// Consume the values so they don't get DCE'd; length is deterministic
 	// (0 on server stub, 5 on browser after set) so we don't print it.
 	integer _n = lv.length() + sv.length()
-	printl("ok")
+	print("ok")

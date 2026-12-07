@@ -455,7 +455,7 @@ logical_op_and = @{ "and" ~ !(ASCII_ALPHANUMERIC | "_") }
 logical_op_or = @{ "or" ~ !(ASCII_ALPHANUMERIC | "_") }
 logical_op = { logical_op_and | logical_op_or }
 
-comparison_op_is = @{ "is" ~ !(ASCII_ALPHANUMERIC | "_") }
+comparison_op_is = @{ ("isnt" | "is") ~ !(ASCII_ALPHANUMERIC | "_") }
 comparison_op = { "==" | "!=" | "<=" | ">=" | "<" | ">" | comparison_op_is }
 unary_op_not = @{ "not" ~ !(ASCII_ALPHANUMERIC | "_") }
 unary_op = { unary_op_not | "-" }

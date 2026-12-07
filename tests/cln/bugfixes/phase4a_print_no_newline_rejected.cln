@@ -1,0 +1,13 @@
+// Test: bugfixes/phase4a_print_no_newline_rejected
+// Grammar: print_statement
+// Semantic: decision 01-core-syntax 2.3 — `print(x) +` was removed
+// Fixed in: compiler 0.33.208
+// Expected output:
+// Expected error:
+//   error[SYN002]: `print(x) +` was removed: build the line first, then `print(line)`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print("a") +
+	print("b")

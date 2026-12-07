@@ -58,5 +58,10 @@ functions:
 		User u = User.fromData(json.textToData(text)) onError:
 			print(error)
 			return
-		print("{u.name} {u.age + 1} {u.score} {u.tags} {u.address.city} {u.address.zip}")
-		print("{u.email is none} {u.nick default -1} {u.pets.length()} {u.pets[0].zip}")
+		integer uAge = u.age + 1
+		print("{u.name} {uAge} {u.score} {u.tags} {u.address.city} {u.address.zip}")
+		boolean emailNone = u.email is none
+		integer uNick = u.nick default -1
+		integer petsLength = u.pets.length()
+		integer petsZip = u.pets[0].zip
+		print("{emailNone} {uNick} {petsLength} {petsZip}")

@@ -20,7 +20,7 @@ fn db_query_fallback_does_not_rewrap_the_bridge_wrapper() {
     let main = tmp.path().join("main.cln");
     fs::write(
         &main,
-        "external:\n\tstring _db_query(string sql, string params)\n\nstart:\n\tstring result = _db_query(\"SELECT 1\", \"{}\")\n\tprintl(result)\n",
+        "external:\n\tstring _db_query(string sql, string params)\n\nstart:\n\tstring result = _db_query(\"SELECT 1\", \"\\{\\}\")\n\tprint(result)\n",
     )
     .expect("write main.cln");
 

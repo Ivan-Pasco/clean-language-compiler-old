@@ -12,5 +12,5 @@
 
 start:
 	string s = dev.snapshot()
-	printl("len:" + s.length().toString())
-	printl("ok")
+	print("len:" + s.length().toString())
+	print("ok")

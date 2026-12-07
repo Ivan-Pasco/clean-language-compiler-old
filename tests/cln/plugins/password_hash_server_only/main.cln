@@ -6,5 +6,5 @@
 start:
 	string hash = _crypto_hash_password("secret")
 	boolean ok = _crypto_verify_password("secret", hash)
-	printl(hash)
-	printl(ok.toString())
+	print(hash)
+	print(ok.toString())

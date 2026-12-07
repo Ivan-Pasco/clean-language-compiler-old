@@ -29,34 +29,34 @@
 
 start:
 	string? s = none
-	print(s == none)
+	print(s is none)
 	print(s is none)
 	print(s default "fallback")
 	s = "hello"
-	print(s == none)
-	print(s != none)
+	print(s is none)
+	print(s isnt none)
 	print(s default "fallback")
 	print(s!.length())
 	list<integer>? xs = none
-	print(xs == none)
+	print(xs is none)
 	xs = [1, 2, 3]
-	print(xs == none)
+	print(xs is none)
 	print(xs!.length())
 	list<integer> plain = xs default []
 	print(plain.length())
 	Box? b = find(0)
-	print(b == none)
+	print(b is none)
 	print(b is none)
 	b = find(1)
 	print(b!.label)
 	Box got = b default Box()
 	print(got.label)
 	pairs<string, integer>? m = none
-	print(m == none)
+	print(m is none)
 	m = {"a": 1}
 	print(m!["a"])
 	string? named = nameOf(false)
-	print(named == none)
+	print(named is none)
 	print(nameOf(true)!)
 
 class Box

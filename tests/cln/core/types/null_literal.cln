@@ -4,5 +4,5 @@
 // BOOK: null-support - Basic null literal test
 
 start:
-	any value = null
-	print("Null value created successfully") +
+	any value = none
+	print("Null value created successfully")

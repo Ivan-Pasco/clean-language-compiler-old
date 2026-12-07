@@ -4,9 +4,9 @@
 
 start:
 	integer r1 = safeDiv(10, 2) onError -1
-	printl(r1.toString())
+	print(r1.toString())
 	integer r2 = safeDiv(10, 0) onError -1
-	printl(r2.toString())
+	print(r2.toString())
 
 functions:
 	integer safeDiv(integer a, integer b)

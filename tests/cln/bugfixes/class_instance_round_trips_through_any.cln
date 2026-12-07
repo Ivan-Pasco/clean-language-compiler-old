@@ -18,8 +18,8 @@
 start:
 	Post p = Post("C", 3)
 	Post back = unwrap(wrap(p))
-	printl(back.title)
-	printl(back.views.toString())
+	print(back.title)
+	print(back.views.toString())
 
 class Post
 	public:

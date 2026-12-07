@@ -51,8 +51,8 @@ start:
 	while i < 1000
 		accumulator = accumulator + renderCard("T", "D", "G", "B", "F")
 		i = i + 1
-	printl(i.toString())
-	printl(accumulator.length().toString())
+	print(i.toString())
+	print(accumulator.length().toString())
 
 functions:
 	string renderCard(string title, string desc, string tag, string body, string footer)

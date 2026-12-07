@@ -13,16 +13,16 @@
 start:
 	// Newline escape
 	any nl = json.textToData("\"line1\\nline2\"")
-	printl(json.dataToText(nl))
+	print(json.dataToText(nl))
 	// Tab escape
 	any tab = json.textToData("\"tab\\there\"")
-	printl(json.dataToText(tab))
+	print(json.dataToText(tab))
 	// Escaped quote
 	any q = json.textToData("\"quote\\\"inside\"")
-	printl(json.dataToText(q))
+	print(json.dataToText(q))
 	// Escaped backslash
 	any bs = json.textToData("\"backslash\\\\here\"")
-	printl(json.dataToText(bs))
+	print(json.dataToText(bs))
 	// Unicode escape (é = U+00E9) — serializer may output as literal char or as \u
 	any u = json.textToData("\"unicode:\\u00e9\"")
-	printl(json.dataToText(u))
+	print(json.dataToText(u))

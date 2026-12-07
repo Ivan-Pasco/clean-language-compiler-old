@@ -86,7 +86,7 @@ fn assertion_count(source: &str) -> usize {
 #[test]
 fn every_assertion_of_an_endpoint_test_is_kept() {
     let count = assertion_count(
-        "start:\n\tprint(\"x\")\n\ntests:\n\ttest \"health\"\n\t\tGET \"/api/health\"\n\t\tstatus = 200\n\t\tjson.status = \"ok\"\n\t\tjson.id != null\n",
+        "start:\n\tprint(\"x\")\n\ntests:\n\ttest \"health\"\n\t\tGET \"/api/health\"\n\t\tstatus = 200\n\t\tjson.status = \"ok\"\n\t\tjson.id != none\n",
     );
     assert_eq!(count, 3);
 }

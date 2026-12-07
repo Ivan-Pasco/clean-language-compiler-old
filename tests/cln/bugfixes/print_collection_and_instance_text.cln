@@ -38,7 +38,7 @@
 start:
 	list<integer> a = [1, 2]
 	print(a)
-	printl(a)
+	print(a)
 	print("v={a}")
 	print(a.toString())
 	list<number> n = [1.0, 2.5]

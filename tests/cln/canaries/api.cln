@@ -19,7 +19,7 @@ plugins:
 	frame.client
 
 start:
-	printl("ok")
+	print("ok")
 
 functions:
 	any probe()

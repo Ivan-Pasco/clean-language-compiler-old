@@ -14,11 +14,11 @@
 
 start:
 	Leaf c = Leaf(7)
-	printl(c.x.toString())
-	printl(c.twice().toString())
+	print(c.x.toString())
+	print(c.twice().toString())
 	c.x = 9
-	printl(c.x.toString())
-	printl(c.twice().toString())
+	print(c.x.toString())
+	print(c.twice().toString())
 
 class Root
 	public:

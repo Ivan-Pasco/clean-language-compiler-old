@@ -5,7 +5,7 @@
 start:
 	integer a = 10
 	integer b = 3
-	printl((a + b).toString())
-	printl((a - b).toString())
-	printl((a * b).toString())
-	printl((a / b).toString())
+	print((a + b).toString())
+	print((a - b).toString())
+	print((a * b).toString())
+	print((a / b).toString())

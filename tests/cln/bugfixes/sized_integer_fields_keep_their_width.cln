@@ -26,21 +26,21 @@ start:
 	p.g = 7
 	p.b = -3
 	p.w = 1000
-	printl(p.r.toString())
-	printl(p.g.toString())
-	printl(p.b.toString())
-	printl(p.w.toString())
-	printl(p.tail.toString())
+	print(p.r.toString())
+	print(p.g.toString())
+	print(p.b.toString())
+	print(p.w.toString())
+	print(p.tail.toString())
 	Acc a = Acc()
 	a.total = 5
-	printl(a.total.toString())
+	print(a.total.toString())
 	a.total = a.total * 3000000000
-	printl(a.total.toString())
-	printl(a.after.toString())
+	print(a.total.toString())
+	print(a.after.toString())
 	Acc c = Acc()
 	c.add(3000000000)
 	c.add(3000000000)
-	printl(c.total.toString())
+	print(c.total.toString())
 
 class Pix
 	public:

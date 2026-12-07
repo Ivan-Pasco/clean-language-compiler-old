@@ -122,7 +122,7 @@ start:\n\
 \tboolean a = false\n\
 \tboolean b = true\n\
 \tboolean r = a and b\n\
-\tprintln(r.toString())\n\
+\tprint(r.toString())\n\
 ";
     let wasm = compile(source);
     let ops = function_body_ops_by_export(&wasm, "start");
@@ -159,7 +159,7 @@ start:\n\
 \tboolean a = true\n\
 \tboolean b = false\n\
 \tboolean r = a or b\n\
-\tprintln(r.toString())\n\
+\tprint(r.toString())\n\
 ";
     let wasm = compile(source);
     let ops = function_body_ops_by_export(&wasm, "start");

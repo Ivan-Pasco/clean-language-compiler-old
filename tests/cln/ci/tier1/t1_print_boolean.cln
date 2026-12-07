@@ -3,5 +3,5 @@
 // Purpose: Verify that boolean literals true and false can be printed
 
 start:
-	printl(true.toString())
-	printl(false.toString())
+	print(true.toString())
+	print(false.toString())

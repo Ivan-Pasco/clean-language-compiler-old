@@ -11,7 +11,7 @@
 // trapped.
 
 start:
-	printl(rc())
+	print(rc())
 
 functions:
 	any get(any r)

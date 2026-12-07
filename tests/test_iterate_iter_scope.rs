@@ -121,7 +121,7 @@ const SAFE_ITERATE_REPRO: &str = r#"start:
 		string trimmed = item.trim()
 		if trimmed == "beta"
 			matched = matched + 1
-	printl("matched=" + matched.toString())
+	print("matched=" + matched.toString())
 "#;
 
 /// Unsafe shape: iterate body concatenates each element into an outer
@@ -131,7 +131,7 @@ const UNSAFE_ITERATE_REPRO: &str = r#"start:
 	string acc = ""
 	iterate item in items
 		acc = acc + item
-	printl(acc)
+	print(acc)
 "#;
 
 #[test]
@@ -204,7 +204,7 @@ const SAFE_RANGE_REPRO: &str = r#"start:
 		string ch = source.substring(i % 10, (i % 10) + 1)
 		if ch == "a"
 			matched = matched + 1
-	printl("matched=" + matched.toString())
+	print("matched=" + matched.toString())
 "#;
 
 /// Unsafe shape: range iterate body concatenates into an outer accumulator.
@@ -212,7 +212,7 @@ const UNSAFE_RANGE_REPRO: &str = r#"start:
 	string acc = ""
 	iterate i in 0 to 5
 		acc = acc + "x"
-	printl(acc)
+	print(acc)
 "#;
 
 #[test]

@@ -12,6 +12,6 @@
 
 start:
 	string session = "cookie = 1"
-	printl(session.contains("cookie"))
+	print(session.contains("cookie"))
 	string req = "req-local"
-	printl(req.trim())
+	print(req.trim())

@@ -16,8 +16,10 @@
 //   pi: 3.14
 
 start:
-	string a = "value: {1.toString()}"
+	string toStringValue = 1.toString()
+	string a = "value: {toStringValue}"
 	print(a)
 	number n = 3.14
-	string b = "pi: {n.toString()}"
+	string nToString = n.toString()
+	string b = "pi: {nToString}"
 	print(b)

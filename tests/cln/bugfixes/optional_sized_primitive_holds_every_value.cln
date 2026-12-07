@@ -27,16 +27,16 @@
 
 start:
 	integer:8? small = 0
-	print(small == none)
+	print(small is none)
 	print(small!)
 	small = -128
 	print(small!)
 	integer:8u? byte = none
-	print(byte == none)
+	print(byte is none)
 	byte = 255
 	print(byte!)
 	integer:64? big = -9223372036854775807
-	print(big == none)
+	print(big is none)
 	print(big!)
 	big = 9223372036854775807
 	print(big!)
@@ -44,9 +44,9 @@ start:
 	print(half!)
 	Pixel p = Pixel()
 	p.level = 0
-	print(p.level == none)
+	print(p.level is none)
 	print(p.level!)
-	print(p.alpha == none)
+	print(p.alpha is none)
 	p.alpha = 7
 	print(p.alpha!)
 

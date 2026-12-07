@@ -42,5 +42,5 @@ start:
 		acc = acc + "[" + head + "]"
 		i = i + 1
 		head = json.get(itemsJson, i.toString()).asString() onError ""
-	printl(acc.length().toString())
-	printl(acc)
+	print(acc.length().toString())
+	print(acc)

@@ -32,37 +32,37 @@
 start:
 	integer n = -5
 	any boxed = n
-	printl(json.encode(boxed))
+	print(json.encode(boxed))
 	list<integer> xs = [1, 2]
 	xs.add(0 - 7)
-	printl(json.encode(xs))
+	print(json.encode(xs))
 	any ordered = json.decode("{\"b\":2,\"a\":1}")
-	printl(json.encode(ordered))
+	print(json.encode(ordered))
 
 	any d = json.decode("{\"big\":1730000000000,\"neg\":-3,\"none\":null,\"user\":{\"name\":\"Ann\",\"age\":41}}")
 	integer big = d.big.asInteger() onError 0
-	printl(big)
+	print(big)
 	integer neg = d.neg.asInteger() onError 0
-	printl(neg)
+	print(neg)
 	any empty = d.empty
 	if empty is none
-		printl("null member is null")
+		print("null member is null")
 	else
-		printl("null member is not null")
+		print("null member is not null")
 	string emptyText = d.empty.asString() onError ""
-	printl("[" + emptyText + "]")
+	print("[" + emptyText + "]")
 	integer age = json.get(d, "user.age").asInteger() onError 0
-	printl(age)
+	print(age)
 	any missing = json.get(d, "user.missing")
 	if missing is none
-		printl("missing is null")
+		print("missing is null")
 	else
-		printl("missing is not null")
+		print("missing is not null")
 	string name = json.get(d, "user.name").asString() onError ""
-	printl("[" + name + "]")
+	print("[" + name + "]")
 
 	Person p = Person("Ann", -41)
-	printl(json.encode(p))
+	print(json.encode(p))
 
 class Address
 	string city

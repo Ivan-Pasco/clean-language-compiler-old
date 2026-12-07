@@ -6,4 +6,4 @@
 
 start:
 	_i18n_configure("en", "fr", "header", "app/i18n")
-	printl(locale.current())
+	print(locale.current())

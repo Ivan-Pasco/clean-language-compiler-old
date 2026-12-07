@@ -21,17 +21,17 @@ start:
 	string raw = "{\"name\": \"Alice\", \"age\": 30}"
 	any nameVal = json.get(raw, "name")
 	string nameStr = nameVal.asString() onError ""
-	print("get from string: " + nameStr) +
+	print("get from string: " + nameStr)
 
 	string encoded = json.encode(nameVal)
-	print("encode after get: " + encoded) +
+	print("encode after get: " + encoded)
 
 	any ageVal = json.get(raw, "age")
 	string ageEncoded = json.encode(ageVal)
-	print("encode integer: " + ageEncoded) +
+	print("encode integer: " + ageEncoded)
 
 	string nested = "{\"user\": {\"score\": 42}}"
 	any userVal = json.get(nested, "user")
 	any scoreVal = json.get(userVal, "score")
 	string scoreStr = "{scoreVal}"
-	print("get nested from string: " + scoreStr) +
+	print("get nested from string: " + scoreStr)

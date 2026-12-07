@@ -8,16 +8,17 @@ use clean_language_compiler::parser::grammar::{
     CleanParser, SingleExpressionParse, SingleStatementParse,
 };
 
-/// Interpolations are parsed as full expressions; the old fallback (a
-/// variable named after the raw text) is gone, and real interpolations keep
-/// their expression tree.
+/// Interpolations are parsed; the old fallback (a variable named after the
+/// raw text) is gone, and real interpolations keep their expression tree.
+/// Updated: convergence decision 01-core-syntax 2.5 — a placeholder holds a
+/// name or field path, so the fragment uses `{a.b}`.
 #[test]
 fn interpolation_keeps_its_expression() {
-    match CleanParser::parse_single_expression("\"value {a.b + 1}\"") {
+    match CleanParser::parse_single_expression("\"value {a.b}\"") {
         SingleExpressionParse::Expression(e) => {
             let text = format!("{:?}", e);
-            assert!(text.contains("Binary"), "{}", text);
-            assert!(!text.contains("Variable(\"a.b + 1\")"), "{}", text);
+            assert!(text.contains("PropertyAccess"), "{}", text);
+            assert!(!text.contains("Variable(\"a.b\")"), "{}", text);
         }
         SingleExpressionParse::ParseError { message, .. } => panic!("must parse: {}", message),
         SingleExpressionParse::StatementNotExpression => panic!("must parse as an expression"),

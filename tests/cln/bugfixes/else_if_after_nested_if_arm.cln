@@ -16,12 +16,12 @@
 start:
 	Form f = Form()
 	f.setBound("size", "")
-	printl(f.show())
+	print(f.show())
 	f.setBound("agree", "true")
 	f.setBound("size", "7")
-	printl(f.show())
+	print(f.show())
 	f.setBound("bio", "hi")
-	printl(f.show())
+	print(f.show())
 
 class Form
 	boolean agree = false

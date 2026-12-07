@@ -13,9 +13,9 @@
 
 start:
 	list<integer> xs = [7, 8, 9]
-	printl("first=" + firstOf(xs).toString())
-	printl("count=" + countUntilBreak(xs).toString())
-	printl("nested=" + nestedReturn(xs).toString())
+	print("first=" + firstOf(xs).toString())
+	print("count=" + countUntilBreak(xs).toString())
+	print("nested=" + nestedReturn(xs).toString())
 
 functions:
 	integer firstOf(list<integer> items)

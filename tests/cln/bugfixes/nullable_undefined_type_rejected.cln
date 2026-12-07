@@ -9,4 +9,4 @@
 
 start:
 	Missing? x = none
-	print(x == none)
+	print(x is none)

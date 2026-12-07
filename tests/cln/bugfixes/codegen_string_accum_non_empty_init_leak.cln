@@ -56,7 +56,7 @@
 
 start:
 	string blob = build_array(3000)
-	printl(blob.length().toString())
+	print(blob.length().toString())
 
 functions:
 	string build_array(integer n)

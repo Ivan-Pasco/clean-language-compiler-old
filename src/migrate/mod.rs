@@ -80,8 +80,21 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// A line that keeps a file out of `cln migrate`: a test that checks the
+/// compiler rejects an old form has to keep that form.
+pub const KEEP_MARKER: &str = "// cln migrate: keep";
+
 /// Migrate one file's text (`.cln` or `.md`).
 pub fn migrate_file_text(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
+    if text
+        .lines()
+        .any(|l| l.trim_start().starts_with(KEEP_MARKER))
+    {
+        return Outcome {
+            source: text.to_string(),
+            ..Outcome::default()
+        };
+    }
     if path.extension().is_some_and(|e| e == "md") {
         migrate_markdown(path, text, rule)
     } else {

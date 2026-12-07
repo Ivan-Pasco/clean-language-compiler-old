@@ -43,7 +43,7 @@ impl FrameworkPlugin for InjectingPlugin {
             virtual_path: "__page_routes_generated.cln".to_string(),
             content: concat!(
                 "start:\n",
-                "\tprintl(\"routes-start-fired\")\n",
+                "\tprint(\"routes-start-fired\")\n",
                 "\n",
                 "functions:\n",
                 "\tstring _routes_init()\n",
@@ -55,7 +55,7 @@ impl FrameworkPlugin for InjectingPlugin {
             virtual_path: "__plugin_diagnostic.cln".to_string(),
             content: concat!(
                 "start:\n",
-                "\tprintl(\"injected-start-fired\")\n",
+                "\tprint(\"injected-start-fired\")\n",
                 "\n",
                 "functions:\n",
                 "\tstring _plugin_diag()\n",
@@ -90,7 +90,7 @@ fn synthetic_module_start_block_is_merged_into_program_start() {
     // module's `injected-start-fired` printl.
     std::fs::write(
         pages_dir.join("hello.cln"),
-        "start:\n\tprintl(\"entry-start-fired\")\n",
+        "start:\n\tprint(\"entry-start-fired\")\n",
     )
     .expect("write entry");
 
@@ -184,7 +184,7 @@ fn synthetic_module_start_block_appears_in_merged_start_function() {
     std::fs::create_dir_all(&pages_dir).expect("mkdir app/pages");
     std::fs::write(
         pages_dir.join("hello.cln"),
-        "start:\n\tprintl(\"entry-start-fired\")\n",
+        "start:\n\tprint(\"entry-start-fired\")\n",
     )
     .expect("write entry");
 

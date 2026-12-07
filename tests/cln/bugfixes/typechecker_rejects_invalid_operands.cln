@@ -22,7 +22,7 @@
 // field lookup error.
 
 start:
-	printl("unreachable")
+	print("unreachable")
 
 class Box
 	public:

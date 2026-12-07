@@ -56,4 +56,4 @@ start:
 			rows = rows + "|"
 		rows = rows + "R" + idx + "[a=" + a + ",b=" + b + ",c=" + c + ",d=" + d + ",e=" + e + ",f=" + f + "]"
 		i = i + 1
-	printl(rows)
+	print(rows)

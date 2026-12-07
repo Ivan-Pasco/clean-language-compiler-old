@@ -5,7 +5,10 @@
 // Expected output:
 // Expected error:
 //   SYN007
-//   'import:' section is out of order
+//   `import:` must come before `plugins:`
+//
+// Updated: convergence decision 01-core-syntax 1.10 — error codes and
+// messages follow the new ones (SYN007 reads "`X` must come before `Y`").
 //
 // Developer decision: import: comes strictly before plugins:, as the
 // grammar.ebnf `program` production orders them. Release 0.33.183 let the two

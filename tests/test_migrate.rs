@@ -225,3 +225,15 @@ fn check_lists_changes_and_exits_one_without_writing() {
     );
     assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
 }
+
+#[test]
+fn a_file_marked_keep_is_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.cln");
+    let source =
+        "// cln migrate: keep (checks that null is rejected)\nstart:\n\tinteger? n = null\n";
+    std::fs::write(&file, source).unwrap();
+    let (code, report) = migrate(&["--check"], &file);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
+}

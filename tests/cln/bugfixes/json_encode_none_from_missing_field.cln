@@ -20,8 +20,8 @@ start:
 	any d = json.textToData("{\"a\": 1, \"l\": [1]}")
 	any m = d.missing
 	boolean absent = m is none
-	printl(absent)
-	printl(json.encode(m))
+	print(absent)
+	print(json.encode(m))
 	any o = d.l[5]
-	printl(json.encode(o))
-	printl(json.dataToText(m))
+	print(json.encode(o))
+	print(json.dataToText(m))

@@ -15,7 +15,7 @@
 start:
 	pairs<string, integer> ages = {"a": 1}
 	integer n = 2
-	printl(n.toString())
+	print(n.toString())
 	ages[n] = 3
 	integer v = ages[n]
-	printl(v.toString())
+	print(v.toString())

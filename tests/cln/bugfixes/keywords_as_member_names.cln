@@ -19,9 +19,9 @@
 
 start:
 	any d = json.textToData("{\"require\":1,\"state\":\"s\",\"type\":\"t\",\"start\":true,\"error\":\"e\",\"input\":3}")
-	printl(d.require)
-	printl(d.state)
-	printl(d.type)
-	printl(d.start)
-	printl(d.error)
-	printl(d.input)
+	print(d.require)
+	print(d.state)
+	print(d.type)
+	print(d.start)
+	print(d.error)
+	print(d.input)

@@ -21,4 +21,4 @@ start:
 	string a = s.substring()
 	string b = s.toUpperCase("x")
 	integer c = s.indexOf(5)
-	printl(a + b + c.toString())
+	print(a + b + c.toString())

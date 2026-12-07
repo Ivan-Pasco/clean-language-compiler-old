@@ -16,17 +16,17 @@
 //   null_into_plain_primitive_rejected.cln:29:
 
 start:
-	integer count = null
-	integer? maybe = null
-	number ratio = null
+	integer count = none
+	integer? maybe = none
+	number ratio = none
 	ratio = 1.5
-	ratio = null
-	print(half(null))
-	print(maybe == null)
+	ratio = none
+	print(half(none))
+	print(maybe is none)
 
 functions:
 	boolean flag(boolean on)
-		return null
+		return none
 
 	number half(number value)
 		return value / 2.0

@@ -18,20 +18,20 @@ start:
 	list<any> rows = []
 	rows.add({ name: "ann" })
 	any r = { users: rows }
-	printl(json.encode(r))
+	print(json.encode(r))
 	list<any> mixed = []
 	mixed.add(5)
 	mixed.add("s")
 	mixed.add({ name: "ann" })
-	printl(json.encode(mixed))
+	print(json.encode(mixed))
 	Post p = Post("T1", 3)
 	p.tags.add(Tag("x"))
 	p.extra = json.textToData("{\"k\":1}")
-	printl("direct=" + json.encode(p))
+	print("direct=" + json.encode(p))
 	list<Post> ps = []
 	ps.add(p)
-	printl("list=" + json.encode(ps))
-	printl("empty=" + json.encode(Post("T2", 0)))
+	print("list=" + json.encode(ps))
+	print("empty=" + json.encode(Post("T2", 0)))
 
 class Tag
 	public:

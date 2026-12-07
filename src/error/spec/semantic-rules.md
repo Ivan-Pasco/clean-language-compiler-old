@@ -40,6 +40,8 @@ A token appears where the grammar does not allow it.
 
 It also covers a `+` in front of a value: Clean has no unary plus (`integer a = +5` is SYN002; write `5`).
 
+It also covers the forms removed in convergence Phase 4A, each with a message that names the new form: `null` (`"\`null\` is not a Clean word: write \`none\`"`, decision 1.6); an `if c then a else b` expression (decision 1.7); `print x`, `print(x) +` and `print(a, b)` (decision 2.3: only `print(x)`, which always ends the line). A line break outside brackets inside an expression is SYN002 too (decision 1.10, EXP-03).
+
 It also covers a plugin block header attribute (`html var="card":`, plugin-contract.md §1.1 `[blocks.<name>].attributes`) that the block does not declare — `` "`{name}` is not a header attribute of the `{block}` block" ``, with the help listing the accepted attributes (or saying the block takes none) — and a header attribute given twice — `` "`{name}` is given twice in the header of the `{block}` block" ``.
 
 It also covers `this`, which is a reserved word with no use: `this.x`, `this.m()` and a bare `this` are SYN002 — `` "`this` is not used in Clean: refer to the field or method by its name (`count`, `clear()`)" ``.
@@ -54,7 +56,7 @@ belong inside `start:`, `state:` or a function body.
 Indentation uses spaces instead of tabs, or the nesting level is inconsistent with the enclosing block.
 
 ### SYN004 — Unterminated Construct
-A string literal, comment, or block was opened but not closed before end of file.
+A string literal, comment, or block was opened but not closed before end of file. A `(`, `[` or `{` still open at the end of an expression's line is SYN004 too (decision 1.10, EXP-03).
 
 ### SYN005 — Malformed Construct
 A syntax structure is partially correct but missing required elements.
@@ -80,7 +82,7 @@ the top of the file (§21). A `build:` block after `start:`, or a second `build:
 in the same file, is SYN007. (A bad `build:` setting, or state `rules:` without a
 `build:` block, is BLD001.)
 
-**Message:** `"'{section}' section is out of order — it must appear before '{other}'"`
+**Message:** `` "`{section}` must come before `{other}`" `` (decision 1.10, FS-10)
 
 **Example (fails — SYN007):**
 ```clean
@@ -88,7 +90,7 @@ functions:
     integer add(integer a, integer b)
         return a + b
 
-start:                              // error: 'start:' must appear before 'functions:'
+start:                              // error: `start:` must come before `functions:`
     print(add(2, 3))
 ```
 
@@ -116,6 +118,16 @@ print:
 statement item, `"print: block items must be expressions, not statements"`
 
 ---
+
+### SYN011 — Invalid Placeholder
+A placeholder in text holds a name or a field path only (decision 2.5): `"{count}"`, `"{user.name}"`. A call, an operator or an index (`"{xs.length()}"`, `"{a + 1}"`) is SYN011 — put the value in a variable first. Every `{` in text opens a placeholder (decision 1.8): a `{` that does not (`"{a,b}"`, `"{ }"`) is SYN011 too; write `\{` and `\}` for braces that are text. A `{` that starts with an escaped quote (`"{\"a\": 1}"`) stays text.
+
+**Messages:** `"A placeholder holds a name or a field path: put the value in a variable first"`, `` "A `{` in text opens a placeholder: write `\{` (and `\}`) for a brace" ``
+
+### SYN012 — Second Start Block
+A program has one `start:` block (decision 1.10, FS-07).
+
+**Message:** `"A program has one 'start:' block; the first is declared at line {line}"`
 
 ### SYN100 — Missing Spec Path
 
@@ -263,6 +275,8 @@ An operator or operation is applied to a type that does not support it.
 
 Also SEM004: a list type with both the `.line` and `.pile` behavior suffixes, in any order and with or without `.unique` ("A list cannot be both .line and .pile"). A list gives up either its oldest or its newest element, not both (type-system.md §List Behavior Modes).
 
+Also SEM004 (convergence Phase 4A): `x == none` / `x != none` — "Test absence with `is none`, not `== none`" (decision 1.3); and `+` with text on one side and a value that is not text on the other — "`+` joins text with text only, not with a integer: put the value in a placeholder, `"Age: {age}"`" (decision 2.4).
+
 Also SEM004: a type test (`value is T`, `value isnt T`) on a value that is not `any` — "Only an `any` value or an optional value can be type-tested" — or on an optional value against a type other than `none` — "An optional value can only be tested with `is none` or `isnt none`" (decision 1.3).
 
 Also SEM004: `iterate` over a source that is not a list or a string — `"Cannot iterate over a value of type {type}"` (CF-09); an `any` source is SEM023.
@@ -391,7 +405,7 @@ class Dog is Animal
 ### SEM007 — Unresolved Name
 A name that is out of reach in the place where it is written, or a check failed that has no more specific code.
 
-The registry first described SEM007 as a generic-type error (bad type arguments, tuple sizes, union types). Those cases cannot happen: the language has no user-defined generics, tuples or union types (type-system.md §10). This section describes what the compiler emits SEM007 for today. An undeclared variable, function or class is SEM002, an unknown type name is SEM009, a variable redeclared in the same scope is SCOPE002, and a duplicate state, computed state, class, external or start-function name is SEM003.
+The registry first described SEM007 as a generic-type error (bad type arguments, tuple sizes, union types). Those cases cannot happen: the language has no user-defined generics, tuples or union types (type-system.md §10). This section describes what the compiler emits SEM007 for today. An undeclared variable, function or class is SEM002, an unknown type name is SEM009, a variable redeclared in the same scope is SCOPE002, and a duplicate state, computed state, class or external name is SEM003 (a second `start:` is SYN012).
 
 **Applies to:**
 - The short name of a function or state variable of a module imported whole (`import: utils` or `utils as U`): it must be written `utils.add()` / `U.add()`. The help says to write `utils.add` or to import `utils.add` (see §Import Rules). Messages: `"Function '{name}' is not in scope"`, `"Variable '{name}' is not in scope"`

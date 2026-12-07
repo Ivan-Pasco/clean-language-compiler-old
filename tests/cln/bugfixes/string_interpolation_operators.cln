@@ -16,12 +16,18 @@ start:
 	integer a = 7
 	integer b = 2
 	integer c = 3
-	print("gt {a > 2}")
-	print("eq {a == 7}")
-	print("ne {a != 7}")
-	print("mod {a % 2}")
-	print("le {a <= b}")
-	print("and {a > 2 and b < 3}")
+	boolean aValue = a > 2
+	print("gt {aValue}")
+	boolean aValue2 = a == 7
+	print("eq {aValue2}")
+	boolean aValue3 = a != 7
+	print("ne {aValue3}")
+	integer aValue4 = a % 2
+	print("mod {aValue4}")
+	boolean aB = a <= b
+	print("le {aB}")
+	boolean aB2 = a > 2 and b < 3
+	print("and {aB2}")
 	print("adj {a}{b}")
 	print("adj3 {a}{b}{c}")
 	print("{a} end")

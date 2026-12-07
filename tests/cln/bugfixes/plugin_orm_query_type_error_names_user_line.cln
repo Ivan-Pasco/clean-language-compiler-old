@@ -21,7 +21,7 @@ data Note:
 		integer priority
 
 start:
-	printl("boot")
+	print("boot")
 
 class Notes
 	functions:

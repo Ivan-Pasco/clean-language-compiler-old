@@ -36,7 +36,7 @@ start:
 	print(json.encode(empty))
 
 	// 4. Pairs values flowing through Any inside an object literal — null + string
-	any mixed = { x: null, y: "hi" }
+	any mixed = { x: none, y: "hi" }
 	print(json.encode(mixed))
 
 	// 5. After the literal fix, pairs.get/set also work on typed-literal-init pairs.

@@ -27,12 +27,12 @@ start:
 	any r = json.get(d, "rows")
 	any row = json.get(r, "0")
 	integer viaVar = json.get(row, "count").asInteger() onError -1
-	printl("via var: " + viaVar.toString())
+	print("via var: " + viaVar.toString())
 	any nrow = json.get(json.get(json.get(doc, "data"), "rows"), "0")
 	integer nested = json.get(nrow, "count").asInteger() onError -1
-	printl("nested:  " + nested.toString())
+	print("nested:  " + nested.toString())
 	any data = json.textToData("{\"i\":3}")
-	printl("inline=[" + json.encode(json.get(data, "i")) + "]")
+	print("inline=[" + json.encode(json.get(data, "i")) + "]")
 	any v = json.get(data, "i")
-	printl("viavar=[" + json.encode(v) + "]")
-	printl("rows=" + json.encode(json.get(json.get(doc, "data"), "rows")))
+	print("viavar=[" + json.encode(v) + "]")
+	print("rows=" + json.encode(json.get(json.get(doc, "data"), "rows")))

@@ -7,11 +7,11 @@
 //   {"a":[]}
 
 start:
-	any emptyObj = json.textToData("{}")
-	printl(json.dataToText(emptyObj))
+	any emptyObj = json.textToData("\{\}")
+	print(json.dataToText(emptyObj))
 	any emptyArr = json.textToData("[]")
-	printl(json.dataToText(emptyArr))
-	any arrOfObj = json.textToData("[{}]")
-	printl(json.dataToText(arrOfObj))
+	print(json.dataToText(emptyArr))
+	any arrOfObj = json.textToData("[\{\}]")
+	print(json.dataToText(arrOfObj))
 	any objWithArr = json.textToData("{\"a\":[]}")
-	printl(json.dataToText(objWithArr))
+	print(json.dataToText(objWithArr))

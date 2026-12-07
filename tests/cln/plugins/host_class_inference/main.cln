@@ -8,4 +8,4 @@ external:
 
 start:
 	integer s = _ui_observe_visible(".animate-on-scroll", "animated")
-	printl("ok")
+	print("ok")

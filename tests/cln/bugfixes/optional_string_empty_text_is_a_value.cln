@@ -28,18 +28,18 @@
 
 start:
 	string? s = ""
-	print(s == none)
 	print(s is none)
-	print(s != none)
-	if s == none
+	print(s is none)
+	print(s isnt none)
+	if s is none
 		print("treated as none")
 	string? t = none
 	print(t == s)
-	print(t == none)
 	print(t is none)
-	print(none == s)
+	print(t is none)
+	print(s is none)
 	print(s != t)
-	print(none != s)
+	print(s isnt none)
 	print(s == "")
 	string? u = ""
 	print(s == u)

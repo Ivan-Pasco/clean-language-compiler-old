@@ -17,14 +17,14 @@
 
 start:
 	Box b = Box(7)
-	printl(b.size.toString())
+	print(b.size.toString())
 	b.size = 9
-	printl(b.size.toString())
+	print(b.size.toString())
 	b.label = "renamed"
-	printl(b.label)
+	print(b.label)
 	string payload = "\{\"name\":\"zed\"\}"
 	b.label = json.get(payload, "name").asString() onError ""
-	printl(b.label)
+	print(b.label)
 
 class Box
 	public:

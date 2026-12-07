@@ -53,4 +53,4 @@ start:
 			footHtml = "<small>" + foot + "</small>"
 		acc = acc + "<section>" + headHtml + bodyHtml + footHtml + "</section>"
 		i = i + 1
-	printl(acc.length().toString())
+	print(acc.length().toString())

@@ -13,6 +13,6 @@
 
 start:
 	any obj = json.textToData("{\"name\":\"Alice\",\"age\":30}")
-	printl(json.prettyDataToText(obj))
+	print(json.prettyDataToText(obj))
 	any arr = json.textToData("[1,2,3]")
-	printl(json.prettyDataToText(arr))
+	print(json.prettyDataToText(arr))

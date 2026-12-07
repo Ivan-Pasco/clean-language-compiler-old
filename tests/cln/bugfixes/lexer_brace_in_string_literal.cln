@@ -13,9 +13,9 @@
 //   plain string
 
 start:
-	string sample = "display: { family: Inter, weight: 700 }"
+	string sample = "display: \{ family: Inter, weight: 700 \}"
 	print(sample)
-	string compact = "{key: value}"
+	string compact = "\{key: value\}"
 	print(compact)
 	string plain = "plain string"
 	print(plain)

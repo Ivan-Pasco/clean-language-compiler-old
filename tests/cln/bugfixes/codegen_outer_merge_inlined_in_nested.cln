@@ -42,7 +42,7 @@
 
 start:
 	string r = build("hello")
-	printl("R=" + r)
+	print("R=" + r)
 
 functions:
 	string process_text(string s)

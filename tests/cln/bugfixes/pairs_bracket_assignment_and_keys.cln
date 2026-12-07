@@ -17,8 +17,8 @@ start:
 	pairs<string, integer> ages = {"a": 1}
 	ages["b"] = 2
 	integer b = ages["b"] + 1
-	printl("b=" + b.toString())
+	print("b=" + b.toString())
 	pairs<integer, string> names = {1: "one"}
 	names[2] = "two"
-	printl(names[1])
-	printl(names[2])
+	print(names[1])
+	print(names[2])

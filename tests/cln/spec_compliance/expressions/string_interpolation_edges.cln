@@ -16,7 +16,10 @@ start:
 	string b = "pi={pi}"
 	string c = "name: {name}"
 	string d = "escaped braces: \{not interpolated\}"
-	string e = "chain: {1.toString()}-{2.toString()}-{3.toString()}"
+	string toStringValue = 1.toString()
+	string toStringValue2 = 2.toString()
+	string toStringValue3 = 3.toString()
+	string e = "chain: {toStringValue}-{toStringValue2}-{toStringValue3}"
 	print(a)
 	print(b)
 	print(c)

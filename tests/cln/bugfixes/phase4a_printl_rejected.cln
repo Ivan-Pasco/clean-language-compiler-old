@@ -1,0 +1,12 @@
+// Test: bugfixes/phase4a_printl_rejected
+// Grammar: print_statement
+// Semantic: decision 01-core-syntax 2.3 — only `print(x)`, always with a new line
+// Fixed in: compiler 0.33.208
+// Expected output:
+// Expected error:
+//   error[FUNC001]: `printl` was removed: write `print(x)`, which always ends the line
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	printl("hello")

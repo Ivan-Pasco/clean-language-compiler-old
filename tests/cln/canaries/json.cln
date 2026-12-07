@@ -20,7 +20,7 @@
 start:
 	string doc = "{\"name\":\"Alice\",\"age\":30}"
 	string n = json.get(doc, "name").asString() onError ""
-	printl("name:" + n)
+	print("name:" + n)
 	integer a = json.get(doc, "age").asInteger() onError 0
-	printl("age:" + a.toString())
-	printl("ok")
+	print("age:" + a.toString())
+	print("ok")

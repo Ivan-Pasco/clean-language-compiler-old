@@ -7,5 +7,5 @@ start:
 			x = x + result
 			i = i + 1
 
-		print(x) +
+		print(x)
 functions:

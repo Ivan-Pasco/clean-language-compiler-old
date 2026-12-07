@@ -25,4 +25,4 @@ start:
 			inner = 1
 		else
 			break
-	printl("exited cleanly inner=" + inner.toString())
+	print("exited cleanly inner=" + inner.toString())

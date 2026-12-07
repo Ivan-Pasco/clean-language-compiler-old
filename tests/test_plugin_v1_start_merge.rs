@@ -6,7 +6,7 @@ mod plugin_fixture;
 use plugin_fixture::{install_plugin, text, Project};
 
 const GREET_IN_START: &str =
-    "plugins:\n\tacme.greet\n\nstart:\n\tprintl(\"a\")\n\tgreet:\n\t\thello\n\tprintl(\"b\")\n";
+    "plugins:\n\tacme.greet\n\nstart:\n\tprint(\"a\")\n\tgreet:\n\t\thello\n\tprint(\"b\")\n";
 
 #[test]
 fn v1_plain_statement_output_merges_into_users_start() {
@@ -15,7 +15,7 @@ fn v1_plain_statement_output_merges_into_users_start() {
         p.home.path(),
         "acme.greet",
         &["greet"],
-        "printl(\"expanded\")",
+        "print(\"expanded\")",
         "",
     );
     p.write("greet.cln", GREET_IN_START);
@@ -31,7 +31,7 @@ fn v1_start_block_output_merges_into_users_start() {
         p.home.path(),
         "acme.greet",
         &["greet"],
-        "start:\n\tprintl(\"expanded\")",
+        "start:\n\tprint(\"expanded\")",
         "",
     );
     p.write("greet.cln", GREET_IN_START);
@@ -50,12 +50,12 @@ fn v1_top_level_block_output_merges_into_users_start() {
         p.home.path(),
         "acme.greet",
         &["greet"],
-        "printl(\"expanded\")",
+        "print(\"expanded\")",
         "",
     );
     p.write(
         "greet.cln",
-        "plugins:\n\tacme.greet\n\nstart:\n\tprintl(\"a\")\n\ngreet:\n\thello\n",
+        "plugins:\n\tacme.greet\n\nstart:\n\tprint(\"a\")\n\ngreet:\n\thello\n",
     );
     let out = p.compile("greet.cln");
     assert!(out.status.success(), "{}", text(&out));

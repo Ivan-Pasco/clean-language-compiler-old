@@ -13,8 +13,10 @@ fn parse_to_ast_returns_every_error() {
         .expect_err("out-of-order sections must not parse");
     let messages: Vec<String> = errors.iter().map(|e| e.to_string()).collect();
     assert_eq!(errors.len(), 2, "{messages:?}");
-    assert!(messages[0].contains("'state:' section is out of order"));
-    assert!(messages[1].contains("'start:' section is out of order"));
+    // Updated: convergence decision 01-core-syntax 1.10 — SYN007 reads
+    // "`X` must come before `Y`".
+    assert!(messages[0].contains("`state:` must come before"));
+    assert!(messages[1].contains("`start:` must come before"));
 }
 
 #[test]
@@ -31,12 +33,6 @@ fn json_check_lists_every_error() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!output.status.success());
-    assert!(
-        stdout.contains("'state:' section is out of order"),
-        "{stdout}"
-    );
-    assert!(
-        stdout.contains("'start:' section is out of order"),
-        "{stdout}"
-    );
+    assert!(stdout.contains("`state:` must come before"), "{stdout}");
+    assert!(stdout.contains("`start:` must come before"), "{stdout}");
 }

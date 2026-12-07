@@ -13,10 +13,10 @@
 //   false
 
 start:
-	printl("true".toBoolean().toString())
-	printl("false".toBoolean().toString())
-	printl("1".toBoolean().toString())
-	printl("0".toBoolean().toString())
+	print("true".toBoolean().toString())
+	print("false".toBoolean().toString())
+	print("1".toBoolean().toString())
+	print("0".toBoolean().toString())
 	// Changed in 0.33.184: other text raises an error instead of giving false (developer decision)
-	printl(("yes".toBoolean() onError false).toString())
-	printl(("".toBoolean() onError false).toString())
+	print(("yes".toBoolean() onError false).toString())
+	print(("".toBoolean() onError false).toString())

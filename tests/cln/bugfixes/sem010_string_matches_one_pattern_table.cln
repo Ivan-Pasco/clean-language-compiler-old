@@ -17,8 +17,8 @@
 start:
 	string s = "my-page"
 	boolean ok = s.matches("email")
-	printl(ok.toString())
+	print(ok.toString())
 	boolean phone = "+15551234567".matches("phone")
-	printl(phone.toString())
+	print(phone.toString())
 	boolean slug = s.matches("postcode")
-	printl(slug.toString())
+	print(slug.toString())

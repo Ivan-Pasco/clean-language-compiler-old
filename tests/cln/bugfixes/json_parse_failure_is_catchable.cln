@@ -20,18 +20,18 @@
 // `json.encode`.
 
 start:
-	any data = json.textToData("not json") onError null
+	any data = json.textToData("not json") onError none
 	boolean dataMissing = data is none
-	printl("fallback=" + dataMissing.toString())
-	any other = json.decode("[1,") onError null
+	print("fallback=" + dataMissing.toString())
+	any other = json.decode("[1,") onError none
 	boolean otherMissing = other is none
-	printl("decode=" + otherMissing.toString())
-	printl("caught=" + messageOf("nope"))
+	print("decode=" + otherMissing.toString())
+	print("caught=" + messageOf("nope"))
 	string inner = parseOrMessage("[") onError "caught in caller"
-	printl("inner=" + inner)
-	any good = json.textToData("{\"a\": 1}") onError null
+	print("inner=" + inner)
+	any good = json.textToData("{\"a\": 1}") onError none
 	integer a = good.a.asInteger() onError -1
-	printl("valid=" + a.toString())
+	print("valid=" + a.toString())
 
 functions:
 	string messageOf(string text)

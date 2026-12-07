@@ -39,4 +39,4 @@
 //   ok
 
 start:
-	printl("ok")
+	print("ok")

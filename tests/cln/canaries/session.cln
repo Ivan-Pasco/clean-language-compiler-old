@@ -28,4 +28,4 @@ endpoints:
 		return jsonResponse("{\"ok\":true}")
 
 start:
-	printl("ok")
+	print("ok")

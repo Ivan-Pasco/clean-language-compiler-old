@@ -16,7 +16,7 @@
 // type checker and failed later in code generation with an unrelated error.
 
 start:
-	printl("unreachable")
+	print("unreachable")
 
 class Box
 	functions:

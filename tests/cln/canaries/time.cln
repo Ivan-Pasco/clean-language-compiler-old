@@ -21,4 +21,4 @@
 start:
 	integer now = time.now()
 	string _ = now.toString()
-	printl("ok")
+	print("ok")

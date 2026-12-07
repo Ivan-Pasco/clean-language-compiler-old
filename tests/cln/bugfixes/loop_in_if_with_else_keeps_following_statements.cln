@@ -14,11 +14,11 @@
 //   nested: 3
 
 start:
-	printl(withLoop(2))
-	printl(withLoop(0))
-	printl(page(2))
-	printl(withWhile(1))
-	printl("nested: " + nested(3).toString())
+	print(withLoop(2))
+	print(withLoop(0))
+	print(page(2))
+	print(withWhile(1))
+	print("nested: " + nested(3).toString())
 
 functions:
 	string withLoop(integer n)

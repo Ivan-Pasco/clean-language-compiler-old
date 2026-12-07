@@ -22,17 +22,17 @@
 start:
 	any s = "hello"
 	any v = s["key"]
-	printl(describe(v))
+	print(describe(v))
 	any d = json.decode("\"text\"")
-	printl(describe(d["key"]))
-	printl(describe(d["key"]))
-	printl(describe(d[0]))
+	print(describe(d["key"]))
+	print(describe(d["key"]))
+	print(describe(d[0]))
 	any n = 42
-	printl(describe(n["key"]))
+	print(describe(n["key"]))
 	any o = json.decode("{\"key\": 3, \"xs\": [4, 5]}")
-	printl(describe(o["key"]))
-	printl(describe(o.xs[1]))
-	printl(describe(o.key[0]))
+	print(describe(o["key"]))
+	print(describe(o.xs[1]))
+	print(describe(o.key[0]))
 
 functions:
 	string describe(any value)

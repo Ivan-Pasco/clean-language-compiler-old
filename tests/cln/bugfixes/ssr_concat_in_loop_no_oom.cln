@@ -35,7 +35,7 @@ start:
 	while i < 100
 		digits = digits + i.toString()
 		i = i + 1
-	printl(digits.length().toString())
+	print(digits.length().toString())
 
 	// Case 2: acc = 50 copies of "x" + "y" + "z" + "w" + "v" (10 chars per outer iter, 50 outers → 500).
 	string letters = ""
@@ -43,7 +43,7 @@ start:
 	while k < 50
 		letters = letters + "xyzwvxyzwv"
 		k = k + 1
-	printl(letters.length().toString())
+	print(letters.length().toString())
 
 	// Case 3: nested accumulator — outer acc collects per-iteration
 	// inner-acc results. Inner inner loop builds "ab" 5 times = 10 chars,
@@ -60,7 +60,7 @@ start:
 			n = n + 1
 		outerAcc = outerAcc + innerAcc
 		m = m + 1
-	printl(outerAcc.length().toString())
+	print(outerAcc.length().toString())
 
 	// Case 4: accumulator with 100 single-char appends, then a post-loop
 	// regular concat to verify the finalized string behaves like any
@@ -74,4 +74,4 @@ start:
 		p = p + 1
 	// Verify post-finalize concat still works: 100 + 10 = 110.
 	chars = chars + "1234567890"
-	printl(chars.length().toString())
+	print(chars.length().toString())

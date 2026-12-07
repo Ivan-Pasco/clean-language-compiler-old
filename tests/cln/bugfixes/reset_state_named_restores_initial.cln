@@ -9,9 +9,9 @@
 
 start:
 	counter = 42
-	printl(counter.toString())
+	print(counter.toString())
 	reset counter
-	printl(counter.toString())
+	print(counter.toString())
 
 state:
 	integer counter = 10

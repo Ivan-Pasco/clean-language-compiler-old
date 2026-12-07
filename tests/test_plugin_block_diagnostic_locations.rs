@@ -106,7 +106,7 @@ fn server_project(root: &Path) {
     write(
         root,
         "app/server/main.cln",
-        "plugins:\n\tframe.server\n\tframe.data\n\nserver:\n\tport: 3000\n\nstart:\n\tprintl(\"ready\")\n",
+        "plugins:\n\tframe.server\n\tframe.data\n\nserver:\n\tport: 3000\n\nstart:\n\tprint(\"ready\")\n",
     );
     write(
         root,
@@ -242,7 +242,7 @@ fn unknown_function_in_component_event_names_the_event_line() {
             "\t\t<div onclick=\"bump\">{state.count}</div>\n", // 15
             "\n",                                              // 16
             "start:\n",                                        // 17
-            "\tprintl(\"boot\")\n",                            // 18
+            "\tprint(\"boot\")\n",                             // 18
         ),
     );
 

@@ -17,18 +17,18 @@
 start:
 	pairs<string, integer> one = {"a": 1}
 	one.set("b", 2)
-	printl(one.get("a").toString() + " " + one.get("b").toString())
+	print(one.get("a").toString() + " " + one.get("b").toString())
 	pairs<string, integer> many = {}
 	integer i = 0
 	while i < 12
 		many.set("k" + i.toString(), i * 10 + 1)
 		i = i + 1
-	printl(many.len().toString())
-	printl(many.get("k0").toString() + " " + many.get("k11").toString())
-	printl(many.has("k8").toString())
+	print(many.len().toString())
+	print(many.get("k0").toString() + " " + many.get("k11").toString())
+	print(many.has("k8").toString())
 	Holder h = Holder()
 	h.fill()
-	printl(h.map.get("x6").toString())
+	print(h.map.get("x6").toString())
 
 class Holder
 	public:

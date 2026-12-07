@@ -27,4 +27,4 @@
 
 start:
 	server.sleep(0)
-	printl("ok")
+	print("ok")

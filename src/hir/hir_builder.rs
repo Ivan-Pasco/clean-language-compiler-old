@@ -2764,7 +2764,8 @@ impl HirBuilder {
                     ),
                     Some("Merge the statements into a single 'start:' block".to_string()),
                     Some(function.location),
-                    "SEM003",
+                    // Decision 1.10 (FS-07).
+                    "SYN012",
                 ));
             }
         }

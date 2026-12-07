@@ -1,0 +1,14 @@
+// Test: bugfixes/phase4a_if_expression_rejected
+// Grammar: if_statement (`if` is a statement only)
+// Semantic: decision 01-core-syntax 1.7 — no `if c then a else b` expression
+// Fixed in: compiler 0.33.208
+// Expected output:
+// Expected error:
+//   error[SYN002]: `if c then a else b` is not an expression: set a variable in an `if` statement
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	integer age = 3
+	string label = if age > 2 then "big" else "small"
+	print(label)

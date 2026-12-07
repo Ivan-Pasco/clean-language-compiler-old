@@ -23,4 +23,4 @@
 start:
 	integer data = 12
 	iterate x in data
-		printl(x)
+		print(x)

@@ -1,0 +1,15 @@
+// Test: bugfixes/phase4a_text_join_value_rejected
+// Grammar: additive_expression
+// Semantic: decision 01-core-syntax 2.4 — `+` joins text with text only
+// Fixed in: compiler 0.33.208
+// Expected output:
+// Expected error:
+//   error[SEM004]: `+` joins text with text only, not with a integer
+//   "Age: {age}"
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	integer age = 36
+	string line = "Age: " + age
+	print(line)

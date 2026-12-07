@@ -18,10 +18,16 @@
 start:
 	string name = "Bob"
 	integer n = 3
-	string? s = null
-	printl("a={name == "Bob"}")
-	printl("b={name is "Bob"}")
-	printl("c={n > 2 and "x" == "x"}")
-	printl("d={n > 5 or "x" == "x"}")
-	printl("e={s default "n/a"}")
-	printl("f={not (name is "Al")}")
+	string? s = none
+	boolean nameValue = name == "Bob"
+	print("a={nameValue}")
+	boolean nameValue2 = name is "Bob"
+	print("b={nameValue2}")
+	boolean nValue = n > 2 and "x" == "x"
+	print("c={nValue}")
+	boolean nValue2 = n > 5 or "x" == "x"
+	print("d={nValue2}")
+	string sValue = s default "n/a"
+	print("e={sValue}")
+	boolean nameValue3 = not (name is "Al")
+	print("f={nameValue3}")

@@ -12,10 +12,10 @@
 //   count=1
 
 start:
-	printl(Home.describe())
-	printl(Home.size())
+	print(Home.describe())
+	print(Home.size())
 	Home.bump()
-	printl(Home.count())
+	print(Home.count())
 
 screen Home:
 	state:

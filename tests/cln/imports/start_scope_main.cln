@@ -13,5 +13,5 @@ import:
 
 start:
 	integer s = 1
-	printl("main " + s.toString())
-	printl(start_scope_other.helper().toString())
+	print("main " + s.toString())
+	print(start_scope_other.helper().toString())

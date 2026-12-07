@@ -56,21 +56,21 @@ start:
 	// Shape 1: direct index returns JSON text of the object
 	string data = "[{\"title\":\"Basics\"}]"
 	string s = json.encode(json.get(data, "0"))
-	printl(s)
-	printl(s.length().toString())
+	print(s)
+	print(s.length().toString())
 
 	// Shape 2: out-of-bounds returns empty
 	string oob = json.get(data, "5").asString() onError ""
 	if oob == ""
-		printl("oob-empty")
+		print("oob-empty")
 	else
-		printl("oob=" + oob)
+		print("oob=" + oob)
 
 	// Shape 3: outer-loop SSR pattern
 	string data2 = "[{\"title\":\"A\"},{\"title\":\"B\"},{\"title\":\"C\"}]"
 	string r = build(data2)
-	printl(r)
-	printl(r.length().toString())
+	print(r)
+	print(r.length().toString())
 
 class Demo
 	string sectionJson

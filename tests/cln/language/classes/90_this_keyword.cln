@@ -4,7 +4,7 @@
 
 start:
 	MyComponent comp = MyComponent()
-	printl(comp.render())
+	print(comp.render())
 
 class MyComponent
 	string name

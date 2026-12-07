@@ -33,7 +33,7 @@ fn client_build_of_file_with_endpoints_omits_handlers() {
     let entry = tmp.path().join("app.cln");
     fs::write(
         &entry,
-        "plugins:\n\tframe.server\n\nendpoints:\n\tGET \"/hello\":\n\t\tstring who = req.query(\"who\")\n\t\treturn http.respond(200, \"text/plain\", \"hi \" + who)\n\nstart:\n\tprintl(\"boot\")\n",
+        "plugins:\n\tframe.server\n\nendpoints:\n\tGET \"/hello\":\n\t\tstring who = req.query(\"who\")\n\t\treturn http.respond(200, \"text/plain\", \"hi \" + who)\n\nstart:\n\tprint(\"boot\")\n",
     )
     .unwrap();
 

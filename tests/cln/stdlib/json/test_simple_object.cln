@@ -10,11 +10,11 @@ start:
 	// Updated: convergence decision 02 TYP-13 — `.toString()` and `==` on an `any` are SEM023;
 	// a failed parse is tested with `is none` and the field is printed as an `any`.
 	if result is none
-		print("FAIL: Parsing returned null") +
+		print("FAIL: Parsing returned null")
 	else
-		print("SUCCESS: Object parsed") +
+		print("SUCCESS: Object parsed")
 
 		// Test 2: Access field
 		any countValue = safeResult.count
-		print("count field value:") +
-		print(countValue) +
+		print("count field value:")
+		print(countValue)

@@ -5,6 +5,6 @@
 start:
 	boolean t = true
 	boolean f = false
-	printl((t and f).toString())
-	printl((t or f).toString())
-	printl((not t).toString())
+	print((t and f).toString())
+	print((t or f).toString())
+	print((not t).toString())

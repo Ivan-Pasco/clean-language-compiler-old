@@ -36,7 +36,7 @@ use clean_language_compiler::MemoryTier;
 fn compile_multi_file_with_memory_tier_returns_build_state_tuple() {
     let tmp = TempDir::new().expect("tempdir");
     let main = tmp.path().join("main.cln");
-    fs::write(&main, "start:\n\tprintln(\"hello\")\n").expect("write main.cln");
+    fs::write(&main, "start:\n\tprint(\"hello\")\n").expect("write main.cln");
 
     let result = clean_language_compiler::compile_multi_file_with_memory_tier(
         &main,
@@ -79,7 +79,7 @@ fn compile_multi_file_release_returns_build_state_tuple() {
     // through `load_plugins_with_build_state` and returns the snapshot.
     let tmp = TempDir::new().expect("tempdir");
     let main = tmp.path().join("main.cln");
-    fs::write(&main, "start:\n\tprintln(\"hello\")\n").expect("write main.cln");
+    fs::write(&main, "start:\n\tprint(\"hello\")\n").expect("write main.cln");
 
     let result = clean_language_compiler::compile_multi_file_release(
         &main,

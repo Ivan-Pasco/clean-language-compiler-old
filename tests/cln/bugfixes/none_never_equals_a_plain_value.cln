@@ -24,20 +24,20 @@
 // and was true, as was `none == ""`.
 
 start:
-	print(none == 0)
-	print(0 == none)
-	print(none == false)
-	print(none == "")
-	print(none != 0)
-	print(none != "")
+	print(0 is none)
+	print(0 is none)
+	print(false is none)
+	print("" is none)
+	print(0 isnt none)
+	print("" isnt none)
 	print(none is 0)
-	print(none == 0.0)
+	print(0.0 is none)
 	integer? n = 0
-	print(n == none)
-	print(n != none)
+	print(n is none)
+	print(n isnt none)
 	boolean? b = false
-	print(b == none)
+	print(b is none)
 	string? s = ""
-	print(s == none)
-	print(s != none)
-	print(none == none)
+	print(s is none)
+	print(s isnt none)
+	print(none is none)

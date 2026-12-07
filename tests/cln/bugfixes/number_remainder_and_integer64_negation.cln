@@ -17,14 +17,14 @@ start:
 	number a = 7.5
 	number b = 2.0
 	number r = a % b
-	printl(r.toString())
+	print(r.toString())
 	number n = -7.5
 	number nr = n % b
-	printl(nr.toString())
+	print(nr.toString())
 	integer m = 17 % 5
-	printl(m.toString())
+	print(m.toString())
 	integer:64 big = 5000000000
 	integer:64 neg = -big
-	printl(neg.toString())
+	print(neg.toString())
 	integer:64 back = -neg
-	printl(back.toString())
+	print(back.toString())

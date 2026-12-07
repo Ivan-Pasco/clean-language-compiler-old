@@ -14,6 +14,6 @@
 start:
 	list<integer> xs = [1, 2]
 	string key = "a"
-	printl(key)
+	print(key)
 	integer v = xs[key]
-	printl(v.toString())
+	print(v.toString())

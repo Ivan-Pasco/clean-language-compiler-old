@@ -11,5 +11,5 @@
 
 start:
 	integer x = 1
-	printl(x.toString())
+	print(x.toString())
 	notDeclared(x)
