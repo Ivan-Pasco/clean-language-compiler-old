@@ -1,0 +1,461 @@
+//! Old forms removed by convergence Phase 4A that the parser finds.
+//!
+//! Each check reports an error that names the new form. Under `cln migrate`
+//! (see `crate::migrate`) it records the site instead and the parse goes on
+//! with the old meaning, so one run finds every old form in a file.
+
+use super::TokenParser;
+use crate::ast::{Expression, SourceLocation, Value};
+use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::migrate::collector::{self, SiteKind};
+
+/// File name of the location that links a placeholder's value to the
+/// typechecker's report of its type under `cln migrate`.
+pub const MIGRATE_PLACEHOLDER_FILE: &str = "<migrate-placeholder>";
+/// Same for an `if c then a else b` expression.
+pub const MIGRATE_IF_FILE: &str = "<migrate-if>";
+
+/// A syntax error with a code, a message and a help line.
+pub(crate) fn old_form_error(
+    code: &str,
+    message: String,
+    help: &str,
+    location: SourceLocation,
+) -> CompilerError {
+    CompilerError::Syntax {
+        context: Box::new(
+            ErrorContext::new(
+                message,
+                Some(help.to_string()),
+                ErrorType::Syntax,
+                Some(location),
+            )
+            .with_error_code(code),
+        ),
+    }
+}
+
+/// The location `chars` characters to the right of `location` on its line.
+fn shifted(location: &SourceLocation, chars: usize, bytes: usize) -> SourceLocation {
+    SourceLocation {
+        line: location.line,
+        column: location.column + chars,
+        file: location.file.clone(),
+        byte_start: location.byte_start.map(|b| b + bytes),
+        byte_end: None,
+    }
+}
+
+/// Byte offsets of the `{` characters a string literal holds as text, each
+/// with the offset of its matching `}` when there is one. `quote` is the
+/// byte offset of the opening quote in `source`.
+///
+/// A `{` is text when the lexer does not read it as a placeholder (decision
+/// 1.8 removes that guess). `\{` is already escaped, and braces that start
+/// with an escaped quote (`"{\"a\": 1}"`) stay text in the new form too.
+pub fn literal_braces(source: &str, quote: usize) -> Vec<(usize, Option<usize>)> {
+    let bytes = source.as_bytes();
+    let mut found = Vec::new();
+    if bytes.get(quote) != Some(&b'"') {
+        return found;
+    }
+    let mut i = quote + 1;
+    // Open literal braces waiting for their `}`, as indexes into `found`.
+    let mut open: Vec<usize> = Vec::new();
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' | b'\n' => break,
+            b'\\' => {
+                i += 2;
+                continue;
+            }
+            b'{' => {
+                let (placeholder, scanned) =
+                    crate::lexer::specification_lexer::brace_opens_placeholder(&source[i..]);
+                if placeholder {
+                    i = skip_placeholder(source, i);
+                    continue;
+                }
+                let after = source[i + 1..].trim_start_matches(' ');
+                if !after.starts_with("\\\"") {
+                    open.push(found.len());
+                    found.push((i, None));
+                }
+                let _ = scanned;
+                i += 1;
+                continue;
+            }
+            b'}' => {
+                if let Some(index) = open.pop() {
+                    found[index].1 = Some(i);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    found
+}
+
+/// The byte offset just past the placeholder that opens at `open` (a `{`),
+/// skipping strings nested inside it.
+pub fn skip_placeholder(source: &str, open: usize) -> usize {
+    let bytes = source.as_bytes();
+    let mut depth = 0usize;
+    let mut i = open;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return i + 1;
+                }
+            }
+            b'"' => {
+                // A nested string literal: skip to its closing quote.
+                i += 1;
+                while i < bytes.len() && bytes[i] != b'"' && bytes[i] != b'\n' {
+                    if bytes[i] == b'\\' {
+                        i += 1;
+                    } else if bytes[i] == b'{' {
+                        i = skip_placeholder(source, i);
+                        continue;
+                    }
+                    i += 1;
+                }
+            }
+            b'\n' => return i,
+            _ => {}
+        }
+        i += 1;
+    }
+    i
+}
+
+/// Whether a placeholder value is a name or a field path (`name`,
+/// `user.name`, `a.b.c`), the only values a placeholder may hold
+/// (decision 2.5).
+pub fn is_name_or_field_path(expr: &Expression) -> bool {
+    match expr {
+        Expression::Variable(_) => true,
+        Expression::PropertyAccess { object, .. } => is_name_or_field_path(object),
+        _ => false,
+    }
+}
+
+impl TokenParser {
+    /// Report an old form, or record it under `cln migrate`.
+    pub(super) fn old_form(
+        &self,
+        rule: &'static str,
+        location: SourceLocation,
+        kind: SiteKind,
+        error: CompilerError,
+    ) -> Result<(), CompilerError> {
+        if collector::active() {
+            collector::record(rule, location, kind);
+            Ok(())
+        } else if crate::migrate::rules::enforced(rule) {
+            Err(error)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// `null` (decision 1.6): the token is the `none` keyword spelled `null`.
+    pub(super) fn check_null_spelling(
+        &self,
+        token_text: &str,
+        location: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        if token_text != "null" {
+            return Ok(());
+        }
+        self.old_form(
+            "none-word",
+            location.clone(),
+            SiteKind::Replace {
+                old: "null".to_string(),
+                new: "none".to_string(),
+            },
+            old_form_error(
+                "SYN002",
+                "`null` is not a Clean word: write `none`".to_string(),
+                "if value is none\n\tprint(\"missing\")",
+                location.clone(),
+            ),
+        )
+    }
+
+    /// `x == none` / `x != none` (decision 1.3): absence is tested with
+    /// `is none` / `isnt none`.
+    pub(super) fn check_none_comparison(
+        &self,
+        left: &Expression,
+        right: &Expression,
+        equal: bool,
+        operator: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        let is_none = |e: &Expression| matches!(e, Expression::Literal(Value::None));
+        if !is_none(left) && !is_none(right) {
+            return Ok(());
+        }
+        let (old, new) = if equal { ("==", "is") } else { ("!=", "isnt") };
+        let message = format!("Test absence with `{new} none`, not `{old} none`");
+        let error = old_form_error(
+            "SEM004",
+            message,
+            "if value is none\n\tprint(\"missing\")",
+            operator.clone(),
+        );
+        let kind = if is_none(left) && !is_none(right) {
+            SiteKind::Todo {
+                message: format!("`none {old} x`: write `x {new} none`"),
+            }
+        } else {
+            // `== none` / `!= null` as written, so the rewrite finds the
+            // pair even where a plugin moved the line.
+            let written = operator.byte_start.and_then(|at| {
+                let rest = self.source_content.get(at + old.len()..)?;
+                let spaces = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+                let word = &rest[spaces..];
+                ["none", "null"]
+                    .iter()
+                    .find(|w| {
+                        word.starts_with(**w)
+                            && !word[w.len()..]
+                                .starts_with(|c: char| c.is_alphanumeric() || c == '_')
+                    })
+                    .map(|w| self.source_content[at..at + old.len() + spaces + w.len()].to_string())
+            });
+            match written {
+                Some(written) => SiteKind::Replace {
+                    old: written,
+                    new: format!("{new} none"),
+                },
+                None => SiteKind::Replace {
+                    old: old.to_string(),
+                    new: new.to_string(),
+                },
+            }
+        };
+        self.old_form("none-compare", operator.clone(), kind, error)
+    }
+
+    /// `printl(x)` / `println(x)` (decision 2.3): `print(x)` always ends the
+    /// line. `name` is the called name, `location` its first character.
+    pub(super) fn check_print_alias(
+        &self,
+        name: &str,
+        argument_count: usize,
+        location: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        if name != "printl" && name != "println" {
+            return Ok(());
+        }
+        let kind = if argument_count == 0 {
+            SiteKind::Replace {
+                old: format!("{name}()"),
+                new: "print(\"\")".to_string(),
+            }
+        } else {
+            SiteKind::Replace {
+                old: name.to_string(),
+                new: "print".to_string(),
+            }
+        };
+        self.old_form(
+            "print-one",
+            location.clone(),
+            kind,
+            old_form_error(
+                "FUNC001",
+                format!("`{name}` was removed: write `print(x)`, which always ends the line"),
+                "print(\"Hello\")",
+                location.clone(),
+            ),
+        )
+    }
+
+    /// The `{` characters a string literal token holds as text
+    /// (decision 1.8). `location` is the token's, at the opening quote.
+    pub(super) fn check_literal_braces(
+        &self,
+        location: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        let Some(quote) = location.byte_start else {
+            return Ok(());
+        };
+        if self.source_content.as_bytes().get(quote) != Some(&b'"') {
+            return Ok(());
+        }
+        let braces = literal_braces(&self.source_content, quote);
+        let Some(&(first, _)) = braces.first() else {
+            return Ok(());
+        };
+        let at = |offset: usize| {
+            let text = &self.source_content[quote..offset];
+            shifted(location, text.chars().count(), text.len())
+        };
+        let error = old_form_error(
+            "SYN011",
+            "A `{` in text opens a placeholder: write `\\{` (and `\\}`) for a brace".to_string(),
+            "print(\"a set: \\{1, 2\\}\")",
+            at(first),
+        );
+        if !collector::active() {
+            return if crate::migrate::rules::enforced("literal-brace") {
+                Err(error)
+            } else {
+                Ok(())
+            };
+        }
+        // One edit per string: the whole literal, so the rewrite finds it
+        // even where a plugin moved the line.
+        let end = crate::migrate::scan::string_end(&self.source_content, quote);
+        let old = self.source_content[quote..end].to_string();
+        let mut new = old.clone();
+        let mut positions: Vec<usize> = braces
+            .iter()
+            .flat_map(|(open, close)| std::iter::once(*open).chain(*close))
+            .map(|offset| offset - quote)
+            .collect();
+        positions.sort_unstable_by(|a, b| b.cmp(a));
+        for at in positions {
+            new.insert(at, '\\');
+        }
+        self.old_form(
+            "literal-brace",
+            location.clone(),
+            SiteKind::Replace { old, new },
+            error,
+        )
+    }
+
+    /// A placeholder holding more than a name or field path
+    /// (decision 2.5). Under `cln migrate` the value is returned wrapped in
+    /// a `toString()` call whose location links it to the typechecker's
+    /// report of its type; the text is the same.
+    pub(super) fn check_placeholder(
+        &self,
+        value: Expression,
+        location: &SourceLocation,
+    ) -> Result<Expression, CompilerError> {
+        if is_name_or_field_path(&value) {
+            return Ok(value);
+        }
+        let error = old_form_error(
+            "SYN011",
+            "A placeholder holds a name or a field path: put the value in a variable first"
+                .to_string(),
+            "integer count = items.length()\nprint(\"{count} items\")",
+            location.clone(),
+        );
+        if !collector::active() {
+            return if crate::migrate::rules::enforced("placeholder-name") {
+                Err(error)
+            } else {
+                Ok(value)
+            };
+        }
+        let id = collector::next_id();
+        collector::record(
+            "placeholder-name",
+            location.clone(),
+            SiteKind::Placeholder { id },
+        );
+        Ok(Expression::MethodCall {
+            object: Box::new(value),
+            method: "toString".to_string(),
+            arguments: Vec::new(),
+            location: SourceLocation {
+                line: id,
+                column: 0,
+                file: MIGRATE_PLACEHOLDER_FILE.to_string(),
+                byte_start: None,
+                byte_end: None,
+            },
+        })
+    }
+
+    /// `print(a, b)` (decision 2.3): one value, so the values become one
+    /// text with placeholders. `spans` are each argument's byte range
+    /// (start of its first token, start of the token after it).
+    pub(super) fn check_print_arguments(
+        &self,
+        arguments: &[Expression],
+        spans: &[(Option<usize>, Option<usize>)],
+        open_paren: &SourceLocation,
+        close_paren: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        let error = old_form_error(
+            "SYN002",
+            "`print` takes one value: join the values in one text, e.g. `print(\"{a}{b}\")`"
+                .to_string(),
+            "print(\"{name}: {count}\")",
+            open_paren.clone(),
+        );
+        if !collector::active() {
+            return if crate::migrate::rules::enforced("print-one") {
+                Err(error)
+            } else {
+                Ok(())
+            };
+        }
+        let source = &self.source_content;
+        let mut text = String::new();
+        let mut todo = None;
+        for (argument, span) in arguments.iter().zip(spans) {
+            let slice = match span {
+                (Some(start), Some(end)) if start <= end && *end <= source.len() => {
+                    source[*start..*end].trim_end()
+                }
+                _ => {
+                    todo = Some("the arguments could not be read back from the source");
+                    break;
+                }
+            };
+            match argument {
+                Expression::Literal(Value::String(_)) | Expression::StringInterpolation(_)
+                    if slice.len() >= 2 && slice.starts_with('"') && slice.ends_with('"') =>
+                {
+                    text.push_str(&slice[1..slice.len() - 1]);
+                }
+                value if is_name_or_field_path(value) => {
+                    text.push('{');
+                    text.push_str(slice);
+                    text.push('}');
+                }
+                _ => {
+                    todo = Some(
+                        "join the values in one text: put each value that is not a name in a \
+                         variable first, then `print(\"{a}{b}\")`",
+                    );
+                    break;
+                }
+            }
+        }
+        let (Some(open), Some(close)) = (open_paren.byte_start, close_paren.byte_start) else {
+            todo = todo.or(Some("the arguments could not be read back from the source"));
+            return self.old_form(
+                "print-one",
+                open_paren.clone(),
+                SiteKind::Todo {
+                    message: todo.unwrap_or_default().to_string(),
+                },
+                error,
+            );
+        };
+        let kind = match todo {
+            Some(message) => SiteKind::Todo {
+                message: message.to_string(),
+            },
+            None => SiteKind::Replace {
+                old: source[open..=close].to_string(),
+                new: format!("(\"{text}\")"),
+            },
+        };
+        self.old_form("print-one", open_paren.clone(), kind, error)
+    }
+}

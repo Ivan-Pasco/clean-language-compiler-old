@@ -1,0 +1,14 @@
+// Migrate: print-one (decision 2.3)
+// Expected output:
+//   Hello
+//   Ada
+//   Ada is 36
+//   done
+
+start:
+	string name = "Ada"
+	integer age = 36
+	printl("Hello")
+	println(name)
+	print(name, " is ", age)
+	printl("done")

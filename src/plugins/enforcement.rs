@@ -680,7 +680,7 @@ fn collect_call_names_from_expr(expr: &Expression, names: &mut Vec<String>) {
         | Expression::ObjectCreation { arguments, .. }
         | Expression::BaseCall { arguments, .. } => collect_call_names_from_exprs(arguments, names),
         Expression::ListLiteral(elements) => collect_call_names_from_exprs(elements, names),
-        Expression::Binary(left, _, right) | Expression::ListAccess(left, right) => {
+        Expression::Binary(left, _, right, ..) | Expression::ListAccess(left, right) => {
             collect_call_names_from_expr(left, names);
             collect_call_names_from_expr(right, names);
         }

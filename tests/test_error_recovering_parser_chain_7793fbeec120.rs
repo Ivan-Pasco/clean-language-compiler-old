@@ -46,7 +46,7 @@ use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse
 fn count_add_chain_depth(expr: &Expression) -> usize {
     let mut current = expr;
     let mut depth = 0;
-    while let Expression::Binary(left, BinaryOperator::Add, _right) = current {
+    while let Expression::Binary(left, BinaryOperator::Add, _right, ..) = current {
         depth += 1;
         current = left;
     }
@@ -55,7 +55,7 @@ fn count_add_chain_depth(expr: &Expression) -> usize {
 
 fn leftmost_variable_name(expr: &Expression) -> Option<&str> {
     let mut current = expr;
-    while let Expression::Binary(left, _, _) = current {
+    while let Expression::Binary(left, ..) = current {
         current = left;
     }
     match current {
@@ -66,7 +66,7 @@ fn leftmost_variable_name(expr: &Expression) -> Option<&str> {
 
 fn rightmost_string_literal(expr: &Expression) -> Option<&str> {
     match expr {
-        Expression::Binary(_, _, right) => rightmost_string_literal(right),
+        Expression::Binary(_, _, right, ..) => rightmost_string_literal(right),
         Expression::Literal(Value::String(s)) => Some(s),
         _ => None,
     }

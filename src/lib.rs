@@ -89,6 +89,8 @@ pub mod hir;
 pub mod lexer;
 /// Model Context Protocol server — IDE tooling integration
 pub mod mcp;
+
+pub mod migrate;
 /// Medium-level Intermediate Representation — Stage 6 (TAST to MIR with optimizations)
 pub mod mir;
 /// Parser — Stage 2 (tokens to AST via recursive descent)
@@ -960,7 +962,12 @@ fn with_entry_file<T>(
         .map(|p| p.to_path_buf())
         .unwrap_or_default();
     let previous = ENTRY_PATH_ALIAS.with(|a| a.replace(Some((scratch_dirs, display_dir))));
-    let result = run(&entry, vec![scratch.path().to_path_buf()]).map_err(|mut errors| {
+    // Imports still resolve from the file's own folder.
+    let mut search_paths = vec![scratch.path().to_path_buf()];
+    if let Some(parent) = requested_path.parent().filter(|p| p.is_dir()) {
+        search_paths.push(parent.to_path_buf());
+    }
+    let result = run(&entry, search_paths).map_err(|mut errors| {
         remap_entry_paths(&mut errors);
         errors
     });

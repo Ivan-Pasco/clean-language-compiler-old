@@ -1401,7 +1401,7 @@ impl TokenParser {
                 "SYN002",
             ));
         }
-        let Expression::Binary(test_expression, BinaryOperator::Equal, expected_value) = line
+        let Expression::Binary(test_expression, BinaryOperator::Equal, expected_value, ..) = line
         else {
             return Err(CompilerError::syntax_error_with_code(
                 "A one-line test is `expression == expected`",

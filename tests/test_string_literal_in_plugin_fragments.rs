@@ -16,7 +16,7 @@ fn string_literals(source: &str) -> Vec<String> {
     fn walk(e: &Expression, out: &mut Vec<String>) {
         match e {
             Expression::Literal(Value::String(s)) => out.push(s.clone()),
-            Expression::Binary(l, _, r) => {
+            Expression::Binary(l, _, r, ..) => {
                 walk(l, out);
                 walk(r, out);
             }

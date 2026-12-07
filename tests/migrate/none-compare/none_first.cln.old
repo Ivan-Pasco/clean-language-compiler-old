@@ -1,0 +1,7 @@
+// Migrate: none-compare (decision 1.3)
+// Expected todo: write `x is none`
+
+start:
+	integer? nick = none
+	if none == nick
+		print("no nick")

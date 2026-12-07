@@ -601,147 +601,7 @@ impl<'a> SpecificationLexer<'a> {
     /// nested string literal. Anything else (':', whitespace-only, closing
     /// brace, etc.) is treated as a literal '{'.
     fn scan_brace_interpolation(&self) -> (bool, usize) {
-        let mut ahead = self.input.clone().peekable();
-        let mut scanned = 0usize;
-
-        // The '{' itself
-        if ahead.next() != Some('{') {
-            return (false, 0);
-        }
-        scanned += 1;
-
-        // Leading whitespace (same set skip_whitespace() skips)
-        while let Some(&c) = ahead.peek() {
-            if c.is_whitespace() && c != '\n' && c != '\t' {
-                ahead.next();
-                scanned += 1;
-            } else {
-                break;
-            }
-        }
-
-        let is_expression_start = match ahead.peek() {
-            Some(&c) => {
-                c.is_alphabetic()
-                    || c == '_'
-                    || c.is_ascii_digit()
-                    || matches!(c, '(' | '-' | '+' | '!' | '[' | '"')
-            }
-            // End of input after '{' - not interpolation
-            None => return (false, scanned),
-        };
-        if !is_expression_start {
-            return (false, scanned);
-        }
-
-        let mut sub_depth: u32 = 1;
-        let mut paren_depth: u32 = 0;
-        let mut bracket_depth: u32 = 0;
-        // Last non-whitespace character and the identifier/keyword ending
-        // there, to tell a nested string literal (`{f("q")}`) from the
-        // closing quote of the outer string (`"a {b" + "c}"`).
-        let mut prev = '{';
-        let mut word = String::new();
-        let mut word_ended = true;
-        while let Some(&c) = ahead.peek() {
-            match c {
-                '{' => sub_depth += 1,
-                '}' => {
-                    sub_depth -= 1;
-                    if sub_depth == 0 {
-                        return (true, scanned + 1);
-                    }
-                }
-                '(' => paren_depth += 1,
-                ')' => paren_depth = paren_depth.saturating_sub(1),
-                '[' => bracket_depth += 1,
-                ']' => bracket_depth = bracket_depth.saturating_sub(1),
-                // A quote where an operand is expected opens a nested string
-                // literal (grammar.ebnf `string_interpolation` holds a full
-                // expression): skip it so its quotes and braces are not taken
-                // for the outer string's.
-                '"' if Self::operand_expected(prev, &word) => {
-                    // On failure the outer string ends at this quote, so the
-                    // probe reports only what came before it.
-                    let quote_at = scanned;
-                    ahead.next();
-                    scanned += 1;
-                    loop {
-                        match ahead.next() {
-                            Some('"') => break,
-                            Some('\\') => {
-                                if ahead.next().is_none() {
-                                    return (false, quote_at);
-                                }
-                                scanned += 1;
-                            }
-                            Some('\n') | None => return (false, quote_at),
-                            Some(_) => {}
-                        }
-                        scanned += 1;
-                    }
-                    scanned += 1;
-                    prev = '"';
-                    word.clear();
-                    continue;
-                }
-                // End-of-string or newline before the matching brace — the user
-                // did not close the interpolation, treat as literal.
-                '"' | '\n' => return (false, scanned),
-                // Characters that never appear in a Clean expression. ':' is the
-                // block-header marker; ';' / '#' / '@' / '$' / '?' are not in the
-                // expression grammar either. Their presence means the braces are
-                // not interpolation.
-                ':' | ';' | '#' | '@' | '$' | '?' => return (false, scanned),
-                // A top-level ',' (outside any nested '(' or '[') cannot appear in
-                // a single logical_expression — commas are only legal as
-                // separators inside call-arg lists or list/matrix literals. Seeing
-                // one at the outer brace level means the braces are a literal
-                // DSL/glob pattern like "{a,b}" or "Hero.{design,behavior}.md",
-                // not an interpolation.
-                ',' if paren_depth == 0 && bracket_depth == 0 => return (false, scanned),
-                _ => {}
-            }
-            if c.is_alphanumeric() || c == '_' {
-                // Whitespace ends a word, so `name is` is the word "is", not
-                // "nameis".
-                if word_ended {
-                    word.clear();
-                    word_ended = false;
-                }
-                word.push(c);
-                prev = c;
-            } else if c.is_whitespace() {
-                word_ended = true;
-            } else {
-                prev = c;
-                word.clear();
-                word_ended = false;
-            }
-            ahead.next();
-            scanned += 1;
-        }
-
-        // Ran off the end of the input: the string itself is unterminated and
-        // the interpolated-string reader reports it.
-        (true, scanned)
-    }
-
-    /// Whether an operand (here: a nested string literal) may follow the
-    /// interpolation text seen so far, given its last non-whitespace
-    /// character and the word ending there.
-    ///
-    /// A quote right after the opening `{` is not included: `"{" + x + "}"`
-    /// is the common way to build braces, so there the quote ends the outer
-    /// string and the brace is literal text.
-    fn operand_expected(prev: char, word: &str) -> bool {
-        matches!(
-            prev,
-            '(' | '[' | ',' | '+' | '-' | '*' | '/' | '%' | '=' | '<' | '>' | '!' | '^'
-        ) || matches!(
-            word,
-            "and" | "or" | "not" | "is" | "isnt" | "default" | "onError" | "then" | "else"
-        )
+        brace_opens_placeholder(&self.source_content[self.current_pos..])
     }
 
     /// Read expression tokens inside interpolation {}.
@@ -1251,6 +1111,153 @@ impl<'a> SpecificationLexer<'a> {
             String::new()
         }
     }
+}
+
+/// Decide whether the `{` at the start of `rest` opens a string placeholder
+/// (the lexer's rule, shared with `cln migrate`). Returns the decision and
+/// the number of characters looked at (from the `{` up to where it stopped).
+pub fn brace_opens_placeholder(rest: &str) -> (bool, usize) {
+    let mut ahead = rest.chars().peekable();
+    let mut scanned = 0usize;
+
+    // The '{' itself
+    if ahead.next() != Some('{') {
+        return (false, 0);
+    }
+    scanned += 1;
+
+    // Leading whitespace (same set skip_whitespace() skips)
+    while let Some(&c) = ahead.peek() {
+        if c.is_whitespace() && c != '\n' && c != '\t' {
+            ahead.next();
+            scanned += 1;
+        } else {
+            break;
+        }
+    }
+
+    let is_expression_start = match ahead.peek() {
+        Some(&c) => {
+            c.is_alphabetic()
+                || c == '_'
+                || c.is_ascii_digit()
+                || matches!(c, '(' | '-' | '+' | '!' | '[' | '"')
+        }
+        // End of input after '{' - not interpolation
+        None => return (false, scanned),
+    };
+    if !is_expression_start {
+        return (false, scanned);
+    }
+
+    let mut sub_depth: u32 = 1;
+    let mut paren_depth: u32 = 0;
+    let mut bracket_depth: u32 = 0;
+    // Last non-whitespace character and the identifier/keyword ending
+    // there, to tell a nested string literal (`{f("q")}`) from the
+    // closing quote of the outer string (`"a {b" + "c}"`).
+    let mut prev = '{';
+    let mut word = String::new();
+    let mut word_ended = true;
+    while let Some(&c) = ahead.peek() {
+        match c {
+            '{' => sub_depth += 1,
+            '}' => {
+                sub_depth -= 1;
+                if sub_depth == 0 {
+                    return (true, scanned + 1);
+                }
+            }
+            '(' => paren_depth += 1,
+            ')' => paren_depth = paren_depth.saturating_sub(1),
+            '[' => bracket_depth += 1,
+            ']' => bracket_depth = bracket_depth.saturating_sub(1),
+            // A quote where an operand is expected opens a nested string
+            // literal (grammar.ebnf `string_interpolation` holds a full
+            // expression): skip it so its quotes and braces are not taken
+            // for the outer string's.
+            '"' if operand_expected(prev, &word) => {
+                // On failure the outer string ends at this quote, so the
+                // probe reports only what came before it.
+                let quote_at = scanned;
+                ahead.next();
+                scanned += 1;
+                loop {
+                    match ahead.next() {
+                        Some('"') => break,
+                        Some('\\') => {
+                            if ahead.next().is_none() {
+                                return (false, quote_at);
+                            }
+                            scanned += 1;
+                        }
+                        Some('\n') | None => return (false, quote_at),
+                        Some(_) => {}
+                    }
+                    scanned += 1;
+                }
+                scanned += 1;
+                prev = '"';
+                word.clear();
+                continue;
+            }
+            // End-of-string or newline before the matching brace — the user
+            // did not close the interpolation, treat as literal.
+            '"' | '\n' => return (false, scanned),
+            // Characters that never appear in a Clean expression. ':' is the
+            // block-header marker; ';' / '#' / '@' / '$' / '?' are not in the
+            // expression grammar either. Their presence means the braces are
+            // not interpolation.
+            ':' | ';' | '#' | '@' | '$' | '?' => return (false, scanned),
+            // A top-level ',' (outside any nested '(' or '[') cannot appear in
+            // a single logical_expression — commas are only legal as
+            // separators inside call-arg lists or list/matrix literals. Seeing
+            // one at the outer brace level means the braces are a literal
+            // DSL/glob pattern like "{a,b}" or "Hero.{design,behavior}.md",
+            // not an interpolation.
+            ',' if paren_depth == 0 && bracket_depth == 0 => return (false, scanned),
+            _ => {}
+        }
+        if c.is_alphanumeric() || c == '_' {
+            // Whitespace ends a word, so `name is` is the word "is", not
+            // "nameis".
+            if word_ended {
+                word.clear();
+                word_ended = false;
+            }
+            word.push(c);
+            prev = c;
+        } else if c.is_whitespace() {
+            word_ended = true;
+        } else {
+            prev = c;
+            word.clear();
+            word_ended = false;
+        }
+        ahead.next();
+        scanned += 1;
+    }
+
+    // Ran off the end of the input: the string itself is unterminated and
+    // the interpolated-string reader reports it.
+    (true, scanned)
+}
+
+/// Whether an operand (here: a nested string literal) may follow the
+/// interpolation text seen so far, given its last non-whitespace
+/// character and the word ending there.
+///
+/// A quote right after the opening `{` is not included: `"{" + x + "}"`
+/// is the common way to build braces, so there the quote ends the outer
+/// string and the brace is literal text.
+fn operand_expected(prev: char, word: &str) -> bool {
+    matches!(
+        prev,
+        '(' | '[' | ',' | '+' | '-' | '*' | '/' | '%' | '=' | '<' | '>' | '!' | '^'
+    ) || matches!(
+        word,
+        "and" | "or" | "not" | "is" | "isnt" | "default" | "onError" | "then" | "else"
+    )
 }
 
 // Error types for lexer

@@ -1,0 +1,296 @@
+//! `cln migrate`: rewrite code that uses forms the convergence phases
+//! removed (foundation/convergence/PHASE4_PLAN.md, "The rewrite tool").
+//!
+//! The compiler is the one place that knows each old form: every check that
+//! rejects one also records it while `cln migrate` runs (see
+//! [`collector`]). [`engine`] turns those records into edits, applies them
+//! and runs the compiler again until nothing is left. A case it cannot
+//! rewrite safely is reported as a to-do with file and line.
+//!
+//! `.md` files are migrated block by block (```clean and ```cln fences); a
+//! block that is not a whole program is checked inside a `start:` section.
+
+pub mod collector;
+pub mod engine;
+pub mod rules;
+pub mod scan;
+
+pub use engine::{Change, Outcome, Todo};
+
+use std::path::{Path, PathBuf};
+
+/// What `cln migrate` was asked to do.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// Apply the changes (otherwise only list them).
+    pub write: bool,
+    /// Only this rule.
+    pub rule: Option<String>,
+}
+
+/// The result for one file.
+#[derive(Debug, Clone)]
+pub struct FileReport {
+    pub path: PathBuf,
+    pub outcome: Outcome,
+}
+
+/// Folders never searched for files.
+const SKIPPED_DIRS: &[&str] = &[
+    ".git",
+    "target",
+    "node_modules",
+    ".worktrees",
+    "_backup",
+    "dist",
+    ".data",
+    "output",
+];
+
+/// Every `.cln` and `.md` file under the given paths.
+pub fn collect_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for path in paths {
+        if path.is_file() {
+            out.push(path.clone());
+        } else if path.is_dir() {
+            walk(path, &mut out);
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut entries: Vec<_> = entries.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for path in entries {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if path.is_dir() {
+            if !SKIPPED_DIRS.contains(&name) {
+                walk(&path, out);
+            }
+        } else if name.ends_with(".cln") || name.ends_with(".md") {
+            out.push(path);
+        }
+    }
+}
+
+/// Migrate one file's text (`.cln` or `.md`).
+pub fn migrate_file_text(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
+    if path.extension().is_some_and(|e| e == "md") {
+        migrate_markdown(path, text, rule)
+    } else {
+        engine::migrate_source(text, &path.to_string_lossy(), rule)
+    }
+}
+
+/// Whether a code block is a whole program (it has a section at the top
+/// level) rather than a few statements.
+fn is_whole_program(code: &str) -> bool {
+    code.lines().any(|line| {
+        let t = line.trim_end();
+        !t.starts_with(['\t', ' ']) && !t.is_empty() && !t.starts_with("//") && {
+            let head = t.split_whitespace().next().unwrap_or("");
+            t.ends_with(':')
+                || matches!(
+                    head,
+                    "class" | "functions:" | "start:" | "plugins:" | "import:"
+                )
+                || t.starts_with("package:")
+        }
+    })
+}
+
+/// Migrate the Clean code blocks of a Markdown file.
+fn migrate_markdown(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
+    let mut out = String::with_capacity(text.len());
+    let mut outcome = Outcome::default();
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let mut i = 0;
+    let mut block_number = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        let fence = line.trim_start();
+        let is_clean_fence = fence.starts_with("```clean") || fence.starts_with("```cln");
+        if !is_clean_fence {
+            out.push_str(line);
+            i += 1;
+            continue;
+        }
+        out.push_str(line);
+        let fence_line = i + 1;
+        let indent: String = line.chars().take_while(|c| *c == ' ').collect();
+        i += 1;
+        let body_start = i;
+        while i < lines.len() && !lines[i].trim_start().starts_with("```") {
+            i += 1;
+        }
+        let body: String = lines[body_start..i]
+            .iter()
+            .map(|l| l.strip_prefix(indent.as_str()).unwrap_or(l))
+            .collect();
+        block_number += 1;
+        let block_path = path.with_file_name(format!(
+            "{}.block{}.cln",
+            path.file_stem().and_then(|s| s.to_str()).unwrap_or("doc"),
+            block_number
+        ));
+        let block_path = block_path.to_string_lossy().to_string();
+        let whole = is_whole_program(&body);
+        let (source, shift) = if whole {
+            (body.clone(), 0)
+        } else {
+            let wrapped: String = body
+                .split_inclusive('\n')
+                .map(|l| {
+                    if l.trim().is_empty() {
+                        l.to_string()
+                    } else {
+                        format!("\t{l}")
+                    }
+                })
+                .collect();
+            (format!("start:\n{wrapped}"), 1)
+        };
+        let block = engine::migrate_source(&source, &block_path, rule);
+        let mut migrated = block.source.clone();
+        if !whole {
+            migrated = migrated
+                .split_once('\n')
+                .map(|(_, rest)| rest.to_string())
+                .unwrap_or_default()
+                .split_inclusive('\n')
+                .map(|l| l.strip_prefix('\t').unwrap_or(l).to_string())
+                .collect();
+        }
+        let to_doc_line = |l: usize| {
+            if l == 0 {
+                0
+            } else {
+                fence_line + l.saturating_sub(shift)
+            }
+        };
+        for change in block.changes {
+            outcome.changes.push(Change {
+                line: to_doc_line(change.line),
+                ..change
+            });
+        }
+        for todo in block.todos {
+            outcome.todos.push(Todo {
+                line: to_doc_line(todo.line),
+                ..todo
+            });
+        }
+        // A snippet usually does not compile on its own; only say so when
+        // nothing could be checked at all.
+        if !block.notes.is_empty() && whole {
+            outcome
+                .notes
+                .push(format!("block at line {fence_line}: {}", block.notes[0]));
+        }
+        for l in migrated.split_inclusive('\n') {
+            out.push_str(&indent);
+            out.push_str(l);
+        }
+        if !migrated.is_empty() && !migrated.ends_with('\n') {
+            out.push('\n');
+        }
+        if i < lines.len() {
+            out.push_str(lines[i]);
+            i += 1;
+        }
+    }
+    outcome.source = out;
+    outcome
+}
+
+/// Migrate every file under `paths`; prints the report. Exit code: 0 when
+/// nothing is left to do, 1 when `--check` found changes or to-dos, 2 when
+/// `--write` left to-dos.
+pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
+    if let Some(rule) = &options.rule {
+        if rules::find(rule).is_none() {
+            eprintln!(
+                "unknown rule `{rule}`; rules: {}",
+                rules::RULES
+                    .iter()
+                    .map(|r| r.id)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            return 2;
+        }
+    }
+    let files = collect_files(paths);
+    let (mut changed_files, mut change_count, mut todo_count) = (0, 0, 0);
+    for path in &files {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            eprintln!("{}: cannot read", path.display());
+            continue;
+        };
+        let outcome = migrate_file_text(path, &text, options.rule.as_deref());
+        let shown = path.display();
+        for change in &outcome.changes {
+            println!(
+                "{shown}:{}: [{}] {} → {}",
+                change.line,
+                change.rule,
+                one_line(&change.before),
+                one_line(&change.after)
+            );
+        }
+        for todo in &outcome.todos {
+            println!(
+                "{shown}:{}: [{}] TODO {}",
+                todo.line, todo.rule, todo.message
+            );
+        }
+        for note in &outcome.notes {
+            println!("{shown}: note: {note}");
+        }
+        if outcome.changed() {
+            changed_files += 1;
+            change_count += outcome.changes.len();
+            if options.write && outcome.source != text {
+                if let Err(e) = std::fs::write(path, &outcome.source) {
+                    eprintln!("{shown}: cannot write: {e}");
+                }
+            }
+        }
+        todo_count += outcome.todos.len();
+    }
+    let verb = if options.write {
+        "rewrote"
+    } else {
+        "would rewrite"
+    };
+    println!(
+        "cln migrate: {} files checked, {verb} {change_count} places in {changed_files} files, {todo_count} to-dos",
+        files.len()
+    );
+    if options.write {
+        if todo_count > 0 {
+            2
+        } else {
+            0
+        }
+    } else if change_count > 0 || todo_count > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ⏎ ")
+}

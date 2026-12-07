@@ -23,6 +23,9 @@ use crate::resolver::{
 };
 use std::collections::HashMap;
 
+#[path = "old_forms.rs"]
+mod old_forms;
+
 /// Type inference engine
 #[derive(Debug)]
 pub struct TypeInference<'a> {
@@ -4362,6 +4365,9 @@ impl<'a> TypeInference<'a> {
         };
 
         self.recursion_depth -= 1;
+        if matches!(expression, ResolvedHirExpression::Conditional { .. }) {
+            self.note_migrate_type(&location, &expr_type);
+        }
         let expression = TastExpression {
             kind,
             expr_type,
@@ -4884,6 +4890,9 @@ impl<'a> TypeInference<'a> {
 
         let resolved_left_type = tast_left.expr_type.clone();
         let resolved_right_type = tast_right.expr_type.clone();
+        if matches!(op, HirBinaryOp::Add) {
+            self.check_text_join(&resolved_left_type, &resolved_right_type, location);
+        }
 
         let result_type =
             self.infer_binary_operation(op, &resolved_left_type, &resolved_right_type, location)?;
@@ -5443,6 +5452,7 @@ impl<'a> TypeInference<'a> {
             return self.infer_type_test_expression(receiver, arguments, location);
         }
         let tast_receiver = self.infer_expression(receiver)?;
+        self.note_migrate_type(location, &tast_receiver.expr_type);
         self.reject_optional_receiver(
             &tast_receiver.expr_type,
             &format!("calling its method '{}'", method),

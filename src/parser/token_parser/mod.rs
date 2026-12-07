@@ -18,6 +18,7 @@
 mod blocks;
 mod declarations;
 mod expressions;
+pub mod old_forms;
 mod statements;
 
 use crate::ast::{Class, Expression, Program, Type};

@@ -274,6 +274,34 @@ impl Parameter {
     }
 }
 
+/// Where a binary operator was written, when the parser knows it.
+///
+/// Equality ignores it, so two expressions with the same structure compare
+/// equal wherever they were written, and it serializes as `null`.
+#[derive(Debug, Clone, Default)]
+pub struct OpLocation(pub Option<SourceLocation>);
+
+impl OpLocation {
+    pub fn none() -> Self {
+        Self(None)
+    }
+    pub fn at(location: SourceLocation) -> Self {
+        Self(Some(location))
+    }
+}
+
+impl PartialEq for OpLocation {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl serde::Serialize for OpLocation {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_unit()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub enum Expression {
     Literal(Value),
@@ -281,7 +309,8 @@ pub enum Expression {
     /// Constant-only lists stay `Literal(Value::List(..))`.
     ListLiteral(Vec<Expression>),
     Variable(String),
-    Binary(Box<Expression>, BinaryOperator, Box<Expression>),
+    /// The fourth field is where the operator was written (see [`OpLocation`]).
+    Binary(Box<Expression>, BinaryOperator, Box<Expression>, OpLocation),
     Unary(UnaryOperator, Box<Expression>),
     Call(String, Vec<Expression>),
 
@@ -963,7 +992,14 @@ impl Expression {
         match self {
             Expression::Literal(_) | Expression::Variable(_) => {}
             Expression::ListLiteral(items) => all(items, f),
-            Expression::Binary(left, _, right) | Expression::ListAccess(left, right) => {
+            Expression::Binary(left, _, right, op_location) => {
+                left.for_each_location_mut(f);
+                if let Some(location) = op_location.0.as_mut() {
+                    f(location);
+                }
+                right.for_each_location_mut(f);
+            }
+            Expression::ListAccess(left, right) => {
                 left.for_each_location_mut(f);
                 right.for_each_location_mut(f);
             }

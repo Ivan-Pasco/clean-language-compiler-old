@@ -1,0 +1,15 @@
+// Migrate: literal-brace (decision 1.8)
+// Expected output:
+//   a set: {a,b}
+//   { }
+//   {x}
+//   {"k": 1}
+//   css { color: red }
+
+start:
+	string x = "x"
+	print("a set: \{a,b\}")
+	print("\{ \}")
+	print("\{" + x + "}")
+	print("{\"k\": 1}")
+	print("css \{ color: red \}")

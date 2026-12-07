@@ -958,6 +958,7 @@ pub fn expr_to_ast(e: BatchExpr) -> Result<Expression, BatchSchemaError> {
                 Box::new(expr_to_ast(*lhs)?),
                 op,
                 Box::new(expr_to_ast(*rhs)?),
+                crate::ast::OpLocation::none(),
             )
         }
         BatchExpr::UnOp { op, operand } => {

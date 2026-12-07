@@ -1,0 +1,122 @@
+//! Where the compiler reports old forms while `cln migrate` runs it.
+//!
+//! Every place that rejects an old form (decision 4A rules) asks
+//! [`active`] first. Outside `cln migrate` it is false and the compiler
+//! reports its error. Under `cln migrate` the compiler records a [`Site`]
+//! instead and carries on with the old meaning, so one run finds every old
+//! form in the file; the rewrite itself happens in [`super::engine`].
+//!
+//! The record is per thread: a compile on another thread (a test running
+//! next to a migration) never sees a migration in progress.
+
+use crate::ast::SourceLocation;
+use std::cell::RefCell;
+
+/// One old form the compiler found.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Site {
+    /// The rule id (`none-word`, `text-join`, ...), see [`super::rules`].
+    pub rule: &'static str,
+    /// Where the old form starts (see each [`SiteKind`]).
+    pub location: SourceLocation,
+    pub kind: SiteKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SiteKind {
+    /// The source text `old` at the location becomes `new`.
+    Replace { old: String, new: String },
+    /// `+` joining text with a value that is not text; the location is the
+    /// `+`. `left_text` / `right_text` tell which sides are text.
+    TextJoin { left_text: bool, right_text: bool },
+    /// A placeholder holding more than a name or field path; the location is
+    /// the `{`. `id` links the typechecker's report of the value's type.
+    Placeholder { id: usize },
+    /// The type of placeholder `id`'s value, in Clean syntax.
+    PlaceholderType { id: usize, type_name: String },
+    /// An `if c then a else b` expression; the location is the `if`.
+    /// `id` links [`SiteKind::IfExpressionType`].
+    IfExpression { id: usize },
+    /// The type of if-expression `id`'s value, in Clean syntax.
+    IfExpressionType { id: usize, type_name: String },
+    /// No safe rewrite; `message` says what to do by hand.
+    Todo { message: String },
+}
+
+thread_local! {
+    static SITES: RefCell<Option<Vec<Site>>> = const { RefCell::new(None) };
+    static NEXT_ID: RefCell<usize> = const { RefCell::new(0) };
+}
+
+/// Whether `cln migrate` is collecting old forms on this thread.
+pub fn active() -> bool {
+    SITES.with(|s| s.borrow().is_some())
+}
+
+/// Start collecting on this thread (drops anything collected before).
+pub fn begin() {
+    SITES.with(|s| *s.borrow_mut() = Some(Vec::new()));
+    NEXT_ID.with(|n| *n.borrow_mut() = 0);
+}
+
+/// Stop collecting and return what was found.
+pub fn finish() -> Vec<Site> {
+    SITES.with(|s| s.borrow_mut().take()).unwrap_or_default()
+}
+
+/// Record an old form. Does nothing outside `cln migrate`.
+pub fn record(rule: &'static str, location: SourceLocation, kind: SiteKind) {
+    SITES.with(|s| {
+        if let Some(sites) = s.borrow_mut().as_mut() {
+            let site = Site {
+                rule,
+                location,
+                kind,
+            };
+            // Plugin fragments can be parsed more than once: the engine
+            // drops repeats once every location is final.
+            sites.push(site);
+        }
+    });
+}
+
+/// A fresh id to link a site with a later report about it.
+pub fn next_id() -> usize {
+    NEXT_ID.with(|n| {
+        let mut n = n.borrow_mut();
+        *n += 1;
+        *n
+    })
+}
+
+/// Run `f` with collection on, returning its result and the sites. Any
+/// collection already running on this thread is restored afterwards.
+pub fn collect<T>(f: impl FnOnce() -> T) -> (T, Vec<Site>) {
+    let saved = SITES.with(|s| s.borrow_mut().take());
+    let saved_id = NEXT_ID.with(|n| *n.borrow());
+    begin();
+    let result = f();
+    let sites = finish();
+    SITES.with(|s| *s.borrow_mut() = saved);
+    NEXT_ID.with(|n| *n.borrow_mut() = saved_id);
+    (result, sites)
+}
+
+/// How many sites are recorded so far (a position for [`relocate_since`]).
+pub fn mark() -> usize {
+    SITES.with(|s| s.borrow().as_ref().map_or(0, Vec::len))
+}
+
+/// Move the locations of the sites recorded from position `mark` on (code
+/// parsed from a plugin fragment, placed back in the user's file).
+pub fn relocate_since(mark: usize, f: &mut dyn FnMut(&mut SourceLocation)) {
+    SITES.with(|s| {
+        if let Some(sites) = s.borrow_mut().as_mut() {
+            for site in sites.iter_mut().skip(mark) {
+                if site.location.file.starts_with("<plugin-fragment") {
+                    f(&mut site.location);
+                }
+            }
+        }
+    });
+}

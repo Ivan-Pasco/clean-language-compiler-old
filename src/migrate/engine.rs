@@ -1,0 +1,891 @@
+//! Turn the sites the compiler reports into edits, apply them, and repeat
+//! until the file has no old form left (or only to-dos).
+
+use super::collector::{self, Site, SiteKind};
+use super::scan::{self, Kind, Tok};
+use crate::ast::SourceLocation;
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
+
+/// One rewrite, reported as the lines it changed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Change {
+    /// Line in the original file.
+    pub line: usize,
+    pub rule: &'static str,
+    pub before: String,
+    pub after: String,
+}
+
+/// An old form with no safe rewrite.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Todo {
+    /// Line in the original file (0 when the code is not in this file).
+    pub line: usize,
+    pub rule: String,
+    pub message: String,
+}
+
+/// The result of migrating one source text.
+#[derive(Debug, Clone, Default)]
+pub struct Outcome {
+    pub source: String,
+    pub changes: Vec<Change>,
+    pub todos: Vec<Todo>,
+    /// Why some rules may have missed old forms (the file does not compile).
+    pub notes: Vec<String>,
+}
+
+impl Outcome {
+    pub fn changed(&self) -> bool {
+        !self.changes.is_empty()
+    }
+}
+
+/// One text replacement: bytes `[start, end)` become `text`.
+#[derive(Debug, Clone, PartialEq)]
+struct Edit {
+    start: usize,
+    end: usize,
+    text: String,
+}
+
+/// Edits that must be applied together, for one rule.
+#[derive(Debug, Clone)]
+struct Group {
+    rule: &'static str,
+    edits: Vec<Edit>,
+}
+
+/// Run the compiler over `source` (as the file `path`) with old-form
+/// collection on. Returns the sites and the first error when it does not
+/// compile.
+fn collect_sites(source: &str, path: &str) -> (Vec<Site>, Option<String>) {
+    let (result, sites) = collector::collect(|| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            crate::type_check_with_external_plugins(source, path)
+        }))
+    });
+    let error = match result {
+        Ok(Ok(_)) => None,
+        Ok(Err(errors)) => errors.first().map(|e| first_line(&e.to_string())),
+        Err(_) => Some("the compiler stopped unexpectedly".to_string()),
+    };
+    (sites, error)
+}
+
+fn first_line(text: &str) -> String {
+    text.lines().next().unwrap_or("").trim().to_string()
+}
+
+/// Migrate one source text. `path` is where it lives (imports and plugins
+/// resolve from there); `only` limits the rewrite to one rule.
+pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
+    let mut current = source.to_string();
+    // Original line of each current line.
+    let mut origin: Vec<usize> = (1..=current.split('\n').count()).collect();
+    let mut outcome = Outcome::default();
+    for _pass in 0..12 {
+        let (sites, error) = collect_sites(&current, path);
+        if std::env::var_os("CLN_MIGRATE_DEBUG").is_some() {
+            for site in &sites {
+                eprintln!("site: {site:?}");
+            }
+            if let Some(e) = &error {
+                eprintln!("error: {e}");
+            }
+        }
+        let planned = plan(&current, path, &sites, only);
+        outcome.todos = planned
+            .todos
+            .iter()
+            .map(|t| Todo {
+                line: if t.line == 0 {
+                    0
+                } else {
+                    origin.get(t.line - 1).copied().unwrap_or(t.line)
+                },
+                rule: t.rule.clone(),
+                message: t.message.clone(),
+            })
+            .collect();
+        outcome.notes = error
+            .map(|e| {
+                vec![format!(
+                    "does not compile ({e}); rules may have missed old forms"
+                )]
+            })
+            .unwrap_or_default();
+        if planned.groups.is_empty() {
+            break;
+        }
+        let (next, next_origin, changes) = apply(&current, &origin, planned.groups);
+        if next == current {
+            break;
+        }
+        outcome.changes.extend(changes);
+        current = next;
+        origin = next_origin;
+    }
+    outcome
+        .todos
+        .sort_by(|a, b| (a.line, &a.rule).cmp(&(b.line, &b.rule)));
+    outcome.todos.dedup();
+    outcome.source = current;
+    outcome
+}
+
+struct Planned {
+    groups: Vec<Group>,
+    todos: Vec<Todo>,
+}
+
+/// What makes two sites the same old form (ids differ between parses).
+fn site_key(site: &Site) -> String {
+    let kind = match &site.kind {
+        SiteKind::Placeholder { .. } => "placeholder".to_string(),
+        SiteKind::IfExpression { .. } => "if".to_string(),
+        other => format!("{other:?}"),
+    };
+    let l = &site.location;
+    format!("{}:{}:{}:{}:{}", site.rule, l.file, l.line, l.column, kind)
+}
+
+/// Whether a site's location is in the file being migrated.
+fn in_file(location: &SourceLocation, path: &str) -> bool {
+    if location.file == path {
+        return true;
+    }
+    if location.file.is_empty() || location.file.starts_with('<') {
+        return false;
+    }
+    // A text that differs from the file on disk is compiled from a scratch
+    // copy (`with_entry_file`).
+    let scratch = Path::new(&location.file);
+    if scratch
+        .parent()
+        .and_then(|d| d.file_name())
+        .is_some_and(|d| d.to_string_lossy().starts_with("cln_library_entry_"))
+        && scratch.file_name() == Path::new(path).file_name()
+    {
+        return true;
+    }
+    match (
+        std::fs::canonicalize(&location.file),
+        std::fs::canonicalize(path),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned {
+    let starts = scan::line_starts(source);
+    let mut groups = Vec::new();
+    let mut todos = Vec::new();
+    let mut placeholder_types = HashMap::new();
+    let mut if_types = HashMap::new();
+    for site in sites {
+        match &site.kind {
+            SiteKind::PlaceholderType { id, type_name } => {
+                placeholder_types.insert(*id, type_name.clone());
+            }
+            SiteKind::IfExpressionType { id, type_name } => {
+                if_types.insert(*id, type_name.clone());
+            }
+            _ => {}
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let mut plugin_todos = BTreeSet::new();
+    // A file can be parsed more than once (plugin discovery, then the
+    // build); the last parse is the one the typechecker saw, so its sites
+    // win.
+    let sites: Vec<&Site> = {
+        let mut kept = Vec::new();
+        let mut keys = BTreeSet::new();
+        for site in sites.iter().rev() {
+            if keys.insert(site_key(site)) {
+                kept.push(site);
+            }
+        }
+        kept.reverse();
+        kept
+    };
+    for site in sites {
+        if matches!(
+            site.kind,
+            SiteKind::PlaceholderType { .. } | SiteKind::IfExpressionType { .. }
+        ) {
+            continue;
+        }
+        if only.is_some_and(|rule| rule != site.rule) {
+            continue;
+        }
+        let location = &site.location;
+        if !in_file(location, path) {
+            if let Some(plugin) = location
+                .file
+                .strip_prefix(crate::ast::PLUGIN_ORIGIN_PREFIX)
+                .and_then(|rest| rest.strip_suffix(crate::ast::PLUGIN_ORIGIN_SUFFIX))
+            {
+                plugin_todos.insert((site.rule, plugin.to_string()));
+            } else if location.file.starts_with("<plugin-fragment") {
+                plugin_todos.insert((site.rule, "a plugin".to_string()));
+            }
+            continue;
+        }
+        if !seen.insert(site_key(site)) {
+            continue;
+        }
+        let todo = |message: String| Todo {
+            line: location.line,
+            rule: site.rule.to_string(),
+            message,
+        };
+        let result = match &site.kind {
+            SiteKind::Replace { old, new } => replace_edit(source, &starts, location, old, new)
+                .map(|e| vec![e])
+                .ok_or_else(|| format!("could not find `{old}` here: write `{new}`")),
+            SiteKind::Todo { message } => Err(message.clone()),
+            SiteKind::TextJoin {
+                left_text,
+                right_text,
+            } => text_join_edits(source, &starts, location, *left_text, *right_text),
+            SiteKind::Placeholder { id } => {
+                placeholder_edits(source, &starts, location, placeholder_types.get(id))
+            }
+            SiteKind::IfExpression { id } => {
+                if_expression_edits(source, &starts, location, if_types.get(id))
+            }
+            SiteKind::PlaceholderType { .. } | SiteKind::IfExpressionType { .. } => continue,
+        };
+        match result {
+            Ok(edits) => groups.push(Group {
+                rule: site.rule,
+                edits,
+            }),
+            Err(message) => todos.push(todo(message)),
+        }
+    }
+    for (rule, plugin) in plugin_todos {
+        todos.push(Todo {
+            line: 0,
+            rule: rule.to_string(),
+            message: format!(
+                "code generated by {plugin} uses the old form: fix the plugin's generator"
+            ),
+        });
+    }
+    Planned { groups, todos }
+}
+
+/// The byte offset a site's location points at, checking that `expected`
+/// is written there. Falls back to the only place on the line where it is.
+fn locate(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    expected: &str,
+) -> Option<usize> {
+    if let Some(at) = location.byte_start {
+        if source.get(at..).is_some_and(|s| s.starts_with(expected)) {
+            let (line_start, line_end) = scan::line_range(source, starts, location.line)?;
+            if at >= line_start && at <= line_end {
+                return Some(at);
+            }
+        }
+    }
+    if let Some(at) = scan::offset_of(source, starts, location.line, location.column) {
+        if source[at..].starts_with(expected) {
+            return Some(at);
+        }
+    }
+    // Code a plugin re-emitted can be placed a line or two off: look on the
+    // nearest lines for the one place the text is written.
+    let only_place = |line: usize| {
+        let (line_start, line_end) = scan::line_range(source, starts, line)?;
+        let text = &source[line_start..line_end];
+        let found: Vec<usize> = text.match_indices(expected).map(|(i, _)| i).collect();
+        (found.len() == 1).then(|| line_start + found[0])
+    };
+    if let Some(at) = only_place(location.line) {
+        return Some(at);
+    }
+    if location.byte_start.is_some() {
+        return None;
+    }
+    for distance in 1..=3 {
+        let below = only_place(location.line + distance);
+        let above = location.line.checked_sub(distance).and_then(only_place);
+        match (above, below) {
+            (Some(at), None) | (None, Some(at)) => return Some(at),
+            (Some(_), Some(_)) => return None,
+            (None, None) => {}
+        }
+    }
+    None
+}
+
+fn replace_edit(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    old: &str,
+    new: &str,
+) -> Option<Edit> {
+    let at = locate(source, starts, location, old)?;
+    Some(Edit {
+        start: at,
+        end: at + old.len(),
+        text: new.to_string(),
+    })
+}
+
+/// The tokens of the statement around `line` (the lines it spans while a
+/// bracket is open), with the statement's first line.
+fn statement_tokens(source: &str, starts: &[usize], line: usize) -> (usize, Vec<Tok>) {
+    let first = statement_first_line(source, starts, line);
+    let (from, _) = scan::line_range(source, starts, first).unwrap_or((0, 0));
+    // Extend past `line` while brackets stay open.
+    let mut last = line;
+    loop {
+        let (_, to) =
+            scan::line_range(source, starts, last).unwrap_or((source.len(), source.len()));
+        let toks = scan::tokens(source, from, to);
+        let depth: isize = toks
+            .iter()
+            .map(|t| match t.kind {
+                Kind::Open => 1,
+                Kind::Close => -1,
+                _ => 0,
+            })
+            .sum();
+        if depth <= 0 || last >= starts.len() {
+            return (first, toks);
+        }
+        last += 1;
+    }
+}
+
+/// The first line of the statement that `line` belongs to: lines that
+/// start inside an open bracket continue the line before.
+fn statement_first_line(source: &str, starts: &[usize], line: usize) -> usize {
+    let mut depth: isize = 0;
+    let mut line_depth = Vec::with_capacity(line);
+    for l in 1..=line {
+        line_depth.push(depth);
+        if let Some((from, to)) = scan::line_range(source, starts, l) {
+            for t in scan::tokens(source, from, to) {
+                match t.kind {
+                    Kind::Open => depth += 1,
+                    Kind::Close => depth -= 1,
+                    _ => {}
+                }
+            }
+        }
+        if depth < 0 {
+            depth = 0;
+        }
+    }
+    let mut first = line;
+    while first > 1 && line_depth[first - 1] > 0 {
+        first -= 1;
+    }
+    first
+}
+
+fn indentation(source: &str, starts: &[usize], line: usize) -> String {
+    let (from, to) = scan::line_range(source, starts, line).unwrap_or((0, 0));
+    source[from..to]
+        .chars()
+        .take_while(|c| *c == '\t' || *c == ' ')
+        .collect()
+}
+
+/// `"Age: " + age` → `"Age: {age}"` (decision 2.4).
+fn text_join_edits(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    left_text: bool,
+    right_text: bool,
+) -> Result<Vec<Edit>, String> {
+    let fail =
+        || "join text with text: write the value in a placeholder, \"... {value}\"".to_string();
+    let plus = locate(source, starts, location, "+").ok_or_else(fail)?;
+    let (_, toks) = statement_tokens(source, starts, location.line);
+    let op = scan::token_at(&toks, plus).ok_or_else(fail)?;
+    let text = |a: usize, b: usize| &source[toks[a].start..toks[b].end];
+    if !right_text {
+        let (first, last) = scan::right_operand(&toks, source, op).ok_or_else(fail)?;
+        let value = text(first, last);
+        if scan::is_field_path(&toks, source, first, last) {
+            // Merge into the text just before the `+`.
+            if op > 0 && toks[op - 1].kind == Kind::Str && left_text {
+                let literal = toks[op - 1];
+                if source[literal.start..literal.end].ends_with('"')
+                    && literal.end - literal.start >= 2
+                {
+                    return Ok(vec![Edit {
+                        start: literal.end - 1,
+                        end: toks[last].end,
+                        text: format!("{{{value}}}\""),
+                    }]);
+                }
+            }
+            return Ok(vec![Edit {
+                start: toks[first].start,
+                end: toks[last].end,
+                text: format!("\"{{{value}}}\""),
+            }]);
+        }
+        let converted = if scan::is_postfix_chain(&toks, source, first, last) {
+            format!("{value}.toString()")
+        } else {
+            format!("({value}).toString()")
+        };
+        return Ok(vec![Edit {
+            start: toks[first].start,
+            end: toks[last].end,
+            text: converted,
+        }]);
+    }
+    if !left_text {
+        let (first, last) = scan::left_operand(&toks, source, op).ok_or_else(fail)?;
+        let value = text(first, last);
+        if scan::is_field_path(&toks, source, first, last) {
+            // Merge into the text right after the `+` when it is the whole
+            // right operand.
+            if let Some((rf, rl)) = scan::right_operand(&toks, source, op) {
+                if rf == rl
+                    && toks[rf].kind == Kind::Str
+                    && source[toks[rf].start..].starts_with('"')
+                {
+                    return Ok(vec![Edit {
+                        start: toks[first].start,
+                        end: toks[rf].start + 1,
+                        text: format!("\"{{{value}}}"),
+                    }]);
+                }
+            }
+            return Ok(vec![Edit {
+                start: toks[first].start,
+                end: toks[last].end,
+                text: format!("\"{{{value}}}\""),
+            }]);
+        }
+        let converted = if scan::is_postfix_chain(&toks, source, first, last) {
+            format!("{value}.toString()")
+        } else {
+            format!("({value}).toString()")
+        };
+        return Ok(vec![Edit {
+            start: toks[first].start,
+            end: toks[last].end,
+            text: converted,
+        }]);
+    }
+    Err(fail())
+}
+
+/// Why a statement cannot take a line before it, or `None` when it can.
+fn hoist_blocker(
+    source: &str,
+    starts: &[usize],
+    first_line: usize,
+    toks: &[Tok],
+) -> Option<String> {
+    let lead = toks.first().map(|t| t.text(source)).unwrap_or("");
+    if lead == "while" {
+        return Some(
+            "the value is in a `while` condition, which runs again every round".to_string(),
+        );
+    }
+    if lead == "else" {
+        return Some("the value is in an `else if` condition".to_string());
+    }
+    if toks.iter().any(|t| {
+        t.kind == Kind::Name && matches!(t.text(source), "and" | "or" | "default" | "onError")
+    }) {
+        return Some(
+            "the statement has `and`/`or`/`default`/`onError`, which may skip the value"
+                .to_string(),
+        );
+    }
+    // The enclosing block must be code (a function body, `start:`, a control
+    // statement or a handler), not a class, state or constant section.
+    let indent = indentation(source, starts, first_line);
+    if indent.is_empty() {
+        return Some("the statement is at the top level".to_string());
+    }
+    let mut l = first_line;
+    while l > 1 {
+        l -= 1;
+        let (from, to) = scan::line_range(source, starts, l)?;
+        let text = &source[from..to];
+        let trimmed = text.trim();
+        if trimmed.is_empty() || trimmed.starts_with("//") {
+            continue;
+        }
+        let own = indentation(source, starts, l);
+        if own.len() < indent.len() {
+            let blocked = trimmed.starts_with("class ")
+                || matches!(
+                    trimmed,
+                    "functions:"
+                        | "public:"
+                        | "state:"
+                        | "constant:"
+                        | "tests:"
+                        | "imports:"
+                        | "import:"
+                );
+            return blocked.then(|| format!("the value is not inside code (`{trimmed}`)"));
+        }
+    }
+    None
+}
+
+/// A local name for `value` that is not used anywhere in the file.
+fn fresh_name(source: &str, value: &str) -> String {
+    let words: Vec<&str> = scan::tokens(value, 0, value.len())
+        .iter()
+        .filter(|t| t.kind == Kind::Name)
+        .map(|t| t.text(value))
+        .filter(|w| !scan::is_boundary_word(w) && !w.starts_with('_'))
+        .collect();
+    let base = match words.as_slice() {
+        [] => "value".to_string(),
+        [one] => format!("{one}Value"),
+        [.., a, b] => {
+            let mut b = b.to_string();
+            if let Some(first) = b.get(0..1) {
+                b.replace_range(0..1, &first.to_uppercase());
+            }
+            format!("{a}{b}")
+        }
+    };
+    let taken = |name: &str| {
+        scan::tokens(source, 0, source.len())
+            .iter()
+            .any(|t| t.kind == Kind::Name && t.text(source) == name)
+    };
+    if !taken(&base) {
+        return base;
+    }
+    (2..)
+        .map(|n| format!("{base}{n}"))
+        .find(|n| !taken(n))
+        .unwrap_or(base)
+}
+
+/// `"{xs.length()}"` → `integer xsLength = xs.length()` on the line before
+/// the statement and `"{xsLength}"` (decision 2.5).
+fn placeholder_edits(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    type_name: Option<&String>,
+) -> Result<Vec<Edit>, String> {
+    let fail =
+        || "put the value in a variable first and use the variable in the placeholder".to_string();
+    let (line_start, _) = scan::line_range(source, starts, location.line).ok_or_else(fail)?;
+    let at = scan::offset_of(source, starts, location.line, location.column)
+        .or(location.byte_start)
+        .ok_or_else(fail)?;
+    // The `{` before the value.
+    let open = source[line_start..at]
+        .rfind('{')
+        .map(|i| line_start + i)
+        .ok_or_else(fail)?;
+    if !source[open + 1..at].trim().is_empty() {
+        return Err(fail());
+    }
+    let close = crate::parser::token_parser::old_forms::skip_placeholder(source, open);
+    if close <= open + 1 || source.as_bytes().get(close - 1) != Some(&b'}') {
+        return Err(fail());
+    }
+    let value = source[open + 1..close - 1].trim().to_string();
+    let (first_line, toks) = statement_tokens(source, starts, location.line);
+    if let Some(reason) = hoist_blocker(source, starts, first_line, &toks) {
+        return Err(format!("{}: {reason}", fail()));
+    }
+    let name = fresh_name(source, &value);
+    let (declared, init) = match type_name {
+        Some(t) => (t.clone(), value.clone()),
+        None => {
+            let toks = scan::tokens(&value, 0, value.len());
+            let plain =
+                !toks.is_empty() && scan::is_postfix_chain(&toks, &value, 0, toks.len() - 1);
+            let init = if plain {
+                format!("{value}.toString()")
+            } else {
+                format!("({value}).toString()")
+            };
+            ("string".to_string(), init)
+        }
+    };
+    let indent = indentation(source, starts, first_line);
+    let insert_at = starts[first_line - 1];
+    Ok(vec![
+        Edit {
+            start: insert_at,
+            end: insert_at,
+            text: format!("{indent}{declared} {name} = {init}\n"),
+        },
+        Edit {
+            start: open + 1,
+            end: close - 1,
+            text: name,
+        },
+    ])
+}
+
+/// `T x = if c then a else b` → `T x` and an `if` statement setting `x`
+/// (decision 1.7).
+fn if_expression_edits(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    type_name: Option<&String>,
+) -> Result<Vec<Edit>, String> {
+    let fail = || "write an `if` statement that sets a variable".to_string();
+    let at = locate(source, starts, location, "if").ok_or_else(fail)?;
+    let (first_line, toks) = statement_tokens(source, starts, location.line);
+    if first_line != location.line {
+        return Err(fail());
+    }
+    let if_index = scan::token_at(&toks, at).ok_or_else(fail)?;
+    let find = |word: &str, from: usize| {
+        let mut depth = 0isize;
+        for (i, t) in toks.iter().enumerate().skip(from) {
+            match t.kind {
+                Kind::Open => depth += 1,
+                Kind::Close => depth -= 1,
+                Kind::Name if depth == 0 && t.text(source) == word => return Some(i),
+                _ => {}
+            }
+        }
+        None
+    };
+    let then_index = find("then", if_index + 1).ok_or_else(fail)?;
+    let else_index = find("else", then_index + 1).ok_or_else(fail)?;
+    let (_, else_last) = scan::right_operand(&toks, source, else_index).ok_or_else(fail)?;
+    // The else value is a comparison at most: stop at `and`/`or` (right_operand already does).
+    let span = |a: usize, b: usize| source[toks[a].start..toks[b].end].trim().to_string();
+    if then_index <= if_index + 1 || else_index <= then_index + 1 {
+        return Err(fail());
+    }
+    let condition = span(if_index + 1, then_index - 1);
+    let yes = span(then_index + 1, else_index - 1);
+    let no = span(else_index + 1, else_last);
+    let indent = indentation(source, starts, first_line);
+    let (line_from, line_to) = scan::line_range(source, starts, first_line).ok_or_else(fail)?;
+    let whole_rest = else_last + 1 == toks.len() || toks[else_last + 1].kind == Kind::Comment;
+    let lead = &toks[0];
+    let statement = |head: String, set: &dyn Fn(&str) -> String| {
+        let mut out = String::new();
+        if !head.is_empty() {
+            out.push_str(&format!("{indent}{head}\n"));
+        }
+        out.push_str(&format!(
+            "{indent}if {condition}\n{indent}\t{}\n",
+            set(&yes)
+        ));
+        out.push_str(&format!("{indent}else\n{indent}\t{}", set(&no)));
+        out
+    };
+    // `return if c then a else b`
+    if whole_rest && if_index == 1 && lead.text(source) == "return" {
+        let text = statement(String::new(), &|v| format!("return {v}"));
+        return Ok(vec![Edit {
+            start: line_from,
+            end: line_to,
+            text,
+        }]);
+    }
+    // `T name = if ...` / `name = if ...`
+    if whole_rest && if_index >= 2 && toks[if_index - 1].text(source) == "=" {
+        let target = &toks[if_index - 2];
+        let head_text = source[toks[0].start..toks[if_index - 1].start]
+            .trim()
+            .to_string();
+        let name = target.text(source).to_string();
+        let head = if if_index >= 3 {
+            head_text
+        } else {
+            String::new()
+        };
+        let text = statement(head, &|v| format!("{name} = {v}"));
+        return Ok(vec![Edit {
+            start: line_from,
+            end: line_to,
+            text,
+        }]);
+    }
+    // Any other place: a local before the statement.
+    let Some(declared) = type_name else {
+        return Err(fail());
+    };
+    if let Some(reason) = hoist_blocker(source, starts, first_line, &toks) {
+        return Err(format!("{}: {reason}", fail()));
+    }
+    let name = fresh_name(source, "picked");
+    let mut start = toks[if_index].start;
+    let mut end = toks[else_last].end;
+    // `(if ...)`: the brackets go with it, unless they are a call's.
+    let call_bracket = if_index >= 2
+        && matches!(toks[if_index - 2].kind, Kind::Name | Kind::Close)
+        && (!scan::is_boundary_word(toks[if_index - 2].text(source))
+            || matches!(toks[if_index - 2].text(source), "print" | "error"));
+    if if_index > 0
+        && !call_bracket
+        && toks[if_index - 1].text(source) == "("
+        && toks
+            .get(else_last + 1)
+            .is_some_and(|t| t.text(source) == ")")
+    {
+        start = toks[if_index - 1].start;
+        end = toks[else_last + 1].end;
+    }
+    let text = statement(format!("{declared} {name}"), &|v| format!("{name} = {v}"));
+    let insert_at = starts[first_line - 1];
+    Ok(vec![
+        Edit {
+            start: insert_at,
+            end: insert_at,
+            text: format!("{text}\n"),
+        },
+        Edit {
+            start,
+            end,
+            text: name,
+        },
+    ])
+}
+
+/// Apply the groups that do not overlap each other (the rest wait for the
+/// next pass). Returns the new text, the original line of each new line and
+/// the changes.
+fn apply(source: &str, origin: &[usize], groups: Vec<Group>) -> (String, Vec<usize>, Vec<Change>) {
+    let starts = scan::line_starts(source);
+    let line_of = |offset: usize| match starts.binary_search(&offset) {
+        Ok(i) => i + 1,
+        Err(i) => i,
+    };
+    let mut taken: Vec<(usize, usize)> = Vec::new();
+    let overlaps = |taken: &[(usize, usize)], e: &Edit| {
+        taken.iter().any(|&(s, t)| {
+            if e.start == e.end || s == t {
+                // An insertion only clashes with an edit around it.
+                (e.start > s && e.start < t) || (s > e.start && s < e.end)
+            } else {
+                e.start < t && s < e.end
+            }
+        })
+    };
+    let mut chosen: Vec<(&'static str, Vec<Edit>)> = Vec::new();
+    for group in groups {
+        if group.edits.iter().any(|e| overlaps(&taken, e)) {
+            continue;
+        }
+        // Two edits of one group must not clash either.
+        let mut ok = true;
+        for (i, a) in group.edits.iter().enumerate() {
+            for b in group.edits.iter().skip(i + 1) {
+                if a.start < b.end && b.start < a.end {
+                    ok = false;
+                }
+            }
+        }
+        if !ok {
+            continue;
+        }
+        taken.extend(group.edits.iter().map(|e| (e.start, e.end)));
+        chosen.push((group.rule, group.edits));
+    }
+
+    // Report each group as the lines it touches, before and after.
+    let mut changes = Vec::new();
+    for (rule, edits) in &chosen {
+        let first = edits.iter().map(|e| e.start).min().unwrap_or(0);
+        let last = edits.iter().map(|e| e.end).max().unwrap_or(0);
+        let (line_a, line_b) = (line_of(first), line_of(last.max(first)));
+        let from = starts[line_a - 1];
+        let to = scan::line_range(source, &starts, line_b).map_or(source.len(), |r| r.1);
+        let before = source[from..to].to_string();
+        let mut sorted = edits.clone();
+        sorted.sort_by_key(|e| std::cmp::Reverse(e.start));
+        let mut after = before.clone();
+        for e in &sorted {
+            after.replace_range(e.start - from..e.end - from, &e.text);
+        }
+        changes.push(Change {
+            line: origin.get(line_a - 1).copied().unwrap_or(line_a),
+            rule,
+            before,
+            after,
+        });
+    }
+
+    // Apply everything, from the end, and carry the line origins along.
+    let mut all: Vec<Edit> = chosen.into_iter().flat_map(|(_, e)| e).collect();
+    all.sort_by_key(|e| (e.start, e.end));
+    let mut out = String::with_capacity(source.len());
+    let mut out_origin: Vec<usize> = Vec::new();
+    let mut cursor = 0usize;
+    let push = |out: &mut String, out_origin: &mut Vec<usize>, text: &str, src_line: usize| {
+        if out_origin.is_empty() {
+            out_origin.push(src_line);
+        }
+        for ch in text.chars() {
+            out.push(ch);
+            if ch == '\n' {
+                out_origin.push(src_line);
+            }
+        }
+    };
+    for e in &all {
+        // Unchanged text keeps its own lines.
+        for (i, ch) in source[cursor..e.start].char_indices() {
+            let line = line_of(cursor + i);
+            if out_origin.is_empty() {
+                out_origin.push(origin.get(line - 1).copied().unwrap_or(line));
+            }
+            out.push(ch);
+            if ch == '\n' {
+                let next = line + 1;
+                out_origin.push(origin.get(next - 1).copied().unwrap_or(next));
+            }
+        }
+        let line = line_of(e.start);
+        let o = origin.get(line - 1).copied().unwrap_or(line);
+        push(&mut out, &mut out_origin, &e.text, o);
+        cursor = e.end;
+    }
+    for (i, ch) in source[cursor..].char_indices() {
+        let line = line_of(cursor + i);
+        if out_origin.is_empty() {
+            out_origin.push(origin.get(line - 1).copied().unwrap_or(line));
+        }
+        out.push(ch);
+        if ch == '\n' {
+            let next = line + 1;
+            out_origin.push(origin.get(next - 1).copied().unwrap_or(next));
+        }
+    }
+    if out_origin.is_empty() {
+        out_origin.push(1);
+    }
+    (out, out_origin, changes)
+}
+
+/// Whether a path looks like a plugin's source (`<plugin>/src/*.cln` next
+/// to a `plugin.toml`).
+pub fn is_plugin_source(path: &Path) -> bool {
+    path.parent()
+        .filter(|dir| dir.file_name().is_some_and(|n| n == "src"))
+        .and_then(Path::parent)
+        .is_some_and(|plugin| plugin.join("plugin.toml").is_file())
+}

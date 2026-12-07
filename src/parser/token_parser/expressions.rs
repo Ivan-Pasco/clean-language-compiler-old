@@ -7,7 +7,7 @@
 //! - String interpolation
 
 use super::TokenParser;
-use crate::ast::{BinaryOperator, Expression, SourceLocation, StringPart, Value};
+use crate::ast::{BinaryOperator, Expression, OpLocation, SourceLocation, StringPart, Value};
 use crate::error::CompilerError;
 use crate::lexer::specification_token::TokenKind;
 
@@ -71,10 +71,15 @@ impl TokenParser {
         let mut expr = self.parse_logical_or()?;
 
         while self.check(&TokenKind::Default) {
-            self.bump(); // consume "default"
+            let op_token = self.bump(); // consume "default"
             self.skip_whitespace();
             let right = self.parse_logical_or()?;
-            expr = Expression::Binary(Box::new(expr), BinaryOperator::Default, Box::new(right));
+            expr = Expression::Binary(
+                Box::new(expr),
+                BinaryOperator::Default,
+                Box::new(right),
+                OpLocation::at(op_token.location),
+            );
         }
 
         Ok(expr)
@@ -85,10 +90,15 @@ impl TokenParser {
         let mut expr = self.parse_logical_and()?;
 
         while self.check(&TokenKind::Or) {
-            let _op_token = self.bump();
+            let op_token = self.bump();
             self.skip_whitespace();
             let right = self.parse_logical_and()?;
-            expr = Expression::Binary(Box::new(expr), BinaryOperator::Or, Box::new(right));
+            expr = Expression::Binary(
+                Box::new(expr),
+                BinaryOperator::Or,
+                Box::new(right),
+                OpLocation::at(op_token.location),
+            );
         }
 
         Ok(expr)
@@ -99,10 +109,15 @@ impl TokenParser {
         let mut expr = self.parse_comparison()?;
 
         while self.check(&TokenKind::And) {
-            let _op_token = self.bump();
+            let op_token = self.bump();
             self.skip_whitespace();
             let right = self.parse_comparison()?;
-            expr = Expression::Binary(Box::new(expr), BinaryOperator::And, Box::new(right));
+            expr = Expression::Binary(
+                Box::new(expr),
+                BinaryOperator::And,
+                Box::new(right),
+                OpLocation::at(op_token.location),
+            );
         }
 
         Ok(expr)
@@ -142,6 +157,7 @@ impl TokenParser {
                         Box::new(expr),
                         BinaryOperator::Is,
                         Box::new(right),
+                        OpLocation::at(op_token.location.clone()),
                     )),
                 );
                 continue;
@@ -155,7 +171,20 @@ impl TokenParser {
             };
 
             let right = self.parse_relational()?;
-            expr = Expression::Binary(Box::new(expr), op, Box::new(right));
+            if matches!(op, BinaryOperator::Equal | BinaryOperator::NotEqual) {
+                self.check_none_comparison(
+                    &expr,
+                    &right,
+                    matches!(op, BinaryOperator::Equal),
+                    &op_token.location,
+                )?;
+            }
+            expr = Expression::Binary(
+                Box::new(expr),
+                op,
+                Box::new(right),
+                OpLocation::at(op_token.location.clone()),
+            );
         }
 
         Ok(expr)
@@ -179,7 +208,12 @@ impl TokenParser {
                 _ => unreachable!(),
             };
             let right = self.parse_term()?;
-            expr = Expression::Binary(Box::new(expr), op, Box::new(right));
+            expr = Expression::Binary(
+                Box::new(expr),
+                op,
+                Box::new(right),
+                OpLocation::at(op_token.location.clone()),
+            );
         }
 
         Ok(expr)
@@ -199,7 +233,12 @@ impl TokenParser {
                 _ => unreachable!(),
             };
 
-            expr = Expression::Binary(Box::new(expr), op, Box::new(right));
+            expr = Expression::Binary(
+                Box::new(expr),
+                op,
+                Box::new(right),
+                OpLocation::at(op_token.location.clone()),
+            );
         }
 
         Ok(expr)
@@ -223,7 +262,12 @@ impl TokenParser {
                 _ => unreachable!(),
             };
 
-            expr = Expression::Binary(Box::new(expr), op, Box::new(right));
+            expr = Expression::Binary(
+                Box::new(expr),
+                op,
+                Box::new(right),
+                OpLocation::at(op_token.location.clone()),
+            );
         }
 
         Ok(expr)
@@ -236,7 +280,7 @@ impl TokenParser {
         let expr = self.parse_postfix()?;
 
         if self.check(&TokenKind::Power) {
-            let _op_token = self.bump();
+            let op_token = self.bump();
             self.skip_whitespace();
             // Right associative - recursively parse the right side
             let right = self.parse_unary()?;
@@ -244,6 +288,7 @@ impl TokenParser {
                 Box::new(expr),
                 BinaryOperator::Power,
                 Box::new(right),
+                OpLocation::at(op_token.location),
             ));
         }
 
@@ -357,6 +402,7 @@ impl TokenParser {
     }
 
     pub(super) fn parse_postfix(&mut self) -> Result<Expression, CompilerError> {
+        let primary_location = self.current().location.clone();
         let mut expr = self.parse_primary()?;
 
         // Handle postfix operations: function calls and member access
@@ -397,6 +443,7 @@ impl TokenParser {
                                     location: call_location.clone(),
                                 }
                             } else {
+                                self.check_print_alias(&name, arguments.len(), &primary_location)?;
                                 Expression::Call(name, arguments)
                             }
                         }
@@ -592,11 +639,14 @@ impl TokenParser {
             }
             TokenKind::StringLiteral(s) => {
                 let value = s.clone();
-                self.bump();
+                let token = self.bump();
+                self.check_literal_braces(&token.location)?;
                 Ok(Expression::Literal(Value::String(value)))
             }
             TokenKind::InterpolationStart => {
                 // Parse string interpolation: "Hello {name}!"
+                let location = self.current().location.clone();
+                self.check_literal_braces(&location)?;
                 self.parse_string_interpolation()
             }
             TokenKind::True => {
@@ -609,7 +659,8 @@ impl TokenParser {
             }
             // null-support - None literal parsing
             TokenKind::None => {
-                self.bump();
+                let token = self.bump();
+                self.check_null_spelling(&token.text, &token.location)?;
                 Ok(Expression::Literal(Value::None))
             }
             TokenKind::Identifier(_) => {
@@ -668,7 +719,36 @@ impl TokenParser {
             TokenKind::If => {
                 // Parse conditional expression: if condition then value else value
                 let if_token = self.bump(); // consume 'if'
-                let location = if_token.location.clone();
+                let mut location = if_token.location.clone();
+                // Decision 1.7: `if` is a statement only. Under `cln migrate`
+                // the location links the expression to its type.
+                let error = super::old_forms::old_form_error(
+                    "SYN002",
+                    "`if c then a else b` is not an expression: set a variable in an `if` statement"
+                        .to_string(),
+                    "string label\nif done\n\tlabel = \"yes\"\nelse\n\tlabel = \"no\"",
+                    location.clone(),
+                );
+                if !crate::migrate::collector::active()
+                    && crate::migrate::rules::enforced("if-expression")
+                {
+                    return Err(error);
+                }
+                let id = crate::migrate::collector::next_id();
+                crate::migrate::collector::record(
+                    "if-expression",
+                    location.clone(),
+                    crate::migrate::collector::SiteKind::IfExpression { id },
+                );
+                if crate::migrate::collector::active() {
+                    location = SourceLocation {
+                        line: id,
+                        column: 0,
+                        file: super::old_forms::MIGRATE_IF_FILE.to_string(),
+                        byte_start: None,
+                        byte_end: None,
+                    };
+                }
                 self.skip_whitespace();
 
                 // Parse condition - use comparison level to avoid parsing "then" as part of condition
@@ -840,7 +920,9 @@ impl TokenParser {
             }
 
             // Parse the expression inside {}
+            let location = self.current().location.clone();
             let expr = self.parse_expression()?;
+            let expr = self.check_placeholder(expr, &location)?;
             parts.push(StringPart::Interpolation(expr));
 
             // Handle InterpolationMid tokens - text between } and next {
@@ -852,7 +934,9 @@ impl TokenParser {
                 }
 
                 // Parse next expression
+                let location = self.current().location.clone();
                 let expr = self.parse_expression()?;
+                let expr = self.check_placeholder(expr, &location)?;
                 parts.push(StringPart::Interpolation(expr));
             }
 

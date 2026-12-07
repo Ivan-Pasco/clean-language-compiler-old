@@ -254,7 +254,7 @@ fn expr_binop_op_happy_path_add() {
         .expect("function body must have a Return statement");
 
     match ret {
-        Expression::Binary(lhs, BinaryOperator::Add, rhs) => {
+        Expression::Binary(lhs, BinaryOperator::Add, rhs, ..) => {
             assert!(
                 matches!(lhs.as_ref(), Expression::Literal(Value::Integer(1))),
                 "lhs must be integer literal 1; got {:?}",

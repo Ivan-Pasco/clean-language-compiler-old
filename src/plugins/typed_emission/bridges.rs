@@ -523,7 +523,12 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             let a = arena!(caller);
             let lhs = take_or_return!(a, a.take_expr(ctx, lhs_handle));
             let rhs = take_or_return!(a, a.take_expr(ctx, rhs_handle));
-            a.alloc_expr(Expression::Binary(Box::new(lhs), op, Box::new(rhs)))
+            a.alloc_expr(Expression::Binary(
+                Box::new(lhs),
+                op,
+                Box::new(rhs),
+                crate::ast::OpLocation::none(),
+            ))
         },
     )?;
 
@@ -596,7 +601,7 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             let a = arena!(caller);
             let lhs = take_or_return!(a, a.take_expr(ctx, lhs_handle));
             let rhs = take_or_return!(a, a.take_expr(ctx, rhs_handle));
-            a.alloc_expr(Expression::Binary(Box::new(lhs), op, Box::new(rhs)))
+            a.alloc_expr(Expression::Binary(Box::new(lhs), op, Box::new(rhs), crate::ast::OpLocation::none()))
         },
     )?;
 
@@ -958,6 +963,7 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             let origin = origin_offset.max(0) as usize;
 
             use crate::parser::grammar::{CleanParser, SingleStatementParse};
+            let mark = crate::migrate::collector::mark();
             let result = CleanParser::parse_single_statement(&source);
 
             let a = arena!(caller);
@@ -971,7 +977,7 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
                     // `_inject_source_file` (assemble.md §6.1); here the
                     // source only places the parsed code in the user's file.
                     if let Some(origin) = a.fragment_origin.as_mut() {
-                        origin.relocate_statement(&source, &mut stmt);
+                        origin.relocate_statement(&source, &mut stmt, mark);
                     }
                     a.alloc_stmt(stmt)
                 }
@@ -1042,6 +1048,7 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             let origin = origin_offset.max(0) as usize;
 
             use crate::parser::grammar::{CleanParser, SingleExpressionParse};
+            let mark = crate::migrate::collector::mark();
             let result = CleanParser::parse_single_expression(&source);
 
             let a = arena!(caller);
@@ -1052,7 +1059,7 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             match result {
                 SingleExpressionParse::Expression(mut expr) => {
                     if let Some(origin) = a.fragment_origin.as_mut() {
-                        origin.relocate_expression(&source, &mut expr);
+                        origin.relocate_expression(&source, &mut expr, mark);
                     }
                     a.alloc_expr(expr)
                 }

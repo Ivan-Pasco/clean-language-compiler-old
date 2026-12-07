@@ -1,0 +1,8 @@
+// Migrate: if-expression (decision 1.7)
+// Expected todo: `while` condition
+
+start:
+	integer i = 0
+	while (if i < 3 then true else false)
+		i = i + 1
+	print(i)

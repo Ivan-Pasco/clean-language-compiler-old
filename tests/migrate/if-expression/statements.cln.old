@@ -1,0 +1,20 @@
+// Migrate: if-expression (decision 1.7)
+// Expected output:
+//   old
+//   7
+//   small
+//   big
+
+start:
+	integer age = 36
+	string label = if age > 30 then "old" else "young"
+	print(label)
+	integer seven = 0
+	seven = if age > 1 then 7 else 8
+	print(seven)
+	print(size(2))
+	print(if age > 3 then size(9) else "none")
+
+functions:
+	string size(integer n)
+		return if n > 5 then "big" else "small"

@@ -852,15 +852,20 @@ impl TokenParser {
 
         // Check if we have parentheses (function call style) with multiple arguments
         let parenthesized = self.check(&TokenKind::LeftParen);
+        let open_paren = self.current().location.clone();
         let expression = if parenthesized {
             self.bump(); // consume (
             self.skip_whitespace();
 
-            // Parse comma-separated arguments
+            // Parse comma-separated arguments, keeping each one's source
+            // span for the decision 2.3 rewrite.
             let mut arguments = Vec::new();
+            let mut spans = Vec::new();
             if !self.check(&TokenKind::RightParen) {
                 loop {
+                    let start = self.current().location.byte_start;
                     arguments.push(self.parse_expression()?);
+                    spans.push((start, self.current().location.byte_start));
                     self.skip_whitespace();
 
                     if !self.eat(&TokenKind::Comma) {
@@ -870,7 +875,11 @@ impl TokenParser {
                 }
             }
 
+            let close_paren = self.current().location.clone();
             self.expect(&TokenKind::RightParen)?;
+            if arguments.len() > 1 {
+                self.check_print_arguments(&arguments, &spans, &open_paren, &close_paren)?;
+            }
 
             // If multiple arguments, create a function call expression
             // If single argument, use it directly
@@ -885,7 +894,23 @@ impl TokenParser {
                 Expression::Call("print".to_string(), arguments)
             }
         } else {
-            // No parentheses - parse single expression
+            // No parentheses - parse single expression (decision 2.3: removed)
+            self.old_form(
+                "print-one",
+                print_token.location.clone(),
+                crate::migrate::collector::SiteKind::Todo {
+                    message: "`print x` prints without a new line: build the whole line in a \
+                              variable and print it once with `print(line)`"
+                        .to_string(),
+                },
+                super::old_forms::old_form_error(
+                    "SYN002",
+                    "`print x` was removed: write `print(x)`, which always ends the line"
+                        .to_string(),
+                    "print(\"Hello\")",
+                    print_token.location.clone(),
+                ),
+            )?;
             self.parse_expression()?
         };
 
@@ -904,6 +929,23 @@ impl TokenParser {
                 self.current_kind(),
                 TokenKind::Newline | TokenKind::Eof | TokenKind::Dedent(_) | TokenKind::Indent(_)
             ) {
+                // Decision 2.3: removed.
+                self.old_form(
+                    "print-one",
+                    print_token.location.clone(),
+                    crate::migrate::collector::SiteKind::Todo {
+                        message: "`print(x) +` prints without a new line: build the whole line \
+                                  in a variable and print it once with `print(line)`"
+                            .to_string(),
+                    },
+                    super::old_forms::old_form_error(
+                        "SYN002",
+                        "`print(x) +` was removed: build the line first, then `print(line)`"
+                            .to_string(),
+                        "string line = \"{a} {b}\"\nprint(line)",
+                        print_token.location.clone(),
+                    ),
+                )?;
                 false // print(...) + stays on same line — no newline
             } else {
                 self.cursor = saved;

@@ -1,0 +1,14 @@
+// Migrate: placeholder-name (decision 2.5)
+// Expected output:
+//   n=2 next=37
+//   upper: ADA
+
+start:
+	list<string> xs = ["a", "b"]
+	integer age = 36
+	print("n={xs.length()} next={age + 1}")
+	print("upper: {shout("Ada")}")
+
+functions:
+	string shout(string text)
+		return "{text.toUpperCase()}"

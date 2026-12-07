@@ -604,7 +604,7 @@ mod tests {
     #[test]
     fn single_expression_fragment_interpolates_strings() {
         match CleanParser::parse_single_expression("\"v{n}\" == \"v5\"") {
-            SingleExpressionParse::Expression(Expression::Binary(left, _, _)) => {
+            SingleExpressionParse::Expression(Expression::Binary(left, ..)) => {
                 assert!(
                     matches!(*left, Expression::StringInterpolation(_)),
                     "left operand must be an interpolated string, got {:?}",

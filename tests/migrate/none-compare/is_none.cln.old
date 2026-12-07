@@ -1,0 +1,14 @@
+// Migrate: none-compare (decision 1.3)
+// Expected output:
+//   no nick
+//   has age
+
+start:
+	integer? nick = none
+	integer? age = 3
+	if nick == none
+		print("no nick")
+	if age != none
+		print("has age")
+	if nick != none and age == none
+		print("never")

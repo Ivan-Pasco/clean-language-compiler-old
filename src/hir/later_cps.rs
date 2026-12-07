@@ -597,6 +597,7 @@ fn store_and_request(
             Box::new(Expression::Variable(count)),
             BinaryOperator::Add,
             Box::new(Expression::Literal(Value::Integer(1))),
+            crate::ast::OpLocation::none(),
         ),
         location: location.clone(),
     });
@@ -1100,7 +1101,7 @@ fn walk_expression(expression: &mut Expression, f: &mut Visit) -> Result<(), Com
                 walk_expression(item, f)?;
             }
         }
-        Expression::Binary(left, _, right) => {
+        Expression::Binary(left, _, right, ..) => {
             walk_expression(left, f)?;
             walk_expression(right, f)?;
         }

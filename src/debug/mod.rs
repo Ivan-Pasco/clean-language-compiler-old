@@ -160,7 +160,7 @@ impl DebugUtils {
             Expression::Call(name, arguments) => {
                 format!("{name}({len})", len = arguments.len())
             }
-            Expression::Binary(left, operator, right) => {
+            Expression::Binary(left, operator, right, ..) => {
                 format!(
                     "{} {:?} {}",
                     Self::expression_to_string(left),

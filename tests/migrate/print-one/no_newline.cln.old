@@ -1,0 +1,6 @@
+// Migrate: print-one (decision 2.3)
+// Expected todo: prints without a new line
+
+start:
+	print("Loading") +
+	print("...")

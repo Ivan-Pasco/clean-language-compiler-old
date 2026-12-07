@@ -1,0 +1,27 @@
+// Migrate: text-join (decision 2.4)
+// Expected output:
+//   Age: 36
+//   Ada is 36 years
+//   count: 2
+//   36 years
+//   37 total
+//   ok: true
+//   first: a
+
+start:
+	string name = "Ada"
+	integer age = 36
+	list<string> xs = ["a", "b"]
+	boolean ok = true
+	Box box = Box("a")
+	print("Age: " + age)
+	print(name + " is " + age + " years")
+	print("count: " + xs.length())
+	print(age + " years")
+	print(age + 1 + " total")
+	print("ok: " + ok)
+	print("first: " + box.label)
+
+class Box
+	public:
+		string label

@@ -83,15 +83,29 @@ impl FragmentOrigin {
 
     /// Move the locations of `stmt`, parsed from `fragment`, to where they
     /// came from (see the module docs).
-    pub(crate) fn relocate_statement(&mut self, fragment: &str, stmt: &mut Statement) {
+    ///
+    /// Old forms `cln migrate` recorded while parsing the fragment (from
+    /// collector position `mark` on) move with it.
+    pub(crate) fn relocate_statement(&mut self, fragment: &str, stmt: &mut Statement, mark: usize) {
         let lines = self.map_fragment(fragment);
         stmt.for_each_location_mut(&mut |loc| self.relocate(fragment, &lines, loc));
+        crate::migrate::collector::relocate_since(mark, &mut |loc| {
+            self.relocate(fragment, &lines, loc)
+        });
     }
 
     /// [`Self::relocate_statement`] for an expression fragment.
-    pub(crate) fn relocate_expression(&mut self, fragment: &str, expr: &mut Expression) {
+    pub(crate) fn relocate_expression(
+        &mut self,
+        fragment: &str,
+        expr: &mut Expression,
+        mark: usize,
+    ) {
         let lines = self.map_fragment(fragment);
         expr.for_each_location_mut(&mut |loc| self.relocate(fragment, &lines, loc));
+        crate::migrate::collector::relocate_since(mark, &mut |loc| {
+            self.relocate(fragment, &lines, loc)
+        });
     }
 
     fn relocate(&self, fragment: &str, lines: &[Option<LineOrigin>], loc: &mut SourceLocation) {
@@ -377,7 +391,7 @@ mod tests {
         let mut stmt = Statement::Break {
             location: Some(fragment_location(line, column)),
         };
-        origin.relocate_statement(fragment, &mut stmt);
+        origin.relocate_statement(fragment, &mut stmt, 0);
         let loc = stmt.location().unwrap();
         (loc.file.clone(), loc.line, loc.column)
     }
@@ -454,7 +468,7 @@ mod tests {
                 byte_end: None,
             }),
         };
-        origin.relocate_statement("integer a = 1", &mut stmt);
+        origin.relocate_statement("integer a = 1", &mut stmt, 0);
         assert_eq!(stmt.location().unwrap().line, 40);
     }
 }

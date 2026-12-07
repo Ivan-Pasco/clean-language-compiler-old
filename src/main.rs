@@ -353,6 +353,33 @@ enum Commands {
         #[arg(long = "plugin-override", value_name = "NAME=PATH")]
         plugin_override: Vec<String>,
     },
+    /// Rewrite code that uses removed forms (convergence Phase 4)
+    ///
+    /// Lists every change as `file:line: [rule] before → after`. With
+    /// `--write` the changes are applied. A case that cannot be rewritten
+    /// safely is printed as a TODO. Exit code: 0 nothing to do; 1 `--check`
+    /// found changes or to-dos; 2 `--write` left to-dos.
+    Migrate {
+        /// Files or folders (.cln files and the Clean code blocks of .md files)
+        #[arg(required_unless_present = "list_rules")]
+        paths: Vec<String>,
+
+        /// List the changes and exit 1 when there are any (the default)
+        #[arg(long, conflicts_with = "write")]
+        check: bool,
+
+        /// Apply the changes
+        #[arg(long)]
+        write: bool,
+
+        /// Only this rule (see --list-rules)
+        #[arg(long, value_name = "ID")]
+        rule: Option<String>,
+
+        /// Print the rules and exit
+        #[arg(long)]
+        list_rules: bool,
+    },
     /// Watch a directory for .cln file changes and type-check on save
     Watch {
         /// Directory or file to watch
@@ -584,6 +611,24 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
             input,
             plugin_override,
         } => handle_check(input, plugin_override, &output_config).await,
+        Commands::Migrate {
+            paths,
+            check: _,
+            write,
+            rule,
+            list_rules,
+        } => {
+            if list_rules {
+                for r in clean_language_compiler::migrate::rules::RULES {
+                    println!("{:<18} decision {:<5} {}", r.id, r.decision, r.summary);
+                }
+                return Ok(());
+            }
+            let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+            let options = clean_language_compiler::migrate::Options { write, rule };
+            let code = clean_language_compiler::migrate::run(&paths, &options);
+            std::process::exit(code);
+        }
         Commands::Watch { path, json_stream } => {
             handle_watch(path, json_stream, &output_config).await
         }

@@ -807,7 +807,7 @@ impl HirBuilder {
                 Value::Boolean(b) => Ok(Value::Boolean(!b)),
                 _ => Err("`not` needs a boolean".to_string()),
             },
-            Expression::Binary(left, operator, right) => {
+            Expression::Binary(left, operator, right, ..) => {
                 let left = self.constant_value(left)?;
                 let right = self.constant_value(right)?;
                 Self::fold_constant(left, operator, right)
@@ -2915,14 +2915,17 @@ impl HirBuilder {
                 })
             }
 
-            Expression::Binary(left, op, right) => {
+            Expression::Binary(left, op, right, op_location) => {
                 let hir_left = self.build_expression(left)?;
                 let hir_right = self.build_expression(right)?;
                 let hir_op = self.convert_binary_op(op);
-                // The AST binary node carries no span of its own; borrow the
-                // first operand location that is known so type errors on the
-                // operator point at the expression instead of 0:0.
-                let location = Self::first_known_location(&[&hir_left, &hir_right]);
+                // Type errors on the operator point at the operator; a node
+                // built without one borrows the first operand location that
+                // is known, so it does not point at 0:0.
+                let location = op_location
+                    .0
+                    .clone()
+                    .unwrap_or_else(|| Self::first_known_location(&[&hir_left, &hir_right]));
 
                 Ok(HirExpression::BinaryOp {
                     left: Box::new(hir_left),
@@ -8793,7 +8796,9 @@ impl HirBuilder {
             location: loc.clone(),
         };
 
-        if let Expression::Binary(tested, crate::ast::BinaryOperator::Equal, expected) = condition {
+        if let Expression::Binary(tested, crate::ast::BinaryOperator::Equal, expected, ..) =
+            condition
+        {
             if let Expression::Call(name, arguments) = &**expected {
                 if name == "error" {
                     let [message] = arguments.as_slice() else {

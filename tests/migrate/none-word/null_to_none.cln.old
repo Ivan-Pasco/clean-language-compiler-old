@@ -1,0 +1,17 @@
+// Migrate: none-word (decision 1.6)
+// Expected output:
+//   missing
+//   found
+
+start:
+	integer? nick = null
+	if nick is none
+		print("missing")
+	if find(true) isnt none
+		print("found")
+
+functions:
+	integer? find(boolean present)
+		if present
+			return 3
+		return null

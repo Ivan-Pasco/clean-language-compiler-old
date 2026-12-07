@@ -390,7 +390,12 @@ pub fn parse_logical_expression(pair: Pair<Rule>) -> Result<Expression, Compiler
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -466,7 +471,12 @@ pub fn parse_comparison_expression(pair: Pair<Rule>) -> Result<Expression, Compi
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -584,7 +594,12 @@ pub fn parse_additive_expression(pair: Pair<Rule>) -> Result<Expression, Compile
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -653,7 +668,12 @@ pub fn parse_multiplicative_expression(pair: Pair<Rule>) -> Result<Expression, C
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -707,7 +727,12 @@ pub fn parse_power_expression(pair: Pair<Rule>) -> Result<Expression, CompilerEr
         .expect("invariant: non-empty stack checked above");
 
     while let (Some(left), Some(op)) = (expr_stack.pop(), op_stack.pop()) {
-        result = Expression::Binary(Box::new(left), op, Box::new(result));
+        result = Expression::Binary(
+            Box::new(left),
+            op,
+            Box::new(result),
+            crate::ast::OpLocation::none(),
+        );
     }
 
     Ok(result)
@@ -2121,7 +2146,12 @@ pub fn parse_argument_logical(pair: Pair<Rule>) -> Result<Expression, CompilerEr
                 ))
             }
         };
-        left = Expression::Binary(Box::new(left), binary_op, Box::new(right));
+        left = Expression::Binary(
+            Box::new(left),
+            binary_op,
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
     }
 
     Ok(left)
@@ -2155,7 +2185,12 @@ pub fn parse_argument_comparison(pair: Pair<Rule>) -> Result<Expression, Compile
                 ))
             }
         };
-        left = Expression::Binary(Box::new(left), binary_op, Box::new(right));
+        left = Expression::Binary(
+            Box::new(left),
+            binary_op,
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
     }
 
     Ok(left)
@@ -2185,7 +2220,12 @@ pub fn parse_argument_additive(pair: Pair<Rule>) -> Result<Expression, CompilerE
                 ))
             }
         };
-        left = Expression::Binary(Box::new(left), binary_op, Box::new(right));
+        left = Expression::Binary(
+            Box::new(left),
+            binary_op,
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
     }
 
     Ok(left)
@@ -2216,7 +2256,12 @@ pub fn parse_argument_multiplicative(pair: Pair<Rule>) -> Result<Expression, Com
                 ))
             }
         };
-        left = Expression::Binary(Box::new(left), binary_op, Box::new(right));
+        left = Expression::Binary(
+            Box::new(left),
+            binary_op,
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
     }
 
     Ok(left)
@@ -2245,7 +2290,12 @@ pub fn parse_argument_power(pair: Pair<Rule>) -> Result<Expression, CompilerErro
                 ))
             }
         };
-        left = Expression::Binary(Box::new(left), binary_op, Box::new(right));
+        left = Expression::Binary(
+            Box::new(left),
+            binary_op,
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
     }
 
     Ok(left)
@@ -2395,7 +2445,12 @@ pub fn parse_single_line_logical_expression(pair: Pair<Rule>) -> Result<Expressi
     for (i, op) in op_stack.into_iter().enumerate() {
         if i < expr_stack.len() {
             let right = expr_stack.remove(0);
-            result = Expression::Binary(Box::new(result), op, Box::new(right));
+            result = Expression::Binary(
+                Box::new(result),
+                op,
+                Box::new(right),
+                crate::ast::OpLocation::none(),
+            );
         }
     }
 
@@ -2481,7 +2536,12 @@ pub fn parse_single_line_comparison_expression(
     for (i, op) in op_stack.into_iter().enumerate() {
         if i < expr_stack.len() {
             let right = expr_stack.remove(0);
-            result = Expression::Binary(Box::new(result), op, Box::new(right));
+            result = Expression::Binary(
+                Box::new(result),
+                op,
+                Box::new(right),
+                crate::ast::OpLocation::none(),
+            );
         }
     }
 
@@ -2590,7 +2650,12 @@ pub fn parse_single_line_additive_expression(
     for (i, op) in op_stack.into_iter().enumerate() {
         if i < expr_stack.len() {
             let right = expr_stack.remove(0);
-            result = Expression::Binary(Box::new(result), op, Box::new(right));
+            result = Expression::Binary(
+                Box::new(result),
+                op,
+                Box::new(right),
+                crate::ast::OpLocation::none(),
+            );
         }
     }
 
@@ -2650,7 +2715,12 @@ pub fn parse_single_line_multiplicative_expression(
     for (i, op) in op_stack.into_iter().enumerate() {
         if i < expr_stack.len() {
             let right = expr_stack.remove(0);
-            result = Expression::Binary(Box::new(result), op, Box::new(right));
+            result = Expression::Binary(
+                Box::new(result),
+                op,
+                Box::new(right),
+                crate::ast::OpLocation::none(),
+            );
         }
     }
 
@@ -2706,7 +2776,12 @@ pub fn parse_single_line_power_expression(pair: Pair<Rule>) -> Result<Expression
     for (i, op) in op_stack.into_iter().enumerate() {
         if i < expr_stack.len() {
             let right = expr_stack.remove(0);
-            result = Expression::Binary(Box::new(result), op, Box::new(right));
+            result = Expression::Binary(
+                Box::new(result),
+                op,
+                Box::new(right),
+                crate::ast::OpLocation::none(),
+            );
         }
     }
 
@@ -2799,7 +2874,12 @@ pub fn parse_multiline_logical_expression(pair: Pair<Rule>) -> Result<Expression
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -2870,7 +2950,12 @@ pub fn parse_multiline_comparison_expression(
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -2975,7 +3060,12 @@ pub fn parse_multiline_additive_expression(pair: Pair<Rule>) -> Result<Expressio
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -3039,7 +3129,12 @@ pub fn parse_multiline_multiplicative_expression(
     // captured before the loop.
     while i < op_count && !expr_stack.is_empty() {
         let right = expr_stack.remove(0);
-        result = Expression::Binary(Box::new(result), op_stack[i].clone(), Box::new(right));
+        result = Expression::Binary(
+            Box::new(result),
+            op_stack[i].clone(),
+            Box::new(right),
+            crate::ast::OpLocation::none(),
+        );
         i += 1;
     }
 
@@ -3091,7 +3186,12 @@ pub fn parse_multiline_power_expression(pair: Pair<Rule>) -> Result<Expression, 
 
     while let Some(op) = op_stack.pop() {
         if let Some(left) = expr_stack.pop() {
-            result = Expression::Binary(Box::new(left), op, Box::new(result));
+            result = Expression::Binary(
+                Box::new(left),
+                op,
+                Box::new(result),
+                crate::ast::OpLocation::none(),
+            );
         }
     }
 
@@ -3370,7 +3470,7 @@ mod tests {
         let expr_pair = result.into_iter().next().expect("expression pair");
         let expr = parse_expression(expr_pair).expect("SPEC-C5: parse_expression");
         match expr {
-            Expression::Binary(lhs, BinaryOperator::Power, rhs) => {
+            Expression::Binary(lhs, BinaryOperator::Power, rhs, ..) => {
                 match *lhs {
                     Expression::Unary(UnaryOperator::Negate, _) => {}
                     other => panic!(
@@ -3399,7 +3499,7 @@ mod tests {
         let expr_pair = result.into_iter().next().expect("expression pair");
         let expr = parse_expression(expr_pair).expect("SPEC-C5: parse_expression");
         match expr {
-            Expression::Binary(lhs, BinaryOperator::Power, _) => match *lhs {
+            Expression::Binary(lhs, BinaryOperator::Power, ..) => match *lhs {
                 Expression::Unary(UnaryOperator::Not, _) => {}
                 other => panic!("SPEC-C5: expected LHS Unary(Not, ...); got {:?}", other),
             },
@@ -3416,7 +3516,7 @@ mod tests {
         let expr_pair = result.into_iter().next().expect("expression pair");
         let expr = parse_expression(expr_pair).expect("SPEC-C5: parse_expression");
         match expr {
-            Expression::Binary(lhs, BinaryOperator::Power, _) => match *lhs {
+            Expression::Binary(lhs, BinaryOperator::Power, ..) => match *lhs {
                 Expression::Unary(UnaryOperator::Negate, inner) => match *inner {
                     Expression::Unary(UnaryOperator::Negate, _) => {}
                     other => panic!(
@@ -3442,13 +3542,13 @@ mod tests {
         let expr_pair = result.into_iter().next().expect("expression pair");
         let expr = parse_expression(expr_pair).expect("SPEC-C5: parse_expression");
         match expr {
-            Expression::Binary(lhs, BinaryOperator::Power, rhs) => {
+            Expression::Binary(lhs, BinaryOperator::Power, rhs, ..) => {
                 assert!(
                     matches!(*lhs, Expression::Literal(_)),
                     "power is right-associative — LHS should be a leaf"
                 );
                 assert!(
-                    matches!(*rhs, Expression::Binary(_, BinaryOperator::Power, _)),
+                    matches!(*rhs, Expression::Binary(_, BinaryOperator::Power, ..)),
                     "power is right-associative — RHS should be another Power binary"
                 );
             }
