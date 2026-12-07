@@ -260,7 +260,8 @@ fn build_and_source_blocks_reject_unknown_keys() {
         "{}",
         error
     );
-    for src in ["source:\n\tspec: \"pricing/rules\"\n\tversion: \"v2\"\n\nstart:\n\tprint(1)\n"] {
+    {
+        let src = "source:\n\tspec: \"pricing/rules\"\n\tversion: \"v2\"\n\nstart:\n\tprint(1)\n";
         let program = parse(src).unwrap_or_else(|e| panic!("must parse: {:?}", e));
         match program.source_block {
             Some(Statement::SourceBlock {
