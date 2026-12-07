@@ -1,4 +1,12 @@
 // Test: bugfixes/ssr_singleshot_chain_19_operands
+// Grammar: assignment, binary_expression (string `+` chain)
+// Fixed in: compiler 0.30.379
+// Expected output:
+//   1000
+//   120000
+//
+// Updated: convergence decision 01-core-syntax 2.6 — the local is `html`
+// (frame.ui generates `__html`; user code cannot declare `_` names).
 // Regression: CMP-SSR-MALLOC-OOM-PAGE-RENDER (frame.ui html: block leak)
 //             FRAME-UI-HTML-BLOCK-EMITS-CONCAT-CHAIN-LEAKS-IN-LOOP (#f7e4d62f077a)
 //
@@ -56,6 +64,6 @@ start:
 
 functions:
 	string renderCard(string title, string desc, string tag, string body, string footer)
-		string __html = ""
-		__html = __html + "<div class=\"card\">" + "<header>" + title + "</header>" + "<p class=\"tag\">" + tag + "</p>" + "<section>" + desc + "</section>" + "<article>" + body + "</article>" + "<footer>" + footer + "</footer>" + "</div>"
-		return __html
+		string html = ""
+		html = html + "<div class=\"card\">" + "<header>" + title + "</header>" + "<p class=\"tag\">" + tag + "</p>" + "<section>" + desc + "</section>" + "<article>" + body + "</article>" + "<footer>" + footer + "</footer>" + "</div>"
+		return html

@@ -15,14 +15,14 @@ start:
 	print("extract works")
 
 functions:
-	string extract(string input)
-		string part1 = input.substring(0, 5)
-		string part2 = input.substring(6, 11)
+	string extract(string inputValue)
+		string part1 = inputValue.substring(0, 5)
+		string part2 = inputValue.substring(6, 11)
 		string result = part1 + "-" + part2
 		return result
 
-	string multiExtract(string input)
-		string a = input.substring(0, 5)
-		string b = input.substring(6, 11)
+	string multiExtract(string inputValue)
+		string a = inputValue.substring(0, 5)
+		string b = inputValue.substring(6, 11)
 		string c = a + " " + b
 		return c

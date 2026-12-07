@@ -1,0 +1,31 @@
+// Migrate: underscore-name (decision 2.6)
+// Expected output:
+//   3 items
+//   6
+//   4
+//   kept count
+
+start:
+	integer count2 = 3
+	print("{count2} items")
+	print(twice(count2))
+	Counter c = Counter(4)
+	print(c.read())
+	string count = "kept count"
+	print(count)
+
+class Counter
+	integer value2
+
+	constructor(integer value)
+		value2 = value
+
+	functions:
+		public:
+			integer read()
+				return value2
+
+functions:
+	integer twice(integer n)
+		integer result = n * 2
+		return result

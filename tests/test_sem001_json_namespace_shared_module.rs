@@ -42,13 +42,15 @@ fn json_namespace_available_in_shared_module_with_frame_server() {
     };
 
     // Shared logic module: uses json.get — no frame.server plugin
+    // Updated: convergence decision 01-core-syntax 2.12 — `input` is a
+    // reserved module name, so the parameter is `text`.
     let helper_source = "\
 plugins:
 \tframe.data
 
 functions:
-\tstring get_name(string input)
-\t\treturn json.get(input, \"name\")
+\tstring get_name(string text)
+\t\treturn json.get(text, \"name\")
 ";
 
     // Entry module: frame.server — defines a load function

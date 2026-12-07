@@ -71,8 +71,8 @@ functions:
 		return a
 
 	// Function with generic types
-	any genericFunction(any input)
-		return input
+	any genericFunction(any inputValue)
+		return inputValue
 
 	// Function with complex types (matrix disabled due to parsing issue)
 	// list<integer> complexFunction(matrix<number> data, pairs<string, boolean> config)

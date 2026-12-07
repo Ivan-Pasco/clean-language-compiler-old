@@ -142,6 +142,6 @@ functions:
 		// Exponential growth
 		number principal = 1000.0
 		number rate = 0.05  // 5% growth
-		number time = 2.0
-		number growth = principal * math.exp(rate * time)
+		number timeValue = 2.0
+		number growth = principal * math.exp(rate * timeValue)
 		print("Exponential growth: " + growth.toString())

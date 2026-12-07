@@ -1,0 +1,13 @@
+// Test: bugfixes/phase4a_underscore_name_rejected
+// Grammar: identifier (starts with a letter)
+// Semantic: decision 01-core-syntax 2.6 — names cannot start with `_`
+// Fixed in: compiler 0.33.209
+// Expected output:
+// Expected error:
+//   error[SYN001]: `_count` is not a valid name: a name starts with a letter
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	integer _count = 3
+	print(_count)

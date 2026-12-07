@@ -41,10 +41,10 @@ functions:
 		return s
 
 	string comp_strip_for(string comps, string status)
-		string state = "actionable"
+		string stateValue = "actionable"
 		if status == "resolved"
-			state = "done"
-		return "<div class='comp-strip'><span class='comp-pip comp-pip-" + state + "' title='compiler: " + state + "'>compiler</span></div>"
+			stateValue = "done"
+		return "<div class='comp-strip'><span class='comp-pip comp-pip-" + stateValue + "' title='compiler: " + stateValue + "'>compiler</span></div>"
 
 	string status_class(string s)
 		if s == "resolved"

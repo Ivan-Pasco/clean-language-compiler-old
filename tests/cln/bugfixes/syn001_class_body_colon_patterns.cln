@@ -1,4 +1,5 @@
 // Test: bugfixes/syn001_class_body_colon_patterns
+// Fixed in: compiler 0.30.192
 // Grammar: grammar.ebnf class_field, indented_class_body
 // Semantic: SYN001 regression — colon in class body must not trigger precision-modifier path.
 //           Two plugin-generated patterns must parse correctly:
@@ -23,7 +24,7 @@ class User
 	email: string
 
 class DocListItem
-	string _tag = "doc-list-item"
+	string tag = "doc-list-item"
 	inputs:
 		string href
 		string title

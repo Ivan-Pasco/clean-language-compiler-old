@@ -6,8 +6,8 @@ functions:
 	string greet(string name)
 		return "Hello, " + name
 
-	integer power(integer base, integer exponent)
-		return base * exponent  // Simplified for testing
+	integer power(integer baseValue, integer exponent)
+		return baseValue * exponent  // Simplified for testing
 
 	void testDefaultParameters()
 		print(greet("World"))

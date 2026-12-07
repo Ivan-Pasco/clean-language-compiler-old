@@ -27,25 +27,25 @@
 // an ordinary name.
 
 start:
-	string a = fails("one") onError error
+	string a = failsValue("one") onError error
 	print("fallback=" + a)
-	string b = fails("two") onError "got " + error
+	string b = failsValue("two") onError "got " + error
 	print(b)
-	fails("three") onError:
+	failsValue("three") onError:
 		print("block=" + error)
 	standalone()
 	string r = tx() onError "outer=" + error
 	print(r)
 	nested()
-	string empty = fails("") onError "[" + error + "]"
+	string empty = failsValue("") onError "[" + error + "]"
 	print("empty=" + empty)
 	string ok = good() onError "unused " + error
 	print("ok=" + ok)
-	string error = "not the message"
-	print("local=" + error)
+	string errorValue = "not the message"
+	print("local=" + errorValue)
 
 functions:
-	string fails(string msg)
+	string failsValue(string msg)
 		error(msg)
 		return "never"
 
@@ -53,21 +53,21 @@ functions:
 		return "good"
 
 	standalone()
-		string v = fails("four")
+		string v = failsValue("four")
 		print("unreachable " + v)
 		onError:
 			print("standalone=" + error)
 
 	string tx()
 		print("begin")
-		string v = fails("step failed")
+		string v = failsValue("step failed")
 		return v
 		onError:
 			print("rollback after " + error)
 			error("transaction failed")
 
 	nested()
-		fails("outer") onError:
-			fails("inner") onError:
+		failsValue("outer") onError:
+			failsValue("inner") onError:
 				print("inner=" + error)
 			print("outer=" + error)

@@ -52,8 +52,8 @@ start:
 	// Test 9: Building path-like string
 	string dir = "/home"
 	string user = "alice"
-	string file = "document.txt"
-	string path = dir + "/" + user + "/" + file
+	string fileValue = "document.txt"
+	string path = dir + "/" + user + "/" + fileValue
 	print("Path: " + path)
 
 	print("String concatenation test completed")

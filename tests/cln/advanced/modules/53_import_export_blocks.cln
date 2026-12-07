@@ -38,5 +38,5 @@ functions:
 		integer calculateSum(integer a, integer b)
 			return a + b
 
-		string formatText(string input)
-			return input
+		string formatText(string inputValue)
+			return inputValue

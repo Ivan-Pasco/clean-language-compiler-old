@@ -42,9 +42,9 @@ functions:
 			return prefix + text
 
 	// Test 3: Mixed required and default parameters
-	integer power(integer base, integer exponent = 2)
+	integer power(integer baseValue, integer exponent = 2)
 		// Default exponent of 2 for squaring
-		return base ^ exponent
+		return baseValue ^ exponent
 
 	// Test 4: Function with defaults - input block converted to regular variables
 	integer calculateArea()

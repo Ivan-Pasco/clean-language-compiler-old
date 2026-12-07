@@ -22,6 +22,18 @@ impl TokenParser {
             return Err(self.reject_contract_block());
         }
 
+        // A class member named with a keyword, assigned or used by its
+        // plain name (decision 2.12, batch 2): `error = e`, `start.reset()`.
+        if self.at_keyword_member_name()
+            && matches!(
+                self.peek_kind(),
+                Some(TokenKind::Assign | TokenKind::Dot | TokenKind::LeftBracket)
+            )
+        {
+            let first_name = self.current().text.clone();
+            return self.parse_identifier_statement(first_name);
+        }
+
         match self.current_kind() {
             // `assert <expression>` (testing.md, TST-02): a test body line.
             // Parsed as a call no source can write; the HIR builder accepts
@@ -83,7 +95,9 @@ impl TokenParser {
                 self.cursor = saved_cursor;
                 self.parse_print()
             }
-            TokenKind::Error => self.parse_error_statement(),
+            TokenKind::Error if matches!(self.peek_kind(), Some(TokenKind::LeftParen)) => {
+                self.parse_error_statement()
+            }
             TokenKind::Require => self.parse_require(),
             TokenKind::Ensure => self.parse_ensure(),
             TokenKind::Spec => self.parse_spec(),
@@ -238,6 +252,7 @@ impl TokenParser {
             ));
         };
         let location = self.current().location.clone();
+        self.check_declared_name(&name, &location, crate::migrate::collector::NameRole::Value)?;
         self.bump(); // consume the variable name
         self.skip_whitespace();
         let initializer = if self.eat(&TokenKind::Assign) {
@@ -763,6 +778,11 @@ impl TokenParser {
 
         let variable_token = self.expect_identifier()?;
         let iterator = variable_token.text.clone();
+        self.check_declared_name(
+            &iterator,
+            &variable_token.location,
+            crate::migrate::collector::NameRole::Value,
+        )?;
 
         self.skip_whitespace();
         self.expect(&TokenKind::In)?;
@@ -989,7 +1009,13 @@ impl TokenParser {
         self.skip_whitespace();
 
         // Get variable name
-        let var_name = self.expect_identifier()?.text.clone();
+        let var_token = self.expect_identifier()?;
+        let var_name = var_token.text.clone();
+        self.check_declared_name(
+            &var_name,
+            &var_token.location,
+            crate::migrate::collector::NameRole::Value,
+        )?;
         self.skip_whitespace();
 
         // Expect =

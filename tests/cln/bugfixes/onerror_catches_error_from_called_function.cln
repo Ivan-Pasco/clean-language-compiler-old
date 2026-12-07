@@ -104,13 +104,13 @@ functions:
 		integer i = 0
 		while i < 3
 			i = i + 1
-			string piece = fails(i) onError "e"
+			string piece = failsValue(i) onError "e"
 			out = out + piece
 			if i == 2
 				break
 		return out
 
-	string fails(integer i)
+	string failsValue(integer i)
 		if i == 2
 			error("two")
 		return i.toString()

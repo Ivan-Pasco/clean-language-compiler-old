@@ -27,8 +27,8 @@ functions:
 				remaining = ""
 			else
 				if brace_start > 0
-					string before = remaining.substring(0, brace_start)
-					result = result + "__html = __html + \"" + before + "\"\n"
+					string beforeValue = remaining.substring(0, brace_start)
+					result = result + "__html = __html + \"" + beforeValue + "\"\n"
 
 				integer brace_end = remaining.indexOf("\}", brace_start + 1)
 

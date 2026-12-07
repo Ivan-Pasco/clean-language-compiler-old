@@ -9,17 +9,17 @@ start:
 	print(process("hello(world)foo(bar)"))
 
 functions:
-	string process(string input)
+	string process(string inputValue)
 		string result = ""
 		integer pos = 0
-		while pos < input.length()
-			integer openPos = input.indexOf("(", pos)
+		while pos < inputValue.length()
+			integer openPos = inputValue.indexOf("(", pos)
 			if openPos == -1
 				break
-			integer closePos = input.indexOf(")", openPos)
+			integer closePos = inputValue.indexOf(")", openPos)
 			if closePos == -1
 				break
-			string inner = input.substring(openPos + 1, closePos)
+			string inner = inputValue.substring(openPos + 1, closePos)
 			result = result + "[" + inner + "]"
 			pos = closePos + 1
 		return result

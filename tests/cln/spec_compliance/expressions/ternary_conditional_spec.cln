@@ -77,9 +77,9 @@ start:
 	print("Bigger number: " + bigger.toString())
 
 	// Test 8: Ternary in expression
-	integer base = 5
+	integer baseValue = 5
 	integer pickedValue2
-	if base > 3
+	if baseValue > 3
 		pickedValue2 = 100
 	else
 		pickedValue2 = 0

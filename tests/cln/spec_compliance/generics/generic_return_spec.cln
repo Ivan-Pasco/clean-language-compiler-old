@@ -44,9 +44,9 @@ functions:
 	any wrap(any value)
 		return value
 
-	any processAndReturn(any input)
+	any processAndReturn(any inputValue)
 		// Process and return same type
-		return input
+		return inputValue
 
 	any selectValue(boolean condition, any trueVal, any falseVal)
 		if condition

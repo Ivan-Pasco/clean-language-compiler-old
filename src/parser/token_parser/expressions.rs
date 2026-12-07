@@ -668,6 +668,15 @@ impl TokenParser {
                 let name = name_token.text.clone();
                 Ok(Expression::Variable(name))
             }
+            // A class member named `start` read by its plain name
+            // (decision 2.12, batch 2): `start` not followed by a call.
+            TokenKind::Start
+                if !matches!(self.peek_kind(), Some(TokenKind::Identifier(_)))
+                    && !self.peek_kind().is_some_and(Self::is_contextual_name) =>
+            {
+                let token = self.bump();
+                Ok(Expression::Variable(token.text))
+            }
             TokenKind::Start => {
                 // start keyword for async execution: start fetchData()
                 let location = self.current().location.clone();
@@ -882,6 +891,12 @@ impl TokenParser {
                     Some(token.location.clone()),
                     "SYN002",
                 ))
+            }
+            // Another keyword read as a value: a class member named with it
+            // (decision 2.12, batch 2), never a value or operator word.
+            _ if self.at_keyword_member_name() => {
+                let token = self.bump();
+                Ok(Expression::Variable(token.text))
             }
             _ => {
                 let token = self.current();

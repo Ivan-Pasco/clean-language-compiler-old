@@ -35,6 +35,8 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 ### SYN001 — Invalid Token
 The lexer encountered a character that is not valid in any context.
 
+It also covers a declared name that starts with `_` (decision 2.6): `integer _count = 3` is SYN001 — `` "`_count` is not a valid name: a name starts with a letter" ``. Calls of the built-in `_` bridge functions, their declarations in an `external:` block and the code a plugin generates are not affected.
+
 ### SYN002 — Unexpected Token
 A token appears where the grammar does not allow it.
 
@@ -118,6 +120,18 @@ print:
 statement item, `"print: block items must be expressions, not statements"`
 
 ---
+
+### SYN009 — Reserved Name Used
+A reserved keyword, a reserved keyword not yet used, or a reserved name (a core type name or a built-in module name) is the name of a variable, parameter, constant, function or class (decisions 2.7, 2.12; lists in grammar.ebnf §1.2). A class field or method may be named with a keyword, but not with a value or operator word: `true false none not and or is isnt default onError if base` (decision 2.12, batch 2).
+
+**Messages:** `` "`after` is reserved and cannot be used as a name" ``, `` "`base` is reserved and cannot be used as a member name" ``
+
+**Example (fails — SYN009):**
+```text
+start:
+	integer after = 1
+	string list = "a"
+```
 
 ### SYN011 — Invalid Placeholder
 A placeholder in text holds a name or a field path only (decision 2.5): `"{count}"`, `"{user.name}"`. A call, an operator or an index (`"{xs.length()}"`, `"{a + 1}"`) is SYN011 — put the value in a variable first. Every `{` in text opens a placeholder (decision 1.8): a `{` that does not (`"{a,b}"`, `"{ }"`) is SYN011 too; write `\{` and `\}` for braces that are text. A `{` that starts with an escaped quote (`"{\"a\": 1}"`) stays text.

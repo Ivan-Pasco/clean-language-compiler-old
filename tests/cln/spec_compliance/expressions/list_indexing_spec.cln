@@ -40,8 +40,8 @@ start:
 	print("nums[0] + nums[2] + nums[4]: " + sum.toString())
 
 	// Test 9: Nested access
-	list<list<integer>> matrix = [[1, 2], [3, 4], [5, 6]]
-	integer nested = matrix[1][0]
+	list<list<integer>> matrixValue = [[1, 2], [3, 4], [5, 6]]
+	integer nested = matrixValue[1][0]
 	print("matrix[1][0]: " + nested.toString())
 
 	// Test 10: Use index in loop iteration

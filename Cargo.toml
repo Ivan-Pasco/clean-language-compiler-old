@@ -1,6 +1,6 @@
 [package]
 name = "clean-language-compiler"
-version = "0.33.208"
+version = "0.33.209"
 authors = ["Ivan Pasco Lizarraga"]
 edition = "2021"
 homepage = "https://www.cleanlanguage.dev"

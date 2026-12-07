@@ -135,13 +135,13 @@ functions:
 		print("isBlank('Hello'): " + blank3.toString())
 	void testPaddingOperations()
 		print("=== Padding Operations ===")
-		string number = "42"
+		string numberValue = "42"
 		string name = "Alice"
 
-		string paddedStart = string.padStart(number, 5, "0")
+		string paddedStart = string.padStart(numberValue, 5, "0")
 		string paddedEnd = string.padEnd(name, 10, " ")
 
-		print("Original number: '" + number + "'")
+		print("Original number: '" + numberValue + "'")
 		print("Padded start (5, '0'): '" + paddedStart + "'")
 		print("Original name: '" + name + "'")
 		print("Padded end (10, ' '): '" + paddedEnd + "'")

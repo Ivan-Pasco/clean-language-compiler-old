@@ -7,7 +7,7 @@
 use super::TokenParser;
 use crate::ast::{Expression, SourceLocation, Value};
 use crate::error::{CompilerError, ErrorContext, ErrorType};
-use crate::migrate::collector::{self, SiteKind};
+use crate::migrate::collector::{self, NameRole, SiteKind};
 
 /// File name of the location that links a placeholder's value to the
 /// typechecker's report of its type under `cln migrate`.
@@ -26,7 +26,114 @@ pub const REMOVED_FORM_MESSAGES: &[&str] = &[
     "A `{` in text opens a placeholder",
     "A placeholder holds a name or a field path",
     "is not an expression: set a variable",
+    "a name starts with a letter",
+    "is reserved and cannot be",
 ];
+
+/// Words that are never a name (decisions 2.7 and 2.12, the lists of the
+/// new lexical structure): the keywords, the keywords reserved for later,
+/// and the type and module names.
+pub const RESERVED_NAMES: &[&str] = &[
+    // Keywords
+    "after",
+    "always",
+    "and",
+    "any",
+    "assert",
+    "background",
+    "base",
+    "before",
+    "break",
+    "can",
+    "class",
+    "compiletime",
+    "constant",
+    "constructor",
+    "continue",
+    "default",
+    "else",
+    "error",
+    "fails",
+    "false",
+    "function",
+    "functions",
+    "handles",
+    "host",
+    "if",
+    "import",
+    "in",
+    "is",
+    "isnt",
+    "iterate",
+    "later",
+    "libraries",
+    "namespace",
+    "none",
+    "not",
+    "onError",
+    "or",
+    "print",
+    "public",
+    "reset",
+    "return",
+    "spec",
+    "start",
+    "state",
+    "tests",
+    "to",
+    "true",
+    "watch",
+    "while",
+    "with",
+    // Reserved keywords not yet used
+    "for",
+    "returns",
+    "this",
+    "unit",
+    // Type and module names
+    "boolean",
+    "bytes",
+    "datetime",
+    "duration",
+    "file",
+    "http",
+    "input",
+    "integer",
+    "json",
+    "list",
+    "math",
+    "matrix",
+    "number",
+    "pairs",
+    "string",
+    "time",
+    "void",
+];
+
+/// The words a class member may never be named, though other keywords may
+/// (decision 2.12 of batch 2): the value and operator words.
+pub const VALUE_WORDS: &[&str] = &[
+    "true", "false", "none", "not", "and", "or", "is", "isnt", "default", "onError", "if", "base",
+];
+
+/// Whether a name is reserved in its role.
+pub fn is_reserved_name(name: &str, role: NameRole) -> bool {
+    match role {
+        NameRole::Member => VALUE_WORDS.contains(&name),
+        _ => RESERVED_NAMES.contains(&name),
+    }
+}
+
+/// Code a plugin generated (a fragment it returned, or a file it added to
+/// the build, such as `__plugin_frame_ui__/routes.cln` or
+/// `__page_routes_generated.cln`). It may declare `_` names: users cannot
+/// write them, so they never clash with the user's own names (decision 2.6).
+pub fn is_plugin_generated(location: &SourceLocation) -> bool {
+    location.file.starts_with("<plugin")
+        || std::path::Path::new(&location.file)
+            .components()
+            .any(|c| c.as_os_str().to_string_lossy().starts_with("__"))
+}
 
 /// A syntax error with a code, a message and a help line.
 pub(crate) fn old_form_error(
@@ -158,6 +265,63 @@ pub fn is_name_or_field_path(expr: &Expression) -> bool {
 }
 
 impl TokenParser {
+    /// A name being declared (decisions 2.6, 2.7, 2.12): it starts with a
+    /// letter and is not a reserved word. A class member may be named with
+    /// a keyword except the value and operator words.
+    pub(super) fn check_declared_name(
+        &mut self,
+        name: &str,
+        location: &SourceLocation,
+        role: NameRole,
+    ) -> Result<(), CompilerError> {
+        if is_plugin_generated(location) {
+            return Ok(());
+        }
+        let (rule, error) = if name.starts_with('_') {
+            (
+                "underscore-name",
+                old_form_error(
+                    "SYN001",
+                    format!("`{name}` is not a valid name: a name starts with a letter"),
+                    "integer count = 3",
+                    location.clone(),
+                ),
+            )
+        } else if is_reserved_name(name, role) {
+            let what = if role == NameRole::Member {
+                "a member name"
+            } else {
+                "a name"
+            };
+            (
+                "reserved-name",
+                old_form_error(
+                    "SYN009",
+                    format!("`{name}` is reserved and cannot be used as {what}"),
+                    "Choose another name, e.g. `integer total = 0`",
+                    location.clone(),
+                ),
+            )
+        } else {
+            return Ok(());
+        };
+        // The parse goes on: the name is still a name, so the rest of the
+        // file is checked too.
+        if let Err(error) = self.old_form(
+            rule,
+            location.clone(),
+            SiteKind::Rename {
+                old: name.to_string(),
+                role,
+                scope: None,
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+        Ok(())
+    }
+
     /// Report an old form, or record it under `cln migrate`.
     pub(super) fn old_form(
         &self,

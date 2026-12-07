@@ -224,6 +224,11 @@ impl TokenParser {
                 // Second token is the constant name
                 let name_token = self.expect_identifier()?;
                 let const_name = name_token.text.clone();
+                self.check_declared_name(
+                    &const_name,
+                    &name_token.location,
+                    crate::migrate::collector::NameRole::Value,
+                )?;
 
                 self.skip_whitespace();
 
@@ -2340,6 +2345,12 @@ impl TokenParser {
 
         let var_name = if let TokenKind::Identifier(name) = self.current_kind() {
             let name = name.clone();
+            let name_location = self.current().location.clone();
+            self.check_declared_name(
+                &name,
+                &name_location,
+                crate::migrate::collector::NameRole::Value,
+            )?;
             self.bump();
             name
         } else {

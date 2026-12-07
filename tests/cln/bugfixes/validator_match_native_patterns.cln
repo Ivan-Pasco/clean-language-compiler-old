@@ -41,9 +41,9 @@ start:
 	print(validator.isOk(validator.run(slug, upper)))
 
 	integer digits = validator.match(validator.field(validator.create(), "n"), "numeric")
-	pairs<string, any> number = {"n": "0042"}
+	pairs<string, any> numberValue = {"n": "0042"}
 	pairs<string, any> signed = {"n": "-42"}
-	print(validator.isOk(validator.run(digits, number)))
+	print(validator.isOk(validator.run(digits, numberValue)))
 	print(validator.isOk(validator.run(digits, signed)))
 
 	integer letters = validator.match(validator.field(validator.create(), "a"), "alpha")

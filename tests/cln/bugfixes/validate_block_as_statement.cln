@@ -36,5 +36,5 @@ functions:
 	boolean longEnough(string name)
 		validate named:
 			name: string length: 4 to 10
-		pairs<string, any> input = {"name": name}
-		return validator.isOk(validator.run(named, input))
+		pairs<string, any> inputValue = {"name": name}
+		return validator.isOk(validator.run(named, inputValue))

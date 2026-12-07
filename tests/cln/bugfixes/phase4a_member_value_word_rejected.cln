@@ -1,0 +1,22 @@
+// Test: bugfixes/phase4a_member_value_word_rejected
+// Grammar: class field (member name)
+// Semantic: decision 02-types-functions-modules 2.12 — no member named with a value or operator word; SYN009
+// Fixed in: compiler 0.33.209
+// Expected output:
+// Expected error:
+//   error[SYN009]: `base` is reserved and cannot be used as a member name
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	Box b = Box(1)
+	print(b.size)
+
+class Box
+	public:
+		integer size
+		integer base
+
+	constructor(integer size)
+		size = size
+		base = 0

@@ -20,9 +20,9 @@ start:
 	print("10.0 / 4.0 = " + quotient.toString())
 
 	// Test 3: Exponentiation operator
-	number base = 2.0
+	number baseValue = 2.0
 	number exp = 3.0
-	number power = base ^ exp
+	number power = baseValue ^ exp
 	print("2.0 ^ 3.0 = " + power.toString())
 
 	// Test 4: math.abs for absolute value

@@ -1,0 +1,48 @@
+// Test: bugfixes/keyword_named_class_members
+// Grammar: class field, function_in_block, member_name
+// Semantic: decision 02-types-functions-modules 2.12 — members may be named with keywords; decision 01-core-syntax 2.8 — any word after a dot
+// Fixed in: compiler 0.33.209
+// Expected output:
+//   e s 1 2 p
+//   e
+//   w
+//   ctrue
+//   1
+//   e s 5 6 p
+
+start:
+	Box b = Box("e")
+	print(b.describe())
+	print(b.error)
+	print(b.watch())
+	print(b.class())
+	print(b.start)
+	b.start = 5
+	print(b.describe())
+
+class Box
+	public:
+		string error
+		string state
+		integer start
+		boolean can
+		string print
+
+	constructor(string e)
+		error = e
+		state = "s"
+		start = 1
+		can = true
+		print = "p"
+
+	functions:
+		public:
+			string describe()
+				integer next = start + 1
+				return "{error} {state} {start} {next} {print}"
+
+			string watch()
+				return "w"
+
+			string class()
+				return "c{can}"

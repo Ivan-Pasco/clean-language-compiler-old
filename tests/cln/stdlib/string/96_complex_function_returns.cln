@@ -23,10 +23,10 @@ functions:
 		integer targetLen = target.length()
 		integer textLen = text.length()
 		if pos >= 0
-			string before = text.substring(0, pos)
-			string after = text.substring(pos, pos + targetLen)
-			found = after
-			prefix = before
+			string beforeValue = text.substring(0, pos)
+			string afterValue = text.substring(pos, pos + targetLen)
+			found = afterValue
+			prefix = beforeValue
 		return found
 
 	string buildFromParts(string a, string b, string c)

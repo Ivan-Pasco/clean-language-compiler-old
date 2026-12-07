@@ -1,7 +1,7 @@
 //! Turn the sites the compiler reports into edits, apply them, and repeat
 //! until the file has no old form left (or only to-dos).
 
-use super::collector::{self, Site, SiteKind};
+use super::collector::{self, NameRole, Site, SiteKind};
 use super::scan::{self, Kind, Tok};
 use crate::ast::SourceLocation;
 use std::collections::{BTreeSet, HashMap};
@@ -55,6 +55,9 @@ struct Edit {
 struct Group {
     rule: &'static str,
     edits: Vec<Edit>,
+    /// How the change is reported when it is not its lines (a rename:
+    /// old name → new name).
+    summary: Option<(String, String)>,
 }
 
 /// Run the compiler over `source` (as the file `path`) with old-form
@@ -181,6 +184,7 @@ fn in_file(location: &SourceLocation, path: &str) -> bool {
 
 fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned {
     RESERVED.with(|r| r.borrow_mut().clear());
+    RENAMED.with(|r| r.borrow_mut().clear());
     let starts = scan::line_starts(source);
     let mut groups = Vec::new();
     let mut todos = Vec::new();
@@ -257,6 +261,19 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                 .map(|e| vec![e])
                 .ok_or_else(|| format!("could not find `{old}` here: write `{new}`")),
             SiteKind::Todo { message } => Err(message.clone()),
+            SiteKind::Rename { old, role, scope } => {
+                match rename_edits(source, &starts, location, old, *role, *scope) {
+                    Ok((edits, new)) => {
+                        groups.push(Group {
+                            rule: site.rule,
+                            edits,
+                            summary: Some((old.clone(), new)),
+                        });
+                        continue;
+                    }
+                    Err(message) => Err(message),
+                }
+            }
             SiteKind::TextJoin {
                 left_text,
                 right_text,
@@ -273,6 +290,7 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
             Ok(edits) => groups.push(Group {
                 rule: site.rule,
                 edits,
+                summary: None,
             }),
             Err(message) => todos.push(todo(message)),
         }
@@ -574,7 +592,159 @@ fn hoist_blocker(
     None
 }
 
+/// The new name for a declared name that must change (decisions 2.6,
+/// 2.7, 2.12): `_count` → `count`, a reserved word `w` → `wValue`
+/// (`assert` → `check`), never a name already written in `scope_text`.
+fn renamed(old: &str, role: NameRole, source: &str, from: usize, to: usize) -> String {
+    let scope_text = &source[from..to];
+    use crate::parser::token_parser::old_forms::is_reserved_name;
+    let stripped = old.trim_start_matches('_');
+    let base = if stripped.is_empty() || stripped.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("value{stripped}")
+    } else if is_reserved_name(stripped, role) {
+        if stripped == "assert" && role != NameRole::Member {
+            "check".to_string()
+        } else {
+            format!("{stripped}Value")
+        }
+    } else {
+        stripped.to_string()
+    };
+    let taken = |name: &str| {
+        is_reserved_name(name, role)
+            || RENAMED.with(|r| {
+                r.borrow()
+                    .iter()
+                    .any(|(n, a, b)| n == name && *a < to && from < *b)
+            })
+            || RESERVED.with(|r| r.borrow().contains(name))
+            || scan::tokens(scope_text, 0, scope_text.len())
+                .iter()
+                .any(|t| t.kind == Kind::Name && t.text(scope_text) == name)
+    };
+    let name = if !taken(&base) {
+        base
+    } else {
+        (2..)
+            .map(|n| format!("{base}{n}"))
+            .find(|n| !taken(n))
+            .unwrap_or(base)
+    };
+    RENAMED.with(|r| r.borrow_mut().push((name.clone(), from, to)));
+    name
+}
+
+/// Rename a declared name and its uses (decisions 2.6, 2.7, 2.12). The
+/// uses are the plain names in the scope (and inside placeholders): not
+/// after a dot, except a member's, and not a call unless a function is
+/// renamed (a variable named `input` leaves `input("x")` alone).
+fn rename_edits(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    old: &str,
+    role: NameRole,
+    scope: Option<(usize, usize)>,
+) -> Result<(Vec<Edit>, String), String> {
+    let fail = || format!("rename `{old}` here and where it is used");
+    let declared = locate(source, starts, location, old).ok_or_else(fail)?;
+    let (from, to) = match scope {
+        Some((first, last)) => {
+            let from = scan::line_range(source, starts, first).map_or(0, |r| r.0);
+            let to = scan::line_range(source, starts, last).map_or(source.len(), |r| r.1);
+            (from.min(declared), to.max(declared + old.len()))
+        }
+        None => (0, source.len()),
+    };
+    // A variable is only seen after its declaration: an `error` read in an
+    // `onError` before `string error = ...` is the failure, not the local.
+    let from = if role == NameRole::Value {
+        declared
+    } else {
+        from
+    };
+    let new = renamed(old, role, source, from, to);
+    let mut edits = Vec::new();
+    collect_renames(source, from, to, old, &new, role, &mut edits);
+    if !edits.iter().any(|e| e.start == declared) {
+        edits.push(Edit {
+            start: declared,
+            end: declared + old.len(),
+            text: new.clone(),
+        });
+    }
+    edits.sort_by_key(|e| e.start);
+    edits.dedup_by_key(|e| e.start);
+    Ok((edits, new))
+}
+
+fn collect_renames(
+    source: &str,
+    from: usize,
+    to: usize,
+    old: &str,
+    new: &str,
+    role: NameRole,
+    edits: &mut Vec<Edit>,
+) {
+    let toks = scan::tokens(source, from, to);
+    for (i, tok) in toks.iter().enumerate() {
+        match tok.kind {
+            Kind::Name if tok.text(source) == old => {
+                let after_dot = i > 0 && toks[i - 1].kind == Kind::Dot;
+                let called = toks
+                    .get(i + 1)
+                    .is_some_and(|t| t.kind == Kind::Open && t.text(source) == "(");
+                let keep = match role {
+                    NameRole::Member => false,
+                    NameRole::Function => after_dot,
+                    NameRole::Value => after_dot || called,
+                    NameRole::Type => after_dot && !old.starts_with('_'),
+                };
+                if !keep {
+                    edits.push(Edit {
+                        start: tok.start,
+                        end: tok.end,
+                        text: new.to_string(),
+                    });
+                }
+            }
+            Kind::Str => {
+                // The placeholders inside the text.
+                let bytes = source.as_bytes();
+                let mut j = tok.start + 1;
+                while j < tok.end {
+                    match bytes[j] {
+                        b'\\' => j += 2,
+                        b'{' => {
+                            let end =
+                                crate::parser::token_parser::old_forms::skip_placeholder(source, j)
+                                    .min(tok.end);
+                            collect_renames(
+                                source,
+                                j + 1,
+                                end.saturating_sub(1),
+                                old,
+                                new,
+                                role,
+                                edits,
+                            );
+                            j = end;
+                        }
+                        _ => j += 1,
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 thread_local! {
+    /// New names given by renames in the current pass, with their scope
+    /// (byte range).
+    static RENAMED: std::cell::RefCell<Vec<(String, usize, usize)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// Names given to new locals in the current pass, so two rewrites in
     /// one pass do not pick the same one.
     static RESERVED: std::cell::RefCell<BTreeSet<String>> =
@@ -826,7 +996,7 @@ fn apply(source: &str, origin: &[usize], groups: Vec<Group>) -> (String, Vec<usi
             }
         })
     };
-    let mut chosen: Vec<(&'static str, Vec<Edit>)> = Vec::new();
+    let mut chosen: Vec<(&'static str, Vec<Edit>, Option<(String, String)>)> = Vec::new();
     for group in groups {
         if group.edits.iter().any(|e| overlaps(&taken, e)) {
             continue;
@@ -844,12 +1014,23 @@ fn apply(source: &str, origin: &[usize], groups: Vec<Group>) -> (String, Vec<usi
             continue;
         }
         taken.extend(group.edits.iter().map(|e| (e.start, e.end)));
-        chosen.push((group.rule, group.edits));
+        chosen.push((group.rule, group.edits, group.summary));
     }
 
     // Report each group as the lines it touches, before and after.
     let mut changes = Vec::new();
-    for (rule, edits) in &chosen {
+    for (rule, edits, summary) in &chosen {
+        if let Some((old, new)) = summary {
+            let first = edits.iter().map(|e| e.start).min().unwrap_or(0);
+            let line = line_of(first).max(1);
+            changes.push(Change {
+                line: origin.get(line - 1).copied().unwrap_or(line),
+                rule,
+                before: format!("{old} ({} uses)", edits.len()),
+                after: new.clone(),
+            });
+            continue;
+        }
         let first = edits.iter().map(|e| e.start).min().unwrap_or(0);
         let last = edits.iter().map(|e| e.end).max().unwrap_or(0);
         let (line_a, line_b) = (line_of(first), line_of(last.max(first)));
@@ -871,7 +1052,7 @@ fn apply(source: &str, origin: &[usize], groups: Vec<Group>) -> (String, Vec<usi
     }
 
     // Apply everything, from the end, and carry the line origins along.
-    let mut all: Vec<Edit> = chosen.into_iter().flat_map(|(_, e)| e).collect();
+    let mut all: Vec<Edit> = chosen.into_iter().flat_map(|(_, e, _)| e).collect();
     all.sort_by_key(|e| (e.start, e.end));
     let mut out = String::with_capacity(source.len());
     let mut out_origin: Vec<usize> = Vec::new();

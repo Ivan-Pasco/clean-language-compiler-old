@@ -39,8 +39,31 @@ pub enum SiteKind {
     IfExpression { id: usize },
     /// The type of if-expression `id`'s value, in Clean syntax.
     IfExpressionType { id: usize, type_name: String },
+    /// A declared name that must change (decisions 2.6, 2.7, 2.12); the
+    /// location is the name in its declaration. Every use of the name in
+    /// `scope` (lines, both ends included; the whole file when `None`) is
+    /// renamed with it.
+    Rename {
+        old: String,
+        role: NameRole,
+        scope: Option<(usize, usize)>,
+    },
     /// No safe rewrite; `message` says what to do by hand.
     Todo { message: String },
+}
+
+/// What a declared name names, which decides where its uses are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameRole {
+    /// A variable, parameter or constant: used by its plain name.
+    Value,
+    /// A function: called by its plain name.
+    Function,
+    /// A class or other type name.
+    Type,
+    /// A class field or method: a plain name inside the class, after a
+    /// dot elsewhere.
+    Member,
 }
 
 thread_local! {
@@ -105,6 +128,25 @@ pub fn collect<T>(f: impl FnOnce() -> T) -> (T, Vec<Site>) {
 /// How many sites are recorded so far (a position for [`relocate_since`]).
 pub fn mark() -> usize {
     SITES.with(|s| s.borrow().as_ref().map_or(0, Vec::len))
+}
+
+/// Give the renamed values recorded from position `mark` on the line range
+/// of the function they are declared in (`first`..=`last`).
+pub fn scope_values_since(mark: usize, first: usize, last: usize) {
+    SITES.with(|s| {
+        if let Some(sites) = s.borrow_mut().as_mut() {
+            for site in sites.iter_mut().skip(mark) {
+                if let SiteKind::Rename {
+                    role: NameRole::Value,
+                    scope: scope @ None,
+                    ..
+                } = &mut site.kind
+                {
+                    *scope = Some((first, last));
+                }
+            }
+        }
+    });
 }
 
 /// Move the locations of the sites recorded from position `mark` on (code

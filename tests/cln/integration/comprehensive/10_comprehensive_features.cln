@@ -59,10 +59,10 @@ class Calculator
 // Expected: PASS
 
 functions:
-	list<integer> processNumbers(list<integer> input)
+	list<integer> processNumbers(list<integer> inputValue)
 		list<integer> result = [0]  // Initialize with dummy value
-		iterate i in 0 to input.length() - 1
-			integer value = input[i]
+		iterate i in 0 to inputValue.length() - 1
+			integer value = inputValue[i]
 			if value > 0
 				result.add(value * 2)
 		return result

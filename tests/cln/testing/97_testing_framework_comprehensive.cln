@@ -35,10 +35,10 @@ functions:
 	number calculateArea(number radius)
 		return 3.14159 * radius * radius
 
-	string processInput(string input)
-		if string.isEmpty(input)
+	string processInput(string inputValue)
+		if string.isEmpty(inputValue)
 			error("Input cannot be empty")
-		return "processed: " + input
+		return "processed: " + inputValue
 
 // Built-in testing framework syntax demonstration
 // Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line

@@ -11,13 +11,13 @@ functions:
 		else
 			return "Hello, " + name
 
-	integer power(integer base, integer exponent)
+	integer power(integer baseValue, integer exponent)
 		if exponent == 0
 			return 1
 		else if exponent == 1
-			return base
+			return baseValue
 		else
-			return base * base  // Simple case for testing
+			return baseValue * baseValue  // Simple case for testing
 
 	void logMessage(string message, string level)
 		if level == ""

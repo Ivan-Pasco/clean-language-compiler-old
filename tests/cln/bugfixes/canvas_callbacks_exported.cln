@@ -2,8 +2,16 @@
 // Bug: Only _frame_callback was exported; _on_pointer_down, _on_pointer_move, _on_pointer_up were not.
 // Fix: Any function whose name starts with a single '_' (but not '__') is exported.
 // Grammar: function_declaration
+// Fixed in: compiler 0.33.209
 // Expected output:
-//   started
+// Expected compile: success
+//   (the scene needs the browser's canvas bridges, so the pin only
+//   compiles it; the module exports `_frame_callback`, `_on_pointer_down`,
+//   `_on_pointer_move` and `_on_pointer_up`)
+//
+// Updated: convergence decision 01-core-syntax 2.6 — user code cannot
+// declare `_` names, so the callbacks come from a frame.canvas scene: the
+// plugin generates `_frame_callback` and the `_on_pointer_*` handlers.
 
 plugins:
 	frame.canvas
@@ -11,15 +19,20 @@ plugins:
 start:
 	print("started")
 
-functions:
-	void _frame_callback(integer canvas)
-		integer fr = _canvas_request_frame(canvas)
+canvasScene: id="main" width=320 height=200 fps=30 background="#000000"
 
-	void _on_pointer_down(integer canvas, number mx, number my)
-		integer s = _canvas_var_set("clicked", 1.0)
+	state:
+		number clicked = 0.0
+		number mx = 0.0
 
-	void _on_pointer_move(integer canvas, number mx, number my)
-		integer s = _canvas_var_set("mx", mx)
+	onFrame: param="dt"
+		mx = mx + dt
 
-	void _on_pointer_up(integer canvas, number mx, number my)
-		integer s = _canvas_var_set("clicked", 0.0)
+	onPointerDown: param="px,py"
+		clicked = 1.0
+
+	onPointerMove: param="px,py"
+		mx = px
+
+	onPointerUp: param="px,py"
+		clicked = 0.0

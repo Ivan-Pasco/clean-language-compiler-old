@@ -13,9 +13,9 @@ start:
 	integer step = 1
 	step = step + 2
 	print(step)
-	integer unit = 5
-	unit = unit * 2
-	print(unit)
+	integer unitValue = 5
+	unitValue = unitValue * 2
+	print(unitValue)
 	string source = "o"
 	source = source + "k"
 	print(source)

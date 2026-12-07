@@ -18,11 +18,11 @@ state:
 	MyToolbar instance_my_toolbar = MyToolbar()
 
 class MyToolbar
-	string _slot_content = ""
+	string slot_content = ""
 
 	events:
 		do_thing():
-			_slot_content = "clicked"
+			slot_content = "clicked"
 
 	functions:
 		string render()

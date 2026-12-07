@@ -26,8 +26,8 @@ start:
 	print("Empty string length: " + emptyLen.toString())
 
 	// Test 5: Concatenation with empty string
-	string base = "Hello"
-	string withEmpty = base + ""
+	string baseValue = "Hello"
+	string withEmpty = baseValue + ""
 	print("With empty: " + withEmpty)
 
 	// Test 6: toString method on integer

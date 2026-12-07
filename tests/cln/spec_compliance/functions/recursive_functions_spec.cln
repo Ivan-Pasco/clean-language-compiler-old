@@ -56,8 +56,8 @@ functions:
 			return 1
 		return 1 + countDigits(n / 10)
 
-	integer power(integer base, integer exp)
+	integer power(integer baseValue, integer exp)
 		if exp == 0
 			return 1
-		return base * power(base, exp - 1)
+		return baseValue * power(baseValue, exp - 1)
 

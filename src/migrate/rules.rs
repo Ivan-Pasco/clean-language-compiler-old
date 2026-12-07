@@ -50,6 +50,16 @@ pub const RULES: &[Rule] = &[
         decision: "1.7",
         summary: "`if c then a else b` as a value → an `if` statement setting a variable",
     },
+    Rule {
+        id: "underscore-name",
+        decision: "2.6",
+        summary: "a declared name starting with `_` → the name without it (`_count` → `count`)",
+    },
+    Rule {
+        id: "reserved-name",
+        decision: "2.7, 2.12",
+        summary: "a reserved word, type or module name used as a name → `<word>Value` (`assert` → `check`)",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -63,6 +73,8 @@ pub const ENFORCED: &[&str] = &[
     "placeholder-name",
     "literal-brace",
     "if-expression",
+    "underscore-name",
+    "reserved-name",
 ];
 
 /// Whether the compiler rejects this rule's old form.

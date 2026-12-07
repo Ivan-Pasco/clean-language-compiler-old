@@ -83,6 +83,9 @@ pub struct TokenParser {
     /// Synthetic classes generated from plugin sub-section blocks (e.g. `inputs:` → `Inputs`).
     /// Populated by `parse_class_body` and drained into `classes` after each `parse_class` call.
     pub(super) pending_synthetic_classes: Vec<Class>,
+    /// True while the next declared name is a class member's (field or
+    /// method): it may be a keyword (decision 2.12, batch 2).
+    pub(super) member_names: bool,
 }
 
 impl TokenParser {
@@ -98,6 +101,7 @@ impl TokenParser {
             block_header_attributes: HashMap::new(),
             lenient_section_order: false,
             pending_synthetic_classes: Vec::new(),
+            member_names: false,
         }
     }
 
@@ -119,6 +123,7 @@ impl TokenParser {
             block_header_attributes: HashMap::new(),
             lenient_section_order: false,
             pending_synthetic_classes: Vec::new(),
+            member_names: false,
         }
     }
 
@@ -196,6 +201,50 @@ impl TokenParser {
             .next()
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
             && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    }
+
+    /// The last line the parser has consumed (the end of a construct just
+    /// parsed).
+    pub(super) fn last_consumed_line(&self) -> usize {
+        self.tokens
+            .get(self.cursor.saturating_sub(1))
+            .map(|t| t.location.line)
+            .unwrap_or(0)
+    }
+
+    /// Whether the current token is a keyword that can name a class member
+    /// (decision 2.12, batch 2): a word that is not a value or operator
+    /// word.
+    pub(super) fn at_keyword_member_name(&self) -> bool {
+        !matches!(self.current_kind(), TokenKind::Identifier(_))
+            && self.at_member_name()
+            && !old_forms::VALUE_WORDS.contains(&self.current().text.as_str())
+            && !matches!(
+                self.current_kind(),
+                // Words that only start or join a construct: a member may be
+                // declared with them, but they are never read as a value.
+                TokenKind::Return
+                    | TokenKind::Else
+                    | TokenKind::While
+                    | TokenKind::Iterate
+                    | TokenKind::Break
+                    | TokenKind::Continue
+                    | TokenKind::For
+                    | TokenKind::This
+                    | TokenKind::In
+                    | TokenKind::To
+                    | TokenKind::Import
+                    | TokenKind::Functions
+                    | TokenKind::Tests
+                    | TokenKind::Class
+                    | TokenKind::Constructor
+                    | TokenKind::Later
+                    | TokenKind::Background
+                    | TokenKind::Public
+                    | TokenKind::Constant
+                    | TokenKind::Function
+                    | TokenKind::Returns
+            )
     }
 
     /// Consume a member name after `.` (see [`Self::at_member_name`]).

@@ -21,8 +21,8 @@ functions:
 
 	public:
 		// Public API exported to other modules.
-		string processData(string input)
-			string cleaned = string.trim(input)
+		string processData(string inputValue)
+			string cleaned = string.trim(inputValue)
 			string uppercased = string.toUpperCase(cleaned)
 			return "Processed: " + uppercased
 

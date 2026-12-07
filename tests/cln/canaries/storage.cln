@@ -28,5 +28,5 @@ start:
 	storage.session.clear()
 	// Consume the values so they don't get DCE'd; length is deterministic
 	// (0 on server stub, 5 on browser after set) so we don't print it.
-	integer _n = lv.length() + sv.length()
+	integer n = lv.length() + sv.length()
 	print("ok")

@@ -1,0 +1,20 @@
+// Migrate: reserved-name (decisions 2.7, 2.12)
+// Expected output:
+//   5 after
+//   ok
+//   list: a
+//   passed
+
+start:
+	integer after = 5
+	print("{after} after")
+	string error = "ok"
+	print(error)
+	string list = "a"
+	print("list: {list}")
+	assert(after == 5)
+
+functions:
+	void assert(boolean condition)
+		if condition
+			print("passed")

@@ -33,7 +33,13 @@ impl TokenParser {
         self.expect(&TokenKind::Colon)?;
 
         self.skip_whitespace();
+        let mark = crate::migrate::collector::mark();
         let body = self.parse_block(header_level)?;
+        crate::migrate::collector::scope_values_since(
+            mark,
+            location.line,
+            self.last_consumed_line(),
+        );
 
         Ok(Function {
             name: "start".to_string(),
@@ -142,7 +148,7 @@ impl TokenParser {
                     if matches!(self.current_kind(), TokenKind::Public) {
                         self.count_public_section(&mut public_sections, "a `functions:` block")?;
                         let public_funcs =
-                            self.parse_public_functions_section(functions_block_level)?;
+                            self.parse_public_functions_section(functions_block_level, false)?;
                         functions.extend(public_funcs);
                         continue;
                     }
@@ -166,7 +172,7 @@ impl TokenParser {
                 TokenKind::Public => {
                     self.count_public_section(&mut public_sections, "a `functions:` block")?;
                     let public_funcs =
-                        self.parse_public_functions_section(functions_block_level)?;
+                        self.parse_public_functions_section(functions_block_level, false)?;
                     functions.extend(public_funcs);
                 }
                 // Direct identifier or keyword without Indent token - still in functions block
@@ -221,6 +227,7 @@ impl TokenParser {
     fn parse_public_functions_section(
         &mut self,
         parent_block_level: usize,
+        member: bool,
     ) -> Result<Vec<Function>, CompilerError> {
         // Consume "public"
         self.expect(&TokenKind::Public)?;
@@ -288,6 +295,7 @@ impl TokenParser {
             // Check if we're still inside the public section by peeking at what follows.
             match self.current_kind() {
                 kind if Self::starts_function_line(kind) => {
+                    self.member_names = member;
                     let mut func = self.parse_function_in_block()?;
                     func.visibility = Visibility::Public;
                     public_functions.push(func);
@@ -310,6 +318,12 @@ impl TokenParser {
     pub(super) fn parse_function_in_block(&mut self) -> Result<Function, CompilerError> {
         let header_level = self.get_current_indent_level();
         let start_location = self.current().location.clone();
+        let member = std::mem::replace(&mut self.member_names, false);
+        let name_role = if member {
+            crate::migrate::collector::NameRole::Member
+        } else {
+            crate::migrate::collector::NameRole::Function
+        };
 
         // Save position in case we need to backtrack
         let saved_cursor = self.cursor;
@@ -343,24 +357,35 @@ impl TokenParser {
                     } else {
                         unreachable!()
                     };
+                    self.check_declared_name(&name, &start_location, name_role)?;
                     (Type::Void, name)
                 } else {
                     // Successfully parsed a type, expect function name next
                     Self::reject_handler_return_type(&typ, &start_location)?;
-                    let name_token = self.expect_function_name()?;
+                    let name_token = if member {
+                        self.expect_member_declaration_name()?
+                    } else {
+                        self.expect_function_name()?
+                    };
+                    self.check_declared_name(&name_token.text, &name_token.location, name_role)?;
                     (typ, name_token.text.clone())
                 }
             }
             Err(_) => {
                 // Failed to parse as type, backtrack and try as function name
                 self.cursor = saved_cursor;
-                let first_token = self.expect_function_name()?;
+                let first_token = if member {
+                    self.expect_member_declaration_name()?
+                } else {
+                    self.expect_function_name()?
+                };
                 let first_name = first_token.text.clone();
                 self.skip_whitespace();
 
                 // Check if this is a parameterless function (name followed by '(')
                 if self.check(&TokenKind::LeftParen) {
                     // No return type, first token is function name
+                    self.check_declared_name(&first_name, &first_token.location, name_role)?;
                     (Type::Void, first_name)
                 } else {
                     // This shouldn't happen since parse_type should have worked
@@ -373,13 +398,19 @@ impl TokenParser {
                         "boolean" => Type::Boolean,
                         _ => Type::Object(first_name.clone()),
                     };
-                    let name_token = self.expect_function_name()?;
+                    let name_token = if member {
+                        self.expect_member_declaration_name()?
+                    } else {
+                        self.expect_function_name()?
+                    };
+                    self.check_declared_name(&name_token.text, &name_token.location, name_role)?;
                     (return_type, name_token.text.clone())
                 }
             }
         };
 
         self.skip_whitespace();
+        let mark = crate::migrate::collector::mark();
 
         // Parse parameters: (param1, param2, ...)
         self.expect(&TokenKind::LeftParen)?;
@@ -395,6 +426,11 @@ impl TokenParser {
                 self.skip_whitespace();
                 let name_token = self.expect_name()?;
                 let param_name = name_token.text.clone();
+                self.check_declared_name(
+                    &param_name,
+                    &name_token.location,
+                    crate::migrate::collector::NameRole::Value,
+                )?;
 
                 self.skip_whitespace();
 
@@ -430,6 +466,11 @@ impl TokenParser {
         let mut inputs = InputCollector::new(parameters);
         let (body, description) = self.parse_function_body(header_level, &mut inputs)?;
         let parameters = inputs.parameters;
+        crate::migrate::collector::scope_values_since(
+            mark,
+            start_location.line,
+            self.last_consumed_line(),
+        );
 
         Ok(Function {
             name: func_name,
@@ -799,6 +840,11 @@ impl TokenParser {
         self.skip_whitespace();
         let name_token = self.expect_name()?;
         let location = name_token.location.clone();
+        self.check_declared_name(
+            &name_token.text,
+            &location,
+            crate::migrate::collector::NameRole::Value,
+        )?;
         self.skip_whitespace();
         let default_value = if self.eat(&TokenKind::Assign) {
             self.skip_whitespace();
@@ -844,6 +890,7 @@ impl TokenParser {
         let name_token = self.expect_name()?;
         let name = name_token.text.clone();
         let location = name_token.location.clone();
+        self.check_declared_name(&name, &location, crate::migrate::collector::NameRole::Type)?;
 
         self.skip_whitespace();
 
@@ -1034,13 +1081,14 @@ impl TokenParser {
                                 "a class's `functions:` block",
                             )?;
                             let public_methods =
-                                self.parse_public_functions_section(functions_indent_level)?;
+                                self.parse_public_functions_section(functions_indent_level, true)?;
                             methods.extend(public_methods);
                             continue;
                         }
 
                         // Parse method (return_type name(params))
                         if Self::starts_function_line(self.current_kind()) {
+                            self.member_names = true;
                             methods.push(self.parse_function_in_block()?);
                         } else {
                             // No more methods to parse
@@ -1124,6 +1172,7 @@ impl TokenParser {
                             break;
                         }
                         if matches!(self.current_kind(), TokenKind::Identifier(_)) {
+                            self.member_names = true;
                             let mut field = self.parse_field()?;
                             // Fields in a public: sub-section are public (SEM005).
                             field.visibility = Visibility::Public;
@@ -1268,6 +1317,7 @@ impl TokenParser {
                                     break;
                                 }
                                 if matches!(self.current_kind(), TokenKind::Identifier(_)) {
+                                    self.member_names = true;
                                     sub_fields.push(self.parse_field()?);
                                 } else {
                                     break;
@@ -1307,6 +1357,7 @@ impl TokenParser {
                         } else if matches!(token_after_colon, TokenKind::IntegerLiteral(_)) {
                             // Case 3: type-first field with a precision modifier (e.g. `number:64 area`).
                             // The `:` here is a size specifier, not a field-name separator.
+                            self.member_names = true;
                             fields.push(self.parse_field()?);
                         } else {
                             // Case 2: name-colon-type field declaration (e.g. `id: integer`)
@@ -1314,6 +1365,7 @@ impl TokenParser {
                         }
                     } else {
                         // Case 3: normal type-first field declaration (e.g. `integer id`)
+                        self.member_names = true;
                         fields.push(self.parse_field()?);
                     }
                 }
@@ -1648,9 +1700,24 @@ impl TokenParser {
 
         self.skip_whitespace();
 
-        // Parse field name
-        let name_token = self.expect_identifier()?;
+        // Parse field name: a class member may be named with a keyword
+        // (decision 2.12, batch 2).
+        let member = std::mem::replace(&mut self.member_names, false);
+        let name_token = if member {
+            self.expect_member_declaration_name()?
+        } else {
+            self.expect_identifier()?
+        };
         let name = name_token.text.clone();
+        self.check_declared_name(
+            &name,
+            &name_token.location,
+            if member {
+                crate::migrate::collector::NameRole::Member
+            } else {
+                crate::migrate::collector::NameRole::Value
+            },
+        )?;
 
         self.skip_whitespace();
 
@@ -1723,6 +1790,7 @@ impl TokenParser {
         let header_level = self.get_current_indent_level();
         let constructor_token = self.expect(&TokenKind::Constructor)?;
         let location = constructor_token.location.clone();
+        let mark = crate::migrate::collector::mark();
 
         self.skip_whitespace();
 
@@ -1740,6 +1808,11 @@ impl TokenParser {
                 self.skip_whitespace();
                 let name_token = self.expect_name()?;
                 let param_name = name_token.text.clone();
+                self.check_declared_name(
+                    &param_name,
+                    &name_token.location,
+                    crate::migrate::collector::NameRole::Value,
+                )?;
 
                 self.skip_whitespace();
 
@@ -1787,6 +1860,11 @@ impl TokenParser {
             }
             _ => Vec::new(),
         };
+        crate::migrate::collector::scope_values_since(
+            mark,
+            location.line,
+            self.last_consumed_line(),
+        );
 
         Ok(Constructor {
             parameters,
@@ -2400,6 +2478,18 @@ impl TokenParser {
                 | TokenKind::From
                 | TokenKind::To
         )
+    }
+
+    /// A class member's name where it is declared: any word, so a field or
+    /// method may be named with a keyword (decision 2.12, batch 2). The
+    /// value and operator words are reported by `check_declared_name`.
+    pub(super) fn expect_member_declaration_name(
+        &mut self,
+    ) -> Result<crate::lexer::specification_token::Token, CompilerError> {
+        if self.at_member_name() {
+            return Ok(self.bump());
+        }
+        self.expect_name()
     }
 
     /// A `function_name` in a declaration header. grammar.ebnf §1.3 also

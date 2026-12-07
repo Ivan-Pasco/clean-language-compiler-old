@@ -44,13 +44,13 @@ start:
 	// Padding on each row makes the outer source large enough that repeated
 	// re-parsing would visibly consume memory (matches the tasks_list_page
 	// row shape).
-	string base = "{\"origin\":\"error\",\"components\":\"[\\\"compiler\\\",\\\"server\\\",\\\"framework\\\",\\\"canvas\\\",\\\"ui\\\",\\\"mcp\\\"]\",\"filler\":\"padding-string-that-makes-the-outer-json-source-larger-so-re-parse-cost-shows-up-in-memory-usage\"}"
+	string baseValue = "{\"origin\":\"error\",\"components\":\"[\\\"compiler\\\",\\\"server\\\",\\\"framework\\\",\\\"canvas\\\",\\\"ui\\\",\\\"mcp\\\"]\",\"filler\":\"padding-string-that-makes-the-outer-json-source-larger-so-re-parse-cost-shows-up-in-memory-usage\"}"
 	string outer = "["
 	integer j = 0
 	while j < 30
 		if j > 0
 			outer = outer + ","
-		outer = outer + base
+		outer = outer + baseValue
 		j = j + 1
 	outer = outer + "]"
 

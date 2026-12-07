@@ -53,13 +53,15 @@ fn minimal_program_exports_only_the_host_interface() {
     assert_eq!(names, expected);
 }
 
+// Updated: convergence decision 01-core-syntax 2.6 — user code cannot
+// declare `_` names, so the second function is `onTick` (was `_on_tick`).
 #[test]
 fn program_functions_are_exported_and_imports_are_not() {
-    let source = "start:\n\tprint(double(2))\n\tprint(_on_tick(1))\n\nfunctions:\n\tinteger double(integer n)\n\t\treturn n * 2\n\n\tinteger _on_tick(integer n)\n\t\treturn n + 1\n";
+    let source = "start:\n\tprint(double(2))\n\tprint(onTick(1))\n\nfunctions:\n\tinteger double(integer n)\n\t\treturn n * 2\n\n\tinteger onTick(integer n)\n\t\treturn n + 1\n";
     let wasm = clean_language_compiler::compile(source).expect("compiles");
     let exported = exports(&wasm);
     assert!(exported.contains(&("double".to_string(), true)));
-    assert!(exported.contains(&("_on_tick".to_string(), true)));
+    assert!(exported.contains(&("onTick".to_string(), true)));
     for import in imports(&wasm) {
         assert!(
             !exported.iter().any(|(name, _)| *name == import),

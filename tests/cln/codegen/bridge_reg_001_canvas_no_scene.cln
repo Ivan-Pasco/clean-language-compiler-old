@@ -11,11 +11,11 @@ plugins:
 	frame.canvas
 
 functions:
-	void start()
+	void startValue()
 		integer cv = _canvas_init(800, 600, "main")
 		integer fr = _canvas_request_frame(cv)
 
-	void _frame_callback(integer cv)
+	void frame_callback(integer cv)
 		number dt = _canvas_get_delta_time()
 		integer c = _canvas_clear_color(cv, "#000000")
 		integer fr = _canvas_request_frame(cv)

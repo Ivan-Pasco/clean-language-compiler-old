@@ -89,6 +89,8 @@ class Greeter
 }
 
 /// 44ed914df8e1 — private field access from outside (different class name).
+// Updated: convergence decision 01-core-syntax 2.6 — the field is
+// `petName` (was `_name`): user code cannot declare `_` names.
 #[test]
 fn private_method_call_hint_uses_named_class() {
     let source = "\
@@ -97,14 +99,14 @@ start:
 \tprint(a.name())
 
 class Animal
-\tstring _name
+\tstring petName
 
 \tconstructor(string n)
-\t\t_name = n
+\t\tpetName = n
 
 \tfunctions:
 \t\tstring name()
-\t\t\treturn _name
+\t\t\treturn petName
 ";
     let combined = compile_expect_error(source);
     assert!(
