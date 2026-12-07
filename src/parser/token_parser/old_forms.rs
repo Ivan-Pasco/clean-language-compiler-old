@@ -7,6 +7,7 @@
 use super::TokenParser;
 use crate::ast::{Expression, SourceLocation, Value};
 use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::lexer::specification_token::TokenKind;
 use crate::migrate::collector::{self, NameRole, SiteKind};
 
 /// File name of the location that links a placeholder's value to the
@@ -123,6 +124,27 @@ pub fn is_reserved_name(name: &str, role: NameRole) -> bool {
         NameRole::Member => VALUE_WORDS.contains(&name),
         _ => RESERVED_NAMES.contains(&name),
     }
+}
+
+/// Whether a pairs key may be written bare (decision 2.9): a name (a
+/// letter, then letters, digits and `_`) that is not a value or operator
+/// word.
+pub fn is_valid_key_name(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !VALUE_WORDS.contains(&text)
+}
+
+/// The plugin a `libraries:` name stands for: `server` is `frame.server`
+/// (decision 2.2).
+pub fn library_plugin_name(short: &str) -> String {
+    format!("frame.{short}")
+}
+
+/// The `libraries:` name of a plugin: `frame.server` is `server`.
+pub fn library_short_name(plugin: &str) -> String {
+    plugin.strip_prefix("frame.").unwrap_or(plugin).to_string()
 }
 
 /// Code a plugin generated (a fragment it returned, or a file it added to
@@ -348,6 +370,127 @@ impl TokenParser {
             self.errors.push(error);
         }
         Ok(())
+    }
+
+    /// One tab per level (decision 1.11): a line the lexer found indented
+    /// deeper than one tab past its block's header is `SYN003`, unless it is
+    /// inside a plugin block's body (the plugin's text) or in code a plugin
+    /// generated.
+    pub(super) fn check_over_indents(&mut self) {
+        if self.lenient_section_order {
+            return;
+        }
+        let sites = std::mem::take(&mut self.over_indents);
+        for site in sites {
+            let location = &site.location;
+            if is_plugin_generated(location) {
+                continue;
+            }
+            if let Some(at) = location.byte_start {
+                if self
+                    .raw_spans
+                    .iter()
+                    .any(|(start, end)| at >= *start && at < *end)
+                {
+                    continue;
+                }
+            }
+            let remove = site.found - site.expected;
+            let error = old_form_error(
+                "SYN003",
+                format!(
+                    "This line is {} tabs deep: a block is one tab deeper than the line that opens it ({} tab{})",
+                    site.found,
+                    site.expected,
+                    if site.expected == 1 { "" } else { "s" }
+                ),
+                "if ready\n\tprint(\"go\")",
+                location.clone(),
+            );
+            if let Err(error) = self.old_form(
+                "indent",
+                location.clone(),
+                SiteKind::Reindent { remove },
+                error,
+            ) {
+                self.errors.push(error);
+            }
+        }
+    }
+
+    /// A pairs literal key (decision 2.9). A keyword spelled as a bare key
+    /// (`{ type: 1, error: "x" }`) is read here and returned, since it is not
+    /// an expression; every other key is left to the caller (`None`). A
+    /// quoted key that is a valid name, and a number or boolean key, are
+    /// old forms.
+    pub(super) fn check_pairs_key(&mut self) -> Result<Option<String>, CompilerError> {
+        let next_is_colon = self
+            .tokens
+            .get(self.cursor + 1)
+            .is_some_and(|t| t.kind == TokenKind::Colon);
+        if !next_is_colon {
+            return Ok(None);
+        }
+        let token = self.current().clone();
+        match &token.kind {
+            TokenKind::StringLiteral(text) if is_valid_key_name(text) => {
+                let old = format!("\"{text}\"");
+                let error = old_form_error(
+                    "SYN002",
+                    format!("`{old}` is a valid name: write the key without quotes, `{text}:`"),
+                    "pairs<string, integer> limits = { daily: 100, \"per-user\": 5 }",
+                    token.location.clone(),
+                );
+                if let Err(error) = self.old_form(
+                    "pairs-key",
+                    token.location.clone(),
+                    SiteKind::Replace {
+                        old,
+                        new: text.clone(),
+                    },
+                    error,
+                ) {
+                    self.errors.push(error);
+                }
+                Ok(None)
+            }
+            TokenKind::IntegerLiteral(_)
+            | TokenKind::UnsignedIntegerLiteral(_)
+            | TokenKind::NumberLiteral(_)
+            | TokenKind::True
+            | TokenKind::False => {
+                let error = old_form_error(
+                    "SYN002",
+                    format!(
+                        "`{}` cannot be a pairs key: a key is a name, or quoted text when it is not a valid name",
+                        token.text
+                    ),
+                    "pairs<string, string> names = { \"1\": \"one\" }",
+                    token.location.clone(),
+                );
+                if let Err(error) = self.old_form(
+                    "pairs-key",
+                    token.location.clone(),
+                    SiteKind::Todo {
+                        message: format!(
+                            "a pairs key is text now: `{}` changes the pairs' key type; rewrite it by hand",
+                            token.text
+                        ),
+                    },
+                    error,
+                ) {
+                    self.errors.push(error);
+                }
+                Ok(None)
+            }
+            TokenKind::Identifier(_) => Ok(None),
+            _ if is_valid_key_name(&token.text) => {
+                // A keyword as a bare key (`type:`, `error:`, `class:`).
+                self.bump();
+                Ok(Some(token.text.clone()))
+            }
+            _ => Ok(None),
+        }
     }
 
     /// Report an old form, or record it under `cln migrate`.

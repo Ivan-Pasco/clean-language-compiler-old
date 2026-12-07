@@ -11,7 +11,7 @@ validate v:
 	a: string custom: wrong
 
 start:
-	pairs<string, any> x = {"a": "hello"}
+	pairs<string, any> x = {a: "hello"}
 	print(json.encode(validator.getErrors(validator.run(v, x))))
 
 functions:

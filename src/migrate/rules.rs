@@ -110,6 +110,51 @@ pub const RULES: &[Rule] = &[
         decision: "3.6",
         summary: "`t.indexOf(s, from)` / `t.lastIndexOf(s, from)` → `indexFrom(t, s, from)` / `lastIndexFrom(...)`, helpers added to the file",
     },
+    Rule {
+        id: "libraries",
+        decision: "2.2",
+        summary: "a `plugins:` block → `libraries: server, data` (one line, short names, first section)",
+    },
+    Rule {
+        id: "section-order",
+        decision: "1.11, 2.1, 2.2",
+        summary: "top-level sections → libraries:, import:, source:, start:, state:/constant:, can, class, functions:, watch, tests:",
+    },
+    Rule {
+        id: "indent",
+        decision: "1.11",
+        summary: "a block more than one tab deeper than its header → one tab deeper",
+    },
+    Rule {
+        id: "pairs-key",
+        decision: "2.9",
+        summary: "`{ \"name\": v }` → `{ name: v }`; number and boolean keys are to-dos",
+    },
+    Rule {
+        id: "import-path",
+        decision: "2.3, MOD-01..07, MOD-09, MOD-11",
+        summary: "`\"app/utils.cln\"`, `data.models`, `utils.add`, a name found outside the root → the path from the project root; short names get the file name in front; a missing import is added; a built-in module is removed",
+    },
+    Rule {
+        id: "import-alias",
+        decision: "2.3",
+        summary: "`utils as U` → `utils` (and `U.add()` → `utils.add()`) unless two imports share the file name",
+    },
+    Rule {
+        id: "json-parse",
+        decision: "STD-38",
+        summary: "`json.tryTextToData(t)` → `json.textToData(t) onError none`",
+    },
+    Rule {
+        id: "http-verb",
+        decision: "STD-28",
+        summary: "`postJson`/`putJson`/`patchJson`/`postForm` → the verb with a `Content-Type` header; `getWithHeaders`/`postWithHeaders` (headers as JSON text) and `head`/`options` are to-dos",
+    },
+    Rule {
+        id: "start-entry",
+        decision: "2.4 (batch 2)",
+        summary: "`start:` in an imported file → a to-do (only the entry file has `start:`)",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -135,6 +180,15 @@ pub const ENFORCED: &[&str] = &[
     "not-empty",
     "text-repeat",
     "index-from",
+    "libraries",
+    "section-order",
+    "indent",
+    "pairs-key",
+    "import-path",
+    "import-alias",
+    "start-entry",
+    "json-parse",
+    "http-verb",
 ];
 
 /// Whether the compiler rejects this rule's old form.
@@ -159,6 +213,20 @@ pub fn removed_builtin(name: &str) -> bool {
     }
     matches!(
         name,
-        "math.pow" | "math.log" | "json.encode" | "json.decode" | "println" | "printl"
+        "math.pow"
+            | "math.log"
+            | "json.encode"
+            | "json.decode"
+            | "json.tryTextToData"
+            | "http.head"
+            | "http.options"
+            | "http.postJson"
+            | "http.putJson"
+            | "http.patchJson"
+            | "http.postForm"
+            | "http.getWithHeaders"
+            | "http.postWithHeaders"
+            | "println"
+            | "printl"
     )
 }

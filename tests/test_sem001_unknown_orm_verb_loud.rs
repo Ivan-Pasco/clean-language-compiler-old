@@ -42,8 +42,7 @@ fn unknown_orm_verb_fails_with_sem001() {
     // `fake_op_xyz` is not in any frame.data handles.expressions pattern and
     // not exported as expand_fake_op_xyz, so no plugin claims it.
     let source = "\
-plugins:
-\tframe.data
+libraries: data
 
 data User
 \tid: integer pk auto

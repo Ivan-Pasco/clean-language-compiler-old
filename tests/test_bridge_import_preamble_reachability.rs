@@ -76,8 +76,7 @@ fn endpoint_returning_string_compiles_without_cod000() {
     // `jsonResponse` as a preamble helper, and its `_http_respond` call
     // caused the tree-shake gap.
     let source = concat!(
-        "plugins:\n",
-        "\tframe.server\n",
+        "libraries: server\n",
         "\n",
         "class Foo\n",
         "\tfunctions:\n",
@@ -106,9 +105,7 @@ fn endpoint_with_html_class_returning_string_compiles_without_cod000() {
     // the original 17fa6a334e68 dashboard repro. Before the fix it hit the
     // same COD000 tree-shake bug.
     let source = concat!(
-        "plugins:\n",
-        "\tframe.server\n",
-        "\tframe.ui\n",
+        "libraries: server, ui\n",
         "\n",
         "class Hero\n",
         "\tstring title\n",

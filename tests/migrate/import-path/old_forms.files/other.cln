@@ -1,0 +1,7 @@
+functions:
+	public:
+		integer seven()
+			return 7
+
+		integer eight()
+			return 8

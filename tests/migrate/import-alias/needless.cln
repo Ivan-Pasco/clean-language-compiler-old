@@ -1,0 +1,9 @@
+// Migrate: import-alias (decision 2.3)
+// Expected output:
+//   3
+
+import:
+	utils
+
+start:
+	print(utils.add(1, 2))

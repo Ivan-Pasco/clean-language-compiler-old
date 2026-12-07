@@ -24,7 +24,7 @@ fn two_plugins_with_conflicting_bridge_signatures_are_plugin002() {
     );
     p.write(
         "br.cln",
-        "plugins:\n\tacme.bra\n\tacme.brb\n\nstart:\n\tprint(_acme_ping(\"x\"))\n",
+        "libraries: acme.bra, acme.brb\n\nstart:\n\tprint(_acme_ping(\"x\"))\n",
     );
     let out = p.compile("br.cln");
     let all = text(&out);
@@ -50,7 +50,7 @@ fn two_plugins_handling_the_same_block_are_plugin002() {
     install_plugin(p.home.path(), "acme.two", &["greet"], "print(\"2\")", "");
     p.write(
         "dup.cln",
-        "plugins:\n\tacme.one\n\tacme.two\n\nstart:\n\tgreet:\n\t\thello\n",
+        "libraries: acme.one, acme.two\n\nstart:\n\tgreet:\n\t\thello\n",
     );
     let out = p.compile("dup.cln");
     let all = text(&out);

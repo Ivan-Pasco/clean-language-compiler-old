@@ -29,7 +29,7 @@ start:
 	print(s)
 	integer t = setIn(small, big) onError -4
 	print(t)
-	pairs<string, integer:8u> counts = {"a": 1}
+	pairs<string, integer:8u> counts = {a: 1}
 	integer u = putIn(counts, big) onError -5
 	print(u)
 	integer below = -1

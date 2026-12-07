@@ -8575,8 +8575,8 @@ impl<'a> TypeInference<'a> {
                         )
                     } else {
                         format!(
-                            "No built-in and no plugin in `plugins:` provides the `{}.` \
-                             namespace; add the plugin that declares it",
+                            "No built-in and no library in `libraries:` provides the `{}.` \
+                             namespace; add the library that declares it",
                             class_name
                         )
                     };

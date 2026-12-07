@@ -1,0 +1,20 @@
+// Test: bugfixes/phase4b_import_old_forms_rejected
+// Grammar: import_section (import_path)
+// Semantic: decisions 2.3, MOD-03, MOD-05, MOD-11 — no quotes, no single-function import, no needless nickname, no built-in module
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN002]: Import paths are written without quotes, from the project root: write `phase4b_loud` and call `phase4b_loud.name()`
+//   error[SYN002]: A nickname is only for two imports with the same file name: write `phase4b_modules/text/strings` and call `strings.name()`, not `S.name()`
+//   error[IMPORT002]: `math` is a built-in module: it needs no import
+
+// cln migrate: keep (this pin checks that the old forms are rejected)
+
+import:
+	"phase4b_loud.cln"
+	phase4b_modules/text/strings as S
+	math
+
+start:
+	print(loud("a"))
+	print(S.shout("b"))

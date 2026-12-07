@@ -59,7 +59,7 @@ fn import_position(source: &str, name: &str, is_file_import: bool) -> (usize, us
         } else {
             entry.split_whitespace().next().unwrap_or("")
         };
-        if entry_name == name {
+        if entry_name == name || entry_name.strip_suffix(".cln") == Some(name) {
             // `find` returns a char boundary, so the prefix slice is valid.
             let byte = line.find(entry).unwrap_or(0);
             return (index + 1, line[..byte].chars().count() + 1);
@@ -368,8 +368,12 @@ impl MultiFileCompiler {
             }
         }
 
+        // Imports are paths from the project root (decision 2.3).
+        let root = Self::project_root(&canonical_path, manifest_root.as_deref());
+        unit.project_root = root.clone();
+
         // Discover and load all modules via explicit import: statements
-        self.discover_modules(&mut unit, &mut graph, &search_paths)?;
+        self.discover_modules(&mut unit, &mut graph, &search_paths, &root)?;
 
         // If a manifest declared shared: folders, scan them and add any .cln files
         // that were not already discovered via imports.  These files compile as part of
@@ -1196,6 +1200,7 @@ impl MultiFileCompiler {
         unit: &mut CompilationUnit,
         graph: &mut ModuleGraph,
         search_paths: &[PathBuf],
+        root: &Path,
     ) -> Result<(), Vec<CompilerError>> {
         let mut errors = Vec::new();
         let mut to_process: Vec<CompilationModuleId> = vec![unit.entry_module];
@@ -1226,19 +1231,16 @@ impl MultiFileCompiler {
 
                     // Process each import
                     let mut linked: HashSet<CompilationModuleId> = HashSet::new();
+                    let block = imports.clone();
                     for import in imports {
-                        // Find the module file based on import type
-                        let find_result = if import.is_file_import {
-                            // File import: resolve relative to the importing file's directory,
-                            // with fallback to search_paths (project root, lib/, etc.)
-                            self.find_file_import(&import.name, &file_path, search_paths)
-                                .map(|(path, source)| {
-                                    Some((Self::derive_module_name(&path), path, source))
-                                })
-                        } else {
-                            // Module import: search in standard paths
-                            self.resolve_module_import(&import, &file_path, search_paths)
-                        };
+                        let find_result = self.resolve_import_item(
+                            &import,
+                            &file_path,
+                            &source,
+                            root,
+                            search_paths,
+                            &block,
+                        );
 
                         match find_result {
                             // Built-in module (math, string, ...): nothing to load.
@@ -1323,7 +1325,7 @@ impl MultiFileCompiler {
         loaded_module: &str,
     ) -> NamedImportKind {
         if written == loaded_module {
-            let last = written.rsplit('.').next().unwrap_or(written);
+            let last = written.rsplit(['.', '/']).next().unwrap_or(written);
             return NamedImportKind::Module {
                 namespace: alias.unwrap_or(last).to_string(),
                 module: written.to_string(),
@@ -1337,6 +1339,334 @@ impl MultiFileCompiler {
             symbol: symbol.to_string(),
             local: alias.unwrap_or(symbol).to_string(),
             module: loaded_module.to_string(),
+        }
+    }
+
+    /// The project root (decision 2.3): the folder of the package manifest
+    /// the build started from, else the nearest folder above the entry file
+    /// holding a manifest `main.cln`, else the entry file's folder.
+    fn project_root(entry: &Path, manifest_root: Option<&Path>) -> PathBuf {
+        if let Some(root) = manifest_root {
+            return root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        }
+        let real = crate::real_path(entry);
+        let dir = match real.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        let dir = dir.canonicalize().unwrap_or(dir);
+        for ancestor in dir.ancestors() {
+            if let Ok(text) = fs::read_to_string(ancestor.join("main.cln")) {
+                if Self::is_manifest_file(&text) {
+                    return ancestor.to_path_buf();
+                }
+            }
+        }
+        dir
+    }
+
+    /// `file` as an import path: from the project root, without `.cln`,
+    /// every part a name. `None` when the file is outside the root or a part
+    /// is not a name.
+    pub(crate) fn root_relative(root: &Path, file: &Path) -> Option<String> {
+        let real = crate::real_path(file);
+        let file = real.canonicalize().unwrap_or(real);
+        let rel = file.strip_prefix(root).ok()?;
+        let text = rel.with_extension("").to_string_lossy().replace('\\', "/");
+        let is_name = |part: &str| {
+            part.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+                && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        };
+        text.split('/').all(is_name).then_some(text)
+    }
+
+    /// The import item as written on its line (`utils as U`, `"x.cln"`),
+    /// without a trailing comment.
+    fn written_item(source: &str, location: &SourceLocation) -> String {
+        let Some(line) = source.lines().nth(location.line.saturating_sub(1)) else {
+            return String::new();
+        };
+        let rest: String = line
+            .chars()
+            .skip(location.column.saturating_sub(1))
+            .collect();
+        let rest = rest.split("//").next().unwrap_or("");
+        rest.trim_end().to_string()
+    }
+
+    /// The file name an import path ends with: the call prefix (`utils` for
+    /// `app/utils`).
+    fn import_stem(path: &str) -> &str {
+        path.rsplit(['/', '.']).next().unwrap_or(path)
+    }
+
+    /// Report an old import form, or record it under `cln migrate`.
+    fn import_form(
+        rule: &'static str,
+        location: &SourceLocation,
+        kind: crate::migrate::collector::SiteKind,
+        error: CompilerError,
+    ) -> Result<(), CompilerError> {
+        if crate::migrate::collector::active() {
+            crate::migrate::collector::record(rule, location.clone(), kind);
+            Ok(())
+        } else if crate::migrate::rules::enforced(rule) {
+            Err(error)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Resolve one `import:` item (decisions 2.3, MOD-01..07, MOD-11). An
+    /// item is a path from the project root (`app/utils`, `.cln` optional),
+    /// with a nickname only when two items end in the same file name. The
+    /// old forms (quoted paths, dotted names, single-function imports,
+    /// names found through other folders, needless nicknames, built-in
+    /// modules) are errors that name the new form; under `cln migrate` they
+    /// are recorded and keep their old meaning.
+    ///
+    /// `Ok(None)` means nothing to load (a built-in module).
+    fn resolve_import_item(
+        &self,
+        import: &ExtractedImport,
+        importing_file: &Path,
+        source: &str,
+        root: &Path,
+        search_paths: &[PathBuf],
+        block: &[ExtractedImport],
+    ) -> Result<Option<(String, PathBuf, String)>, CompilerError> {
+        use crate::migrate::collector::SiteKind;
+        let location = &import.location;
+        let written = Self::written_item(source, location);
+        // The item with its new path, keeping a nickname the file needs.
+        let new_item = |path: &str| -> String {
+            let stem = Self::import_stem(path);
+            let clash = block.iter().any(|other| {
+                other.location != import.location && Self::import_stem(&other.name) == stem
+            });
+            match (&import.alias, clash) {
+                (Some(alias), true) => format!("{path} as {alias}"),
+                _ => path.to_string(),
+            }
+        };
+        let replace = |new: Option<String>, todo: &str| match new {
+            Some(new) if !written.is_empty() => SiteKind::Replace {
+                old: written.clone(),
+                new,
+            },
+            _ => SiteKind::Todo {
+                message: todo.to_string(),
+            },
+        };
+        let outside_root = format!(
+            "move the file under the project root ({}) and import it by its path from there",
+            root.display()
+        );
+
+        // A quoted file path.
+        if import.is_file_import {
+            let (path, file_source) =
+                self.find_file_import(&import.name, importing_file, search_paths)?;
+            let new = Self::root_relative(root, &path);
+            let shown = new.clone().unwrap_or_else(|| "app/utils".to_string());
+            Self::import_form(
+                "import-path",
+                location,
+                replace(new.as_deref().map(new_item), &outside_root),
+                CompilerError::import_error(
+                    "SYN002",
+                    format!(
+                        "Import paths are written without quotes, from the project root: write `{shown}` and call `{}.name()`",
+                        Self::import_stem(&shown)
+                    ),
+                    "import:\n\tapp/utils".to_string(),
+                    Some(location.clone()),
+                ),
+            )?;
+            return Ok(Some((Self::derive_module_name(&path), path, file_source)));
+        }
+
+        // A built-in module needs no import (MOD-11).
+        let first = import.name.split(['.', '/']).next().unwrap_or("");
+        if Self::is_builtin_module(first) && !root.join(format!("{}.cln", import.name)).is_file() {
+            Self::import_form(
+                "import-path",
+                location,
+                SiteKind::DeleteLine,
+                CompilerError::import_error(
+                    "IMPORT002",
+                    format!("`{first}` is a built-in module: it needs no import"),
+                    format!(
+                        "Remove `{}` from `import:`; call `{first}.name()` directly",
+                        import.name
+                    ),
+                    Some(location.clone()),
+                ),
+            )?;
+            return Ok(None);
+        }
+
+        // The old dotted forms: a nested module (`data.models`) or one
+        // symbol of a module (`utils.add`).
+        if import.name.contains('.') {
+            let resolved = self
+                .resolve_module_import(import, importing_file, search_paths)
+                .map_err(|_| {
+                    CompilerError::import_error(
+                        "IMPORT002",
+                        format!("Module '{}' not found", import.name),
+                        format!(
+                            "Imports are paths from the project root ({}), such as `app/utils`; libraries are named in the file's `libraries:` line",
+                            root.display()
+                        ),
+                        Some(location.clone()),
+                    )
+                })?;
+            let Some((module_name, path, file_source)) = resolved else {
+                return Ok(None);
+            };
+            let new = Self::root_relative(root, &path);
+            let shown = new.clone().unwrap_or_else(|| module_name.replace('.', "/"));
+            let (message, kind) = if module_name == import.name {
+                (
+                    format!("Import paths use `/`: write `{shown}`"),
+                    replace(new.as_deref().map(new_item), &outside_root),
+                )
+            } else {
+                let symbol = import.name[module_name.len() + 1..].to_string();
+                let whole_module_listed = block.iter().any(|other| {
+                    !other.is_file_import && other.alias.is_none() && other.name == module_name
+                }) || block.iter().any(|other| {
+                    other.location != import.location
+                        && other.name.contains('.')
+                        && other.name.starts_with(&format!("{module_name}."))
+                        && other.location.line < import.location.line
+                });
+                (
+                    format!(
+                        "Single-function imports were removed: import `{shown}` and call `{}.{symbol}()`",
+                        Self::import_stem(&shown)
+                    ),
+                    if whole_module_listed {
+                        SiteKind::DeleteLine
+                    } else {
+                        replace(new.clone(), &outside_root)
+                    },
+                )
+            };
+            Self::import_form(
+                "import-path",
+                location,
+                kind,
+                CompilerError::import_error(
+                    "SYN002",
+                    message,
+                    "import:\n\tapp/utils".to_string(),
+                    Some(location.clone()),
+                ),
+            )?;
+            return Ok(Some((module_name, path, file_source)));
+        }
+
+        // A path from the project root.
+        let file = root.join(format!("{}.cln", import.name));
+        if file.is_file() {
+            let file_source = fs::read_to_string(&file).map_err(|e| {
+                CompilerError::io_error(
+                    format!("Failed to read imported file '{}': {}", file.display(), e),
+                    None,
+                    Some(location.clone()),
+                )
+            })?;
+            self.check_import_nickname(import, &written, block)?;
+            return Ok(Some((import.name.clone(), file, file_source)));
+        }
+
+        // Found only through the old search folders (the importing file's
+        // folder, lib/, modules/, src/, shared folders, -L).
+        match self.resolve_module_import(import, importing_file, search_paths) {
+            Ok(Some((module_name, path, file_source))) => {
+                let new = Self::root_relative(root, &path);
+                let shown = new.clone().unwrap_or_else(|| import.name.clone());
+                Self::import_form(
+                    "import-path",
+                    location,
+                    replace(new.as_deref().map(new_item), &outside_root),
+                    CompilerError::import_error(
+                        "IMPORT002",
+                        format!(
+                            "No file `{}.cln` under the project root: imports are paths from the project root, write `{shown}`",
+                            import.name
+                        ),
+                        format!("The project root is {}", root.display()),
+                        Some(location.clone()),
+                    ),
+                )?;
+                Ok(Some((module_name, path, file_source)))
+            }
+            Ok(None) => Ok(None),
+            Err(_) => Err(CompilerError::import_error(
+                "IMPORT002",
+                format!("No file `{}.cln` under the project root", import.name),
+                format!(
+                    "Imports are paths from the project root ({}), such as `app/utils`; libraries are named in `libraries:`",
+                    root.display()
+                ),
+                Some(location.clone()),
+            )),
+        }
+    }
+
+    /// A nickname (`as U`) is only for two imports that end in the same file
+    /// name, and then each needs one (decision 2.3).
+    fn check_import_nickname(
+        &self,
+        import: &ExtractedImport,
+        written: &str,
+        block: &[ExtractedImport],
+    ) -> Result<(), CompilerError> {
+        use crate::migrate::collector::SiteKind;
+        let stem = Self::import_stem(&import.name);
+        let clash = block.iter().any(|other| {
+            other.location != import.location && Self::import_stem(&other.name) == stem
+        });
+        match (&import.alias, clash) {
+            (Some(alias), false) => Self::import_form(
+                "import-alias",
+                &import.location,
+                SiteKind::Replace {
+                    old: written.to_string(),
+                    new: import.name.clone(),
+                },
+                CompilerError::import_error(
+                    "SYN002",
+                    format!(
+                        "A nickname is only for two imports with the same file name: write `{}` and call `{stem}.name()`, not `{alias}.name()`",
+                        import.name
+                    ),
+                    "import:\n\tapp/utils\n\tlib/utils as libUtils".to_string(),
+                    Some(import.location.clone()),
+                ),
+            ),
+            (None, true) => Self::import_form(
+                "import-alias",
+                &import.location,
+                SiteKind::Todo {
+                    message: format!(
+                        "two imports end in the file name `{stem}`: give each a nickname with `as`"
+                    ),
+                },
+                CompilerError::import_error(
+                    "SYN002",
+                    format!(
+                        "Two imports end in the file name `{stem}`: give each a nickname, `{} as {stem}Two`",
+                        import.name
+                    ),
+                    "import:\n\tapp/utils as appUtils\n\tlib/utils as libUtils".to_string(),
+                    Some(import.location.clone()),
+                ),
+            ),
+            _ => Ok(()),
         }
     }
 
@@ -1893,8 +2223,21 @@ impl MultiFileCompiler {
     /// Check if a module name refers to a built-in module
     fn is_builtin_module(name: &str) -> bool {
         matches!(
-            name.to_lowercase().as_str(),
-            "math" | "string" | "list" | "file" | "http" | "json" | "console"
+            name,
+            "math"
+                | "string"
+                | "list"
+                | "file"
+                | "fs"
+                | "http"
+                | "json"
+                | "input"
+                | "time"
+                | "crypto"
+                | "jwt"
+                | "validator"
+                | "env"
+                | "console"
         )
     }
 
@@ -2007,14 +2350,13 @@ start:
         let compiler = MultiFileCompiler::new();
         let result = compiler.build_from_sources("main", &sources);
 
-        // Should succeed - math is a builtin and should be skipped
-        assert!(
-            result.is_ok(),
-            "Builtin imports should be skipped: {:?}",
-            result.err()
-        );
-        let unit = result.unwrap();
-        assert_eq!(unit.module_count(), 1); // Only main, not math
+        // Updated: convergence decision MOD-11 — a built-in module needs no
+        // import, and listing one is IMPORT002 (it used to be skipped).
+        let errors = result.expect_err("a built-in module in import: is an error");
+        assert!(errors.iter().any(|e| {
+            let text = e.to_string();
+            text.contains("`math` is a built-in module: it needs no import")
+        }));
     }
 
     #[test]

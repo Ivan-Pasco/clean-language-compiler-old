@@ -104,7 +104,7 @@ fn frame_server_app_without_download_emits_no_res_download() {
     };
 
     // App that never calls resDownload or emailSend
-    let source = "plugins:\n\tframe.server\n\nstart:\n\tprint(\"hello\")\n";
+    let source = "libraries: server\n\nstart:\n\tprint(\"hello\")\n";
     let wasm = match clean_language_compiler::compile_with_plugins(source, "entry.cln", &registry) {
         Ok(w) => w,
         Err(e) => {
@@ -256,7 +256,7 @@ fn route_handler_to_helper_bridge_import_is_registered() {
     // Fixed: was `GET /ts -> getTimestamp()` — an unquoted path and an
     // arrow form frame-server.ebnf does not define; frame.server dropped the
     // route silently until cleen-framework-old 55528e1 made both an error.
-    let source = "plugins:\n\tframe.server\n\nendpoints:\n\tGET \"/ts\":\n\t\treturn getTimestamp()\n\nfunctions:\n\tstring getTimestamp()\n\t\treturn time.now().toString()\n";
+    let source = "libraries: server\n\nendpoints:\n\tGET \"/ts\":\n\t\treturn getTimestamp()\n\nfunctions:\n\tstring getTimestamp()\n\t\treturn time.now().toString()\n";
     let result = clean_language_compiler::compile_with_plugins(source, "entry.cln", &registry);
     assert!(
         result.is_ok(),
@@ -306,7 +306,7 @@ fn reachable_preamble_bridge_alias_is_registered() {
     // req.body_field directly.
     // Before the fix: "bridge alias 'req.body_field' not found in function map"
     let source = concat!(
-        "plugins:\n\tframe.server\n\n",
+        "libraries: server\n\n",
         // Fixed: was `POST /submit -> handleSubmit()` — an unquoted path and
         // an arrow form frame-server.ebnf does not define; frame.server
         // dropped the route silently until cleen-framework-old 55528e1.

@@ -67,11 +67,7 @@ fn validate(wasm_bytes: &[u8]) -> Result<(), String> {
 /// serializer is emitted under the plugin-aware compile pipeline, with
 /// multiple plugins loaded so the resolver allocates enough SymbolIds
 /// to overlap the old synthetic range (1000..1011).
-const HEAVY_PLUGIN_SOURCE: &str = r#"plugins:
-	frame.ui
-	frame.server
-	frame.data
-	frame.auth
+const HEAVY_PLUGIN_SOURCE: &str = r#"libraries: ui, server, data, auth
 
 functions:
 	any load(Request request)
@@ -109,8 +105,7 @@ fn heavy_plugin_load_compiles_deterministically() {
 /// at the wrong function, which then leaves the stack unbalanced.
 #[test]
 fn data_plugin_class_serializer_validates() {
-    let source = r#"plugins:
-	frame.data
+    let source = r#"libraries: data
 
 start:
 	Item it = Item("apple", 3)

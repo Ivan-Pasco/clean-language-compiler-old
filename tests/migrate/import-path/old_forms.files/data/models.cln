@@ -1,0 +1,4 @@
+functions:
+	public:
+		string describe(integer n)
+			return "model {n}"

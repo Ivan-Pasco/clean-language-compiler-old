@@ -73,8 +73,20 @@ fn build_plugin(framework: &Path, name: &str, scratch: &Path) -> PathBuf {
     dir
 }
 
-/// Plugin names listed in a file's `plugins:` block.
+/// Plugin names listed in a file's `libraries:` line (decision 2.2), or in
+/// the `plugins:` block it replaced.
 fn declared_plugins(source: &str) -> Vec<String> {
+    if let Some(line) = source.lines().find_map(|l| l.strip_prefix("libraries:")) {
+        return line
+            .split("//")
+            .next()
+            .unwrap_or("")
+            .split(',')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(|n| format!("frame.{n}"))
+            .collect();
+    }
     let mut lines = source.lines().skip_while(|l| l.trim_end() != "plugins:");
     lines.next();
     lines

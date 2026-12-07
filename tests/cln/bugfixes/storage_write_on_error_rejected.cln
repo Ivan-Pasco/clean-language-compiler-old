@@ -7,9 +7,7 @@
 // Expected error:
 //   error[SEM007]: 'storage.write' reports a failure through its result and never raises an error, so this onError handler can never run
 
-plugins:
-	frame.server
-	frame.storage
+libraries: server, storage
 
 endpoints:
 	POST "/a":

@@ -4,8 +4,7 @@
 // Expected output:
 //   (an integer representing now+900)
 
-plugins:
-	frame.auth
+libraries: auth
 
 start:
 	print(compute_expiry())

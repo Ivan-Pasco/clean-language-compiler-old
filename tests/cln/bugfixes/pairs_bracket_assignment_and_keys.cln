@@ -14,11 +14,14 @@
 // literal `{1: "one"}` stores the key "1").
 
 start:
-	pairs<string, integer> ages = {"a": 1}
+	pairs<string, integer> ages = {a: 1}
 	ages["b"] = 2
 	integer b = ages["b"] + 1
 	print("b=" + b.toString())
-	pairs<integer, string> names = {1: "one"}
+	// Updated: convergence decision 2.9 — a pairs literal key is a name
+	// or quoted text; integer keys are set with brackets.
+	pairs<integer, string> names = {}
+	names[1] = "one"
 	names[2] = "two"
 	print(names[1])
 	print(names[2])

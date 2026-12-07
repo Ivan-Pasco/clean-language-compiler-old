@@ -22,11 +22,12 @@ use wasmparser::{Operator, Parser as WasmParser, Payload};
 use clean_language_compiler::MemoryTier;
 
 // Updated: convergence decision 03 STD-39 — `json.dataToText` (was `json.encode`).
+// Updated: convergence decision 2.9 — a pairs key that is a valid name is written bare.
 const PROGRAM: &str = r#"start:
 	Point p = Point(1, 2)
 	list<Point> points = [p, (Point(3, 4))]
 	any boxed = makeAny()
-	any obj = {"name": "box", "size": 3}
+	any obj = {name: "box", size: 3}
 	string s = "{\"x\": 1}"
 	any v = json.get(s, "x")
 	integer? maybe = 5

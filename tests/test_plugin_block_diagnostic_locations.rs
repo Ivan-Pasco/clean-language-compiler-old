@@ -106,7 +106,7 @@ fn server_project(root: &Path) {
     write(
         root,
         "app/server/main.cln",
-        "plugins:\n\tframe.server\n\tframe.data\n\nserver:\n\tport: 3000\n\nstart:\n\tprint(\"ready\")\n",
+        "libraries: server, data\n\nserver:\n\tport: 3000\n\nstart:\n\tprint(\"ready\")\n",
     );
     write(
         root,
@@ -225,24 +225,22 @@ fn unknown_function_in_component_event_names_the_event_line() {
         root,
         "app/ui/web/components/demo-box.cln",
         concat!(
-            "plugins:\n",                                      // 1
-            "\tframe.ui\n",                                    // 2
-            "\tframe.server\n",                                // 3
-            "\n",                                              // 4
-            "component: tag=\"demo-box\"\n",                   // 5
-            "\tstate:\n",                                      // 6
-            "\t\tinteger count = 0\n",                         // 7
-            "\n",                                              // 8
-            "\tevents:\n",                                     // 9
-            "\t\tvoid bump()\n",                               // 10
-            "\t\t\tinteger n = missingEventHelper(1)\n",       // 11
-            "\t\t\tstate.count = n\n",                         // 12
-            "\n",                                              // 13
-            "\thtml:\n",                                       // 14
-            "\t\t<div onclick=\"bump\">{state.count}</div>\n", // 15
-            "\n",                                              // 16
-            "start:\n",                                        // 17
-            "\tprint(\"boot\")\n",                             // 18
+            "libraries: ui, server\n",                         // 1
+            "\n",                                              // 2
+            "component: tag=\"demo-box\"\n",                   // 3
+            "\tstate:\n",                                      // 4
+            "\t\tinteger count = 0\n",                         // 5
+            "\n",                                              // 6
+            "\tevents:\n",                                     // 7
+            "\t\tvoid bump()\n",                               // 8
+            "\t\t\tinteger n = missingEventHelper(1)\n",       // 9
+            "\t\t\tstate.count = n\n",                         // 10
+            "\n",                                              // 11
+            "\thtml:\n",                                       // 12
+            "\t\t<div onclick=\"bump\">{state.count}</div>\n", // 13
+            "\n",                                              // 14
+            "start:\n",                                        // 15
+            "\tprint(\"boot\")\n",                             // 16
         ),
     );
 
@@ -259,7 +257,7 @@ fn unknown_function_in_component_event_names_the_event_line() {
     assert_points_at(
         diagnostic(&output, "SEM002", "missingEventHelper"),
         "demo-box.cln",
-        11,
+        9,
         "integer n = missingEventHelper(1)",
     );
 }

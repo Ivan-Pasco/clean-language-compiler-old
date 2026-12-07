@@ -10,14 +10,14 @@
 
 start:
 	// Valid JSON parses normally
-	any ok = json.tryTextToData("42")
+	any ok = json.textToData("42") onError none
 	print(json.dataToText(ok))
 	// Invalid JSON — bare word
-	any bad1 = json.tryTextToData("not json")
+	any bad1 = json.textToData("not json") onError none
 	print(json.dataToText(bad1))
 	// Empty string
-	any empty = json.tryTextToData("")
+	any empty = json.textToData("") onError none
 	print(json.dataToText(empty))
 	// Truncated array — starts valid, ends invalid
-	any bad2 = json.tryTextToData("[1,2,")
+	any bad2 = json.textToData("[1,2,") onError none
 	print(json.dataToText(bad2))

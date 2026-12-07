@@ -17,19 +17,19 @@
 // valid literals.
 
 start:
-	pairs<string, integer> a = {"a": 1}
+	pairs<string, integer> a = {a: 1}
 	print(a["a"])
-	pairs<string, number> b = {"b": 2.5, "c": 3}
+	pairs<string, number> b = {b: 2.5, c: 3}
 	print(b["b"])
 	print(b["c"])
-	pairs<string, string> c = {"k": "x"}
+	pairs<string, string> c = {k: "x"}
 	print(c["k"])
-	pairs<string, Animal> d = {"dog": Dog()}
+	pairs<string, Animal> d = {dog: Dog()}
 	print(d["dog"].speak())
 	pairs<string, integer> empty = {}
 	empty["z"] = 9
 	print(empty["z"])
-	pairs<string, integer> e = {"n": 3 + 4}
+	pairs<string, integer> e = {n: 3 + 4}
 	print(e["n"])
 
 class Animal

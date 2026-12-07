@@ -48,8 +48,7 @@ fn typed_find_with_where_clause_preserves_binding() {
     // lowered SQL contains `... WHERE is_active = true ...` — the `=`
     // inside that string literal previously fooled the reattach detector.
     let source = "\
-plugins:
-\tframe.data
+libraries: data
 
 data Language
 \tid: integer pk auto

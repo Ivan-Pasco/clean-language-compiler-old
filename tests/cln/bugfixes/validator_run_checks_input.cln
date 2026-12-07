@@ -34,9 +34,9 @@ start:
 	name = validator.field(name, "name")
 	name = validator.required(name)
 	name = validator.minLength(name, 3)
-	pairs<string, string> ab = {"name": "ab"}
-	pairs<string, string> abcd = {"name": "abcd"}
-	pairs<string, string> city = {"city": "Lima"}
+	pairs<string, string> ab = {name: "ab"}
+	pairs<string, string> abcd = {name: "abcd"}
+	pairs<string, string> city = {city: "Lima"}
 	print(validator.isOk(validator.run(name, ab)))
 	print(validator.isOk(validator.run(name, abcd)))
 	print(validator.isOk(validator.run(name, city)))
@@ -44,8 +44,8 @@ start:
 	integer two = validator.create()
 	two = validator.maxLength(validator.field(two, "code"), 3)
 	two = validator.minLength(validator.field(two, "city"), 2)
-	pairs<string, string> fits = {"code": "xyz", "city": "Lima"}
-	pairs<string, string> tooLong = {"code": "wxyz", "city": "Lima"}
+	pairs<string, string> fits = {code: "xyz", city: "Lima"}
+	pairs<string, string> tooLong = {code: "wxyz", city: "Lima"}
 	print(validator.isOk(validator.run(two, fits)))
 	print(validator.isOk(validator.run(two, tooLong)))
 	print(validator.isOk(validator.run(two, city)))
@@ -55,7 +55,7 @@ start:
 	print(validator.isOk(validator.runField(name, "name", "ab")))
 	print(validator.isOk(validator.runField(name, "name", "abcde")))
 
-	pairs<string, any> person = {"name": "Ada", "age": 36}
-	pairs<string, any> child = {"name": "Al", "age": 7}
+	pairs<string, any> person = {name: "Ada", age: 36}
+	pairs<string, any> child = {name: "Al", age: 7}
 	print(validator.isOk(validator.run(name, child)))
 	print(validator.isOk(validator.run(name, person)))

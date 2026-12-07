@@ -7,7 +7,7 @@
 //   Break the cycle
 
 import:
-	import_cycle_modules.ca
+	import_cycle_modules/ca
 
 start:
 	print(ca.fromA())

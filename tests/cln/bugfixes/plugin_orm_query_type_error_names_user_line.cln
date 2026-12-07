@@ -7,12 +7,10 @@
 // Expected output:
 // Expected error:
 //   error[SEM001]: Type annotation 'string' contradicts
-//   plugin_orm_query_type_error_names_user_line.cln:29:
+//   plugin_orm_query_type_error_names_user_line.cln:27:
 //   string result = Note.find:
 
-plugins:
-	frame.data
-	frame.server
+libraries: data, server
 
 data Note:
 	fields:

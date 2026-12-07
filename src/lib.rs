@@ -800,7 +800,7 @@ pub fn compile_with_plugins_and_opt_level(
         .filter(|name| !declared.contains(name))
         .map(|name| CompilerError::PluginError {
             message: format!(
-                "[PLUGIN001] plugin '{}' is in the registry but not in the source's plugins: block",
+                "[PLUGIN001] plugin '{}' is in the registry but not in the source's libraries: line",
                 name
             ),
             location: None,
@@ -903,6 +903,26 @@ fn remap_entry_paths(diagnostics: &mut [CompilerError]) {
             }
         }
     });
+}
+
+/// The file `path` stands for: a file of the scratch copy that an editor
+/// buffer or a `cln migrate` pass compiles from is the caller's file, so
+/// imports resolve from the project the caller's file is in.
+pub(crate) fn real_path(path: &std::path::Path) -> std::path::PathBuf {
+    ENTRY_PATH_ALIAS.with(|alias| {
+        let alias = alias.borrow();
+        if let Some((scratch_dirs, display_dir)) = alias.as_ref() {
+            if let Some(rest) = scratch_dirs.iter().find_map(|d| path.strip_prefix(d).ok()) {
+                let dir = if display_dir.as_os_str().is_empty() {
+                    std::path::PathBuf::from(".")
+                } else {
+                    display_dir.clone()
+                };
+                return dir.join(rest);
+            }
+        }
+        path.to_path_buf()
+    })
 }
 
 /// Run `run` on an on-disk entry file holding `source`.
@@ -1079,6 +1099,27 @@ pub fn extract_plugins(source: &str) -> Vec<String> {
         let line = line.split("//").next().unwrap_or_default();
         let trimmed = line.trim();
         let indent = line.len() - line.trim_start().len();
+
+        // The one-line `libraries: server, data` section (decision 2.2).
+        if indent == 0 {
+            if let Some(rest) = trimmed.strip_prefix("libraries:") {
+                in_plugins_block = false;
+                for name in rest.split(',') {
+                    let name = name.trim();
+                    if !name.is_empty() {
+                        let plugin = if name.contains('.') {
+                            name.to_string()
+                        } else {
+                            parser::token_parser::old_forms::library_plugin_name(name)
+                        };
+                        if !plugins.contains(&plugin) {
+                            plugins.push(plugin);
+                        }
+                    }
+                }
+                continue;
+            }
+        }
 
         // Handle inline list syntax at any indentation: `plugins: [frame.ui, frame.server]`
         if let Some(rest) = trimmed.strip_prefix("plugins:") {
@@ -2109,6 +2150,65 @@ fn run_multi_file_frontend(
         // Names each file reaches through its by-name imports (spec 18, Go
         // model); bare references to them are SEM007.
         let mut import_scope_errors: Vec<CompilerError> = Vec::new();
+        // The modules a file can be told to import (decision MOD-09): every
+        // file of the program brought in by an import, except the ones the
+        // file imports itself. Files of `shared:` folders and files a plugin
+        // made are joined to the program, not imported.
+        let class_names: std::collections::HashSet<String> = unit
+            .modules
+            .values()
+            .filter_map(|m| m.hir.as_ref())
+            .flat_map(|h| h.classes.iter().map(|c| c.name.clone()))
+            .collect();
+        let imported_anywhere: std::collections::HashSet<_> = unit
+            .modules
+            .values()
+            .flat_map(|m| {
+                m.named_imports
+                    .iter()
+                    .map(|i| i.target)
+                    .chain(m.file_imports.iter().copied())
+            })
+            .collect();
+        let other_modules_of = |module: &crate::compilation::CompiledModule| {
+            let mut others: std::collections::HashMap<String, String> =
+                std::collections::HashMap::new();
+            let own_targets: std::collections::HashSet<_> = module
+                .named_imports
+                .iter()
+                .map(|i| i.target)
+                .chain(module.file_imports.iter().copied())
+                .collect();
+            for (id, other) in &unit.modules {
+                if other.id == module.id
+                    || other.plugin_generated
+                    || other.shared
+                    || other.is_entry
+                    || own_targets.contains(id)
+                    || !imported_anywhere.contains(id)
+                {
+                    continue;
+                }
+                let Some(stem) = other
+                    .file_path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_string())
+                else {
+                    continue;
+                };
+                if class_names.contains(&stem) {
+                    continue;
+                }
+                let path =
+                    crate::compilation::multi_file_compiler::MultiFileCompiler::root_relative(
+                        &unit.project_root,
+                        &other.file_path,
+                    )
+                    .unwrap_or_else(|| stem.clone());
+                others.insert(stem, path);
+            }
+            others
+        };
 
         for module_id in &unit.compilation_order {
             if let Some(module) = unit.get_module(*module_id) {
@@ -2150,7 +2250,11 @@ fn run_multi_file_frontend(
                     }
                     _ => None,
                 };
-                if !module.plugin_generated && !module.named_imports.is_empty() {
+                if !module.plugin_generated
+                    && (!module.named_imports.is_empty()
+                        || !module.file_imports.is_empty()
+                        || !other_modules_of(module).is_empty())
+                {
                     use crate::compilation::NamedImportKind;
                     use crate::hir::module_scope::{
                         apply_import_scope, ImportScope, ImportedModule,
@@ -2201,7 +2305,75 @@ fn run_multi_file_frontend(
                                 own.extend(members.state.iter().map(|(n, _)| n.clone()));
                             }
                         }
-                        let scope = ImportScope::new(own, &imports);
+                        let mut scope = ImportScope::new(own, &imports);
+                        scope.other_modules = other_modules_of(module);
+                        if crate::migrate::collector::active() {
+                            // The old import forms' uses, written the new way
+                            // (decision 2.3): short names from a quoted path
+                            // or a single-function import get the file name
+                            // in front; a needless nickname becomes the file
+                            // name.
+                            let stem = |name: &str| {
+                                name.rsplit(['/', '.']).next().unwrap_or(name).to_string()
+                            };
+                            let own_names: std::collections::HashSet<String> =
+                                source
+                                    .functions
+                                    .iter()
+                                    .map(|f| f.name.clone())
+                                    .chain(source.state.iter().flat_map(|s| {
+                                        s.declarations.iter().map(|d| d.name.clone())
+                                    }))
+                                    .collect();
+                            for joined in &module.file_imports {
+                                let (Some(members), Some(target)) =
+                                    (module_members.get(joined), unit.get_module(*joined))
+                                else {
+                                    continue;
+                                };
+                                let prefix = target
+                                    .file_path
+                                    .file_stem()
+                                    .map(|s| s.to_string_lossy().to_string())
+                                    .unwrap_or_default();
+                                for (name, is_private) in
+                                    members.functions.iter().chain(members.state.iter())
+                                {
+                                    if !is_private && !own_names.contains(name) {
+                                        scope
+                                            .rewrites
+                                            .insert(name.clone(), format!("{prefix}.{name}"));
+                                    }
+                                }
+                            }
+                            let mut stems: std::collections::HashMap<String, usize> =
+                                std::collections::HashMap::new();
+                            for import in &module.named_imports {
+                                if let NamedImportKind::Module { module, .. } = &import.kind {
+                                    *stems.entry(stem(module)).or_default() += 1;
+                                }
+                            }
+                            for import in &module.named_imports {
+                                match &import.kind {
+                                    NamedImportKind::Module { namespace, module } => {
+                                        let file = stem(module);
+                                        if *namespace != file && stems.get(&file) == Some(&1) {
+                                            scope.alias_rewrites.insert(namespace.clone(), file);
+                                        }
+                                    }
+                                    NamedImportKind::Symbol {
+                                        symbol,
+                                        local,
+                                        module,
+                                    } => {
+                                        scope.rewrites.insert(
+                                            local.clone(),
+                                            format!("{}.{symbol}", stem(module)),
+                                        );
+                                    }
+                                }
+                            }
+                        }
                         let mut hir = source.clone();
                         import_scope_errors.extend(apply_import_scope(&mut hir, &scope));
                         renamed_hir = Some(hir);
@@ -2275,6 +2447,38 @@ fn run_multi_file_frontend(
                         merged_watch_blocks = hir.watch_blocks.clone();
                         root_location = Some(hir.location.clone());
                     } else if let Some(ref module_start) = hir.start_function {
+                        // Only the program's entry file has `start:` (decision
+                        // 2.4, batch 2): importing a file never runs code.
+                        // A file the manifest's `shared:` folders join to
+                        // the program is not imported and keeps its
+                        // `start:` (MOD-19 is not applied to `shared:`).
+                        if !module.plugin_generated
+                            && !module.shared
+                            && imported_anywhere.contains(module_id)
+                            && ast::is_user_source_location(&module_start.location)
+                        {
+                            let location = module_start.location.clone();
+                            let error = CompilerError::import_error(
+                                "IMPORT006",
+                                format!(
+                                    "Only the program's entry file has `start:`; `{}` is imported",
+                                    module.file_path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+                                ),
+                                "Move this code into a public function of the file and call it from the entry file's `start:`".to_string(),
+                                Some(location.clone()),
+                            );
+                            if crate::migrate::collector::active() {
+                                crate::migrate::collector::record(
+                                    "start-entry",
+                                    location,
+                                    crate::migrate::collector::SiteKind::Todo {
+                                        message: "only the entry file has `start:`: move this code into a public function and call it from the entry file's `start:`".to_string(),
+                                    },
+                                );
+                            } else if crate::migrate::rules::enforced("start-entry") {
+                                import_scope_errors.push(error);
+                            }
+                        }
                         module_starts.push((module.name.clone(), module_start.clone()));
                     }
                     for import in &hir.imports {
@@ -3053,7 +3257,16 @@ start:
     }
 
     #[test]
+    fn test_extract_plugins_libraries_line() {
+        // Decision 2.2: one line of short names, the file's first section.
+        let source = "libraries: server, data\n\nstart:\n\tprint(1)\n";
+        assert_eq!(extract_plugins(source), vec!["frame.server", "frame.data"]);
+    }
+
+    #[test]
     fn test_extract_plugins_multiline() {
+        // The removed `plugins:` block is still read, so `cln migrate` can
+        // compile an old file (decision 2.2).
         let source = "plugins:\n\tframe.server\n\tframe.ui\n";
         let plugins = extract_plugins(source);
         assert_eq!(plugins, vec!["frame.server", "frame.ui"]);

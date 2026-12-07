@@ -86,6 +86,19 @@ fn run_program(cln_file: &Path) -> String {
     stdout[start..end].to_string()
 }
 
+fn copy_dir(from: &Path, to: &Path) {
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let target = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            std::fs::create_dir_all(&target).unwrap();
+            copy_dir(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap();
+        }
+    }
+}
+
 fn migrate(args: &[&str], file: &Path) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_cln"))
         .arg("migrate")
@@ -115,6 +128,12 @@ fn every_migrate_case_rewrites_to_its_expected_program() {
             .to_string_lossy()
             .replace(".cln.old", ".cln");
         let dir = tempfile::tempdir().unwrap();
+        // A case may bring the other files of its program (modules it
+        // imports) in `<case>.files/`.
+        let companions = case.with_file_name(name.replace(".cln", ".files"));
+        if companions.is_dir() {
+            copy_dir(&companions, dir.path());
+        }
         let work = dir.path().join(&name);
         std::fs::write(&work, &old).unwrap();
         let (code, report) = migrate(&["--write"], &work);

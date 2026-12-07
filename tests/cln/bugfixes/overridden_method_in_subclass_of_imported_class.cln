@@ -6,7 +6,6 @@
 //   override
 // Fixed in: compiler 0.33.184
 // Expected output:
-//   [shape]
 //   [box]
 //   [box]
 

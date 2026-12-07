@@ -18,8 +18,7 @@
 // dynamic lookup on a class instance: it read "" and `r.auth.loggedIn` read
 // false. Copying `r.auth` into a `RequestAuth` variable first worked.
 
-plugins:
-	frame.server
+libraries: server
 
 start:
 	RequestAuth a = RequestAuth()

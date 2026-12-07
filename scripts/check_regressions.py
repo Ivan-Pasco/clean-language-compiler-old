@@ -17,7 +17,7 @@ Server-side code cannot run in wasmtime_runner (no host for the server
 bridges). For those, `// Expected compile: success` (with an empty
 `// Expected output:`) only checks that the compile succeeds.
 
-A file whose `plugins:` block names a plugin that is not installed under
+A file whose `libraries:` line names a plugin that is not installed under
 ~/.cleen/plugins is skipped, so the pins also run where no plugins exist.
 
 Exits non-zero on any mismatch. Intended to be wired into CI to catch silent
@@ -118,12 +118,20 @@ COMPILE_ONLY_MARKER = "// Expected compile: success"
 
 
 def missing_plugins(source: str) -> list[str]:
-    """Plugins the file's `plugins:` block needs that are not installed."""
-    m = re.search(r"^plugins:\s*\n((?:[ \t]+\S[^\n]*\n?)+)", source, re.MULTILINE)
-    if not m:
-        return []
+    """Plugins the file's `libraries:` line (or a removed `plugins:` block,
+    kept by a test that checks it is rejected) needs that are not installed."""
     root = Path(os.path.expanduser("~")) / ".cleen" / "plugins"
-    names = [line.strip() for line in m.group(1).splitlines() if line.strip()]
+    names: list[str] = []
+    line = re.search(r"^libraries:([^\n]*)$", source, re.MULTILINE)
+    if line:
+        names += [
+            n.strip() if "." in n else "frame." + n.strip()
+            for n in line.group(1).split("//")[0].split(",")
+            if n.strip()
+        ]
+    m = re.search(r"^plugins:\s*\n((?:[ \t]+\S[^\n]*\n?)+)", source, re.MULTILINE)
+    if m:
+        names += [l.strip() for l in m.group(1).splitlines() if l.strip()]
     return [n for n in names if not (root / n / "plugin.toml").exists()]
 
 

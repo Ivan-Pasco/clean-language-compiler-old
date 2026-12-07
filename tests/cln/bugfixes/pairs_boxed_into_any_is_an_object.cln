@@ -11,9 +11,9 @@
 // address of the converted object: json.encode printed a number.
 
 start:
-	pairs<string, string> ab = {"name": "ab"}
+	pairs<string, string> ab = {name: "ab"}
 	any boxed = ab
 	print(json.dataToText(boxed))
-	pairs<string, string> place = {"code": "xyz", "city": "Lima"}
+	pairs<string, string> place = {code: "xyz", city: "Lima"}
 	any other = place
 	print(json.dataToText(other))

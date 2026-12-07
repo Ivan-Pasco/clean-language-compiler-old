@@ -17,8 +17,7 @@
 // Fixed: was calling req.body_bytes() from start:, spec requires
 // request-context builtins inside a request handler (CONC002).
 
-plugins:
-	frame.server
+libraries: server
 
 endpoints server:
 	POST "/upload" :

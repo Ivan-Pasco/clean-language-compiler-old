@@ -31,7 +31,7 @@
 // value is printed directly.
 
 start:
-	pairs<string, number> p = {"a": 1.5}
+	pairs<string, number> p = {a: 1.5}
 	p["b"] = 2.25
 	p["c"] = 4
 	print(p["a"].toString())
@@ -39,12 +39,12 @@ start:
 	print(p["c"].toString())
 	print(p.has("b"))
 	print(json.dataToText(p))
-	pairs<string, integer:64> q = {"x": 9000000000123}
+	pairs<string, integer:64> q = {x: 9000000000123}
 	q["y"] = 5
 	print(q["x"].toString())
 	print(q["y"].toString())
 	print(json.dataToText(q))
-	pairs<string, any> pa = {"k": 1}
+	pairs<string, any> pa = {k: 1}
 	pa["s"] = "t"
 	pa["n"] = 2.5
 	print(json.dataToText(pa))
@@ -67,4 +67,4 @@ class Report
 		pairs<string, number> totals
 
 	constructor()
-		totals = {"x": 0.5}
+		totals = {x: 0.5}

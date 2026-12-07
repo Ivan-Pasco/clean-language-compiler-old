@@ -1,11 +1,15 @@
 // Test: bugfixes/dotted_import_unknown_symbol
-// Semantic: IMPORT003 symbol not exported by the imported module
+// Semantic: IMPORT002 — a dotted import item that names no file under the project root
 // Fixed in: compiler 0.33.190
 // Expected output:
 // Expected error:
-//   IMPORT003
-//   nosuch
-//   dotted_import_unknown_symbol.cln:11
+//   IMPORT002
+//   Module 'module_call_helpers.nosuch' not found
+//   dotted_import_unknown_symbol.cln:15
+//
+// Updated: convergence decision 2.3 (batch 2) — single-function imports were
+// removed, so IMPORT003 (symbol not exported) is retired; a dotted item that
+// names no file is IMPORT002.
 
 import:
 	module_call_helpers.nosuch

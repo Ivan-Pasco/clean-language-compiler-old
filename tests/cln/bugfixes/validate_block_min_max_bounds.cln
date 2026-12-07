@@ -21,11 +21,11 @@ validate person:
 	level: integer max: 3
 
 start:
-	pairs<string, any> fine = {"age": 30, "score": 1.5, "level": 3}
+	pairs<string, any> fine = {age: 30, score: 1.5, level: 3}
 	person.check fine:
 		ok: print("valid")
 		error: print("invalid")
-	pairs<string, any> outside = {"age": 7, "score": 0.25, "level": 9}
+	pairs<string, any> outside = {age: 7, score: 0.25, level: 9}
 	person.check outside:
 		ok: print("valid")
 		error:

@@ -67,8 +67,9 @@ fn same_function_in_two_imported_modules_coexist() {
 
 #[test]
 fn same_function_in_two_file_path_imports_is_sem003() {
-    // Files joined by file-path imports are one namespace (spec 18), so the
-    // same public name in both stays a redefinition.
+    // Updated: convergence decision 2.3 (batch 2) — quoted file-path imports
+    // (which joined files into one namespace) were removed: each quoted line
+    // is rejected with the path to write instead.
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("main.cln"),
@@ -85,13 +86,12 @@ fn same_function_in_two_file_path_imports_is_sem003() {
     let errors = compile_errors(dir.path(), "main.cln");
     let joined = errors.join("\n");
     assert!(
-        joined.contains("Function 'message' is defined in"),
+        joined.contains(
+            "Import paths are written without quotes, from the project root: write `greetings`"
+        ),
         "{joined}"
     );
-    assert!(
-        joined.contains("greetings.cln") && joined.contains("farewells.cln"),
-        "{joined}"
-    );
+    assert!(joined.contains("write `farewells`"), "{joined}");
 }
 
 #[test]

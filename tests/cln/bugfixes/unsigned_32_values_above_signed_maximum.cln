@@ -61,7 +61,7 @@ start:
 	print(back)
 	list<integer:32u> xs = [big, 7]
 	print(xs)
-	pairs<string, integer:32u> m = {"a": big}
+	pairs<string, integer:32u> m = {a: big}
 	print(m)
 	print(json.dataToText(xs))
 	integer:32u total = 0

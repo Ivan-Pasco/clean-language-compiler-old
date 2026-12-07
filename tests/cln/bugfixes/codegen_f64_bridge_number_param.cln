@@ -1,4 +1,7 @@
 // Test: bugfixes/codegen_f64_bridge_number_param
+// Fixed in: compiler 0.33.211 (header completed when the file moved to `libraries:`; the fix itself is older)
+// Expected output:
+// Expected compile: success
 // Grammar: function_call (namespace.function form, bridge function)
 // Semantic: bridge function param type coercion
 // Regression: CODEGEN_F64 — when calling a bridge function with a `number` (f64) parameter,
@@ -9,8 +12,7 @@
 // the threshold parameter previously generated invalid WASM because the call site loaded
 // i32 onto the stack but the bridge wrapper declared f64 for that position.
 
-plugins:
-	frame.ui
+libraries: ui
 
 start:
 	integer id = observe_with_int_threshold(1)

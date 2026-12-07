@@ -7,9 +7,7 @@
 // Compile-only (no browser runtime here); the browser behavior is tested by
 // frame.client runtime/tests/client-runtime.test.mjs ("later: ...").
 
-plugins:
-	frame.ui
-	frame.client
+libraries: ui, client
 
 state:
 	string msg = ""

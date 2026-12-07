@@ -13,8 +13,7 @@
 // declare `_` names, so the callbacks come from a frame.canvas scene: the
 // plugin generates `_frame_callback` and the `_on_pointer_*` handlers.
 
-plugins:
-	frame.canvas
+libraries: canvas
 
 start:
 	print("started")

@@ -1936,6 +1936,29 @@ impl TokenParser {
         Ok(import_items)
     }
 
+    /// One folder or file name of an import path: a name, which may be
+    /// spelled like a keyword (`app/tests/helpers`).
+    fn expect_import_segment(
+        &mut self,
+    ) -> Result<crate::lexer::specification_token::Token, CompilerError> {
+        let token = self.current().clone();
+        let is_word = token
+            .text
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic())
+            && token
+                .text
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if is_word {
+            self.bump();
+            Ok(token)
+        } else {
+            self.expect_identifier()
+        }
+    }
+
     /// Parse a single import item with support for "Module.symbol" syntax and file paths
     /// Examples:
     ///   Math → whole module
@@ -1957,22 +1980,34 @@ impl TokenParser {
 
         let mut name = String::new();
 
-        // Parse first identifier
-        let first_token = self.expect_identifier()?;
+        // A path from the project root: `app/utils`, `app/utils.cln`
+        // (decision 2.3). The old dotted forms (`data.models`, `utils.add`)
+        // are still read, so the import check can name the new form.
+        let first_token = self.expect_import_segment()?;
         name.push_str(&first_token.text);
 
-        self.skip_whitespace();
-
-        // Check for dot notation (Module.symbol)
-        if self.eat(&TokenKind::Dot) {
-            name.push('.');
-            self.skip_whitespace();
-
-            let symbol_token = self.expect_identifier()?;
-            name.push_str(&symbol_token.text);
-
-            self.skip_whitespace();
+        loop {
+            if matches!(self.current_kind(), TokenKind::Divide) {
+                self.bump();
+                let segment = self.expect_import_segment()?;
+                name.push('/');
+                name.push_str(&segment.text);
+            } else if matches!(self.current_kind(), TokenKind::Dot) {
+                self.bump();
+                let segment = self.expect_identifier()?;
+                if segment.text == "cln"
+                    && !matches!(self.current_kind(), TokenKind::Dot | TokenKind::Divide)
+                {
+                    // The `.cln` ending is optional.
+                    break;
+                }
+                name.push('.');
+                name.push_str(&segment.text);
+            } else {
+                break;
+            }
         }
+        self.skip_whitespace();
 
         // Check for alias (as ...)
         let alias = if let TokenKind::Identifier(id) = self.current_kind() {

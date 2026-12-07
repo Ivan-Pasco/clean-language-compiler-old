@@ -4,10 +4,9 @@
 //   module's start: block runs before the importing program's
 // Fixed in: compiler 0.33.176
 // Expected output:
-//   helpers loaded
-
-start:
-	print("helpers loaded")
+// Expected compile: success
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+//   `start:`; this module had one that printed when it was imported.
 
 functions:
 	// Changed in 0.33.184: twice and label were private, SEM005 per developer decision

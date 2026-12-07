@@ -4,10 +4,14 @@
 // Fixed in: compiler 0.33.199
 // Expected output:
 // Expected error:
-//   IMPORT005
-//   'message' is imported from both 'mod17_greetings' and 'mod17_farewells'
+//   error[SYN002]: Single-function imports were removed: import `mod17_greetings` and call `mod17_greetings.message()`
 //
 // Regression (#93): the last import silently won.
+//
+// Updated: convergence decision 2.3 (batch 2) — single-function imports
+// were removed; the pin now checks that they are rejected.
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 import:
 	mod17_greetings.message

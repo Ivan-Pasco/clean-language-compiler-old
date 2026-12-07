@@ -1168,24 +1168,24 @@ impl HirBuilder {
                         (
                             format!(
                                 "'{name}:' is not a Clean Language block header. \
-                                 The declaration for loading plugins is written `plugins:` \
-                                 (block form) or `plugins: [name1, name2]` (inline form).",
+                                 The libraries a file uses are named on one line, \
+                                 `libraries: server, data`, as its first section.",
                             ),
                             format!(
-                                "Replace `{name}:` with `plugins:` — the block body \
-                                 (indented plugin names, one per line) stays the same.",
+                                "Replace `{name}:` with `libraries:` and list the library \
+                                 names on the same line, separated by commas.",
                             ),
                         )
                     } else {
                         (
                             format!(
-                                "No plugin loaded handles block '{name}:'. Declare the \
-                                 owning plugin in the file's `plugins:` block (e.g. \
-                                 `plugins:\\n\\tframe.canvas`) or remove the block.",
+                                "No library handles block '{name}:'. Name the owning \
+                                 library in the file's `libraries:` line (e.g. \
+                                 `libraries: canvas`) or remove the block.",
                             ),
                             format!(
-                                "Add a `plugins:` declaration listing whichever plugin \
-                                 owns '{name}:' before the block appears.",
+                                "Add a `libraries:` line, the file's first section, naming \
+                                 the library that owns '{name}:'.",
                             ),
                         )
                     };
@@ -3295,7 +3295,7 @@ impl HirBuilder {
                 Some(
                     "Check the verb spelling (e.g. `find`, `first`, `insert`, `insert_id`, \
                      `update`, `upsert`, `delete`, `count`, `exists`, `paginate`, `cursor`) \
-                     and ensure the plugin that owns this verb is listed under `plugins:`."
+                     and ensure the library that owns this verb is named in `libraries:`."
                         .to_string(),
                 ),
                 Some(location.clone()),
@@ -9266,7 +9266,7 @@ mod tests {
             "expected alias-specific message, got: {msg}"
         );
         assert!(
-            msg.contains("plugins:"),
+            msg.contains("libraries:"),
             "expected the corrected form to be named in the message, got: {msg}"
         );
     }
@@ -9315,8 +9315,9 @@ mod tests {
             .build_hir(program)
             .expect_err("unknown block must be a hard error");
         let msg = err.to_string();
+        // Updated: convergence decision 2.2 — the message names `libraries:`.
         assert!(
-            msg.contains("No plugin loaded handles block 'canvasScene:'"),
+            msg.contains("No library handles block 'canvasScene:'"),
             "expected generic message for non-alias block, got: {msg}"
         );
     }

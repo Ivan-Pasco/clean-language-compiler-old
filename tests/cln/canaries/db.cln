@@ -13,8 +13,7 @@
 // Expected output:
 //   ok
 
-plugins:
-	frame.data
+libraries: data
 
 start:
 	boolean never = false

@@ -547,7 +547,7 @@ fn the_uses_of_an_any_value_that_need_no_conversion() {
 \tprint(\"v={{first}}\")
 \tlist<any> mixed = [data.a, 1]
 \tprint(mixed.length())
-\tpairs<string, any> p = {{\"k\": data.a}}
+\tpairs<string, any> p = {{k: data.a}}
 \tprint(p)
 \tprint(data)
 
@@ -756,7 +756,7 @@ fn loop_forms_that_are_errors() {
     );
     assert_rejected(
         "iterate_pairs",
-        &program("\tpairs<string, integer> p = {\"a\": 1}\n\titerate k in p\n\t\tprint(k)\n"),
+        &program("\tpairs<string, integer> p = {a: 1}\n\titerate k in p\n\t\tprint(k)\n"),
         "SEM004",
         "Cannot iterate over a value of type",
     );

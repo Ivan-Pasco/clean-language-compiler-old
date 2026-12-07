@@ -35,8 +35,7 @@ fn return_orm_verb_does_not_emit_sem001() {
 
     // `count` is a real frame.data verb. `return Model.count:` should compile.
     let source = "\
-plugins:
-\tframe.data
+libraries: data
 
 data Project
 \tid: integer pk auto

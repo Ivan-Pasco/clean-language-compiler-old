@@ -5,7 +5,7 @@
 // Expected output:
 // Expected error:
 //   SYN007
-//   `import:` must come before `plugins:`
+//   `libraries:` must come before `import:`
 //
 // Updated: convergence decision 01-core-syntax 1.10 — error codes and
 // messages follow the new ones (SYN007 reads "`X` must come before `Y`").
@@ -13,12 +13,17 @@
 // Developer decision: import: comes strictly before plugins:, as the
 // grammar.ebnf `program` production orders them. Release 0.33.183 let the two
 // appear in either order; a plugins: block above import: is a SYN007 error.
+//
+// Updated: convergence decision 2.2 — `libraries:` replaces `plugins:` and
+// comes before `import:` (the order turned around); the pin checks a
+// `libraries:` line after `import:`.
 
-plugins:
-	frame.locale
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 import:
-	module_call_helpers as H
+	module_call_helpers
+
+libraries: locale
 
 start:
-	print(H.twice(7))
+	print(module_call_helpers.twice(7))

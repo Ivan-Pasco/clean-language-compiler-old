@@ -14,8 +14,7 @@
 // Expected output:
 //   ok
 
-plugins:
-	frame.ui
+libraries: ui
 
 start:
 	storage.local.set("canary", "value")

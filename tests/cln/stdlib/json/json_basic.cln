@@ -32,7 +32,7 @@ functions:
 	// Test json.tryTextToData - parse JSON with error handling
 	void testTryParse()
 		// Updated: convergence decision 02 TYP-13 — the parsed value is `any` (assigning it to `integer` is SEM023)
-		any data = json.tryTextToData("true")
+		any data = json.textToData("true") onError none
 		print("tryTextToData completed")
 
 	// Test json.dataToText - convert data to JSON text

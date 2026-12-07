@@ -13,8 +13,7 @@
 // Fixed: was assigning `Item.exists:` to `integer`, spec requires `boolean`
 // (frame-data-semantics.md DAT-Q003: `Model.exists:` returns boolean).
 
-plugins:
-	frame.data
+libraries: data
 
 data Item
 	id: integer pk auto

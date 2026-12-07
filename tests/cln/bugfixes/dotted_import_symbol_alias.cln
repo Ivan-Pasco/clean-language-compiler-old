@@ -3,13 +3,12 @@
 // Fixed in: compiler 0.33.190
 // Fixed: spec 18 (2026-11-27) requires module.fn for import: modules
 // Expected output:
-//   helpers loaded
 //   14
 //   14
 
 import:
-	module_call_helpers.twice as tw
+	module_call_helpers
 
 start:
-	print(tw(7))
-	print(tw(7))
+	print(module_call_helpers.twice(7))
+	print(module_call_helpers.twice(7))

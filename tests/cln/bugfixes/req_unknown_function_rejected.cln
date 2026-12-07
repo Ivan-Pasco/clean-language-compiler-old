@@ -10,8 +10,7 @@
 // Regression (#131): `cln check` passed and the build failed with a bare
 // "Code Generation Error" (function not found in function map).
 
-plugins:
-	frame.server
+libraries: server
 
 endpoints:
 	GET "/x/:id" :

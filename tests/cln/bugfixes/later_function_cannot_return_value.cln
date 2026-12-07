@@ -8,9 +8,7 @@
 // Expected error:
 //   error[SEM001]: Function 'f' waits for an api response with `later`, so it cannot return a value
 
-plugins:
-	frame.ui
-	frame.client
+libraries: ui, client
 
 functions:
 	integer f()

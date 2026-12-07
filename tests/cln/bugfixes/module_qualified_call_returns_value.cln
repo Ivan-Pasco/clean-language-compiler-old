@@ -3,7 +3,6 @@
 // Semantic: SEM002 — a module-qualified call binds to the module's function
 // Fixed in: compiler 0.33.176
 // Expected output:
-//   helpers loaded
 //   9
 //   <a>
 

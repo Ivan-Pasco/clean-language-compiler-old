@@ -9,9 +9,7 @@
 // Expected error:
 //   error[SEM001]: r.json(...) reads the response only until the next `later`
 
-plugins:
-	frame.ui
-	frame.client
+libraries: ui, client
 
 functions:
 	void f()

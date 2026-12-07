@@ -1,0 +1,18 @@
+// Test: bugfixes/phase4b_import_path_from_root
+// Grammar: import_section (import_path)
+// Semantic: decision 2.3 — an import is a path from the project root, `.cln` optional; the file name is the call prefix; a nickname is only for two imports with the same file name
+// Fixed in: compiler 0.33.211
+// Expected output:
+//   HI
+//   hi!
+//   HEY
+
+import:
+	phase4b_modules/text/strings.cln as textStrings
+	phase4b_modules/other/strings as otherStrings
+	phase4b_loud
+
+start:
+	print(textStrings.shout("hi"))
+	print(otherStrings.shout("hi"))
+	print(phase4b_loud.loud("hey"))

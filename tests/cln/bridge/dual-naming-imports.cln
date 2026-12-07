@@ -2,8 +2,7 @@
 // Grammar: program → plugins_block start_block functions_block
 // Expected: WASM import section contains only _db_query (canonical), NOT db.query
 
-plugins:
-	frame.data
+libraries: data
 
 start:
 	string result = db.query("SELECT 1", "")

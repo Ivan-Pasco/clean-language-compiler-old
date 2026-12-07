@@ -8,8 +8,7 @@
 //   error[SEM001]: storage.write argument 2 takes text or a byte handle, found an integer literal
 //   error[SEM001]: storage.write argument 2 takes text or a byte handle, found boolean
 
-plugins:
-	frame.storage
+libraries: storage
 
 start:
 	integer rc = storage.write("h", 5)

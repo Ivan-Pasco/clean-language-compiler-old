@@ -1,0 +1,14 @@
+// Test: bugfixes/phase4b_line_break_outside_brackets_rejected
+// Grammar: statement (a statement ends at the end of its line outside brackets)
+// Semantic: decision 2.10 — a line breaks only inside an open bracket; SYN002
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN002]: This line continues the one above: a line breaks only inside an open bracket `(`, `[` or `{`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	string s = "a"
+		+ "b"
+	print(s)

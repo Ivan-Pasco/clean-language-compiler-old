@@ -18,8 +18,8 @@ start:
 	]
 	print(a.length())
 	pairs<string, integer> p = {
-		"a": 1,
-		"b": 2
+		a: 1,
+		b: 2
 	}
 	print(p["b"])
 	list<string> names = [

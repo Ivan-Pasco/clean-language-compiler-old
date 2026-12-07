@@ -15,8 +15,7 @@
 // Expected output:
 //   ok
 
-plugins:
-	frame.client
+libraries: client
 
 start:
 	print("ok")

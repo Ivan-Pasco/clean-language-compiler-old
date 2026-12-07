@@ -40,7 +40,7 @@ fn compile(source: &str) -> Result<(), String> {
     }
 }
 
-const MODEL: &str = "plugins:\n\tframe.data\n\ndata Item:\n\tfields:\n\t\tinteger id primary generated\n\t\tstring name required\n\n";
+const MODEL: &str = "libraries: data\n\ndata Item:\n\tfields:\n\t\tinteger id primary generated\n\t\tstring name required\n\n";
 
 #[test]
 fn shorthand_names_the_plugin_emitted_class() {

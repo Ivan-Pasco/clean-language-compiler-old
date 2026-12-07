@@ -27,24 +27,32 @@ use crate::lexer::specification_token::{Token, TokenKind, TokenStream};
 use std::collections::{HashMap, HashSet};
 use tracing::{debug, trace};
 
-/// Returns the ordering index for the core sections, or None for auxiliary sections.
-/// Order: import: (1) → plugins: (2) → start: (3) → state: (4) → class / can (5)
-/// → functions: (6)
-///
-/// `can` declarations are class-like structural declarations that belong at the same
-/// ordering slot as `class`. See grammar.ebnf §6.4 and §6.4a.
+/// The place of each top-level section with a fixed place (decisions 1.11,
+/// 2.1, 2.2): `libraries:` → `import:` → `source:` → `start:` →
+/// `state:` / `constant:` → `can` → `class` → `functions:` → `watch` →
+/// `tests:`. Other top-level blocks (plugin blocks, `build:`, `external:`,
+/// `screen`, `validate`) have no fixed place.
 ///
 /// Enforces the `program` production in `foundation/spec/grammar/grammar.ebnf` §6.
-fn core_section_order(kind: &TokenKind) -> Option<u8> {
+fn core_section_order(kind: &TokenKind, next: Option<&TokenKind>) -> Option<u8> {
     match kind {
+        TokenKind::Identifier(name) if name == "libraries" && next == Some(&TokenKind::Colon) => {
+            Some(0)
+        }
+        // The removed `plugins:` block (decision 2.2) stands where
+        // `libraries:` does.
+        TokenKind::Plugins => Some(0),
         TokenKind::Import => Some(1),
-        TokenKind::Plugins => Some(2),
+        TokenKind::Source => Some(2),
         TokenKind::Start => Some(3),
         // The top-level `constant:` section stands with `state:`, after
         // `start:` (decision 3.1).
         TokenKind::State | TokenKind::Constant => Some(4),
-        TokenKind::Class | TokenKind::Can => Some(5),
-        TokenKind::Functions => Some(6),
+        TokenKind::Can => Some(5),
+        TokenKind::Class => Some(6),
+        TokenKind::Functions => Some(7),
+        TokenKind::Watch => Some(8),
+        TokenKind::Tests => Some(9),
         _ => None,
     }
 }
@@ -52,16 +60,24 @@ fn core_section_order(kind: &TokenKind) -> Option<u8> {
 /// Returns the human-readable name for a core section token.
 fn core_section_name(kind: &TokenKind) -> &'static str {
     match kind {
-        TokenKind::Import => "import:",
+        TokenKind::Identifier(_) => "libraries:",
         TokenKind::Plugins => "plugins:",
+        TokenKind::Import => "import:",
+        TokenKind::Source => "source:",
         TokenKind::Start => "start:",
         TokenKind::State => "state:",
         TokenKind::Constant => "constant:",
-        TokenKind::Class | TokenKind::Can => "class / can",
+        TokenKind::Can => "can",
+        TokenKind::Class => "class",
         TokenKind::Functions => "functions:",
+        TokenKind::Watch => "watch",
+        TokenKind::Tests => "tests:",
         _ => "unknown",
     }
 }
+
+/// The section order, as the SYN007 help writes it.
+pub const SECTION_ORDER_HELP: &str = "Expected section order: libraries:, import:, source:, start:, state: and constant:, can, class, functions:, watch, tests:";
 
 /// Token-driven parser for Clean Language
 pub struct TokenParser {
@@ -86,12 +102,20 @@ pub struct TokenParser {
     /// True while the next declared name is a class member's (field or
     /// method): it may be a keyword (decision 2.12, batch 2).
     pub(super) member_names: bool,
+    /// Lines the lexer found indented more than one tab deeper than their
+    /// block's header (decision 1.11).
+    pub(super) over_indents: Vec<crate::lexer::specification_token::OverIndent>,
+    /// Byte ranges of plugin block bodies: their text is the plugin's, so
+    /// the indentation rule does not look inside them.
+    pub(super) raw_spans: Vec<(usize, usize)>,
 }
 
 impl TokenParser {
     pub fn new(token_stream: TokenStream) -> Self {
         Self {
             source_content: token_stream.source_content,
+            over_indents: token_stream.over_indents,
+            raw_spans: Vec::new(),
             tokens: Self::terminated(token_stream.tokens),
             cursor: 0,
             errors: Vec::new(),
@@ -114,6 +138,8 @@ impl TokenParser {
     pub fn with_plugin_keywords(token_stream: TokenStream, plugin_keywords: Vec<String>) -> Self {
         Self {
             source_content: token_stream.source_content,
+            over_indents: token_stream.over_indents,
+            raw_spans: Vec::new(),
             tokens: Self::terminated(token_stream.tokens),
             cursor: 0,
             errors: Vec::new(),
@@ -342,6 +368,7 @@ impl TokenParser {
         // order when present (grammar.ebnf `program`).
         let mut last_core_section: u8 = 0;
         let mut last_core_name = "";
+        let mut section_order_site: Option<crate::ast::SourceLocation> = None;
 
         while !self.is_at_end() {
             self.skip_whitespace();
@@ -361,30 +388,32 @@ impl TokenParser {
             // Enforce section ordering for the core sections (SYN007).
             // Skipped in lenient mode, used for plugin output parsing.
             if !self.lenient_section_order {
-                if let Some(current_order) = core_section_order(self.current_kind()) {
+                let next = self.peek_kind().cloned();
+                if let Some(current_order) = core_section_order(self.current_kind(), next.as_ref())
+                {
                     if current_order < last_core_section {
                         let current_name = core_section_name(self.current_kind());
                         let last_name = last_core_name;
-                        let token = self.current();
-                        use crate::error::{ErrorContext, ErrorType};
-                        self.errors.push(CompilerError::Syntax {
-                            context: Box::new(
-                                ErrorContext::new(
-                                    // Decision 1.10 (FS-10): new wording.
-                                    format!(
-                                        "`{}` must come before `{}`",
-                                        current_name, last_name
-                                    ),
-                                    Some(
-                                        "Expected section order: import:, plugins:, start:, state: and constant:, class, functions:"
-                                            .to_string(),
-                                    ),
-                                    ErrorType::Syntax,
-                                    Some(token.location.clone()),
-                                )
-                                .with_error_code("SYN007"),
+                        let location = self.current().location.clone();
+                        if crate::migrate::collector::active() {
+                            // Recorded once the whole file parsed: a file
+                            // that does not parse (a page read without its
+                            // libraries) has no reliable section list.
+                            section_order_site.get_or_insert(location);
+                        } else if let Err(error) = self.old_form(
+                            "section-order",
+                            location.clone(),
+                            crate::migrate::collector::SiteKind::SectionOrder,
+                            old_forms::old_form_error(
+                                "SYN007",
+                                // Decision 1.10 (FS-10): new wording.
+                                format!("`{}` must come before `{}`", current_name, last_name),
+                                SECTION_ORDER_HELP,
+                                location,
                             ),
-                        });
+                        ) {
+                            self.errors.push(error);
+                        }
                     }
                     if current_order >= last_core_section {
                         last_core_section = current_order;
@@ -571,11 +600,34 @@ impl TokenParser {
                     }
                 }
                 TokenKind::Plugins => {
-                    // Parse plugins: block
+                    // The `plugins:` block was removed (decision 2.2): the
+                    // plugins a file uses are its one-line `libraries:`.
                     debug!("Parsing plugins: block");
+                    let location = self.current().location.clone();
                     match self.parse_plugins_block() {
                         Ok(mut plugin_names) => {
-                            debug!(plugin_count = plugin_names.len(), "Parsed plugins block");
+                            let short: Vec<String> = plugin_names
+                                .iter()
+                                .map(|n| old_forms::library_short_name(n))
+                                .collect();
+                            if let Err(error) = self.old_form(
+                                "libraries",
+                                location.clone(),
+                                crate::migrate::collector::SiteKind::Libraries {
+                                    names: short.clone(),
+                                },
+                                old_forms::old_form_error(
+                                    "SYN002",
+                                    format!(
+                                        "`plugins:` was removed: write `libraries: {}` as the first section",
+                                        if short.is_empty() { "server".to_string() } else { short.join(", ") }
+                                    ),
+                                    "libraries: server, data",
+                                    location,
+                                ),
+                            ) {
+                                self.errors.push(error);
+                            }
                             plugins.append(&mut plugin_names);
                         }
                         Err(e) => self.errors.push(e),
@@ -606,6 +658,18 @@ impl TokenParser {
                         Err(e) => {
                             self.errors.push(e);
                             self.bump();
+                        }
+                    }
+                }
+                TokenKind::Identifier(name)
+                    if name == "libraries"
+                        && matches!(self.peek_kind(), Some(&TokenKind::Colon)) =>
+                {
+                    match self.parse_libraries_line() {
+                        Ok(mut names) => plugins.append(&mut names),
+                        Err(e) => {
+                            self.errors.push(e);
+                            self.skip_rejected_declaration();
                         }
                     }
                 }
@@ -683,6 +747,18 @@ impl TokenParser {
             }
 
             self.skip_whitespace();
+        }
+
+        self.check_over_indents();
+
+        if let Some(location) = section_order_site {
+            if self.errors.is_empty() {
+                crate::migrate::collector::record(
+                    "section-order",
+                    location,
+                    crate::migrate::collector::SiteKind::SectionOrder,
+                );
+            }
         }
 
         if !self.errors.is_empty() {

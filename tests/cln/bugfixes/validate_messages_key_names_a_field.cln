@@ -18,7 +18,7 @@ validate signup:
 		emial: "Please enter a valid email address"
 
 start:
-	pairs<string, any> form = {"email": "ada"}
+	pairs<string, any> form = {email: "ada"}
 	signup.check form:
 		ok: print("valid")
 		error: print("invalid")

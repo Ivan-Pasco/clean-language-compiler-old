@@ -1,0 +1,12 @@
+// Test: bugfixes/phase4b_libraries_full_name_rejected
+// Grammar: program (libraries_section)
+// Semantic: decision 2.2 — a library is named by its short name; SYN002
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN002]: a library is named by its short name: write `server`, not `frame.server`
+
+libraries: frame.server
+
+start:
+	print("x")

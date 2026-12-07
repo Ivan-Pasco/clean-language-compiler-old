@@ -784,6 +784,7 @@ impl TokenParser {
         // comments at a lower indent level.
         let raw_content = match (content_start_byte, content_end_byte) {
             (Some(start), Some(end)) if start < end && end <= self.source_content.len() => {
+                self.raw_spans.push((start, end));
                 self.source_content[start..end].to_string()
             }
             _ => String::new(),
@@ -2973,6 +2974,86 @@ impl TokenParser {
         ))
     }
 
+    /// Parse the one-line `libraries:` section (decision 2.2):
+    /// `libraries: server, data`. Each short name is a library of the
+    /// toolchain (`server` is the plugin `frame.server`).
+    pub(super) fn parse_libraries_line(&mut self) -> Result<Vec<String>, CompilerError> {
+        let header = self.bump(); // `libraries`
+        self.expect(&TokenKind::Colon)?;
+        let mut names = Vec::new();
+        let example = "libraries: server, data";
+        loop {
+            match self.current_kind().clone() {
+                TokenKind::Identifier(name) => {
+                    let location = self.current().location.clone();
+                    self.bump();
+                    if matches!(self.current_kind(), TokenKind::Dot) {
+                        self.bump();
+                        let rest = self.expect_identifier()?;
+                        let full = format!("{}.{}", name, rest.text);
+                        if name != "frame" {
+                            // A plugin outside the toolchain's libraries
+                            // (`acme.greet`) keeps its full name.
+                            names.push(full);
+                            if matches!(self.current_kind(), TokenKind::Comma) {
+                                self.bump();
+                                continue;
+                            }
+                            break;
+                        }
+                        // `frame.server`: the library is named by its short name.
+                        return Err(super::old_forms::old_form_error(
+                            "SYN002",
+                            format!(
+                                "a library is named by its short name: write `{}`, not `{}`",
+                                super::old_forms::library_short_name(&full),
+                                full
+                            ),
+                            example,
+                            location,
+                        ));
+                    }
+                    names.push(super::old_forms::library_plugin_name(&name));
+                }
+                TokenKind::Newline | TokenKind::Eof | TokenKind::Comment(_) => break,
+                _ => {
+                    return Err(super::old_forms::old_form_error(
+                        "SYN002",
+                        "`libraries:` lists library names on one line, separated by commas"
+                            .to_string(),
+                        example,
+                        self.current().location.clone(),
+                    ));
+                }
+            }
+            if matches!(self.current_kind(), TokenKind::Comma) {
+                self.bump();
+                continue;
+            }
+            match self.current_kind() {
+                TokenKind::Newline | TokenKind::Eof | TokenKind::Comment(_) => break,
+                _ => {
+                    return Err(super::old_forms::old_form_error(
+                        "SYN002",
+                        "`libraries:` lists library names on one line, separated by commas"
+                            .to_string(),
+                        example,
+                        self.current().location.clone(),
+                    ));
+                }
+            }
+        }
+        if names.is_empty() {
+            return Err(super::old_forms::old_form_error(
+                "SYN002",
+                "`libraries:` names at least one library".to_string(),
+                example,
+                header.location,
+            ));
+        }
+        Ok(names)
+    }
+
     /// Parse a plugins: block containing plugin names
     ///
     /// Syntax:
@@ -2999,7 +3080,7 @@ impl TokenParser {
             return Err(CompilerError::parse_error(
                 "Expected indented plugin names after 'plugins:'".to_string(),
                 Some(self.current().location.clone()),
-                Some("Plugin names must be indented. Example:\nplugins:\n    frame.ui".to_string()),
+                Some("Plugin names must be indented. Example:\nlibraries: ui\n".to_string()),
             ));
         }
 

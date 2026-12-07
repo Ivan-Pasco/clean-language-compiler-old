@@ -2469,7 +2469,7 @@ class Circle
 ```
 string jsonStr = json.dataToText(data)
 any parsed = json.textToData(jsonStr)
-any safe = json.tryTextToData(maybeJson)
+any safe = json.textToData(maybeJson) onError none
 
 // Reading an `any`: test it, ask its tag, or convert it (never parses text)
 // Any other use of an `any` (operators, conditions, methods, typed places) is SEM023

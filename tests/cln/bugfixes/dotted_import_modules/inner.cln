@@ -2,10 +2,9 @@
 // Semantic: nested module imported by dotted_import_nested_path.cln
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   inner loaded
-
-start:
-	print("inner loaded")
+// Expected compile: success
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+//   `start:`; this module had one that printed when it was imported.
 
 functions:
 	public:

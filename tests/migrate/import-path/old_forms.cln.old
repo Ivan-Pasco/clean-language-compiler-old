@@ -1,0 +1,21 @@
+// Migrate: import-path (decisions 2.3, MOD-01..07, MOD-09, MOD-11)
+// Expected output:
+//   6
+//   model 4
+//   7
+//   10
+//   6
+
+import:
+	"lib/helpers.cln"
+	data.models
+	other.seven
+	math
+	mid
+
+start:
+	print(triple(2))
+	print(models.describe(4))
+	print(seven())
+	print(utils.add(5, 5))
+	print(mid.twice(3))

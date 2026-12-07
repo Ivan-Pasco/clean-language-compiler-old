@@ -345,6 +345,56 @@ impl<'a> TypeInference<'a> {
                     },
                 )
             }
+            ("json", "tryTextToData") => (
+                "json-parse",
+                call(CallForm::OnErrorNone {
+                    function: "textToData".to_string(),
+                }),
+                "`json.tryTextToData(text)` was removed: write `json.textToData(text) onError none`".to_string(),
+                "any data = json.textToData(text) onError none",
+            ),
+            ("http", "getWithHeaders" | "postWithHeaders") => {
+                // The old call took the headers as JSON text; the verb takes
+                // them as pairs, so the rewrite needs a person.
+                let verb = name.trim_end_matches("WithHeaders").to_string();
+                (
+                    "http-verb",
+                    SiteKind::Todo {
+                        message: format!(
+                            "`http.{name}` was removed: pass the headers as pairs to `http.{verb}(...)`, `{{\"Authorization\": token}}`"
+                        ),
+                    },
+                    format!("`http.{name}(...)` was removed: pass the headers as pairs to `http.{verb}(...)` as its last argument"),
+                    "string page = http.get(url, {\"Authorization\": token})",
+                )
+            }
+            ("http", "postJson" | "putJson" | "patchJson" | "postForm") => {
+                let (verb, content) = match name {
+                    "postJson" => ("post", "application/json"),
+                    "putJson" => ("put", "application/json"),
+                    "patchJson" => ("patch", "application/json"),
+                    _ => ("post", "application/x-www-form-urlencoded"),
+                };
+                (
+                    "http-verb",
+                    call(CallForm::Renamed {
+                        function: verb.to_string(),
+                        extra: Some(format!("{{\"Content-Type\": \"{content}\"}}")),
+                    }),
+                    format!("`http.{name}(...)` was removed: write `http.{verb}(url, body, {{\"Content-Type\": \"{content}\"}})`"),
+                    "string reply = http.post(url, body, {\"Content-Type\": \"application/json\"})",
+                )
+            }
+            ("http", "head" | "options") => (
+                "http-verb",
+                SiteKind::Todo {
+                    message: format!(
+                        "`http.{name}` was removed: the http module has get, post, put, patch and delete"
+                    ),
+                },
+                format!("`http.{name}(...)` was removed: the http module has `get`, `post`, `put`, `patch` and `delete`"),
+                "string page = http.get(url)",
+            ),
             ("math", "pow") => (
                 "math-pow",
                 call(CallForm::NamespaceToOperator {

@@ -4,13 +4,12 @@
 // Fixed in: compiler 0.33.193
 // Fixed: spec 18 (2026-11-27) requires module.fn for import: modules
 // Expected output:
-//   joined loaded
 //   hi!
 //   3
 
 import:
-	"go_import_joined_helpers.cln"
+	go_import_joined_helpers
 
 start:
-	print(shout("hi"))
-	print(hits)
+	print(go_import_joined_helpers.shout("hi"))
+	print(go_import_joined_helpers.hits)

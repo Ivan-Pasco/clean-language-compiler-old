@@ -1,0 +1,7 @@
+import:
+	utils
+
+functions:
+	public:
+		integer twice(integer n)
+			return utils.add(n, n)

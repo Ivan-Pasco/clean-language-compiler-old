@@ -4,7 +4,7 @@
 start:
 	// Test 1: Parse simple object
 	string jsonText = "{\"count\":4}"
-	any result = json.tryTextToData(jsonText)
+	any result = json.textToData(jsonText) onError none
 	any safeResult = result default ""
 
 	// Updated: convergence decision 02 TYP-13 — `.toString()` and `==` on an `any` are SEM023;

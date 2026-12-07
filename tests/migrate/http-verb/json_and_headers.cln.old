@@ -1,0 +1,10 @@
+// Migrate: http-verb (decision STD-28)
+// Expected output:
+//   ok
+
+start:
+	if false
+		string a = http.postJson("http://localhost:1", "\{\}")
+		string c = http.postForm("http://localhost:1", "a=1")
+		print(a + c)
+	print("ok")

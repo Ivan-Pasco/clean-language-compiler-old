@@ -145,7 +145,7 @@ fn missing_import_or_plugin_is_not_reported_as_a_toolchain_bug() {
     .unwrap();
     std::fs::write(
         tmp.path().join("p.cln"),
-        "plugins:\n\tframe.nonexistent\n\nstart:\n\tprint(\"x\")\n",
+        "libraries: nonexistent\n\nstart:\n\tprint(\"x\")\n",
     )
     .unwrap();
     for file in ["m.cln", "p.cln"] {

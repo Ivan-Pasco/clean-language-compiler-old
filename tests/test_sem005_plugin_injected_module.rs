@@ -75,7 +75,9 @@ fn plugin_injected_module_may_call_private_user_function() {
     let tmp = tempfile::tempdir().unwrap();
     let result = compile(
         tmp.path(),
-        "import:\n\tpage_data\n\nstart:\n\tprint(\"home\")\n",
+        // Updated: convergence decision 2.3 (batch 2) — imports are paths
+        // from the project root (the manifest's folder).
+        "import:\n\tapp/pages/page_data\n\nstart:\n\tprint(\"home\")\n",
     );
     assert!(
         result.is_ok(),
@@ -88,7 +90,9 @@ fn user_file_calling_the_same_private_function_is_sem005() {
     let tmp = tempfile::tempdir().unwrap();
     let errors = compile(
         tmp.path(),
-        "import:\n\tpage_data\n\nstart:\n\tprint(pageData())\n",
+        // Updated: convergence decision 2.3 (batch 2) — imports are paths
+        // from the project root (the manifest's folder).
+        "import:\n\tapp/pages/page_data\n\nstart:\n\tprint(pageData())\n",
     )
     .expect_err("a user file may not call another file's private function");
     let joined = errors.join("\n");

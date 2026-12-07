@@ -78,10 +78,14 @@ fn start_locals_with_same_name_in_two_modules_keep_their_own_scope() {
     );
     let output = run_via_wasmtime_runner(&wasm);
     let lines: Vec<&str> = output.lines().map(str::trim).collect();
+    // Updated: convergence decision 2.4 (batch 2) — only the entry file has
+    // `start:` (an imported file with one is IMPORT006), so the imported
+    // module no longer prints "other 2" first; the entry's own `s` stays its
+    // own.
     assert_eq!(
         lines,
-        vec!["other 2", "main 1", "1"],
-        "imported module's start: runs first, each with its own `s`"
+        vec!["main 1", "1"],
+        "the entry's start: runs with its own `s`"
     );
 }
 

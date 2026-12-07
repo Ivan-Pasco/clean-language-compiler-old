@@ -1,4 +1,7 @@
 // Test: bugfixes/e010_redirect_in_functions_block
+// Fixed in: compiler 0.33.211 (header completed when the file moved to `libraries:`; the fix itself is older)
+// Expected output:
+// Expected compile: success
 // Grammar: function_call
 // Semantic: FUNC001 regression — response helpers (redirect, json, html) not available in functions: blocks
 //
@@ -11,8 +14,7 @@
 //
 // Compile-check: must succeed without E010 "Function 'redirect' not found" error.
 
-plugins:
-	frame.server
+libraries: server
 
 start:
 	print("ok")

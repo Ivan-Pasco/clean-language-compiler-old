@@ -3,10 +3,9 @@
 //   its class has a method named like a function of the importing module
 // Fixed in: compiler 0.33.186
 // Expected output:
-//   module start
-
-start:
-	print("module start")
+// Expected compile: success
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+//   `start:`; this module had one that printed when it was imported.
 
 class Counter
 	public:

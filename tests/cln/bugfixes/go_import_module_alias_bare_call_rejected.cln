@@ -6,10 +6,14 @@
 // Expected output:
 // Expected error:
 //   SEM007
-//   write U.add(...) or import go_import_utils.add
+//   write go_import_utils.add(...)
+//
+// Updated: convergence decision 2.3 (batch 2) — a nickname is only for two
+// imports with the same file name, and single-function imports were removed:
+// the pin checks the module import without a nickname.
 
 import:
-	go_import_utils as U
+	go_import_utils
 
 start:
 	print(add(2, 3))

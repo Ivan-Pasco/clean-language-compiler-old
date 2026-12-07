@@ -2,7 +2,7 @@
 
 **Authority:** This file is the master index of every diagnostic the compiler can emit.
 **Version:** 1.2.0
-**Date:** 2026-12-06
+**Date:** 2026-12-07
 
 Every diagnostic the compiler emits carries a unique code. This file provides a navigable index of all codes, their categories, severity levels, and cross-references. For full rule definitions — conditions, examples, and messages — see `spec/semantic-rules.md`.
 
@@ -49,11 +49,11 @@ Emitted during parsing. No semantic information is available at this stage — t
 |------|------|-------------------|----------|------------|
 | SYN001 | `InvalidToken` | Character is not valid in any lexical context; a declared name that starts with `_` | Error | semantic-rules.md §SYN001 |
 | SYN002 | `UnexpectedToken` | Token appears where the grammar does not allow it (includes a type/apply block at file top level, and a plugin block header attribute the block does not declare or that is given twice) | Error | semantic-rules.md §SYN002 |
-| SYN003 | `InvalidIndentation` | Spaces used instead of tabs, or inconsistent nesting level | Error | semantic-rules.md §SYN003 |
+| SYN003 | `InvalidIndentation` | Spaces used instead of tabs, inconsistent nesting level, or a line more than one tab deeper than the line that opens its block (decision 1.11) | Error | semantic-rules.md §SYN003 |
 | SYN004 | `UnterminatedConstruct` | String literal, comment, or block not closed before end of file | Error | semantic-rules.md §SYN004 |
 | SYN005 | `MalformedConstruct` | Partial syntax structure is missing required elements | Error | semantic-rules.md §SYN005 |
 | SYN006 | `IndentationError` | Tab/space mixing detected, or indentation level is wrong for the block | Error | semantic-rules.md §SYN006 |
-| SYN007 | `SectionOutOfOrder` | Core top-level sections appear out of the required order: `import → plugins → start → state → class/can → functions` (`import:` before every other core section); a `build:` block after `start:`, or a second `build:` block in a file | Error | semantic-rules.md §SYN007 |
+| SYN007 | `SectionOutOfOrder` | Top-level sections appear out of the required order: `libraries → import → source → start → state and constant → can → class → functions → watch → tests` (decisions 1.11, 2.1, 2.2); a `build:` block after `start:`, or a second `build:` block in a file | Error | semantic-rules.md §SYN007 |
 | SYN008 | `InvalidPrintBlock` | `print:` block contains no expressions, or a non-expression item | Error | semantic-rules.md §SYN008 |
 | SYN009 | `ReservedNameUsed` | A reserved keyword, type name or module name is the name of a variable, parameter, constant, function or class; a value or operator word names a class member | Error | semantic-rules.md §SYN009 |
 | SYN011 | `InvalidPlaceholder` | A placeholder holds more than a name or field path, or a `{` in text opens no valid placeholder (write `\{`) | Error | semantic-rules.md §SYN011 |
@@ -168,10 +168,11 @@ Emitted by the module resolver.
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
 | IMPORT001 | `CircularDependency` | Two or more modules import each other in a cycle (`Circular dependency detected: a -> b -> a`, with a help on breaking the cycle) | Error | semantic-rules.md §IMPORT001 |
-| IMPORT002 | `ModuleNotFound` | Imported module does not exist in any search path | Error | semantic-rules.md §IMPORT002 |
-| IMPORT003 | `SymbolNotInModule` | Specific symbol imported from a module is not exported by that module | Error | semantic-rules.md §IMPORT003 |
+| IMPORT002 | `ModuleNotFound` | The import names no file under the project root (a missing file is always IMPORT002, MOD-07), or names a built-in module (`math` needs no import, MOD-11) or a library | Error | semantic-rules.md §IMPORT002 |
+| IMPORT003 | — | **Retired.** Single-function imports were removed (decision 2.3, batch 2); an import names a whole file. The code is not reused. | — | semantic-rules.md §IMPORT003 |
 | IMPORT004 | `DuplicateImportItem` | Same item appears more than once in an import list | Error | semantic-rules.md §IMPORT004 |
 | IMPORT005 | `AmbiguousImportedName` | A short name brought in by two single-name imports, or both declared in the file and imported, is used | Error | semantic-rules.md §IMPORT005 |
+| IMPORT006 | `StartInImportedFile` | A `start:` block in an imported file: only the program's entry file has `start:` (decision 2.4, batch 2) | Error | semantic-rules.md §IMPORT006 |
 
 ### Plugin Codes (PLUGIN)
 
@@ -216,7 +217,7 @@ Emitted during WASM code generation.
 | COM001 | `WasmGenerationError` | Code generator failed to produce valid WASM for a construct | Error | semantic-rules.md §COM001 |
 | COM002 | `OptimizationError` | Optimization pass produced invalid code | Error | semantic-rules.md §COM002 |
 | COM003 | `MemoryLayoutError` | Memory allocation or layout calculation failed | Error | semantic-rules.md §COM003 |
-| COM004 | `ModuleResolutionError` | Multi-file compilation failed to resolve module dependencies | Error | semantic-rules.md §COM004 |
+| COM004 | `ModuleResolutionError` | Multi-file compilation failed to resolve module dependencies (no longer used for a missing import, which is IMPORT002) | Error | semantic-rules.md §COM004 |
 | COM005 | `TargetSpecificError` | Compilation target does not support a required feature | Error | semantic-rules.md §COM005 |
 | COM006 | `FunctionNotFoundDuringCompilation` | Function passed semantic analysis but could not be located during code generation | Error | semantic-rules.md §COM006 |
 
@@ -299,7 +300,8 @@ The following code numbers are reserved for future use. Do not assign them witho
 | CLASS013–CLASS099 | Reserved |
 | IDX005–IDX099 | Reserved |
 | STATE007–STATE099 | Reserved |
-| IMPORT006–IMPORT099 | Reserved |
+| IMPORT003 | Retired (single-function imports removed); never reassigned |
+| IMPORT007–IMPORT099 | Reserved |
 | PLUGIN003 | Assigned — `PluginExpansionFailed` (plugin-contract.md §5.4) |
 | PLUGIN004 | Assigned — `ArtifactBuildCycle` (nested plugin artifact build) |
 | PLUGIN005 | Reserved |

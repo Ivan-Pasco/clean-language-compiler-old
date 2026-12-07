@@ -102,6 +102,15 @@ pub struct ImportScope<'a> {
     /// Imported symbol (as written locally) -> the modules (as written) of
     /// every symbol import that brings that name in.
     symbol_sources: HashMap<String, Vec<String>>,
+    /// Modules of the program this file does not import: their file name
+    /// (the call prefix) -> their import path. A file sees only what it
+    /// imports (decision MOD-09).
+    pub other_modules: HashMap<String, String>,
+    /// Under `cln migrate`: a short name that becomes qualified
+    /// (`add` -> `utils.add`, from a quoted path or single-function import).
+    pub rewrites: HashMap<String, String>,
+    /// Under `cln migrate`: a needless nickname -> the file name.
+    pub alias_rewrites: HashMap<String, String>,
 }
 
 impl<'a> ImportScope<'a> {
@@ -115,6 +124,9 @@ impl<'a> ImportScope<'a> {
             hidden_functions: HashMap::new(),
             hidden_state: HashMap::new(),
             symbol_sources: HashMap::new(),
+            other_modules: HashMap::new(),
+            rewrites: HashMap::new(),
+            alias_rewrites: HashMap::new(),
         };
         // Names a symbol import brings in under their own name.
         let mut granted: HashSet<String> = HashSet::new();
@@ -187,16 +199,15 @@ impl<'a> ImportScope<'a> {
                     scope
                         .hidden_functions
                         .entry(name.clone())
-                        .or_insert_with(|| {
-                            format!("write {via}.{name}(...) or import {written}.{name}")
-                        });
+                        .or_insert_with(|| format!("write {via}.{name}(...)"));
                 }
             }
             for (name, is_private) in &members.state {
                 if !is_private && !granted.contains(name) {
-                    scope.hidden_state.entry(name.clone()).or_insert_with(|| {
-                        format!("write {via}.{name} or import {written}.{name}")
-                    });
+                    scope
+                        .hidden_state
+                        .entry(name.clone())
+                        .or_insert_with(|| format!("write {via}.{name}"));
                 }
             }
         }
@@ -217,6 +228,9 @@ impl<'a> ImportScope<'a> {
             && self.hidden_functions.is_empty()
             && self.hidden_state.is_empty()
             && self.symbol_sources.is_empty()
+            && self.other_modules.is_empty()
+            && self.rewrites.is_empty()
+            && self.alias_rewrites.is_empty()
     }
 }
 
@@ -306,6 +320,7 @@ impl<'a> Walker<'_, 'a> {
         location: &SourceLocation,
     ) -> Option<Option<String>> {
         if let Some(members) = self.namespace(ns) {
+            self.record_alias(ns, location);
             let found = members.function(name);
             let module = members.name.clone();
             if found.is_none() {
@@ -329,6 +344,7 @@ impl<'a> Walker<'_, 'a> {
         location: &SourceLocation,
     ) -> Option<Option<String>> {
         if let Some(members) = self.namespace(ns) {
+            self.record_alias(ns, location);
             let found = members.state_var(name);
             let module = members.name.clone();
             if found.is_none() {
@@ -344,6 +360,51 @@ impl<'a> Walker<'_, 'a> {
         None
     }
 
+    /// Under `cln migrate`: the short name `name` at `location` becomes its
+    /// qualified form (decision 2.3).
+    fn record_rewrite(&self, name: &str, location: &SourceLocation) {
+        if let Some(new) = self.scope.rewrites.get(name) {
+            if crate::migrate::collector::active() && crate::ast::is_user_source_location(location)
+            {
+                crate::migrate::collector::record(
+                    "import-path",
+                    location.clone(),
+                    crate::migrate::collector::SiteKind::RenameUses {
+                        old: name.to_string(),
+                        new: new.clone(),
+                        before_dot: false,
+                    },
+                );
+            }
+        }
+    }
+
+    /// Under `cln migrate`: a needless nickname `ns` becomes the file name.
+    fn record_alias(&self, ns: &str, location: &SourceLocation) {
+        if let Some(stem) = self.scope.alias_rewrites.get(ns) {
+            if crate::migrate::collector::active() && crate::ast::is_user_source_location(location)
+            {
+                crate::migrate::collector::record(
+                    "import-alias",
+                    location.clone(),
+                    crate::migrate::collector::SiteKind::RenameUses {
+                        old: ns.to_string(),
+                        new: stem.clone(),
+                        before_dot: true,
+                    },
+                );
+            }
+        }
+    }
+
+    /// A module of the program that this file does not import.
+    fn is_other_module(&self, name: &str) -> bool {
+        !self.is_local(name)
+            && !self.members.contains(name)
+            && !self.scope.namespaces.contains_key(name)
+            && self.scope.other_modules.contains_key(name)
+    }
+
     /// A module the file imported only by symbol (`import: utils.add`).
     fn is_symbol_only(&self, name: &str) -> bool {
         !self.is_local(name)
@@ -354,6 +415,28 @@ impl<'a> Walker<'_, 'a> {
     /// `utils.mul()` after `import: utils.add`: `utils` was not imported as
     /// a module.
     fn not_a_namespace(&mut self, ns: &str, name: &str, location: &SourceLocation) {
+        if self.is_other_module(ns) {
+            // A file sees only what it imports (decision MOD-09).
+            let path = self.scope.other_modules[ns].clone();
+            if crate::migrate::collector::active() {
+                if crate::ast::is_user_source_location(location) {
+                    crate::migrate::collector::record(
+                        "import-path",
+                        location.clone(),
+                        crate::migrate::collector::SiteKind::AddImport { path },
+                    );
+                }
+            } else {
+                self.report(
+                    format!(
+                        "'{ns}' is not imported in this file, so '{ns}.{name}' is not in scope"
+                    ),
+                    format!("add `{path}` to this file's import: section"),
+                    location,
+                );
+            }
+            return;
+        }
         if self.is_local(ns)
             || self.members.contains(ns)
             || self.scope.namespaces.contains_key(ns)
@@ -418,6 +501,7 @@ impl<'a> Walker<'_, 'a> {
         if self.members.contains(name.as_str()) || self.is_local(name) {
             return;
         }
+        self.record_rewrite(name, location);
         if self.ambiguous_name(name, location) {
             return;
         }
@@ -440,6 +524,7 @@ impl<'a> Walker<'_, 'a> {
         if self.members.contains(name.as_str()) || self.is_local(name) {
             return;
         }
+        self.record_rewrite(name, location);
         if self.ambiguous_name(name, location) {
             return;
         }
@@ -470,6 +555,7 @@ impl<'a> Walker<'_, 'a> {
         if self.members.contains(name.as_str()) || self.is_local(name) {
             return;
         }
+        self.record_rewrite(name, location);
         if self.ambiguous_name(name, location) {
             return;
         }
@@ -691,7 +777,7 @@ impl<'a> Walker<'_, 'a> {
                 argument_labels,
                 location,
             } if argument_labels.is_empty()
-                && matches!(receiver.as_ref(), HirExpression::Variable { name, .. } if self.namespace(name).is_some() || self.is_symbol_only(name)) =>
+                && matches!(receiver.as_ref(), HirExpression::Variable { name, .. } if self.namespace(name).is_some() || self.is_symbol_only(name) || self.is_other_module(name)) =>
             {
                 let HirExpression::Variable { name: ns, .. } = receiver.as_ref() else {
                     return None;

@@ -1,0 +1,10 @@
+// Test: bugfixes/phase4b_modules/other/strings
+// Semantic: module with the same file name as text/strings, for the nickname pins (decision 2.3)
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected compile: success
+
+functions:
+	public:
+		string shout(string word)
+			return word + "!"

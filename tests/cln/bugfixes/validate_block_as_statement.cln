@@ -22,7 +22,7 @@ start:
 
 		messages:
 			pin: "PIN must be digits"
-	pairs<string, any> form = {"user": "  bo  ", "pin": "12a"}
+	pairs<string, any> form = {user: "  bo  ", pin: "12a"}
 	login.check form:
 		ok: print("valid")
 		error:
@@ -36,5 +36,5 @@ functions:
 	boolean longEnough(string name)
 		validate named:
 			name: string length: 4 to 10
-		pairs<string, any> inputValue = {"name": name}
+		pairs<string, any> inputValue = {name: name}
 		return validator.isOk(validator.run(named, inputValue))

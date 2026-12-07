@@ -31,17 +31,17 @@ validate contact:
 		phone: "Phone is required"
 
 start:
-	pairs<string, any> good = {"role": "admin", "tier": 2, "code": "AB12"}
+	pairs<string, any> good = {role: "admin", tier: 2, code: "AB12"}
 	account.check good:
 		ok: print("valid")
 		error: print("invalid")
-	pairs<string, any> bad = {"role": "guest", "tier": 5, "code": "x"}
+	pairs<string, any> bad = {role: "guest", tier: 5, code: "x"}
 	account.check bad:
 		ok: print("valid")
 		error:
 			iterate message in errors
 				print(message)
-	pairs<string, any> partial = {"email": "ada"}
+	pairs<string, any> partial = {email: "ada"}
 	contact.check partial:
 		ok: print("valid")
 		error:

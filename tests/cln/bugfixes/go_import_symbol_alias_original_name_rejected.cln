@@ -7,9 +7,13 @@
 // Expected error:
 //   SEM007
 //   Function 'add' is not in scope
+//
+// Updated: convergence decision 2.3 (batch 2) — rewritten by `cln migrate`:
+// the import is the file's path from the project root and calls take the
+// file name in front (no nicknames or single-function imports).
 
 import:
-	go_import_utils.add as plus
+	go_import_utils
 
 start:
 	print(add(2, 3))

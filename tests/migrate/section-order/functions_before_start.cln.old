@@ -1,0 +1,19 @@
+// Migrate: section-order (decisions 1.11, 2.1)
+// Expected output:
+//   6
+//   ready
+
+// The helper comes first in the old file.
+functions:
+	integer triple(integer n)
+		return n * 3
+
+class Box
+	string label = "box"
+
+state:
+	string mode = "ready"
+
+start:
+	print(triple(2))
+	print(mode)

@@ -6,8 +6,6 @@
 // Fixed in: compiler 0.33.194
 // Fixed: was SEM003 "Function 'message' is defined in ... and again in ..."
 // Expected output:
-//   farewells loaded
-//   greetings loaded
 //   hello
 //   bye
 //   11
@@ -16,13 +14,13 @@
 //   21
 
 import:
-	same_public_name_greetings as greetings
-	same_public_name_farewells as farewells
+	same_public_name_greetings
+	same_public_name_farewells
 
 start:
-	print(greetings.message())
-	print(farewells.message())
-	print(greetings.bump())
-	print(farewells.bump())
-	print(greetings.count)
-	print(farewells.count)
+	print(same_public_name_greetings.message())
+	print(same_public_name_farewells.message())
+	print(same_public_name_greetings.bump())
+	print(same_public_name_farewells.bump())
+	print(same_public_name_greetings.count)
+	print(same_public_name_farewells.count)

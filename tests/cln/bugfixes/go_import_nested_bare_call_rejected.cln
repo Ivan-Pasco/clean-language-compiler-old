@@ -6,10 +6,13 @@
 // Expected output:
 // Expected error:
 //   SEM007
-//   write models.seven(...) or import go_import_data.models.seven
+//   write models.seven(...)
+//
+// Updated: convergence decision 2.3 (batch 2) — the import is the path
+// `go_import_data/models`; single-function imports were removed.
 
 import:
-	go_import_data.models
+	go_import_data/models
 
 start:
 	print(seven())

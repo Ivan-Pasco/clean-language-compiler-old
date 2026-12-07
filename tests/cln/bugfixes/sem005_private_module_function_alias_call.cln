@@ -9,7 +9,7 @@
 //   'secretValue' is private and cannot be accessed from outside 'sem005_module_helpers'
 
 import:
-	sem005_module_helpers as H
+	sem005_module_helpers
 
 start:
-	print(H.secretValue())
+	print(sem005_module_helpers.secretValue())

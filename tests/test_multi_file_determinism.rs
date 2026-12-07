@@ -79,13 +79,11 @@ functions:
 \t\treturn \"n=\" + n.toString()
 ";
 
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+// `start:`, so this imported module no longer has one.
 const COUNTERS: &str = "\
 import:
 \tutils
-
-start:
-\tinteger seed = utils.plus(1, 2)
-\tprint(seed)
 
 functions:
 \t// Changed in 0.33.184: an imported module function outside public: (next) is private, SEM005 per developer decision

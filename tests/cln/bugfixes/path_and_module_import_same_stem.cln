@@ -1,18 +1,19 @@
 // Test: bugfixes/path_and_module_import_same_stem
 // Grammar: import_item
-// Semantic: path import keeps short names next to a module import of another file with the same name
+// Semantic: two imports that end in the same file name, each with a nickname (decision 2.3)
 // Fixed in: compiler 0.33.199
 // Expected output:
-//   utils loaded
 //   104
 //   2
 //
 // Regression (#95): add was SEM007 and the help showed an internal name.
 
+// Updated: convergence decision 2.3 — the quoted path import that joined
+// short names is gone; both files are imported by path, with nicknames.
 import:
-	"mod95/go_import_utils.cln"
-	go_import_utils
+	mod95/go_import_utils as mod95Utils
+	go_import_utils as utils
 
 start:
-	print(add(2, 2))
-	print(go_import_utils.add(1, 1))
+	print(mod95Utils.add(2, 2))
+	print(utils.add(1, 1))

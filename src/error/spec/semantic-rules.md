@@ -2,7 +2,7 @@
 
 **Authority:** This file is the single source of truth for semantic rules (Principle 3).
 **Version:** 1.3.0
-**Date:** 2026-12-06
+**Date:** 2026-12-07
 
 Every rule has a numbered code. When the compiler rejects code for a semantic reason, the error message must include the rule code. A diagnostic without a code is incomplete (Principle 4).
 
@@ -21,7 +21,7 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | CLASS001–CLASS012 | Class and contract rules | Parser, HIR validation, type checker |
 | IDX001–IDX004 | Index access rules | Type checker |
 | STATE003–STATE006 | State rules (STATE001, STATE002 retired) | Type checker, runtime |
-| IMPORT001–IMPORT004 | Import rules | Module resolver |
+| IMPORT001–IMPORT006 (IMPORT003 retired) | Import rules | Module resolver |
 | PLUGIN001–PLUGIN003, PLUGIN018, PLUGIN019 | Plugin rules | Plugin loader, plugin expansion |
 | COM001–COM006 | Compilation (codegen, module) | Code generation |
 | BLD001 | Build configuration (`build:` block) | HIR validation |
@@ -44,6 +44,14 @@ It also covers a `+` in front of a value: Clean has no unary plus (`integer a = 
 
 It also covers the forms removed in convergence Phase 4A, each with a message that names the new form: `null` (`"\`null\` is not a Clean word: write \`none\`"`, decision 1.6); an `if c then a else b` expression (decision 1.7); `print x`, `print(x) +` and `print(a, b)` (decision 2.3: only `print(x)`, which always ends the line). A line break outside brackets inside an expression is SYN002 too (decision 1.10, EXP-03).
 
+It also covers the file and import forms removed in convergence Phase 4B (decisions 2.2, 2.9 and batch 2 2.3):
+- a `plugins:` block — `` "`plugins:` was removed: write `libraries: server` as the first section" ``; a full name in `libraries:` — `` "a library is named by its short name: write `server`, not `frame.server`" ``
+- a quoted pairs key that is a valid name — `` "`"daily"` is a valid name: write the key without quotes, `daily:`" ``; a number or boolean pairs key — `` "`1` cannot be a pairs key: a key is a name, or quoted text when it is not a valid name" `` (§Pairs keys below)
+- a quoted import path — `` "Import paths are written without quotes, from the project root: write `app/utils` and call `utils.name()`" ``; a dotted import — `` "Import paths use `/`: write `data/models`" ``; a single-function import — `` "Single-function imports were removed: import `utils` and call `utils.add()`" ``
+- a needless import nickname — `` "A nickname is only for two imports with the same file name: write `app/utils` and call `utils.name()`, not `U.name()`" ``; two imports with the same file name and no nicknames — `` "Two imports end in the file name `strings`: give each a nickname, `... as stringsTwo`" ``
+
+**Pairs keys (decision 2.9).** A pairs key is written bare when it is a valid name: a letter, then letters, digits and `_`, and not a value word (`true false none not and or is isnt default onError if base`). Keywords such as `type`, `error` and `class` are valid bare keys. A key that is not a valid name is quoted (`"per-user"`, `"Content-Type"`, `"true"`). So a pairs literal always has text keys. Bracket assignment (`p["x"] = 1`) takes any text key.
+
 It also covers a plugin block header attribute (`html var="card":`, plugin-contract.md §1.1 `[blocks.<name>].attributes`) that the block does not declare — `` "`{name}` is not a header attribute of the `{block}` block" ``, with the help listing the accepted attributes (or saying the block takes none) — and a header attribute given twice — `` "`{name}` is given twice in the header of the `{block}` block" ``.
 
 It also covers `this`, which is a reserved word with no use: `this.x`, `this.m()` and a bare `this` are SYN002 — `` "`this` is not used in Clean: refer to the field or method by its name (`count`, `clear()`)" ``.
@@ -57,6 +65,8 @@ belong inside `start:`, `state:` or a function body.
 ### SYN003 — Invalid Indentation
 Indentation uses spaces instead of tabs, or the nesting level is inconsistent with the enclosing block.
 
+**One tab per level (decision 1.11, LEX-09).** A block is exactly one tab deeper than the line that opens it. A deeper line is SYN003: `"This line is {n} tabs deep: a block is one tab deeper than the line that opens it ({m} tabs)"`. Lines inside an open `(`, `[` or `{` continue an expression and may be indented freely; a continuation line outside brackets is read as an over-indented line (SYN003) or a new statement (decision 2.10). The body text of a plugin block (for example an `html:` block) belongs to the plugin and is not checked.
+
 ### SYN004 — Unterminated Construct
 A string literal, comment, or block was opened but not closed before end of file. A `(`, `[` or `{` still open at the end of an expression's line is SYN004 too (decision 1.10, EXP-03).
 
@@ -67,24 +77,24 @@ A syntax structure is partially correct but missing required elements.
 Tab/space mixing detected, or indentation does not match the expected level for the current block.
 
 ### SYN007 — Section Out of Order
-The core top-level sections must appear in the order defined by
-`foundation/docs/Clean Language Specification.md` §"File Structure":
+The top-level sections with a fixed place must appear in this order (decisions 1.11,
+2.1, 2.2):
 
 ```
-import:  →  plugins:  →  start:  →  state:  →  class / can  →  functions:
+libraries:  →  import:  →  source:  →  start:  →  state: and constant:  →  can  →  class  →  functions:  →  watch  →  tests:
 ```
 
-Each section is optional, but when present they must follow this order; `import:`
-comes before every other core section.  Auxiliary sections (`tests:`, `external:`, `watch:`, `screen:`,
-`validate Name:`, framework blocks) may appear at any position and are not subject to this rule.
+Each section is optional, but when present they must follow this order. `can` comes
+strictly before `class`. Blocks with no fixed place (plugin blocks such as `endpoints:`,
+`data` and `component:`, `build:`, `external:`, `screen Name:`, `validate Name:`) may
+appear at any position and are not subject to this rule.
 
-Two more sections have fixed places (specification §08 "File Structure"): `build:`
-comes before `start:` and appears at most once per file (§09), and `source:` comes at
-the top of the file (§21). A `build:` block after `start:`, or a second `build:` block
-in the same file, is SYN007. (A bad `build:` setting, or state `rules:` without a
-`build:` block, is BLD001.)
+`build:` still comes before `start:` and appears at most once per file. A `build:` block
+after `start:`, or a second `build:` block in the same file, is SYN007. (A bad `build:`
+setting is BLD001.)
 
-**Message:** `` "`{section}` must come before `{other}`" `` (decision 1.10, FS-10)
+**Message:** `` "`{section}` must come before `{other}`" `` (decision 1.10, FS-10), with the help
+`"Expected section order: libraries:, import:, source:, start:, state: and constant:, can, class, functions:, watch, tests:"`
 
 **Example (fails — SYN007):**
 ```clean
@@ -422,9 +432,10 @@ A name that is out of reach in the place where it is written, or a check failed 
 The registry first described SEM007 as a generic-type error (bad type arguments, tuple sizes, union types). Those cases cannot happen: the language has no user-defined generics, tuples or union types (type-system.md §10). This section describes what the compiler emits SEM007 for today. An undeclared variable, function or class is SEM002, an unknown type name is SEM009, a variable redeclared in the same scope is SCOPE002, and a duplicate state, computed state, class or external name is SEM003 (a second `start:` is SYN012).
 
 **Applies to:**
-- The short name of a function or state variable of a module imported whole (`import: utils` or `utils as U`): it must be written `utils.add()` / `U.add()`. The help says to write `utils.add` or to import `utils.add` (see §Import Rules). Messages: `"Function '{name}' is not in scope"`, `"Variable '{name}' is not in scope"`
+- The short name of a function or state variable of an imported file (`import: app/utils`): it must be written `utils.add()` (see §Import Rules). Messages: `"Function '{name}' is not in scope"`, `"Variable '{name}' is not in scope"`
 - A function or state variable a module does not define — `"Function '{fn}' not found in module '{module}'"`, `"'{name}' not found in module '{module}'"`
 - `ns.name` where `ns` is not imported as a module — `"'{ns}' is not imported as a module, so '{ns}.{name}' is not in scope"`
+- No leaking (MOD-09): a file sees only what it imports. `utils.add()` in a file that does not import `utils` itself, when only a file it imports does, is `"'utils' is not imported in this file, so 'utils.add' is not in scope"`, with the help to add the path to the file's `import:` section
 - `req`, `res` or `session` used as a bare variable outside a frame.server endpoint handler — `"Undefined variable '{name}' — '{name}' is provided by the frame.server plugin and is only available inside endpoint handler bodies …"`. (A call such as `req.param(...)` outside a handler is CONC002.)
 - A bad `validate` constraint argument (a `length` argument that is not an integer, a bound that is not a number, `oneOf` values that are not string or integer literals). An unknown pattern name in a `match:` constraint is SEM010
 - `validator.type(v, name)` whose name is not a string literal naming `string`, `integer`, `number` or `boolean` — `"Unknown type name '{name}' in validator.type. Valid types: …"` (issue #117)
@@ -434,7 +445,7 @@ The registry first described SEM007 as a generic-type error (bad type arguments,
 **Example (fails — SEM007):**
 ```clean
 import:
-	utils
+	app/utils
 
 start:
 	print(add(1, 2))    // Function 'add' is not in scope: write utils.add(1, 2)
@@ -651,7 +662,7 @@ A variable name that already exists in the current scope cannot be redeclared �
 The scope nesting depth has exceeded the implementation limit. This indicates deeply nested code that should be refactored.
 
 ### SCOPE004 — Watch Target Must Reference State Variable
-Watch block target identifiers must reference variables declared in a `state:` block (or computed state values). Another file's public state is named as everywhere else: `watch cart.count:` after `import: cart`; the bare `watch count:` is then SEM007.
+Watch block target identifiers must reference variables declared in a `state:` block (or computed state values). Another file's public state is named as everywhere else: `watch cart.count:` after `import: app/cart`; the bare `watch count:` is then SEM007.
 
 ### SCOPE005 — Screen State Access
 
@@ -728,7 +739,7 @@ Before compiler 0.33.204 constant assignment was SCOPE006.
 ### FUNC001 — Function Must Be Defined Before Use
 Functions must be defined (in a `functions:` block or as a class method) before being called.
 
-A call `ns.f(...)` on a namespace (`time.`, `auth.`, `ui.`, `api.`, `ease.`, ...) whose function no built-in and no loaded plugin declares is FUNC001 at type checking, with the call's location — `"Function 'time.bogusThing' not found"`; when no loaded plugin provides the namespace at all, the help names the missing `plugins:` entry (issue #121; it used to pass the check and fail in code generation).
+A call `ns.f(...)` on a namespace (`time.`, `auth.`, `ui.`, `api.`, `ease.`, ...) whose function no built-in and no loaded plugin declares is FUNC001 at type checking, with the call's location — `"Function 'time.bogusThing' not found"`; when no loaded plugin provides the namespace at all, the help names the missing `libraries:` entry (issue #121; it used to pass the check and fail in code generation).
 
 It also covers the names the language dropped so every operation has one name (convergence Phase 4A), each with a message that names the one form: the `string.` copies of the text methods (`` "`string.length(text, ...)` was removed: call the method, `text.length(...)`" ``), `string.concat` / `list.concat` (`a + b`), `string.join` / `list.join` (`words.join(sep)`), `math.pow` (`a ^ b`), `math.log` (`math.ln`), `json.encode` / `json.decode` (`json.dataToText` / `json.textToData`), and the methods `.size()` / `.len()` (`length()`), `.push()` (`add()`), `.pop()` (`removeLast()`), `.replaceAll()` (`replace()`), `.concat()` (`+`), `.get(i)` / `.set(i, x)` on lists and pairs (`items[i]`, `items[i] = x`), `.isNotEmpty()` (`not x.isEmpty()`), `.repeat(n)`, a start position on `indexOf` / `lastIndexOf`, and `.cols()` (`columns()`) (decisions MTH-01..06, TYP-07, STD-04, STD-09, STD-20, STD-39, 3.6). `math.pi()` / `math.e()` / `math.tau()` are SYN002: the constants are values (STD-01).
 
@@ -1142,18 +1153,20 @@ state:
 
 ### Names an import brings in
 
-(root 18 "Import Forms")
+(decisions 2.2 and 2.3 of batch 2)
+
+An `import:` item is an unquoted path from the project root, `.cln` optional, one per indented line. The project root is the folder of the package manifest the build starts from; otherwise the nearest folder above the entry file holding a manifest `main.cln` (first line `package:`); otherwise the entry file's folder. There are no other search folders.
 
 | Import | Public functions and state are written | Not in scope |
 |--------|----------------------------------------|--------------|
-| `utils` | `utils.add()`, `utils.count` | `add()` (SEM007) |
-| `utils as U` | `U.add()` | `utils.add()`, `add()` |
-| `data.models` (file `data/models.cln`) | `models.describe()` | `describe()`, `data.models.describe()` |
-| `utils.add` | `add()` | every other member of `utils` |
-| `utils.add as plus` | `plus()` | `add()`, other members of `utils` |
-| `"helpers.cln"` | `double()` (short) | — |
+| `app/utils` or `app/utils.cln` | `utils.add()`, `utils.count` | `add()` (SEM007) |
+| `app/text/strings as textStrings` and `app/other/strings as otherStrings` | `textStrings.shout()`, `otherStrings.shout()` | `strings.shout()` |
 
-A dotted item `a.b` is the module file `a/b.cln` when that file exists; otherwise it is the symbol `b` of module `a`. Files joined by file-path imports or by a package manifest's `shared:` folders form one namespace and use short names. Class names of an imported module are always unqualified (`Circle`, never `shapes.Circle`).
+A nickname (`as`) is allowed only, and then required on each, when two imports end in the same file name (SYN002 otherwise). Quoted paths, dotted names and single-function imports are SYN002 (§SYN002). Class names of an imported module are always unqualified (`Circle`, never `shapes.Circle`).
+
+**No leaking (MOD-09).** A file sees only the files it imports, never what they import (SEM007).
+
+**Imported modules never clash:** `a.message()` and `b.message()` live side by side, and so do a file's own `add` and an imported `utils.add`. Files joined by a package manifest's `shared:` folders form one namespace and use short names without an import; two of them declaring the same public function is SEM003.
 
 ### IMPORT001 — Circular Dependency
 Modules cannot have circular import dependencies.
@@ -1161,10 +1174,15 @@ Modules cannot have circular import dependencies.
 **Message:** `"Circular dependency detected: {a} -> {b} -> {a}"`, with the help `Break the cycle: remove one of the imports, or move what the modules share into a third module that both import`.
 
 ### IMPORT002 — Module Not Found
-The imported module does not exist in any search path.
+The import names no file under the project root, or names a built-in module or a library.
 
-### IMPORT003 — Symbol Not Found in Module
-The specific symbol imported from a module is not exported by that module.
+**Messages:**
+- a missing file — `` "No file `app/nothere.cln` under the project root" ``; when the file is found only in one of the old search folders (the importing file's folder, the entry folder, `lib/`, `modules/`, `src/`, `shared:` or `-L` folders), the message names the root path to write — `` "No file `x.cln` under the project root: imports are paths from the project root, write `lib/x`" `` (MOD-04, MOD-06). A missing file is always IMPORT002, never COM004 (MOD-07).
+- a built-in module (`math`, `string`, `list`, `json`, `file`, `fs`, `http`, `input`, `time`, `crypto`, `jwt`, `validator`, `env`) — `` "`math` is a built-in module: it needs no import" `` (MOD-11)
+- a library name (`frame.server`) — the help says libraries are named in the file's `libraries:` line
+
+### IMPORT003 — Symbol Not Found in Module (retired)
+Retired with single-function imports (decision 2.3 of batch 2): an import names a whole file, so no import can name a symbol that is not exported.
 
 ### IMPORT004 — Duplicate Import Item
 The same item appears more than once in an import list.
@@ -1173,6 +1191,14 @@ The same item appears more than once in an import list.
 Two single-name imports bring in the same short name (`greetings.message` and `farewells.message`), or the file declares a name it also imports by single name. Both declarations are allowed; the compiler never chooses one silently: a use of the name is the error, reported where it is used.
 
 **Messages:** `"'{name}' is imported from both '{a}' and '{b}'"`; `"'{name}' is both declared in this file and imported from '{module}'"`
+
+Single-function imports were removed (decision 2.3 of batch 2), so user source no longer produces IMPORT005; module imports never clash.
+
+### IMPORT006 — Start Block in an Imported File
+Only the program's entry file has `start:` (decision 2.4 of batch 2, MOD-10). Importing a file never runs code.
+A file joined to the program by the package manifest's `shared:` folders (or a library's own folders) is not imported and keeps its `start:`, which runs before the entry file's (`shared:` is unchanged, see MOD-19).
+
+**Message:** `` "Only the program's entry file has `start:`; `{file}.cln` is imported" ``, with the help `` "Move this code into a public function of the file and call it from the entry file's `start:`" ``.
 
 ---
 
@@ -1204,9 +1230,7 @@ A plugin declares a language function with `maps_to_helper` (for example frame.a
 
 **Example (fails — PLUGIN019):**
 ```clean
-plugins:
-    frame.server
-    frame.auth
+libraries: server, auth
 
 endpoints:
     GET "/p":
@@ -1227,7 +1251,7 @@ An optimization pass produced invalid code.
 Memory allocation or layout calculation failed.
 
 ### COM004 — Module Resolution Error
-Multi-file compilation failed to resolve module dependencies.
+Multi-file compilation failed to resolve module dependencies. A missing import is IMPORT002, not COM004 (MOD-07).
 
 ### COM005 — Target-Specific Error
 The compilation target does not support a required feature.

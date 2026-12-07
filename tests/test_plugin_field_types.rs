@@ -33,11 +33,7 @@ fn nullable_and_list_behavior_field_types_are_accepted() {
     std::fs::write(plugin.join("plugin.toml"), MANIFEST).unwrap();
     std::fs::write(plugin.join("plugin.wasm"), EMPTY_WASM).unwrap();
     let main = dir.join("main.cln");
-    std::fs::write(
-        &main,
-        "plugins:\n\tprobe.types\n\nstart:\n\tprint(\"ok\")\n",
-    )
-    .unwrap();
+    std::fs::write(&main, "libraries: probe.types\n\nstart:\n\tprint(\"ok\")\n").unwrap();
 
     let output = Command::new(env!("CARGO_BIN_EXE_cln"))
         .arg("check")

@@ -32,11 +32,11 @@ start:
 	name = validator.required(name)
 	name = validator.trim(name)
 	name = validator.minLength(name, 3)
-	pairs<string, any> spaced = {"name": " a "}
+	pairs<string, any> spaced = {name: " a "}
 	integer r = validator.run(name, spaced)
 	print(validator.isOk(r))
 	print(validator.getFirstError(r))
-	pairs<string, any> padded = {"name": "  Ada  "}
+	pairs<string, any> padded = {name: "  Ada  "}
 	r = validator.run(name, padded)
 	print(validator.isOk(r))
 	print(json.dataToText(validator.getValue(r)))
@@ -44,31 +44,31 @@ start:
 	integer age = validator.field(validator.create(), "age")
 	age = validator.type(age, "integer")
 	age = validator.range(age, 13, 120)
-	pairs<string, any> notNumber = {"age": "x"}
+	pairs<string, any> notNumber = {age: "x"}
 	r = validator.run(age, notNumber)
 	print(validator.isOk(r))
 	// a failed type skips the field's other rules: one message
 	iterate message in validator.getErrors(r)
 		print(message)
-	pairs<string, any> adult = {"age": 36}
+	pairs<string, any> adult = {age: 36}
 	print(validator.isOk(validator.run(age, adult)))
-	pairs<string, any> old = {"age": "130"}
+	pairs<string, any> old = {age: "130"}
 	r = validator.run(age, old)
 	print(validator.isOk(r))
 	print(validator.getFirstError(r))
 
 	integer email = validator.match(validator.field(validator.create(), "email"), "email")
-	pairs<string, any> badEmail = {"email": "ada"}
+	pairs<string, any> badEmail = {email: "ada"}
 	r = validator.run(email, badEmail)
 	print(validator.isOk(r))
 	print(validator.getFirstError(r))
 
 	integer code = validator.custom(validator.field(validator.create(), "code"), isCode)
-	pairs<string, any> wrongCode = {"code": "x-1"}
+	pairs<string, any> wrongCode = {code: "x-1"}
 	r = validator.run(code, wrongCode)
 	print(validator.isOk(r))
 	print(validator.getFirstError(r))
-	pairs<string, any> goodCode = {"code": "AB12"}
+	pairs<string, any> goodCode = {code: "AB12"}
 	print(validator.isOk(validator.run(code, goodCode)))
 
 functions:

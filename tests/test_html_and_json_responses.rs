@@ -83,7 +83,7 @@ fn escaped_braces_in_html_block_compile_to_literal_braces() {
         eprintln!("Skipping: frame.server / frame.ui not installed");
         return;
     }
-    let source = "plugins:\n\tframe.server\n\tframe.ui\n\nendpoints server:\n\tGET \"/\" :\n\t\treturn html(Css().page())\n\nclass Css\n\tfunctions:\n\t\tpublic:\n\t\t\tstring page()\n\t\t\t\thtml:\n\t\t\t\t\t<style>body \\{ color: #333 \\}</style>\n";
+    let source = "libraries: server, ui\n\nendpoints server:\n\tGET \"/\" :\n\t\treturn html(Css().page())\n\nclass Css\n\tfunctions:\n\t\tpublic:\n\t\t\tstring page()\n\t\t\t\thtml:\n\t\t\t\t\t<style>body \\{ color: #333 \\}</style>\n";
     let wasm = compile(source).expect("escaped braces must compile");
     assert!(
         contains(&wasm, "color: #333"),
@@ -97,7 +97,7 @@ fn html_block_in_endpoint_is_expanded_into_an_html_response() {
         eprintln!("Skipping: frame.server / frame.ui not installed");
         return;
     }
-    let source = "plugins:\n\tframe.server\n\tframe.ui\n\nendpoints server:\n\tGET \"/\" :\n\t\tstring who = \"world\"\n\t\thtml:\n\t\t\t<p>inline {who}</p>\n";
+    let source = "libraries: server, ui\n\nendpoints server:\n\tGET \"/\" :\n\t\tstring who = \"world\"\n\t\thtml:\n\t\t\t<p>inline {who}</p>\n";
     let wasm = compile(source).expect("an html: block in a handler must compile");
     assert!(
         contains(&wasm, "inline "),
@@ -115,7 +115,7 @@ fn json_helper_in_endpoint_is_a_json_response() {
         eprintln!("Skipping: frame.server / frame.ui not installed");
         return;
     }
-    let source = "plugins:\n\tframe.server\n\nendpoints server:\n\tGET \"/\" :\n\t\tlist<integer> nums = [1, 2, 3]\n\t\treturn json(nums)\n";
+    let source = "libraries: server\n\nendpoints server:\n\tGET \"/\" :\n\t\tlist<integer> nums = [1, 2, 3]\n\t\treturn json(nums)\n";
     let wasm = compile(source).expect("json() in a handler must compile");
     let text = String::from_utf8_lossy(&wasm);
     assert!(

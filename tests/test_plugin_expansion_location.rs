@@ -11,14 +11,16 @@ fn expansion_failure_points_at_the_users_block() {
     install_plugin(p.home.path(), "acme.greet", &["greet"], "@@@ not clean", "");
     p.write(
         "greet5.cln",
-        "plugins:\n\tacme.greet\n\nstart:\n\tprint(\"a\")\n\ngreet:\n\thello\n",
+        "libraries: acme.greet\n\nstart:\n\tprint(\"a\")\n\ngreet:\n\thello\n",
     );
     let out = p.compile("greet5.cln");
     let all = text(&out);
     assert!(!out.status.success(), "{}", all);
     assert!(
-        all.contains("greet5.cln:7:1"),
-        "the diagnostic must point at the greet: block (line 7): {}",
+        // Updated: convergence decision 2.2 — the one-line `libraries:`
+        // replaces the two-line `plugins:` block, so the block is on line 6.
+        all.contains("greet5.cln:6:1"),
+        "the diagnostic must point at the greet: block (line 6): {}",
         all
     );
     assert!(

@@ -1,0 +1,32 @@
+// Test: bugfixes/phase4b_line_break_inside_brackets
+// Grammar: list_literal, pairs_literal, argument_list (a line break inside an open bracket)
+// Semantic: decision 2.10 — a line breaks only inside an open bracket, with no extra ( ) around a list or pairs literal
+// Fixed in: compiler 0.33.211
+// Expected output:
+//   6
+//   3
+//   5
+
+start:
+	list<integer> xs = [
+		1,
+		2,
+		3
+	]
+	pairs<string, integer> p = {
+		a: 1,
+		b: 2
+	}
+	integer total = add(
+		xs[0] + xs[1],
+		xs[2]
+	)
+	print(total)
+	print(p["a"] + p["b"])
+	print(add(
+				2,
+				3))
+
+functions:
+	integer add(integer a, integer b)
+		return a + b

@@ -1,0 +1,4 @@
+functions:
+	public:
+		integer triple(integer n)
+			return n * 3

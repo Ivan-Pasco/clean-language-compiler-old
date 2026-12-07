@@ -6,12 +6,10 @@
 // Expected output:
 // Expected error:
 //   error[SEM002]: Function 'missingEventHelper' not found
-//   plugin_component_event_error_names_user_line.cln:22:
+//   plugin_component_event_error_names_user_line.cln:20:
 //   integer n = missingEventHelper(1)
 
-plugins:
-	frame.ui
-	frame.server
+libraries: ui, server
 
 component: tag="demo-box"
 	state:

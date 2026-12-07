@@ -1,4 +1,7 @@
 // Test: bugfixes/sem003_orm_variable_bound_in_function
+// Fixed in: compiler 0.33.211 (header completed when the file moved to `libraries:`; the fix itself is older)
+// Expected output:
+// Expected compile: success
 // Grammar: frame-data.ebnf query_expression
 // Semantic: SEM003/SEM007 regression — variable declared via ORM query expression
 //           (list<T> name = Model.verb: ...) must be visible in the enclosing
@@ -9,9 +12,7 @@
 // list<Item> to match ORM query return type (spec §2.1 requires explicit model
 // declaration; id field must be declared pk, auto per frame-data.ebnf §2.1).
 
-plugins:
-	frame.data
-	frame.server
+libraries: data, server
 
 data Item:
 	integer id : pk, auto

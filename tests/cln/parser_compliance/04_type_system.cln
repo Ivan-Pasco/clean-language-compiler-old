@@ -26,13 +26,16 @@ start:
 	// matrix<number> float_matrix = [[1.1, 2.2], [3.3, 4.4]]
 
 	// Pairs types
-	pairs<string, integer> str_int_pairs = {"key1": 1, "key2": 2}
-	pairs<integer, boolean> int_bool_pairs = {1: true, 2: false}
+	pairs<string, integer> str_int_pairs = {key1: 1, key2: 2}
+	// Updated: convergence decision 2.9 — no number keys in a pairs literal.
+	pairs<integer, boolean> int_bool_pairs = {}
+	int_bool_pairs[1] = true
+	int_bool_pairs[2] = false
 
 	// Nested generic types
 	// list<list<integer> > nested_list = [[1, 2], [3, 4]]  // Matrix parsing issue
 	// matrix<list<string> > matrix_of_lists = [["a", "b"], ["c", "d"]]  // Matrix parsing issue
-	pairs<string, list<integer>> pairs_with_list = {"nums": [1, 2, 3]}
+	pairs<string, list<integer>> pairs_with_list = {nums: [1, 2, 3]}
 
 	// Complex nested types
 	// list<pairs<string, integer>> list_of_pairs = [{"a": 1}, {"b": 2}]  // TODO: Fix pairs literal type inference in arrays
@@ -59,7 +62,7 @@ class TypedClass
 	functions:
 		// Method returning complex type
 		pairs<string, list<integer>> getComplexData()
-			return {"data": [1, 2, 3]}
+			return {data: [1, 2, 3]}
 
 		// Method with generic return
 		any getGeneric()

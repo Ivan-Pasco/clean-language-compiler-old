@@ -27,8 +27,7 @@
 // Expected output:
 //   ok
 
-plugins:
-	frame.canvas
+libraries: canvas
 
 start:
 	boolean never = false

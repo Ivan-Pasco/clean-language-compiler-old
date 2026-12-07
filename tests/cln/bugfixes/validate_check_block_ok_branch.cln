@@ -14,7 +14,7 @@
 start:
 	validate login:
 		user: string required trim length: 3 to 20
-	pairs<string, any> short = {"user": "  bo  "}
+	pairs<string, any> short = {user: "  bo  "}
 	login.check short:
 		ok:
 			print("valid")
@@ -22,7 +22,7 @@ start:
 		error:
 			print("bad")
 	print("after")
-	pairs<string, any> good = {"user": "Ada"}
+	pairs<string, any> good = {user: "Ada"}
 	login.check good:
 		ok:
 			print("valid")

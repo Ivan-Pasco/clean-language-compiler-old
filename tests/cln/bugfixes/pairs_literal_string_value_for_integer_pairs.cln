@@ -8,5 +8,5 @@
 //   SEM
 
 start:
-	pairs<string, integer> p = {"a": "x"}
+	pairs<string, integer> p = {a: "x"}
 	print(p["a"])

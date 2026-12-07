@@ -1,0 +1,26 @@
+// Test: bugfixes/phase4b_section_order
+// Grammar: program
+// Semantic: decision 1.11 — sections in one order: libraries:, import:, source:, start:, state:/constant:, can, class, functions:, watch, tests:; SYN007
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN007]: `can` must come before `class`
+//   error[SYN007]: `functions:` must come before `tests:`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print("x")
+
+class Box
+	string label = "box"
+
+can Describe:
+	string describe()
+
+tests:
+	"one": 1 == 1
+
+functions:
+	integer one()
+		return 1

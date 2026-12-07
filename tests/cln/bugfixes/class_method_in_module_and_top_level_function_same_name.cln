@@ -5,7 +5,6 @@
 //   name are two functions (the module's own start: runs first)
 // Fixed in: compiler 0.33.186
 // Expected output:
-//   module start
 //   1
 //   top-level bump
 //   2

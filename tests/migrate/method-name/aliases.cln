@@ -9,7 +9,7 @@
 start:
 	string t = "hello"
 	list<integer> xs = [1, 2]
-	pairs<string, integer> p = {"a": 1}
+	pairs<string, integer> p = {a: 1}
 	print(t.length())
 	print(xs.length())
 	print(p.length())

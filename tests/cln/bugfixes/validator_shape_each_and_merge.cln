@@ -37,28 +37,28 @@ start:
 	user = validator.field(user, "homes")
 	user = validator.each(user, address)
 
-	pairs<string, any> noStreet = {"name": "Ada", "address": {"city": "Lima"}}
+	pairs<string, any> noStreet = {name: "Ada", address: {city: "Lima"}}
 	integer r = validator.run(user, noStreet)
 	print(validator.isOk(r))
 	iterate message in validator.getErrors(r)
 		print(message)
 
-	pairs<string, any> first = {"street": "A", "city": "B"}
-	pairs<string, any> second = {"city": "C"}
+	pairs<string, any> first = {street: "A", city: "B"}
+	pairs<string, any> second = {city: "C"}
 	list<any> places = [first, second]
-	pairs<string, any> homes = {"name": "Ada", "homes": places}
+	pairs<string, any> homes = {name: "Ada", homes: places}
 	r = validator.run(user, homes)
 	print(validator.isOk(r))
 	iterate message in validator.getErrors(r)
 		print(message)
 
-	pairs<string, any> notList = {"name": "Ada", "homes": "x"}
+	pairs<string, any> notList = {name: "Ada", homes: "x"}
 	r = validator.run(user, notList)
 	print(validator.isOk(r))
 	print(validator.getFirstError(r))
 
 	// the result holds the trimmed nested value
-	pairs<string, any> good = {"name": "Ada", "address": {"street": "Main", "city": "  Lima  "}}
+	pairs<string, any> good = {name: "Ada", address: {street: "Main", city: "  Lima  "}}
 	r = validator.run(user, good)
 	print(validator.isOk(r))
 	print(json.dataToText(validator.getValue(r)))
@@ -67,7 +67,7 @@ start:
 	integer relaxed = validator.optional(validator.field(validator.create(), "name"))
 	integer merged = validator.merge(user, relaxed)
 	list<any> nothing = []
-	pairs<string, any> nameless = {"homes": nothing}
+	pairs<string, any> nameless = {homes: nothing}
 	print(validator.isOk(validator.run(merged, nameless)))
 	r = validator.run(user, nameless)
 	print(validator.isOk(r))

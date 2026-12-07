@@ -288,6 +288,22 @@ pub struct TokenStream {
     pub tokens: Vec<Token>,
     /// Original source text for raw content extraction in framework blocks
     pub source_content: String,
+    /// Lines that open a block more than one tab deeper than the line
+    /// before them, outside any open bracket (decision 1.11). The parser
+    /// reports the ones in Clean code (`SYN003`); a plugin block's raw body
+    /// is the plugin's text.
+    pub over_indents: Vec<OverIndent>,
+}
+
+/// A line indented more than one tab deeper than the block it opens.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OverIndent {
+    /// The first character after the line's tabs.
+    pub location: SourceLocation,
+    /// The level the line should have (one more than the line before).
+    pub expected: usize,
+    /// The level it has.
+    pub found: usize,
 }
 
 impl TokenStream {
@@ -295,6 +311,7 @@ impl TokenStream {
         Self {
             tokens,
             source_content,
+            over_indents: Vec::new(),
         }
     }
 }

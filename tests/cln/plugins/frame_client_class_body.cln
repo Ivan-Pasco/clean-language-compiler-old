@@ -10,8 +10,7 @@
 // The expected WASM should contain a call to __serialize_Person before the _api_post bridge call.
 // Expected output: (compilation succeeds — runtime execution requires a running server)
 
-plugins:
-	frame.client
+libraries: client
 
 start:
 	Person alice = Person("Alice", 30)

@@ -3,10 +3,9 @@
 //   private `helper` and `state: calls` share names with the other modules
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   module b start
-
-start:
-	print("module b start")
+// Expected compile: success
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+//   `start:`; this module had one that printed when it was imported.
 
 state:
 	integer calls = 200

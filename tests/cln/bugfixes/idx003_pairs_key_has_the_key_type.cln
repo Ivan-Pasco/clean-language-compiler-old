@@ -13,7 +13,7 @@
 // and a bracket assignment never checked the key at all.
 
 start:
-	pairs<string, integer> ages = {"a": 1}
+	pairs<string, integer> ages = {a: 1}
 	integer n = 2
 	print(n.toString())
 	ages[n] = 3

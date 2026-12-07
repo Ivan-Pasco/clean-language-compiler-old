@@ -1,0 +1,11 @@
+// Migrate: pairs-key (decision 2.9)
+// Expected output:
+//   1
+//   2
+//   3
+
+start:
+	pairs<string, integer> p = {"daily": 1, "per-user": 2, type: 3}
+	print(p["daily"])
+	print(p["per-user"])
+	print(p["type"])

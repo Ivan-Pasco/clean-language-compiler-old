@@ -1,4 +1,8 @@
 // Test: bugfixes/codegen_f64_bridge_return_coercion
+// Semantic: bridge function return value coercion (f64 result to the declared type)
+// Fixed in: compiler 0.33.211 (header completed when the file moved to `libraries:`; the fix itself is older)
+// Expected output:
+// Expected compile: success
 // Regression: CODEGEN_F64 fingerprint 1a20405b — RETURN side coercion missing.
 //
 // The first fix (f7be2ca) only inserted F64ConvertI32S on the parameter side
@@ -22,8 +26,7 @@
 // "type mismatch: expected f64, found i32" at local.set. With the fix the
 // codegen emits F64ConvertI32S after the call.
 
-plugins:
-	frame.ui
+libraries: ui
 
 start:
 	number observerId = _ui_observe_visible(".target", "visible")

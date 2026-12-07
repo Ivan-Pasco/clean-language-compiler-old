@@ -29,10 +29,10 @@ validate item:
 
 start:
 	integer slug = validator.match(validator.field(validator.create(), "slug"), "slug")
-	pairs<string, any> good = {"slug": "my-post-2"}
-	pairs<string, any> doubled = {"slug": "my--post"}
-	pairs<string, any> edge = {"slug": "-post"}
-	pairs<string, any> upper = {"slug": "My-post"}
+	pairs<string, any> good = {slug: "my-post-2"}
+	pairs<string, any> doubled = {slug: "my--post"}
+	pairs<string, any> edge = {slug: "-post"}
+	pairs<string, any> upper = {slug: "My-post"}
 	print(validator.isOk(validator.run(slug, good)))
 	integer r = validator.run(slug, doubled)
 	print(validator.isOk(r))
@@ -41,22 +41,22 @@ start:
 	print(validator.isOk(validator.run(slug, upper)))
 
 	integer digits = validator.match(validator.field(validator.create(), "n"), "numeric")
-	pairs<string, any> numberValue = {"n": "0042"}
-	pairs<string, any> signed = {"n": "-42"}
+	pairs<string, any> numberValue = {n: "0042"}
+	pairs<string, any> signed = {n: "-42"}
 	print(validator.isOk(validator.run(digits, numberValue)))
 	print(validator.isOk(validator.run(digits, signed)))
 
 	integer letters = validator.match(validator.field(validator.create(), "a"), "alpha")
-	pairs<string, any> word = {"a": "Ada"}
-	pairs<string, any> spaced = {"a": "Ada L"}
+	pairs<string, any> word = {a: "Ada"}
+	pairs<string, any> spaced = {a: "Ada L"}
 	print(validator.isOk(validator.run(letters, word)))
 	print(validator.isOk(validator.run(letters, spaced)))
 
-	pairs<string, any> fine = {"code": "123", "name": "Bolt"}
+	pairs<string, any> fine = {code: "123", name: "Bolt"}
 	item.check fine:
 		ok: print("valid")
 		error: print("invalid")
-	pairs<string, any> bad = {"code": "12a", "name": "B0lt"}
+	pairs<string, any> bad = {code: "12a", name: "B0lt"}
 	item.check bad:
 		ok: print("valid")
 		error:

@@ -4,7 +4,10 @@
 // Expected output:
 // Expected error:
 //   IMPORT002
-//   Module 'no_such_module_anywhere' not found
+//   No file `no_such_module_anywhere.cln` under the project root
+//
+// Updated: convergence decision 2.3 (batch 2) — imports are paths from the
+// project root; the message names the file it looked for.
 //   import_module_not_found_code.cln:11:2
 
 import:

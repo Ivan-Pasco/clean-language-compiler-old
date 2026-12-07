@@ -40,6 +40,11 @@ pub struct SpecificationLexer<'a> {
     indentation_stack: Vec<usize>,
     at_line_start: bool,
     token_buffer: Vec<Token>, // Buffer for emitting multiple tokens from string interpolation
+    /// Brackets `( [ {` open at this point (a line inside them continues
+    /// an expression and may be indented freely).
+    bracket_depth: i32,
+    /// Lines indented more than one tab deeper than the line before.
+    over_indents: Vec<crate::lexer::specification_token::OverIndent>,
 }
 
 impl<'a> SpecificationLexer<'a> {
@@ -55,6 +60,8 @@ impl<'a> SpecificationLexer<'a> {
             indentation_stack: vec![0], // Start with zero indentation
             at_line_start: true,
             token_buffer: Vec::new(),
+            bracket_depth: 0,
+            over_indents: Vec::new(),
         }
     }
 
@@ -77,11 +84,24 @@ impl<'a> SpecificationLexer<'a> {
                     tokens.push(token);
                     break;
                 }
-                token => tokens.push(token),
+                token => {
+                    match token.kind {
+                        TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace => {
+                            self.bracket_depth += 1
+                        }
+                        TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
+                            self.bracket_depth -= 1
+                        }
+                        _ => {}
+                    }
+                    tokens.push(token)
+                }
             }
         }
 
-        Ok(TokenStream::new(tokens, self.source_content.to_string()))
+        let mut stream = TokenStream::new(tokens, self.source_content.to_string());
+        stream.over_indents = std::mem::take(&mut self.over_indents);
+        Ok(stream)
     }
 
     /// Get next token from input
@@ -147,6 +167,26 @@ impl<'a> SpecificationLexer<'a> {
         self.at_line_start = false;
 
         let current_indent = *self.indentation_stack.last().unwrap();
+
+        // A line at the top level closes every bracket a broken line left
+        // open (plugin text such as HTML may hold a lone `(`).
+        if indent_level == 0 {
+            self.bracket_depth = 0;
+        }
+        // One tab per level (decision 1.11): a block is one tab deeper than
+        // the line that opens it. Lines inside an open bracket continue an
+        // expression and are not blocks.
+        if indent_level > current_indent + 1 && self.bracket_depth <= 0 {
+            let mut location = start_location.clone();
+            location.column += indent_level;
+            location.byte_start = location.byte_start.map(|b| b + indent_level);
+            self.over_indents
+                .push(crate::lexer::specification_token::OverIndent {
+                    location,
+                    expected: current_indent + 1,
+                    found: indent_level,
+                });
+        }
 
         if indent_level > current_indent {
             // Increased indentation - push new level

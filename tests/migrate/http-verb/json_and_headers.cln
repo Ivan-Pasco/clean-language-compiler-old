@@ -1,0 +1,10 @@
+// Migrate: http-verb (decision STD-28)
+// Expected output:
+//   ok
+
+start:
+	if false
+		string a = http.post("http://localhost:1", "\{\}", {"Content-Type": "application/json"})
+		string c = http.post("http://localhost:1", "a=1", {"Content-Type": "application/x-www-form-urlencoded"})
+		print(a + c)
+	print("ok")

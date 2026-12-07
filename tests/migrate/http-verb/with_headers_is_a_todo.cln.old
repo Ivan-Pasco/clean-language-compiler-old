@@ -1,0 +1,8 @@
+// Migrate: http-verb (decision STD-28)
+// Expected todo: pass the headers as pairs
+
+start:
+	if false
+		string b = http.getWithHeaders("http://localhost:1", "\{\}")
+		print(b)
+	print("ok")

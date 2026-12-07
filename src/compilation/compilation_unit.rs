@@ -180,6 +180,10 @@ pub struct CompilationUnit {
     /// Resolved HIR for all modules (populated after Stage 4)
     pub resolved_programs: BTreeMap<CompilationModuleId, ResolvedHirProgram>,
 
+    /// The project root: `import:` paths are written from it (decision
+    /// 2.3). Empty until the build sets it.
+    pub project_root: PathBuf,
+
     /// Counter for generating unique module IDs
     next_module_id: usize,
 }
@@ -212,6 +216,7 @@ impl CompilationUnit {
             modules,
             module_by_name,
             module_by_path,
+            project_root: PathBuf::new(),
             entry_module: entry_id,
             compilation_order: vec![entry_id],
             global_symbols: None,
@@ -326,6 +331,7 @@ impl Default for CompilationUnit {
             modules: BTreeMap::new(),
             module_by_name: HashMap::new(),
             module_by_path: HashMap::new(),
+            project_root: PathBuf::new(),
             entry_module: CompilationModuleId(0),
             compilation_order: Vec::new(),
             global_symbols: None,

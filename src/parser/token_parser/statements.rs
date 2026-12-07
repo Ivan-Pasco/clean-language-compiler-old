@@ -226,6 +226,18 @@ impl TokenParser {
                 crate::parser::THIS_NOT_USED_MESSAGE.to_string(),
                 crate::parser::THIS_NOT_USED_HELP,
             )),
+            // A deeper line that no block header opened: it continues the
+            // line above, which is only allowed inside an open bracket
+            // (decision 2.10).
+            TokenKind::Indent(_) => {
+                let token = self.current();
+                Err(super::old_forms::old_form_error(
+                    "SYN002",
+                    "This line continues the one above: a line breaks only inside an open bracket `(`, `[` or `{`".to_string(),
+                    "string s = (\"a\" +\n\t\t\"b\")",
+                    token.location.clone(),
+                ))
+            }
             _ => {
                 let token = self.current();
                 Err(CompilerError::parse_error(

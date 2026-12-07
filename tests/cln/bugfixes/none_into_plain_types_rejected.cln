@@ -35,7 +35,7 @@ start:
 	Box b = none
 	s = none
 	list<string> names = ["a", none]
-	pairs<string, string> labels = {"a": none}
+	pairs<string, string> labels = {a: none}
 	print(take(none))
 	string r = noop()
 	matrix<integer> grid = none

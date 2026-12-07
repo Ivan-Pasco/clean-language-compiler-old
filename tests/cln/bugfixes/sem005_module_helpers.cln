@@ -4,10 +4,9 @@
 //   state variable; only the public ones are visible to importing files.
 // Fixed in: compiler 0.33.184
 // Expected output:
-//   43
-
-start:
-	print(revealed())
+// Expected compile: success
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+//   `start:`; this module had one that printed when it was imported.
 
 state:
 	integer hits = 1

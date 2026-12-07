@@ -16,8 +16,7 @@
 // Expected output:
 //   ok
 
-plugins:
-	frame.ui
+libraries: ui
 
 component: tag="canary-widget"
 	inputs:

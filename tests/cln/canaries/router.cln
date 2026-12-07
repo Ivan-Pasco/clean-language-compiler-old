@@ -14,8 +14,7 @@
 // Expected output:
 //   ok
 
-plugins:
-	frame.server
+libraries: server
 
 endpoints:
 	GET "/canary/router/:id":

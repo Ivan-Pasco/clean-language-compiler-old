@@ -39,9 +39,9 @@ start:
 
 	integer company = validator.field(validator.create(), "vat")
 	company = validator.requiredIf(company, "business")
-	pairs<string, any> person = {"business": ""}
+	pairs<string, any> person = {business: ""}
 	print(validator.isOk(validator.run(company, person)))
-	pairs<string, any> firm = {"business": "Acme"}
+	pairs<string, any> firm = {business: "Acme"}
 	r = validator.run(company, firm)
 	print(validator.isOk(r))
 	print(validator.getFirstError(r))
@@ -51,7 +51,7 @@ start:
 	integer user = validator.required(validator.field(validator.create(), "email"))
 	user = validator.minLength(user, 3)
 	user = validator.shape(validator.field(user, "address"), address)
-	pairs<string, any> noCity = {"address": {"street": "Main"}}
+	pairs<string, any> noCity = {address: {street: "Main"}}
 	r = validator.run(user, noCity)
 	pairs<string, list<string>> perField = validator.fieldErrors(r)
 	print(perField.length())

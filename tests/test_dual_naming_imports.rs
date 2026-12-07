@@ -89,7 +89,7 @@ fn assert_canonical_imports_only(
 
 #[test]
 fn db_query_emits_canonical_name_only_no_dot_notation() {
-    let source = "plugins:\n\tframe.data\n\nstart:\n\tstring result = db.query(\"SELECT 1\", \"\")\n\tprint(result)\n";
+    let source = "libraries: data\n\nstart:\n\tstring result = db.query(\"SELECT 1\", \"\")\n\tprint(result)\n";
 
     let Some(wasm) = compile_with(source, &["frame.data"]) else {
         return;
@@ -110,8 +110,7 @@ fn frame_server_request_bridges_emit_canonical_names_only() {
     // requires `METHOD "/path"`. The handler also called `res.status`,
     // `res.send` and assigned `_`, none of which exist; it now uses the
     // request and response functions frame.server declares.
-    let source = r#"plugins:
-	frame.server
+    let source = r#"libraries: server
 
 endpoints:
 	GET "/hello":

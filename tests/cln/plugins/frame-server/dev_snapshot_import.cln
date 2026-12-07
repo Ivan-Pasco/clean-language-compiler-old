@@ -17,8 +17,7 @@
 // does not reject a frame.server plugin import — the actual _dev_snapshot
 // WASM import will surface once framework 2.9.2 ships.
 
-plugins:
-	frame.server
+libraries: server
 
 start:
 	print("ok")

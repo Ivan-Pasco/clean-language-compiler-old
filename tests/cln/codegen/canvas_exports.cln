@@ -8,8 +8,7 @@
 // Updated: convergence decision 01-core-syntax 2.6 — user code cannot
 // declare `_` names; the frame.canvas scene generates the callbacks.
 
-plugins:
-	frame.canvas
+libraries: canvas
 
 start:
 	print("canvas")

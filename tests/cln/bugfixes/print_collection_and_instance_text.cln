@@ -45,12 +45,12 @@ start:
 	print(n)
 	list<string> s = ["x", "y\"z"]
 	print(s)
-	pairs<string, integer> p = {"a": 1, "b": 2}
+	pairs<string, integer> p = {a: 1, b: 2}
 	print(p)
 	print("p={p}")
 	list<list<integer>> nested = [[1], [2, 3]]
 	print(nested)
-	pairs<string, list<integer>> byKey = {"k": a}
+	pairs<string, list<integer>> byKey = {k: a}
 	print(byKey)
 	list<integer> empty = []
 	print(empty)

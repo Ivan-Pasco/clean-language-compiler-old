@@ -10,7 +10,7 @@
 // Regression: reported as SYN001 "Unexpected identifier at top level: \"items\"".
 
 items.add:
-		1
+	1
 
 start:
 	print("test")

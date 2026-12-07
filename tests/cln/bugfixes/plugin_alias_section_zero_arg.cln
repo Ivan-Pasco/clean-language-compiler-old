@@ -9,8 +9,7 @@
 // Expected output:
 // Expected compile: success
 
-plugins:
-	frame.locale
+libraries: locale
 
 start:
 	string l = locale.current()

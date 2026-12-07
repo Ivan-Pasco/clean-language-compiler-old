@@ -497,12 +497,27 @@ impl CompilerError {
                     format!("Module '{module}' not found"),
                     Some(format!(
                         "Searched in: {searched}. import: is for Clean source modules; \
-                         framework plugins are declared in a plugins: block"
+                         libraries are named in the file's `libraries:` line"
                     )),
                     ErrorType::Import,
                     location,
                 )
                 .with_error_code("IMPORT002"),
+            ),
+        }
+    }
+
+    /// An import error with its code, message and help.
+    pub fn import_error(
+        code: &str,
+        message: String,
+        help: String,
+        location: Option<SourceLocation>,
+    ) -> Self {
+        CompilerError::Module {
+            context: Box::new(
+                ErrorContext::new(message, Some(help), ErrorType::Import, location)
+                    .with_error_code(code),
             ),
         }
     }

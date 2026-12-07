@@ -8,8 +8,7 @@
 // Expected output:
 // Expected compile: success
 
-plugins:
-	frame.server
+libraries: server
 
 class Fmt
 	functions:

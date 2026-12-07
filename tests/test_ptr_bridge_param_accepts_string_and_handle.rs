@@ -24,8 +24,7 @@ fn storage_write_accepts_text_and_byte_handle() {
         return;
     }
     let source = "\
-plugins:
-\tframe.storage
+libraries: storage
 
 start:
 \tinteger a = storage.write(\"a.txt\", \"text\")

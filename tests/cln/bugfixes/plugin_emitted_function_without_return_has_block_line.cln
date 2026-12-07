@@ -5,10 +5,9 @@
 // Expected error:
 //   FUNC004
 //   Function '__mcp_tool_a' does not return a value on every path
-//   plugin_emitted_function_without_return_has_block_line.cln:19:3
+//   plugin_emitted_function_without_return_has_block_line.cln:18:3
 
-plugins:
-	frame.mcp
+libraries: mcp
 
 mcp "s":
 	transport: stdio

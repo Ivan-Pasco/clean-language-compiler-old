@@ -846,6 +846,23 @@ impl TokenParser {
 
                 // Parse key-value pairs
                 loop {
+                    // A key is a bare name, or quoted text when it is not a
+                    // valid name (decision 2.9).
+                    if let Some(key) = self.check_pairs_key()? {
+                        fields.push((Value::String(key), {
+                            self.skip_whitespace();
+                            self.expect(&TokenKind::Colon)?;
+                            self.skip_whitespace();
+                            self.parse_expression()?
+                        }));
+                        self.skip_whitespace();
+                        if matches!(self.current_kind(), TokenKind::Comma) {
+                            self.bump();
+                            self.skip_whitespace();
+                            continue;
+                        }
+                        break;
+                    }
                     // Parse key — can be a string literal, identifier, or integer
                     let key_expr = self.parse_expression()?;
                     let key = match key_expr {

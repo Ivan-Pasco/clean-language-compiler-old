@@ -4,7 +4,6 @@
 // Fixed in: compiler 0.33.166
 // Fixed: spec 18 (2026-11-27) requires module.fn for import: modules
 // Expected output:
-//   other 2
 //   main 1
 //   1
 

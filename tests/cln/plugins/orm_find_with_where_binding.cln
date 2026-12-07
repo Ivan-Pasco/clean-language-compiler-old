@@ -19,8 +19,7 @@
 // Expected compile: success
 // (runtime needs a server to actually query)
 
-plugins:
-	frame.data
+libraries: data
 
 data Language:
 	fields:

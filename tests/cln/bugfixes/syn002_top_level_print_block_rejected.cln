@@ -10,7 +10,7 @@
 // Regression: reported as SYN001 "Unexpected token at top level: Print".
 
 print:
-		"hello"
+	"hello"
 
 start:
 	print("test")

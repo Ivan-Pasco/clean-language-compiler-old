@@ -5,16 +5,20 @@
 // Expected output:
 // Expected error:
 //   SYN007
-//   `plugins:` must come before `start:`
-//   plugins_block_after_start_rejected.cln:19:1
+//   `libraries:` must come before `start:`
+//   plugins_block_after_start_rejected.cln:24:1
 //
 // Updated: convergence decision 01-core-syntax 1.10 — error codes and
 // messages follow the new ones (SYN007 reads "`X` must come before `Y`").
 //
 // The grammar puts `plugins:` between `import:` and `start:`; a `plugins:`
 // block after `start:` was accepted.
+//
+// Updated: convergence decision 2.2 — `libraries:` replaces `plugins:` and
+// is the first section; the pin checks the line after `start:`.
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 start:
 	print(1)
-plugins:
-	frame.locale
+libraries: locale

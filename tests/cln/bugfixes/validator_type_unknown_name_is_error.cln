@@ -11,5 +11,5 @@
 start:
 	integer t = validator.type(validator.field(validator.create(), "a"), "pairs")
 	t = validator.type(validator.field(t, "b"), "foo")
-	pairs<string, any> z = {"a": "x", "b": 1}
+	pairs<string, any> z = {a: "x", b: 1}
 	print(json.dataToText(validator.getErrors(validator.run(t, z))))

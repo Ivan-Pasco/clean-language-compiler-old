@@ -41,9 +41,7 @@
 // is taken out with `asInteger()`, text fields with `asString()`, and the
 // row id stays `any` (tested with `is none`, shown with a `{placeholder}`).
 
-plugins:
-	frame.data
-	frame.server
+libraries: data, server
 
 start:
 	boolean never = false

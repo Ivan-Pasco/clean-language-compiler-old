@@ -4,14 +4,17 @@
 // Fixed in: compiler 0.33.193
 // Fixed: spec 18 (2026-11-27) requires module.fn for import: modules
 // Expected output:
-//   utils loaded
 //   5
 //   6
+//
+// Updated: convergence decision 2.3 (batch 2) — rewritten by `cln migrate`:
+// the import is the file's path from the project root and calls take the
+// file name in front (no nicknames or single-function imports).
 
 import:
-	go_import_utils as U
+	go_import_utils
 
 start:
-	print(U.add(2, 3))
-	U.count = U.count + 1
-	print(U.count)
+	print(go_import_utils.add(2, 3))
+	go_import_utils.count = go_import_utils.count + 1
+	print(go_import_utils.count)

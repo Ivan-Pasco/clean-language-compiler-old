@@ -15,7 +15,7 @@
 // follows it, as `list.add` does for lists.
 
 start:
-	pairs<string, integer> one = {"a": 1}
+	pairs<string, integer> one = {a: 1}
 	one["b"] = 2
 	print(one["a"].toString() + " " + one["b"].toString())
 	pairs<string, integer> many = {}

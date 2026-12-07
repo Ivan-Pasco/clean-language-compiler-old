@@ -3,11 +3,10 @@
 // Fixed in: compiler 0.33.190
 // Fixed: spec 18 (2026-11-27) requires module.fn for import: modules
 // Expected output:
-//   inner loaded
 //   7
 
 import:
-	dotted_import_modules.inner
+	dotted_import_modules/inner
 
 start:
 	print(inner.seven())

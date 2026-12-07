@@ -25,7 +25,7 @@ functions:
 	string testSimpleJsonParsing()
 		// Test 1: Simple object with one field
 		string jsonStr = "{\"count\":4}"
-		any parsed = json.tryTextToData(jsonStr)
+		any parsed = json.textToData(jsonStr) onError none
 
 		if parsed is none
 			return "FAIL: JSON parsing returned null for simple object"
@@ -42,7 +42,7 @@ functions:
 	string testNestedJsonParsing()
 		// Test 2: Nested object
 		string jsonStr = "{\"data\":{\"count\":4,\"name\":\"test\"}}"
-		any parsed = json.tryTextToData(jsonStr)
+		any parsed = json.textToData(jsonStr) onError none
 
 		if parsed is none
 			return "FAIL: JSON parsing returned null for nested object"

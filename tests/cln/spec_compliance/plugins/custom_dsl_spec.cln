@@ -4,8 +4,7 @@
 //   `schema:` block with `table` / `field` lines, which is not in the spec;
 //   frame.data declares tables as `data` models)
 
-plugins:
-	frame.data
+libraries: data
 
 data User:
 	table "users"

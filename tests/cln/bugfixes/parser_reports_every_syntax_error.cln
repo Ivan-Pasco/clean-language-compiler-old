@@ -13,6 +13,8 @@
 // JSON output and the MCP parse tool printed only the first one
 // (issue #70).
 
+// cln migrate: keep (this pin checks that the old form is rejected)
+
 class A
 	integer x
 

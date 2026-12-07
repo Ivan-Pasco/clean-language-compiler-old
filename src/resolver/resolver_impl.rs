@@ -4610,7 +4610,7 @@ impl NameResolver {
     fn undeclared_function_hint(function: &str) -> String {
         format!(
             "Nothing declares '{}'. Define it in a `functions:` block, import the file \
-             that defines it, or list the plugin that provides it under `plugins:`.",
+             that defines it, or name the library that provides it in `libraries:`.",
             function
         )
     }

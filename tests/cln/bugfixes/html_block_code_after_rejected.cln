@@ -9,8 +9,7 @@
 //
 // Regression (#132): print("after") compiled and never ran.
 
-plugins:
-	frame.ui
+libraries: ui
 
 start:
 	print(f())

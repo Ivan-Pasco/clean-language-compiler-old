@@ -216,8 +216,7 @@ fn client_mode_orm_mutation_in_user_function_compiles() {
     std::fs::write(
         root.join("main.cln"),
         concat!(
-            "plugins:\n",
-            "\tframe.data\n",
+            "libraries: data\n",
             "\n",
             // Fixed: was the v1 `Widget.update:` block form, retired in
             // frame-data-semantics v2.0.0; the v2 write path is
@@ -433,8 +432,7 @@ fn client_mode_orm_mutation_with_now_compiles() {
     std::fs::write(
         root.join("main.cln"),
         concat!(
-            "plugins:\n",
-            "\tframe.data\n",
+            "libraries: data\n",
             "\n",
             // Fixed: was the v1 `Document.update:` block form, retired in
             // frame-data-semantics v2.0.0; the v2 write path is

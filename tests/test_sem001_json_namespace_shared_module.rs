@@ -45,8 +45,7 @@ fn json_namespace_available_in_shared_module_with_frame_server() {
     // Updated: convergence decision 01-core-syntax 2.12 — `input` is a
     // reserved module name, so the parameter is `text`.
     let helper_source = "\
-plugins:
-\tframe.data
+libraries: data
 
 functions:
 \tstring get_name(string text)
@@ -54,13 +53,12 @@ functions:
 ";
 
     // Entry module: frame.server — defines a load function
-    // Fixed: was plugins: before import:, grammar.ebnf program requires import: first
+    // Updated: convergence decision 2.2 — `libraries:` is the first section.
     let entry_source = "\
+libraries: server
+
 import:
 \thelper
-
-plugins:
-\tframe.server
 
 functions:
 \tany load(Request request)

@@ -1,0 +1,8 @@
+// Migrate: pairs-key (decision 2.9)
+// Expected todo: a pairs key is text now
+// Expected output:
+//   one
+
+start:
+	pairs<integer, string> names = {1: "one"}
+	print(names[1])

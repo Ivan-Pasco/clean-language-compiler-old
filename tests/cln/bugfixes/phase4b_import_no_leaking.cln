@@ -1,0 +1,16 @@
+// Test: bugfixes/phase4b_import_no_leaking
+// Grammar: import_section
+// Semantic: decision MOD-09 — a file sees only what it imports, not what its imports import; SEM007
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SEM007]: 'strings' is not imported in this file, so 'strings.shout' is not in scope
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+import:
+	phase4b_loud
+
+start:
+	print(phase4b_loud.loud("a"))
+	print(strings.shout("b"))

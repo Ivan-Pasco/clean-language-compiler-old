@@ -5,11 +5,9 @@
 // Expected error:
 //   PLUGIN019
 //   `auth.hasRole` needs the helper `__auth_hasRole` of plugin `frame.auth`
-//   plugin_helper_not_emitted_names_the_plugin.cln:16:24
+//   plugin_helper_not_emitted_names_the_plugin.cln:14:24
 
-plugins:
-	frame.server
-	frame.auth
+libraries: server, auth
 
 endpoints:
 	GET "/p":

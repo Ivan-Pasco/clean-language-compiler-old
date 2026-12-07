@@ -1,0 +1,18 @@
+// Test: bugfixes/phase4b_pairs_key_forms
+// Grammar: pairs_literal (pair_key)
+// Semantic: decision 2.9 — a key is a bare name, or quoted text when it is not a valid name; keywords other than value words are names
+// Fixed in: compiler 0.33.211
+// Expected output:
+//   1
+//   2
+//   3
+//   4
+//   5
+
+start:
+	pairs<string, integer> p = {daily: 1, "per-user": 2, type: 3, error: 4, "true": 5}
+	print(p["daily"])
+	print(p["per-user"])
+	print(p["type"])
+	print(p["error"])
+	print(p["true"])

@@ -6,7 +6,10 @@
 // Expected output:
 // Expected error:
 //   SEM007
-//   write go_import_utils.add(...) or import go_import_utils.add
+//   write go_import_utils.add(...)
+//
+// Updated: convergence decision 2.3 (batch 2) — single-function imports were
+// removed, so the help names only the qualified form.
 
 import:
 	go_import_utils

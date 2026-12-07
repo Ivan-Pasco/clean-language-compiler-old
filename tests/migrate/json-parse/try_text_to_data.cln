@@ -1,0 +1,12 @@
+// Migrate: json-parse (decision STD-38)
+// Expected output:
+//   bad
+//   2
+
+start:
+	any bad = json.textToData("\{oops") onError none
+	if bad is none
+		print("bad")
+	any good = json.textToData("[1, 2]") onError none
+	if (json.textToData("[1]") onError none) isnt none
+		print(good.asList().length())

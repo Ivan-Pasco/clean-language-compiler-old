@@ -26,7 +26,7 @@ start:
 	integer i = 1
 	ns[i] = 9.25
 	print(ns[0].toString() + " " + ns[1].toString())
-	pairs<string, integer> m = {"a": 1}
+	pairs<string, integer> m = {a: 1}
 	print(m["a"].toString())
 	m["a"] = 5
 	m["b"] = 6

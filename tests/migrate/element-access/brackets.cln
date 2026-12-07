@@ -9,6 +9,6 @@ start:
 	print(xs[1])
 	xs[0] = 5
 	print(xs)
-	pairs<string, integer> p = {"a": 1}
+	pairs<string, integer> p = {a: 1}
 	p["b"] = 2
 	print(p["b"] + xs[2])

@@ -9,8 +9,7 @@
 //
 // Regression: the duplicate was accepted and compiled.
 
-plugins:
-	frame.ui
+libraries: ui
 
 start:
 	html var="out" var="o2":

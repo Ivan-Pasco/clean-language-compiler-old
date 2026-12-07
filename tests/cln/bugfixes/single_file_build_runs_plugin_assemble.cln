@@ -5,11 +5,9 @@
 // Expected error:
 //   FRAME-CLIENT-E204
 //   live.open handler "nosuch" is not a function of this program
-//   single_file_build_runs_plugin_assemble.cln:16: live.open
+//   single_file_build_runs_plugin_assemble.cln:14: live.open
 
-plugins:
-	frame.ui
-	frame.client
+libraries: ui, client
 
 functions:
 	void go()

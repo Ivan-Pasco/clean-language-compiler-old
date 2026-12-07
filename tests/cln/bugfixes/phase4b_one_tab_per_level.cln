@@ -1,0 +1,14 @@
+// Test: bugfixes/phase4b_one_tab_per_level
+// Grammar: block (INDENT is one tab)
+// Semantic: decision 1.11 — a block is one tab deeper than its header; SYN003
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN003]: This line is 3 tabs deep: a block is one tab deeper than the line that opens it (2 tabs)
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	integer n = 1
+	if n == 1
+			print("deep")

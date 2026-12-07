@@ -1,13 +1,13 @@
 start:
-		print("Calculator Application - Real-world Integration Test")
-		print("================================================")
+	print("Calculator Application - Real-world Integration Test")
+	print("================================================")
 
-		performBasicOperations()
-		print("")
-		performComplexCalculations()
+	performBasicOperations()
+	print("")
+	performComplexCalculations()
 
-		print("")
-		print("Calculator application test completed successfully")// Calculator Application - Real-world Integration Test
+	print("")
+	print("Calculator application test completed successfully")// Calculator Application - Real-world Integration Test
 // Comprehensive test demonstrating practical Clean Language usage
 
 class Calculator

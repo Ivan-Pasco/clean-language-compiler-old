@@ -4,8 +4,7 @@
 // Fixed: was `plugins:` after `start:` and `functions:`, spec requires it
 // before `start:` (grammar.ebnf `program`)
 
-plugins:
-	frame.data
+libraries: data
 
 start:
 	printUsers()

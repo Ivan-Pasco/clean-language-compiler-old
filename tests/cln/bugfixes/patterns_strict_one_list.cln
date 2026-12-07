@@ -61,5 +61,5 @@ start:
 		b: string match: url
 		d: string match: phone
 		e: string match: date
-	pairs<string, any> y = {"b": "http://x", "d": "abc1234567", "e": "2026-13-45"}
+	pairs<string, any> y = {b: "http://x", d: "abc1234567", e: "2026-13-45"}
 	print(json.dataToText(validator.getErrors(validator.run(v, y))))

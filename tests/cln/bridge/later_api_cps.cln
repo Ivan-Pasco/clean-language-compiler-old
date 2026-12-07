@@ -9,8 +9,7 @@
 // Updated: issue #127 — a function that waits with `later` ends when the
 //   request starts, so it is `void` (a result type is SEM001).
 
-plugins:
-	frame.client
+libraries: client
 
 functions:
 	void loadUser(string userId)

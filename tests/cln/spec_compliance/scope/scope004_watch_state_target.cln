@@ -14,9 +14,9 @@ start:
 state:
 	integer count = 0
 
-watch count:
-	print("count changed: " + count.toString())
-
 functions:
 	void increment()
 		count = count + 1
+
+watch count:
+	print("count changed: " + count.toString())

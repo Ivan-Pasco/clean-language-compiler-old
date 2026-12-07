@@ -30,8 +30,7 @@ fn crypto_sha256_via_library_entry_point() {
         return;
     }
 
-    let source =
-        "plugins:\n\tframe.auth\n\nstart:\n\tstring h = crypto.sha256(\"hello\")\n\tprint(h)\n";
+    let source = "libraries: auth\n\nstart:\n\tstring h = crypto.sha256(\"hello\")\n\tprint(h)\n";
 
     // Write source to a temp file so plugin discovery can find it.
     let tmpdir = std::env::temp_dir().join(format!("com001_repro_{}", std::process::id()));

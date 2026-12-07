@@ -9,8 +9,7 @@
 //
 // Regression: reported as SYN001 "Expected a new line after the statement, found Colon".
 
-plugins:
-	frame.ui
+libraries: ui
 
 start:
 	html foo="out":

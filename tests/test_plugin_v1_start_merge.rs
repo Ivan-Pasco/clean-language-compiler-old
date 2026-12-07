@@ -6,7 +6,7 @@ mod plugin_fixture;
 use plugin_fixture::{install_plugin, text, Project};
 
 const GREET_IN_START: &str =
-    "plugins:\n\tacme.greet\n\nstart:\n\tprint(\"a\")\n\tgreet:\n\t\thello\n\tprint(\"b\")\n";
+    "libraries: acme.greet\n\nstart:\n\tprint(\"a\")\n\tgreet:\n\t\thello\n\tprint(\"b\")\n";
 
 #[test]
 fn v1_plain_statement_output_merges_into_users_start() {
@@ -55,7 +55,7 @@ fn v1_top_level_block_output_merges_into_users_start() {
     );
     p.write(
         "greet.cln",
-        "plugins:\n\tacme.greet\n\nstart:\n\tprint(\"a\")\n\ngreet:\n\thello\n",
+        "libraries: acme.greet\n\nstart:\n\tprint(\"a\")\n\ngreet:\n\thello\n",
     );
     let out = p.compile("greet.cln");
     assert!(out.status.success(), "{}", text(&out));

@@ -7,9 +7,7 @@
 // Expected error:
 //   error[SEM002]: 'text' is not a member of the api response 'result'
 
-plugins:
-	frame.ui
-	frame.client
+libraries: ui, client
 
 functions:
 	void f()

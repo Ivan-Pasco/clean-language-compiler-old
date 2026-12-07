@@ -228,6 +228,7 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
     let mut seen = BTreeSet::new();
     let mut plugin_todos = BTreeSet::new();
     let mut helpers_needed: BTreeSet<String> = BTreeSet::new();
+    let mut added_imports: BTreeSet<String> = BTreeSet::new();
     // A file can be parsed more than once (plugin discovery, then the
     // build); the last parse is the one the typechecker saw, so its sites
     // win.
@@ -329,6 +330,61 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                 if_expression_edits(source, &starts, location, if_types.get(id))
             }
             SiteKind::PlaceholderType { .. } | SiteKind::IfExpressionType { .. } => continue,
+            SiteKind::SectionOrder => match section_order_edit(source) {
+                Some((edit, order)) => {
+                    groups.push(Group {
+                        rule: site.rule,
+                        edits: vec![edit],
+                        summary: Some(("sections out of order".to_string(), order)),
+                    });
+                    continue;
+                }
+                None => Err("put the top-level sections in order: libraries:, import:, source:, start:, state: and constant:, can, class, functions:, watch, tests:".to_string()),
+            },
+            SiteKind::Libraries { names } => libraries_edit(source, &starts, location, names)
+                .map(|e| vec![e])
+                .ok_or_else(|| {
+                    format!(
+                        "replace the `plugins:` block with `libraries: {}` as the first section",
+                        names.join(", ")
+                    )
+                }),
+            SiteKind::Reindent { remove } => reindent_edits(source, &starts, location, *remove)
+                .ok_or_else(|| format!("indent this block one tab deeper than its header ({remove} tabs less)")),
+            SiteKind::Insert { text } => scan::offset_of(source, &starts, location.line, location.column)
+                .map(|at| vec![Edit { start: at, end: at, text: text.clone() }])
+                .ok_or_else(|| format!("add `{}` here", text.trim())),
+            SiteKind::AddImport { path } => {
+                if !added_imports.insert(path.clone()) {
+                    continue;
+                }
+                match add_import_edit(source, path) {
+                    Some(edit) => Ok(vec![edit]),
+                    None => continue,
+                }
+            }
+            SiteKind::RenameUses {
+                old,
+                new,
+                before_dot,
+            } => {
+                let edits = rename_uses_edits(source, old, new, *before_dot);
+                if edits.is_empty() {
+                    continue;
+                }
+                groups.push(Group {
+                    rule: site.rule,
+                    edits,
+                    summary: Some((old.clone(), new.clone())),
+                });
+                continue;
+            }
+            SiteKind::DeleteLine => scan::line_range(source, &starts, location.line)
+                .map(|(from, to)| {
+                    let end = if to < source.len() { to + 1 } else { to };
+                    vec![Edit { start: from, end, text: String::new() }]
+                })
+                .ok_or_else(|| "delete this line".to_string()),
         };
         match result {
             Ok(edits) => groups.push(Group {
@@ -343,6 +399,11 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
     // the file when it does not declare them yet.
     if let Some(group) = helper_group(source, &helpers_needed) {
         groups.push(group);
+    }
+    // Sections move as a whole: that waits until the other rules are done,
+    // so their changes are reported at their own lines.
+    if groups.iter().any(|g| g.rule != "section-order") {
+        groups.retain(|g| g.rule != "section-order");
     }
     for (rule, plugin) in plugin_todos {
         todos.push(Todo {
@@ -1040,6 +1101,34 @@ fn call_rewrite_edits(
             all.extend((0..args.len()).map(|i| arg(i).to_string()));
             replace(format!("{helper}({})", all.join(", ")))
         }
+        CallForm::Renamed { function, extra } => {
+            let mut all: Vec<String> = (0..args.len()).map(|i| arg(i).to_string()).collect();
+            if let Some(extra) = extra {
+                all.push(extra.clone());
+            }
+            replace(format!(
+                "{}.{function}({})",
+                receiver.trim_end(),
+                all.join(", ")
+            ))
+        }
+        CallForm::OnErrorNone { function } => {
+            let all: Vec<String> = (0..args.len()).map(|i| arg(i).to_string()).collect();
+            let text = format!(
+                "{}.{function}({}) onError none",
+                receiver.trim_end(),
+                all.join(", ")
+            );
+            let plain_before = first == 0
+                || (toks[first - 1].kind == Kind::Op && toks[first - 1].text(source) == "=")
+                || (toks[first - 1].kind == Kind::Name && toks[first - 1].text(source) == "return");
+            let ends_line = close + 1 == toks.len() || toks[close + 1].kind == Kind::Comment;
+            replace(if plain_before && ends_line {
+                text
+            } else {
+                format!("({text})")
+            })
+        }
     }
 }
 
@@ -1436,7 +1525,11 @@ fn apply(source: &str, origin: &[usize], groups: Vec<Group>) -> (String, Vec<usi
             changes.push(Change {
                 line: origin.get(line - 1).copied().unwrap_or(line),
                 rule,
-                before: format!("{old} ({} uses)", edits.len()),
+                before: if edits.len() == 1 {
+                    old.clone()
+                } else {
+                    format!("{old} ({} uses)", edits.len())
+                },
                 after: new.clone(),
             });
             continue;
@@ -1549,4 +1642,443 @@ mod tests {
         };
         assert_eq!(locate(source, &starts, &location, "null"), None);
     }
+}
+
+/// The place of a top-level section (decision 1.11): `None` for a block
+/// with no fixed place (it stays after the section it follows).
+fn section_place(line: &str) -> Option<u8> {
+    let word: String = line
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    let after = &line[word.len()..];
+    let colon = after.trim_start().starts_with(':');
+    match word.as_str() {
+        "libraries" | "plugins" if colon => Some(0),
+        "import" if colon => Some(1),
+        "source" if colon => Some(2),
+        "start" if colon => Some(3),
+        "state" | "constant" if colon => Some(4),
+        "can" if !colon => Some(5),
+        "class" if !colon => Some(6),
+        "functions" if colon => Some(7),
+        "watch" if !colon => Some(8),
+        "tests" if colon => Some(9),
+        _ => None,
+    }
+}
+
+/// The file with its top-level sections in the one order (decision 1.11),
+/// as one edit, with the new order for the report. Each section keeps the
+/// comment lines written right above it; the comments at the top of the
+/// file stay there. A block with no fixed place stays after the section it
+/// follows.
+fn section_order_edit(source: &str) -> Option<(Edit, String)> {
+    let lines: Vec<&str> = source.split_inclusive('\n').collect();
+    let mut kinds = Vec::with_capacity(lines.len());
+    // 0 blank, 1 top-level comment, 2 section start, 3 other.
+    let mut in_block_comment = false;
+    for line in &lines {
+        let t = line.trim_end_matches(['\n', '\r']);
+        let kind = if in_block_comment {
+            if t.contains("*/") {
+                in_block_comment = false;
+            }
+            1
+        } else if t.trim().is_empty() {
+            0
+        } else if t.starts_with("//") {
+            1
+        } else if t.starts_with("/*") {
+            in_block_comment = !t.contains("*/");
+            1
+        } else if t.starts_with(['\t', ' ']) {
+            3
+        } else {
+            2
+        };
+        kinds.push(kind);
+    }
+    let section_starts: Vec<usize> = (0..lines.len()).filter(|&i| kinds[i] == 2).collect();
+    let first = *section_starts.first()?;
+    // Where each section's text begins: its comment lines right above it.
+    let begin = |start: usize, floor: usize| {
+        let mut b = start;
+        while b > floor && kinds[b - 1] == 1 {
+            b -= 1;
+        }
+        b
+    };
+    // The comments at the top of the file stay there, unless they sit right
+    // on the first section with a blank line above them.
+    let mut preamble_end = begin(first, 0);
+    if preamble_end == 0 || kinds[..preamble_end].iter().all(|k| *k != 0) {
+        preamble_end = first;
+        if kinds[..first].contains(&0) {
+            preamble_end = begin(first, 0);
+        }
+    }
+    let mut chunks: Vec<(Option<u8>, String)> = Vec::new();
+    for (n, &start) in section_starts.iter().enumerate() {
+        let from = if n == 0 {
+            preamble_end
+        } else {
+            begin(start, section_starts[n - 1] + 1)
+        };
+        let to = match section_starts.get(n + 1) {
+            Some(&next) => begin(next, start + 1),
+            None => lines.len(),
+        };
+        let text: String = lines[from..to].concat();
+        chunks.push((section_place(lines[start]), text));
+    }
+    let mut keyed: Vec<(i16, usize, String)> = Vec::new();
+    let mut last: i16 = -1;
+    for (n, (place, text)) in chunks.into_iter().enumerate() {
+        if let Some(p) = place {
+            last = p as i16;
+        }
+        keyed.push((last, n, text));
+    }
+    let mut sorted = keyed.clone();
+    sorted.sort_by_key(|(k, n, _)| (*k, *n));
+    if sorted.iter().map(|c| c.1).eq(keyed.iter().map(|c| c.1)) {
+        return None;
+    }
+    let mut body = String::new();
+    let count = sorted.len();
+    for (i, (_, _, text)) in sorted.iter().enumerate() {
+        let trimmed = text.trim_end_matches(['\n', '\r', '\t', ' ']);
+        body.push_str(trimmed);
+        body.push('\n');
+        if i + 1 < count {
+            body.push('\n');
+        }
+    }
+    let start: usize = lines[..preamble_end].iter().map(|l| l.len()).sum();
+    let order = sorted
+        .iter()
+        .filter_map(|(_, _, text)| {
+            text.lines()
+                .find(|l| {
+                    !l.trim().is_empty() && !l.starts_with("//") && !l.starts_with(['\t', ' '])
+                })
+                .map(|l| {
+                    l.trim_end_matches(':')
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .to_string()
+                })
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some((
+        Edit {
+            start,
+            end: source.len(),
+            text: body,
+        },
+        order,
+    ))
+}
+
+/// `plugins:` and its indented names (the location is the `plugins` word)
+/// → `libraries: <names>` (decision 2.2). The section order rule then
+/// moves the line to the top.
+fn libraries_edit(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    names: &[String],
+) -> Option<Edit> {
+    let (from, header_end) = scan::line_range(source, starts, location.line)?;
+    if !source[from..header_end].starts_with("plugins") {
+        return None;
+    }
+    let mut end = header_end;
+    let mut line = location.line + 1;
+    while let Some((a, b)) = scan::line_range(source, starts, line) {
+        let text = &source[a..b];
+        if text.trim().is_empty() {
+            // A blank line inside the list continues it only when names follow.
+            line += 1;
+            continue;
+        }
+        if !text.starts_with(['\t', ' ']) {
+            break;
+        }
+        end = b;
+        line += 1;
+    }
+    let text = if names.is_empty() {
+        String::new()
+    } else {
+        format!("libraries: {}", names.join(", "))
+    };
+    Some(Edit {
+        start: from,
+        end,
+        text,
+    })
+}
+
+/// The block whose first line is at the location, `remove` tabs too deep
+/// (decision 1.11): that line and every line after it that is at least as
+/// deep move `remove` tabs left.
+fn reindent_edits(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    remove: usize,
+) -> Option<Vec<Edit>> {
+    let tabs = |text: &str| text.chars().take_while(|c| *c == '\t').count();
+    let (a, b) = scan::line_range(source, starts, location.line)?;
+    let depth = tabs(&source[a..b]);
+    if depth < remove || remove == 0 {
+        return None;
+    }
+    let mut edits = Vec::new();
+    // Comment lines right above the block's first line belong to it (a
+    // comment line opens no block, so the site is the first code line).
+    let mut line = location.line;
+    while line > 1 {
+        let Some((a, b)) = scan::line_range(source, starts, line - 1) else {
+            break;
+        };
+        let text = &source[a..b];
+        if tabs(text) >= depth && text.trim_start().starts_with("//") {
+            line -= 1;
+        } else {
+            break;
+        }
+    }
+    while let Some((a, b)) = scan::line_range(source, starts, line) {
+        let text = &source[a..b];
+        if text.trim().is_empty() {
+            line += 1;
+            continue;
+        }
+        if tabs(text) < depth {
+            break;
+        }
+        edits.push(Edit {
+            start: a,
+            end: a + remove,
+            text: String::new(),
+        });
+        line += 1;
+    }
+    Some(edits)
+}
+
+/// `path` added to the file's `import:` section, or a new section with it
+/// (after `libraries:` when there is one). `None` when it is listed already.
+fn add_import_edit(source: &str, path: &str) -> Option<Edit> {
+    let lines: Vec<&str> = source.split_inclusive('\n').collect();
+    let mut offset = 0;
+    let mut import_at: Option<usize> = None;
+    for (i, line) in lines.iter().enumerate() {
+        if line.trim_end().starts_with("import:") && !line.starts_with(['\t', ' ']) {
+            import_at = Some(i);
+            break;
+        }
+    }
+    if let Some(i) = import_at {
+        offset = lines[..=i].iter().map(|l| l.len()).sum();
+        let mut j = i + 1;
+        while j < lines.len() && (lines[j].starts_with(['\t', ' ']) || lines[j].trim().is_empty()) {
+            if lines[j].trim() == path || lines[j].trim().starts_with(&format!("{path} ")) {
+                return None;
+            }
+            if !lines[j].trim().is_empty() {
+                offset = lines[..=j].iter().map(|l| l.len()).sum();
+            }
+            j += 1;
+        }
+        let mut text = format!("\t{path}\n");
+        if !source[..offset].ends_with('\n') {
+            text.insert(0, '\n');
+        }
+        return Some(Edit {
+            start: offset,
+            end: offset,
+            text,
+        });
+    }
+    for (i, line) in lines.iter().enumerate() {
+        let t = line.trim_end();
+        if t.is_empty() || t.starts_with("//") || t.starts_with(['\t', ' ']) {
+            continue;
+        }
+        if t.starts_with("libraries:") {
+            let at: usize = lines[..=i].iter().map(|l| l.len()).sum();
+            let lead = if line.ends_with('\n') { "" } else { "\n" };
+            return Some(Edit {
+                start: at,
+                end: at,
+                text: format!("{lead}\nimport:\n\t{path}\n"),
+            });
+        }
+        let at: usize = lines[..i].iter().map(|l| l.len()).sum();
+        return Some(Edit {
+            start: at,
+            end: at,
+            text: format!("import:\n\t{path}\n\n"),
+        });
+    }
+    let _ = offset;
+    None
+}
+
+#[cfg(test)]
+mod phase4b_tests {
+    use super::*;
+
+    fn apply_one(source: &str, edit: Edit) -> String {
+        let mut out = source.to_string();
+        out.replace_range(edit.start..edit.end, &edit.text);
+        out
+    }
+
+    fn apply_all(source: &str, mut edits: Vec<Edit>) -> String {
+        edits.sort_by_key(|e| std::cmp::Reverse(e.start));
+        let mut out = source.to_string();
+        for e in edits {
+            out.replace_range(e.start..e.end, &e.text);
+        }
+        out
+    }
+
+    fn at_line(line: usize) -> SourceLocation {
+        SourceLocation {
+            file: "t.cln".to_string(),
+            line,
+            column: 1,
+            byte_start: None,
+            byte_end: None,
+        }
+    }
+
+    #[test]
+    fn sections_move_with_their_comments() {
+        let source = "// Test: order\n\nfunctions:\n\tinteger one()\n\t\treturn 1\n\n// state\nstate:\n\tinteger n = 1\n\nstart:\n\tprint(one())\n";
+        let (edit, order) = section_order_edit(source).expect("out of order");
+        assert_eq!(order, "start, state, functions");
+        assert_eq!(
+            apply_one(source, edit),
+            "// Test: order\n\nstart:\n\tprint(one())\n\n// state\nstate:\n\tinteger n = 1\n\nfunctions:\n\tinteger one()\n\t\treturn 1\n"
+        );
+    }
+
+    #[test]
+    fn sections_in_order_need_no_edit() {
+        let source = "libraries: server\n\nimport:\n\tapp/utils\n\nstart:\n\tprint(1)\n\nfunctions:\n\tinteger one()\n\t\treturn 1\n";
+        assert!(section_order_edit(source).is_none());
+    }
+
+    #[test]
+    fn a_block_without_a_place_stays_after_the_section_before_it() {
+        let source = "functions:\n\tinteger one()\n\t\treturn 1\n\nendpoints:\n\tGET \"/\":\n\t\treturn \"x\"\n\nstart:\n\tprint(1)\n";
+        let (edit, _) = section_order_edit(source).unwrap();
+        assert_eq!(
+            apply_one(source, edit),
+            "start:\n\tprint(1)\n\nfunctions:\n\tinteger one()\n\t\treturn 1\n\nendpoints:\n\tGET \"/\":\n\t\treturn \"x\"\n"
+        );
+    }
+
+    #[test]
+    fn plugins_block_becomes_one_libraries_line() {
+        let source = "import:\n\tapp/utils\n\nplugins:\n\tframe.server\n\tframe.data\n\nstart:\n\tprint(1)\n";
+        let starts = scan::line_starts(source);
+        let edit = libraries_edit(
+            source,
+            &starts,
+            &at_line(4),
+            &["server".to_string(), "data".to_string()],
+        )
+        .unwrap();
+        assert_eq!(
+            apply_one(source, edit),
+            "import:\n\tapp/utils\n\nlibraries: server, data\n\nstart:\n\tprint(1)\n"
+        );
+    }
+
+    #[test]
+    fn an_over_indented_block_moves_left_with_its_inner_lines() {
+        let source = "start:\n\tif a\n\t\t\t// first\n\t\t\tprint(1)\n\t\t\tif b\n\t\t\t\tprint(2)\n\tprint(3)\n";
+        let starts = scan::line_starts(source);
+        let edits = reindent_edits(source, &starts, &at_line(4), 1).unwrap();
+        assert_eq!(
+            apply_all(source, edits),
+            "start:\n\tif a\n\t\t// first\n\t\tprint(1)\n\t\tif b\n\t\t\tprint(2)\n\tprint(3)\n"
+        );
+    }
+
+    #[test]
+    fn a_missing_import_joins_the_import_section_or_starts_one() {
+        let with = "import:\n\tapp/one\n\nstart:\n\tprint(1)\n";
+        assert_eq!(
+            apply_one(with, add_import_edit(with, "app/two").unwrap()),
+            "import:\n\tapp/one\n\tapp/two\n\nstart:\n\tprint(1)\n"
+        );
+        assert!(add_import_edit(with, "app/one").is_none());
+        let without = "// header\n\nstart:\n\tprint(1)\n";
+        assert_eq!(
+            apply_one(without, add_import_edit(without, "app/two").unwrap()),
+            "// header\n\nimport:\n\tapp/two\n\nstart:\n\tprint(1)\n"
+        );
+        let libs = "libraries: server\n\nstart:\n\tprint(1)\n";
+        assert_eq!(
+            apply_one(libs, add_import_edit(libs, "app/two").unwrap()),
+            "libraries: server\n\nimport:\n\tapp/two\n\nstart:\n\tprint(1)\n"
+        );
+    }
+}
+
+/// Every bare `old` (not after a dot; with `before_dot`, only when a dot
+/// follows) outside the `import:` section, as `new`.
+fn rename_uses_edits(source: &str, old: &str, new: &str, before_dot: bool) -> Vec<Edit> {
+    // The `import:` section: from its header to the next top-level line.
+    let mut skip: Option<(usize, usize)> = None;
+    let mut offset = 0;
+    let mut in_import = false;
+    let mut import_start = 0;
+    for line in source.split_inclusive('\n') {
+        let top = !line.starts_with(['\t', ' ']) && !line.trim().is_empty();
+        if in_import && top {
+            skip = Some((import_start, offset));
+            in_import = false;
+        }
+        if top && line.starts_with("import:") {
+            in_import = true;
+            import_start = offset;
+        }
+        offset += line.len();
+    }
+    if in_import {
+        skip = Some((import_start, source.len()));
+    }
+    let toks = scan::tokens(source, 0, source.len());
+    let mut edits = Vec::new();
+    for (i, tok) in toks.iter().enumerate() {
+        if tok.kind != Kind::Name || tok.text(source) != old {
+            continue;
+        }
+        if skip.is_some_and(|(a, b)| tok.start >= a && tok.start < b) {
+            continue;
+        }
+        if i > 0 && toks[i - 1].kind == Kind::Dot {
+            continue;
+        }
+        if before_dot && toks.get(i + 1).is_none_or(|t| t.kind != Kind::Dot) {
+            continue;
+        }
+        edits.push(Edit {
+            start: tok.start,
+            end: tok.end,
+            text: new.to_string(),
+        });
+    }
+    edits
 }

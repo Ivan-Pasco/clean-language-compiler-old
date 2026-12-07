@@ -53,7 +53,7 @@ start:
 	print(json.dataToText(xs))
 	list<number?> ys = [1.5, none]
 	print(json.dataToText(ys))
-	pairs<string, integer?> m = {"a": 0, "b": none}
+	pairs<string, integer?> m = {a: 0, b: none}
 	print(m["a"] is none)
 	print(m["b"] is none)
 	print(json.dataToText(m))

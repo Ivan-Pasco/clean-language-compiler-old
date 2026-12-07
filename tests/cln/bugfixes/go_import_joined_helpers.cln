@@ -2,10 +2,9 @@
 // Semantic: file joined by go_import_file_path_short_names.cln (`import: "x.cln"`)
 // Fixed in: compiler 0.33.193
 // Expected output:
-//   joined loaded
-
-start:
-	print("joined loaded")
+// Expected compile: success
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+//   `start:`; this module had one that printed when it was imported.
 
 state:
 	public:

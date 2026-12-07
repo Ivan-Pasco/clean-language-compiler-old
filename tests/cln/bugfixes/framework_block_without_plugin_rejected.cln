@@ -5,9 +5,11 @@
 // Fixed in: compiler 0.33.80 (pinned by this test in 0.33.172)
 // Expected output:
 // Expected error:
-//   error[SYN001]: No plugin loaded handles block 'canvasScene:'
-//   framework_block_without_plugin_rejected.cln:15:
-//   frame.canvas
+//   error[SYN001]: No library handles block 'canvasScene:'
+//   framework_block_without_plugin_rejected.cln:17:
+//   libraries: canvas
+//
+// Updated: convergence decision 2.2 — the help names the `libraries:` line.
 
 start:
 	print("hi")

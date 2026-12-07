@@ -53,8 +53,7 @@ fn host_mismatched_stub_does_not_shift_subsequent_import_indices() {
     // funcidx shift will cause a downstream Call() to land on the wrong
     // function and fail wasmparser validation.
     let source = "\
-plugins:
-\tframe.ui
+libraries: ui
 
 functions:
 \tinteger test()

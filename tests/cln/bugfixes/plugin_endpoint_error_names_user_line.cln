@@ -6,11 +6,10 @@
 // Expected output:
 // Expected error:
 //   error[SEM002]: Function 'noSuchHandlerHelper' not found
-//   plugin_endpoint_error_names_user_line.cln:22:
+//   plugin_endpoint_error_names_user_line.cln:21:
 //   integer b = noSuchHandlerHelper(a)
 
-plugins:
-	frame.server
+libraries: server
 
 endpoints:
 	GET "/first":

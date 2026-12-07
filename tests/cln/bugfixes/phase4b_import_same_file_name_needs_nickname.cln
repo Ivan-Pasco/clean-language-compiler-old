@@ -1,0 +1,16 @@
+// Test: bugfixes/phase4b_import_same_file_name_needs_nickname
+// Grammar: import_section (import_path, import_nickname)
+// Semantic: decision 2.3 — two imports that end in the same file name each need a nickname
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN002]: Two imports end in the file name `strings`: give each a nickname, `phase4b_modules/text/strings as stringsTwo`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+import:
+	phase4b_modules/text/strings
+	phase4b_modules/other/strings
+
+start:
+	print(strings.shout("a"))

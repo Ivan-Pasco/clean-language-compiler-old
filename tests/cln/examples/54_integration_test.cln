@@ -9,10 +9,6 @@
 // range, fill and join (developer decision)
 
 import:
-	math
-	string
-	list
-	http
 
 start:
 	// Test complex integration scenario

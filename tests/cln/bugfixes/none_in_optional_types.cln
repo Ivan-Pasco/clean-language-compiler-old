@@ -53,7 +53,7 @@ start:
 	print(got.label)
 	pairs<string, integer>? m = none
 	print(m is none)
-	m = {"a": 1}
+	m = {a: 1}
 	print(m!["a"])
 	string? named = nameOf(false)
 	print(named is none)

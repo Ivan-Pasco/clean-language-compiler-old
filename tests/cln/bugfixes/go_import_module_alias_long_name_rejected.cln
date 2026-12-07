@@ -5,7 +5,13 @@
 // Fixed: spec 18 (2026-11-27) requires module.fn for import: modules
 // Expected output:
 // Expected error:
-//   go_import_utils
+//   error[SYN002]: A nickname is only for two imports with the same file name: write `go_import_utils` and call `go_import_utils.name()`, not `U.name()`
+//
+// Updated: convergence decision 2.3 (batch 2) — a nickname is only for two
+// imports with the same file name; the pin now checks a needless one is
+// rejected.
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 import:
 	go_import_utils as U

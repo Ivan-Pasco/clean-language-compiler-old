@@ -1,0 +1,15 @@
+// Test: bugfixes/phase4b_plugins_block_rejected
+// Grammar: program (libraries_section)
+// Semantic: decision 2.2 — `libraries: server, data` replaces the `plugins:` block; SYN002
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN002]: `plugins:` was removed: write `libraries: server` as the first section
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+plugins:
+	frame.server
+
+start:
+	print("x")

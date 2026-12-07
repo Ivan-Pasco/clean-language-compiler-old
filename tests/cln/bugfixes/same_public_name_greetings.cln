@@ -3,10 +3,9 @@
 //   `message()` and `state: count` share names with the other module
 // Fixed in: compiler 0.33.194
 // Expected output:
-//   greetings loaded
-
-start:
-	print("greetings loaded")
+// Expected compile: success
+// Updated: convergence decision 2.4 (batch 2) — only the entry file has
+//   `start:`; this module had one that printed when it was imported.
 
 state:
 	public:

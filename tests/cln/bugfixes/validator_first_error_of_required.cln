@@ -18,14 +18,14 @@
 
 start:
 	integer v = validator.required(validator.field(validator.create(), "email"))
-	pairs<string, any> missing = {"name": "Ada"}
+	pairs<string, any> missing = {name: "Ada"}
 	integer r = validator.run(v, missing)
 	print(validator.isError(r))
 	print(validator.getFirstError(r))
 	print(validator.getErrors(r).length())
-	pairs<string, any> blank = {"email": ""}
+	pairs<string, any> blank = {email: ""}
 	print(validator.getFirstError(validator.run(v, blank)))
-	pairs<string, any> present = {"email": "ada@example.com"}
+	pairs<string, any> present = {email: "ada@example.com"}
 	integer fine = validator.run(v, present)
 	print(validator.getFirstError(fine).length())
 	print(validator.getErrors(fine).length())

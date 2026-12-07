@@ -54,6 +54,30 @@ pub enum SiteKind {
     CallRewrite { name: String, form: CallForm },
     /// No safe rewrite; `message` says what to do by hand.
     Todo { message: String },
+    /// The top-level sections are out of order (decision 1.11): the file's
+    /// sections are put in the one order, each with the comments above it.
+    SectionOrder,
+    /// A `plugins:` block (the location is its `plugins` word) becomes the
+    /// one line `libraries: <names>` (decision 2.2).
+    Libraries { names: Vec<String> },
+    /// The block that opens at the location's line is `remove` tabs too
+    /// deep (decision 1.11): it and every line inside it move left.
+    Reindent { remove: usize },
+    /// The text `text` goes in at the location.
+    Insert { text: String },
+    /// The whole line of the location goes away.
+    DeleteLine,
+    /// `path` is added to the file's `import:` section (one is made when
+    /// the file has none).
+    AddImport { path: String },
+    /// Every use of the bare name `old` in the file (not after a dot, and
+    /// outside the `import:` section) becomes `new`; with `before_dot`,
+    /// only uses followed by a dot (`U.add()` → `utils.add()`).
+    RenameUses {
+        old: String,
+        new: String,
+        before_dot: bool,
+    },
 }
 
 /// How a [`SiteKind::CallRewrite`] call is written in the one form.
@@ -74,6 +98,14 @@ pub enum CallForm {
     /// `t.m(args...)` → `helper(t, args...)`, with the helper function
     /// added to the file (`indexFrom`, `lastIndexFrom`, `repeatText`).
     Helper { helper: String },
+    /// `ns.f(args...)` → `ns.function(args...[, extra])`.
+    Renamed {
+        function: String,
+        extra: Option<String>,
+    },
+    /// `ns.f(args...)` → `ns.function(args...) onError none` (in brackets
+    /// unless it is the whole value of its line).
+    OnErrorNone { function: String },
 }
 
 /// What a declared name names, which decides where its uses are.

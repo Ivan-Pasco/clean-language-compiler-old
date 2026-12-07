@@ -155,6 +155,17 @@ fn migrate_markdown(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
         ));
         let block_path = block_path.to_string_lossy().to_string();
         let whole = is_whole_program(&body);
+        // A snippet shown inside a block is indented already: it is read
+        // from its own first level, and keeps its indentation.
+        let base = if whole {
+            0
+        } else {
+            body.lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| l.chars().take_while(|c| *c == '\t').count())
+                .min()
+                .unwrap_or(0)
+        };
         let (source, shift) = if whole {
             (body.clone(), 0)
         } else {
@@ -164,7 +175,7 @@ fn migrate_markdown(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
                     if l.trim().is_empty() {
                         l.to_string()
                     } else {
-                        format!("\t{l}")
+                        format!("\t{}", &l[base.min(l.len())..])
                     }
                 })
                 .collect();
@@ -178,7 +189,14 @@ fn migrate_markdown(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
                 .map(|(_, rest)| rest.to_string())
                 .unwrap_or_default()
                 .split_inclusive('\n')
-                .map(|l| l.strip_prefix('\t').unwrap_or(l).to_string())
+                .map(|l| {
+                    let l = l.strip_prefix('\t').unwrap_or(l);
+                    if l.trim().is_empty() {
+                        l.to_string()
+                    } else {
+                        format!("{}{l}", "\t".repeat(base))
+                    }
+                })
                 .collect();
         }
         let to_doc_line = |l: usize| {

@@ -1,0 +1,14 @@
+// Test: bugfixes/phase4b_modules/with_start
+// Semantic: module with a start: block, imported by phase4b_import_start_in_module_rejected (decision 2.4, batch 2)
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected compile: success
+// cln migrate: keep (the `start:` is what that pin checks)
+
+start:
+	print("module start")
+
+functions:
+	public:
+		integer one()
+			return 1

@@ -9,7 +9,7 @@
 //!   3. Diffs the captured stdout against expected serialization.
 //!
 //! Covers:
-//!   * `tryTextToData` sentinel handling (invalid input → null tag, not trap).
+//!   * `textToData(...) onError none` on invalid input (none, not a trap).
 //!   * `textToData` raise handling (invalid input → runtime trap → non-zero
 //!     runner exit).
 //!   * `dataToText` / `prettyDataToText` round trips through `_json_encode_v2`.
@@ -125,21 +125,25 @@ fn compile_and_run(source: &str, label: &str) -> RunResult {
 // Tests
 // ---------------------------------------------------------------------------
 
-/// tryTextToData on invalid JSON must return the null-tag boxed-Any per D5,
-/// not trap. `json.dataToText(nullBoxedAny)` then prints "null".
+/// textToData with `onError none` on invalid JSON gives none, not a trap.
+/// `json.dataToText(none)` then prints "null".
+// Updated: convergence decision stdlib STD-38 — `json.tryTextToData` was
+// removed; `json.textToData(text) onError none` is the one form.
 #[test]
 fn try_decode_returns_null_on_parse_failure() {
-    let src = "start:\n\tany bad = json.tryTextToData(\"[1,2,\")\n\tprint(json.dataToText(bad))\n";
+    let src = "start:\n\tany bad = json.textToData(\"[1,2,\") onError none\n\tprint(json.dataToText(bad))\n";
     let result = compile_and_run(src, "try_decode_null");
     assert!(result.exit_success, "runner failed: {}", result.stderr);
     let out = extract_program_output(&result.stdout);
     assert_eq!(out.trim(), "null", "full stdout: {}", result.stdout);
 }
 
-/// tryTextToData on valid input must decode normally.
+/// textToData with `onError none` on valid input decodes normally.
+// Updated: convergence decision stdlib STD-38 (see above).
 #[test]
 fn try_decode_returns_value_on_valid_input() {
-    let src = "start:\n\tany ok = json.tryTextToData(\"42\")\n\tprint(json.dataToText(ok))\n";
+    let src =
+        "start:\n\tany ok = json.textToData(\"42\") onError none\n\tprint(json.dataToText(ok))\n";
     let result = compile_and_run(src, "try_decode_value");
     assert!(result.exit_success, "runner failed: {}", result.stderr);
     let out = extract_program_output(&result.stdout);

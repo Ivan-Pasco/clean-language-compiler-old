@@ -15,11 +15,11 @@ validate signup:
 	password: string required length: 8 to 72
 
 start:
-	pairs<string, any> form = {"email": "ada", "password": "long enough"}
+	pairs<string, any> form = {email: "ada", password: "long enough"}
 	submitSignup(form)
 	onEmailTyped("ada@example.com")
 	onEmailTyped("ada")
-	pairs<string, any> good = {"email": "ada@example.com", "password": "long enough"}
+	pairs<string, any> good = {email: "ada@example.com", password: "long enough"}
 	checkBlock(good)
 
 functions:

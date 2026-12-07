@@ -6,7 +6,11 @@
 // Expected output:
 // Expected error:
 //   SYN007
-//   'start:' section is out of order
+//   `start:` must come before `functions:`
+//
+// Updated: convergence decision 1.10 — SYN007 reads "`X` must come before `Y`".
+
+// cln migrate: keep (this test checks that the wrong order is rejected)
 
 functions:
 	integer add(integer a, integer b)

@@ -9,7 +9,7 @@
 // sibling is not found; the cycle itself is pinned by import_cycle_message.cln.
 
 import:
-	import_cycle_modules.ca
+	import_cycle_modules/ca
 
 functions:
 	public:

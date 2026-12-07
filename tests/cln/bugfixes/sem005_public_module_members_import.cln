@@ -8,16 +8,15 @@
 // Expected output:
 //   43
 //   43
-//   43
 //   10
 //   11
 
 import:
-	sem005_module_helpers as H
+	sem005_module_helpers
 
 start:
-	print(H.revealed())
-	print(H.revealed())
-	print(H.total)
-	H.total = H.total + 1
-	print(H.total)
+	print(sem005_module_helpers.revealed())
+	print(sem005_module_helpers.revealed())
+	print(sem005_module_helpers.total)
+	sem005_module_helpers.total = sem005_module_helpers.total + 1
+	print(sem005_module_helpers.total)

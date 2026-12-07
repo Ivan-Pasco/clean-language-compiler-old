@@ -10,9 +10,7 @@
 // Expected output:
 //   ok
 
-plugins:
-	frame.server
-	frame.auth
+libraries: server, auth
 
 endpoints:
 	GET "/canary/session":

@@ -1,5 +1,5 @@
 // Test: bugfixes/go_import_utils
-// Semantic: file joined by a path import in path_and_module_import_same_stem
+// Semantic: file imported with a nickname in path_and_module_import_same_stem
 // Fixed in: compiler 0.33.199
 // Expected output:
 // Expected compile: success

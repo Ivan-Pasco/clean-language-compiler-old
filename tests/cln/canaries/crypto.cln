@@ -11,8 +11,7 @@
 //   hmac:ok
 //   random:ok
 
-plugins:
-	frame.auth
+libraries: auth
 
 start:
 	string h256 = crypto.sha256("hello")

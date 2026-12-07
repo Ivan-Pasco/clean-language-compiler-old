@@ -4,6 +4,6 @@
 // Expected output: (see inline comments per test)
 
 start:
-	pairs<string, integer> ages = {"alice": 25, "bob": 30}
+	pairs<string, integer> ages = {alice: 25, bob: 30}
 	print("Pairs created")
 	print("Pairs basic test completed")

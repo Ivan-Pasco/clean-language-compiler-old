@@ -8,9 +8,9 @@
 //   src
 
 import:
-	search_path_lib_helper
-	search_path_modules_helper
-	search_path_src_helper
+	lib/search_path_lib_helper
+	modules/search_path_modules_helper
+	src/search_path_src_helper
 
 start:
 	print(search_path_lib_helper.from_lib())

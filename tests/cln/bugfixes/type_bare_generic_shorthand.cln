@@ -45,5 +45,5 @@ start:
 	ys.add(40)
 	print("list_explicit_ok")
 
-	pairs<string, integer> counts = {"a": 1, "b": 2}
+	pairs<string, integer> counts = {a: 1, b: 2}
 	print("pairs_explicit_ok")

@@ -19,8 +19,6 @@ tests/cln/bugfixes/assignment_unbox_any_for_non_any_target.cln
 tests/cln/bugfixes/canvas_callbacks_exported.cln
 tests/cln/bugfixes/codegen_body_local_string_escapes_via_list_push.cln
 tests/cln/bugfixes/codegen_empty_list_zero_capacity_clobbers_neighbor.cln
-tests/cln/bugfixes/codegen_f64_bridge_number_param.cln
-tests/cln/bugfixes/codegen_f64_bridge_return_coercion.cln
 tests/cln/bugfixes/codegen_html_interp_cross_iter_recur.cln
 tests/cln/bugfixes/codegen_nested_if_continuation_dropped.cln
 tests/cln/bugfixes/codegen_outer_merge_inlined_in_nested.cln
@@ -34,7 +32,6 @@ tests/cln/bugfixes/codegen_substring_clamps_invalid_indices.cln
 tests/cln/bugfixes/dual_accumulator_with_separator.cln
 tests/cln/bugfixes/e002_namespace_called_as_function.cln
 tests/cln/bugfixes/e007_void_function_if_else_bridge_type.cln
-tests/cln/bugfixes/e010_redirect_in_functions_block.cln
 tests/cln/bugfixes/events_block_bare_name_export.cln
 tests/cln/bugfixes/events_block_plugin_shape.cln
 tests/cln/bugfixes/expand_endpoints_oom.cln
@@ -51,7 +48,6 @@ tests/cln/bugfixes/json_get_object_unbox_to_string.cln
 tests/cln/bugfixes/json_get_parse_cache.cln
 tests/cln/bugfixes/json_get_with_rfc8259_escapes.cln
 tests/cln/bugfixes/json_round_trip_nested.cln
-tests/cln/bugfixes/lex001_html_entities_and_unicode.cln
 tests/cln/bugfixes/lexer_brace_alpha_comma_in_string.cln
 tests/cln/bugfixes/lexer_brace_in_string_literal.cln
 tests/cln/bugfixes/method_call_as_statement.cln
@@ -63,9 +59,6 @@ tests/cln/bugfixes/multiple_break_simple.cln
 tests/cln/bugfixes/plugin_output_page_boundary.cln
 tests/cln/bugfixes/reset_state_named_restores_initial.cln
 tests/cln/bugfixes/return_any_unboxes_to_concrete.cln
-tests/cln/bugfixes/sem001_constraint_solver_50_data_models.cln
-tests/cln/bugfixes/sem001_request_query_in_functions_block.cln
-tests/cln/bugfixes/sem003_orm_variable_bound_in_function.cln
 tests/cln/bugfixes/sem007_sibling_call_in_stateless_class.cln
 tests/cln/bugfixes/ssr_concat_chain_no_oom.cln
 tests/cln/bugfixes/ssr_concat_conditional_helper_no_oom.cln
@@ -77,9 +70,7 @@ tests/cln/bugfixes/ssr_reclaim_no_live_pointer_corruption.cln
 tests/cln/bugfixes/ssr_singleshot_chain_19_operands.cln
 tests/cln/bugfixes/ssr_singleshot_chain_uses_string_builder.cln
 tests/cln/bugfixes/syn001_class_body_colon_patterns.cln
-tests/cln/bugfixes/syn001_html_hash_character.cln
 tests/cln/bugfixes/syn001_multiline_pairs_literal.cln
-tests/cln/bugfixes/syn001_orm_query_in_function.cln
 tests/cln/bugfixes/parser_spec_c5_unary_binds_tighter_than_power.cln
 tests/cln/bugfixes/syn001_precision_modifier_no_regression.cln
 tests/cln/bugfixes/utf8_multibyte_json_get_roundtrip.cln

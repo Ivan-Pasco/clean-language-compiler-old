@@ -16,8 +16,7 @@
 //   <div><em>L</em></div>
 //   end
 
-plugins:
-	frame.ui
+libraries: ui
 
 component: tag="ui-badge"
 	inputs:

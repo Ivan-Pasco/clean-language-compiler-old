@@ -1,0 +1,16 @@
+// Test: bugfixes/phase4b_pairs_key_quoted_name_rejected
+// Grammar: pairs_literal (pair_key)
+// Semantic: decision 2.9 — quoting a valid name is an error; number keys are not keys; SYN002
+// Fixed in: compiler 0.33.211
+// Expected output:
+// Expected error:
+//   error[SYN002]: `"daily"` is a valid name: write the key without quotes, `daily:`
+//   error[SYN002]: `1` cannot be a pairs key: a key is a name, or quoted text when it is not a valid name
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	pairs<string, integer> p = {"daily": 1}
+	pairs<integer, string> q = {1: "one"}
+	print(p["daily"])
+	print(q[1])
