@@ -115,6 +115,28 @@ impl super::CodeGenerator {
         Ok(())
     }
 
+    /// The instructions that stop the program with "out of memory": an
+    /// allocation the memory cannot hold is a trap, never a null pointer or
+    /// a silently wrong value (compiler-old #144). Uses `__err_fatal`
+    /// (registered by `register_error_handling_operations`, which runs
+    /// before every allocating runtime function); without it, a bare trap.
+    pub(crate) fn out_of_memory_trap(
+        &mut self,
+    ) -> Result<Vec<wasm_encoder::Instruction<'static>>, CompilerError> {
+        use wasm_encoder::Instruction;
+        Ok(match self.get_function_index("__err_fatal") {
+            Some(fatal) => {
+                let message = self.get_or_create_string_offset("out of memory")?;
+                vec![
+                    Instruction::I32Const(message as i32),
+                    Instruction::Call(fatal),
+                    Instruction::Unreachable,
+                ]
+            }
+            None => vec![Instruction::Unreachable],
+        })
+    }
+
     /// Register native memory allocation operations for standalone WASM execution
     /// These functions run entirely in WASM without host imports
     pub fn register_memory_operations(&mut self) -> Result<(), CompilerError> {
@@ -134,7 +156,10 @@ impl super::CodeGenerator {
         // Uses global 0 (HEAP_PTR_GLOBAL) as heap pointer
         // Parameters: size (i32)
         // Returns: pointer (i32) to allocated memory
-        let malloc_instructions = native_stdlib::memory::gen_malloc();
+        // An allocation that cannot be made prints "out of memory" and
+        // traps (compiler-old #144).
+        let out_of_memory = self.out_of_memory_trap()?;
+        let malloc_instructions = native_stdlib::memory::gen_malloc(&out_of_memory);
         let malloc_idx = self.register_function(
             "__malloc",
             &[WasmType::I32],

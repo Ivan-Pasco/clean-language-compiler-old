@@ -56,6 +56,8 @@ impl ListBehaviorManager {
 
     /// Register all list behavior functions as stdlib functions
     pub fn register_functions(&self, codegen: &mut CodeGenerator) -> Result<(), CompilerError> {
+        // Growth that memory cannot hold stops the program (#144).
+        let out_of_memory = codegen.out_of_memory_trap()?;
         // Property access: list.type = "behavior"
         register_stdlib_function_with_locals(
             codegen,
@@ -91,7 +93,7 @@ impl ListBehaviorManager {
                 WasmType::I32,
                 WasmType::I32,
             ],
-            self.generate_list_add(),
+            self.generate_list_add(&out_of_memory),
         )?;
 
         // `list<number>.add`: same contract as `list.add`, for 8-byte f64
@@ -109,7 +111,7 @@ impl ListBehaviorManager {
                 // Local 2: loop_i / copy_index, 3: new_capacity, 4: new_list_ptr,
                 // 5: end of the new block
                 &[WasmType::I32, WasmType::I32, WasmType::I32, WasmType::I32],
-                self.generate_list_add_8byte(value_type == WasmType::I64),
+                self.generate_list_add_8byte(value_type == WasmType::I64, &out_of_memory),
             )?;
         }
 
@@ -326,7 +328,11 @@ impl ListBehaviorManager {
     /// `max(capacity * 2, 16)` slots.
     /// `i64` selects the `list<integer:64>` variant (i64 elements compared
     /// with `i64.eq`); otherwise the elements are `number` (f64).
-    fn generate_list_add_8byte(&self, i64: bool) -> Vec<Instruction<'static>> {
+    fn generate_list_add_8byte(
+        &self,
+        i64: bool,
+        out_of_memory: &[Instruction<'static>],
+    ) -> Vec<Instruction<'static>> {
         let size = || {
             Instruction::I32Load(MemArg {
                 offset: 0,
@@ -466,7 +472,9 @@ impl ListBehaviorManager {
             Instruction::I32Const(-1),
             Instruction::I32Eq,
             Instruction::If(BlockType::Empty),
-            Instruction::Unreachable,
+        ]);
+        code.extend_from_slice(out_of_memory);
+        code.extend([
             Instruction::End,
             Instruction::End,
             Instruction::LocalGet(5),
@@ -556,8 +564,12 @@ impl ListBehaviorManager {
 
     /// Adds element to the end of the list, respecting unique behavior.
     /// List layout: [size:i32, capacity:i32, type_id:i32, behavior:i32, elements...]
-    fn generate_list_add(&self) -> Vec<Instruction> {
-        vec![
+    fn generate_list_add(
+        &self,
+        out_of_memory: &[Instruction<'static>],
+    ) -> Vec<Instruction<'static>> {
+        let mut code = vec![];
+        code.extend([
             // Parameters: list_ptr (0), value (1)
             // Locals: behavior_flags (2), loop_i (3), current_elem (4)
 
@@ -690,7 +702,9 @@ impl ListBehaviorManager {
             Instruction::I32Const(-1),
             Instruction::I32Eq,
             Instruction::If(BlockType::Empty),
-            Instruction::Unreachable,
+        ]);
+        code.extend_from_slice(out_of_memory);
+        code.extend([
             Instruction::End,
             Instruction::End,
             Instruction::LocalGet(7),
@@ -787,7 +801,8 @@ impl ListBehaviorManager {
             }), // Store new size
             // Return list pointer
             Instruction::LocalGet(0),
-        ]
+        ]);
+        code
     }
 
     /// Generate WASM for behavior-aware peek operation

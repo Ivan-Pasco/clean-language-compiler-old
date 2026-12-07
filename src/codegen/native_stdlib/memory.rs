@@ -13,26 +13,29 @@ use super::{ALIGNMENT, HEAP_PTR_GLOBAL};
 ///   - local 0: size (i32) - requested allocation size
 ///
 /// Returns:
-///   - i32: pointer to allocated memory, or 0 (null) when the allocation
-///     cannot be made: a negative size, a block that would pass the end of
-///     the 32-bit address space, or a `memory.grow` the host refuses
+///   - i32: pointer to the allocated block
+///
+/// An allocation that cannot be made stops the program: a negative size, a
+/// block that would pass the end of the 32-bit address space, or a
+/// `memory.grow` the host refuses runs `out_of_memory` (instructions that
+/// print "out of memory" and trap, compiler-old #144). Returning 0 instead
+/// let callers write through address 0 and hand back stale values, and
+/// made a host's decoder report "invalid JSON" instead of the real failure.
 ///
 /// Algorithm:
 ///   1. Read the heap pointer from global 0, aligned up to 8 bytes
-///   2. Reject a negative size
+///   2. Stop on a negative size
 ///   3. Align the size to 8 bytes; new_ptr = ptr + aligned size
-///   4. Reject a new_ptr that wrapped around the address space
-///   5. Grow memory by exactly the pages new_ptr needs beyond memory.size
+///   4. Stop on a new_ptr that wrapped around the address space
+///   5. Grow memory by exactly the pages new_ptr needs beyond memory.size;
+///      stop when the host refuses
 ///   6. Store the new heap pointer and return the block
-pub fn gen_malloc() -> Vec<Instruction<'static>> {
-    let return_null_if = |condition: Vec<Instruction<'static>>| {
+pub fn gen_malloc(out_of_memory: &[Instruction<'static>]) -> Vec<Instruction<'static>> {
+    let stop_if = |condition: Vec<Instruction<'static>>| {
         let mut instructions = condition;
-        instructions.extend([
-            Instruction::If(BlockType::Empty),
-            Instruction::I32Const(0),
-            Instruction::Return,
-            Instruction::End,
-        ]);
+        instructions.push(Instruction::If(BlockType::Empty));
+        instructions.extend_from_slice(out_of_memory);
+        instructions.push(Instruction::End);
         instructions
     };
     let mut instructions = vec![
@@ -54,7 +57,7 @@ pub fn gen_malloc() -> Vec<Instruction<'static>> {
         Instruction::LocalSet(1),
     ];
     // A negative size is not an allocation.
-    instructions.extend(return_null_if(vec![
+    instructions.extend(stop_if(vec![
         Instruction::LocalGet(0),
         Instruction::I32Const(0),
         Instruction::I32LtS,
@@ -74,7 +77,7 @@ pub fn gen_malloc() -> Vec<Instruction<'static>> {
         Instruction::LocalSet(3),
     ]);
     // The block would end past 4 GiB (the addition wrapped).
-    instructions.extend(return_null_if(vec![
+    instructions.extend(stop_if(vec![
         Instruction::LocalGet(3),
         Instruction::LocalGet(1),
         Instruction::I32LtU,
@@ -101,15 +104,14 @@ pub fn gen_malloc() -> Vec<Instruction<'static>> {
         Instruction::MemorySize(0),
         Instruction::I32Sub,
         Instruction::MemoryGrow(0),
-        // If memory.grow returned -1, the host refused to grow (declared max or
-        // host-side cap reached). Return 0 (null) without advancing heap_ptr so
-        // callers / host bridges can detect failure cleanly instead of writing
-        // through an out-of-bounds pointer.
+        // memory.grow returned -1: the host refused to grow (declared max or
+        // host-side cap reached). Stop the program; heap_ptr is unchanged.
         Instruction::I32Const(-1),
         Instruction::I32Eq,
         Instruction::If(BlockType::Empty),
-        Instruction::I32Const(0),
-        Instruction::Return,
+    ]);
+    instructions.extend_from_slice(out_of_memory);
+    instructions.extend([
         Instruction::End, // end of grow-failed check
         Instruction::End, // end of needs-grow check
         // Store new heap pointer
@@ -353,53 +355,85 @@ pub fn gen_memcpy() -> Vec<Instruction<'static>> {
 mod tests {
     use super::*;
 
+    /// The failure branch the tests pass in: easy to find in the output.
+    fn stop() -> Vec<Instruction<'static>> {
+        vec![Instruction::Nop, Instruction::Unreachable]
+    }
+
     #[test]
     fn test_malloc_instructions_generated() {
-        let instructions = gen_malloc();
+        let instructions = gen_malloc(&stop());
         assert!(!instructions.is_empty());
         // Should start with GlobalGet to read heap pointer
         assert!(matches!(instructions[0], Instruction::GlobalGet(0)));
     }
 
-    /// Regression guard for MALLOC-IGNORES-MEMORY-GROW-FAILURE.
-    /// After `memory.grow`, the allocator MUST check the return value for -1
-    /// and bail out by returning a null pointer. A bare `Drop` after
-    /// `memory.grow` corrupts the heap pointer when the host caps memory.
+    /// Regression guard for MALLOC-IGNORES-MEMORY-GROW-FAILURE and
+    /// compiler-old #144. After `memory.grow`, the allocator MUST check the
+    /// return value for -1 and stop the program before advancing the heap
+    /// pointer. A bare `Drop` corrupts the heap pointer when the host caps
+    /// memory; returning 0 let callers write through address 0.
+    // Updated: compiler-old #144 — a failed grow stops the program instead
+    // of returning null (0); the check for -1 is still required.
     #[test]
     fn test_malloc_handles_memory_grow_failure() {
-        let instructions = gen_malloc();
+        let instructions = gen_malloc(&stop());
         let grow_idx = instructions
             .iter()
             .position(|i| matches!(i, Instruction::MemoryGrow(0)))
             .expect("malloc must call memory.grow");
 
-        // The instruction immediately after memory.grow must NOT be a Drop —
-        // that's the bug we fixed. It must consume the grow result with a
-        // comparison so failure (-1) is detected.
         let after_grow = &instructions[grow_idx + 1..];
         assert!(
             !matches!(after_grow.first(), Some(Instruction::Drop)),
             "memory.grow result must not be silently dropped (MALLOC-IGNORES-MEMORY-GROW-FAILURE)"
         );
 
-        // After memory.grow, the allocator must compare against -1 and
-        // return 0 (null) on failure. Verify the sequence is present.
-        let has_failure_check = after_grow.windows(4).any(|w| {
+        // memory.grow's result is compared with -1 and the failure branch
+        // runs the stop instructions.
+        let has_failure_check = after_grow.windows(5).any(|w| {
             matches!(w[0], Instruction::I32Const(-1))
                 && matches!(w[1], Instruction::I32Eq)
                 && matches!(w[2], Instruction::If(_))
-                && matches!(w[3], Instruction::I32Const(0))
+                && matches!(w[3], Instruction::Nop)
+                && matches!(w[4], Instruction::Unreachable)
         });
         assert!(
             has_failure_check,
-            "malloc must check memory.grow result for -1 and return null (0) on failure"
+            "malloc must check memory.grow result for -1 and stop the program on failure"
         );
 
-        // And the failure branch must use Return to exit before advancing heap_ptr.
-        let has_early_return = after_grow.iter().any(|i| matches!(i, Instruction::Return));
+        // The heap pointer is stored only after the failure branch.
+        let stop_idx = after_grow
+            .iter()
+            .position(|i| matches!(i, Instruction::Unreachable))
+            .unwrap();
+        let store_idx = after_grow
+            .iter()
+            .position(|i| matches!(i, Instruction::GlobalSet(_)))
+            .expect("malloc stores the new heap pointer");
         assert!(
-            has_early_return,
-            "malloc must Return early on grow failure so heap_ptr is not advanced"
+            stop_idx < store_idx,
+            "heap_ptr must not advance before the failure check"
+        );
+    }
+
+    /// No failure path of malloc returns a value: a negative size, an
+    /// address-space overflow and a refused grow all stop (#144).
+    #[test]
+    fn test_malloc_never_returns_null() {
+        let instructions = gen_malloc(&stop());
+        let returns_null = instructions.windows(2).any(|w| {
+            matches!(w[0], Instruction::I32Const(0)) && matches!(w[1], Instruction::Return)
+        });
+        assert!(!returns_null, "malloc must not return 0 on failure");
+        let stops = instructions
+            .iter()
+            .filter(|i| matches!(i, Instruction::Unreachable))
+            .count();
+        assert_eq!(
+            stops, 3,
+            "negative size, overflow and refused grow each stop"
         );
     }
 

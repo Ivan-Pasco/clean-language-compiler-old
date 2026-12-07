@@ -903,14 +903,16 @@ impl MirCodeGenerator<'_> {
                 .register_string_class_operations()
                 .map_err(|e| vec![e])?;
 
-            debug_mir!("DEBUG MIR: Registering conditional operations");
-            self.wasm_generator
-                .register_conditional_operations()
-                .map_err(|e| vec![e])?;
-
+            // Before the list behaviors: their growth stops with "out of
+            // memory" through `__err_fatal` (compiler-old #144).
             debug_mir!("DEBUG MIR: Registering error handling operations");
             self.wasm_generator
                 .register_error_handling_operations()
+                .map_err(|e| vec![e])?;
+
+            debug_mir!("DEBUG MIR: Registering conditional operations");
+            self.wasm_generator
+                .register_conditional_operations()
                 .map_err(|e| vec![e])?;
 
             // `math.abs(integer)` and integer `^` raise "integer overflow",

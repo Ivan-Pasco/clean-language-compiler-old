@@ -29,11 +29,15 @@ static ASYNC_TASKS: Mutex<std::collections::VecDeque<(i32, i32)>> =
 // CRITICAL: This must keep WASM global 0 (__heap_ptr) in sync with the host-side
 // allocation offset so that WASM-side malloc doesn't return addresses that overlap
 // with host-allocated data.
+//
+// A string that does not fit stops the program with "out of memory", like the
+// module's own `malloc` (compiler-old #144): returning 0 handed the program a
+// pointer to address 0 and it went on with a stale value.
 fn allocate_string_in_memory(
     memory: &Memory,
     caller: &mut Caller<'_, ()>,
     string_value: &str,
-) -> i32 {
+) -> Result<i32> {
     let string_bytes = string_value.as_bytes();
     let total_size = 4 + string_bytes.len(); // 4 bytes for length + string content
 
@@ -46,32 +50,29 @@ fn allocate_string_in_memory(
         0
     };
 
-    let mut next_offset = NEXT_ALLOCATION_OFFSET.lock().unwrap();
-    if wasm_heap > *next_offset {
-        *next_offset = wasm_heap;
-    }
-
-    let offset = *next_offset;
+    let offset = {
+        let next_offset = NEXT_ALLOCATION_OFFSET.lock().unwrap();
+        (*next_offset).max(wasm_heap)
+    };
     let aligned_end = offset + ((total_size + 7) & !7);
-    *next_offset = aligned_end;
-    drop(next_offset);
 
-    // Step 2: Grow memory if needed
+    // Step 2: Grow memory if needed; the offset only moves once it fits.
     let current_pages = memory.size(&caller) as usize;
     let current_bytes = current_pages * 65536;
     if aligned_end > current_bytes {
         let needed_pages = (aligned_end - current_bytes).div_ceil(65536) as u64;
         if memory.grow(&mut *caller, needed_pages).is_err() {
-            eprintln!("⚠️  WARNING: memory.grow failed for {needed_pages} pages");
-            return 0;
+            println!("out of memory");
+            return Err(wasmtime::Error::msg("out of memory"));
         }
     }
+    *NEXT_ALLOCATION_OFFSET.lock().unwrap() = aligned_end;
 
     // Step 3: Write string data
     let data = memory.data_mut(&mut *caller);
     if offset + total_size > data.len() {
-        eprintln!("⚠️  WARNING: Not enough WASM memory for string allocation. Offset: {offset}, Size: {total_size}, Memory: {memory_len}", memory_len = data.len());
-        return 0;
+        println!("out of memory");
+        return Err(wasmtime::Error::msg("out of memory"));
     }
 
     // Store length in first 4 bytes (little-endian)
@@ -87,7 +88,7 @@ fn allocate_string_in_memory(
             .ok();
     }
 
-    offset as i32
+    Ok(offset as i32)
 }
 
 /// The bytes at `ptr..ptr + len` in the module's memory; traps on a missing
@@ -829,7 +830,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "int_to_string",
-        |mut caller: Caller<'_, ()>, value: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, value: i32| -> wasmtime::Result<i32> {
             let string_value = value.to_string();
 
             // Get memory to store the string
@@ -839,14 +840,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            0 // Return null pointer on failure
+            Ok(0) // Return null pointer on failure
         },
     )?;
 
     linker.func_wrap(
         "env",
         "int64_to_string",
-        |mut caller: Caller<'_, ()>, value: i64| -> i32 {
+        |mut caller: Caller<'_, ()>, value: i64| -> wasmtime::Result<i32> {
             let string_value = value.to_string();
 
             if let Some(memory) = caller.get_export("memory") {
@@ -855,14 +856,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            0
+            Ok(0)
         },
     )?;
 
     linker.func_wrap(
         "env",
         "float_to_string",
-        |mut caller: Caller<'_, ()>, value: f64| -> i32 {
+        |mut caller: Caller<'_, ()>, value: f64| -> wasmtime::Result<i32> {
             let string_value = value.to_string();
 
             // Get memory to store the string
@@ -873,14 +874,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            0 // Return null pointer on failure
+            Ok(0) // Return null pointer on failure
         },
     )?;
 
     linker.func_wrap(
         "env",
         "bool_to_string",
-        |mut caller: Caller<'_, ()>, value: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, value: i32| -> wasmtime::Result<i32> {
             let string_value = if value != 0 { "true" } else { "false" };
 
             // Get memory to store the string
@@ -890,7 +891,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            0 // Return null pointer on failure
+            Ok(0) // Return null pointer on failure
         },
     )?;
 
@@ -900,13 +901,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "string.concat",
-        |mut caller: Caller<'_, ()>, ptr1: i32, ptr2: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, ptr1: i32, ptr2: i32| -> wasmtime::Result<i32> {
             // Get memory
             let memory = if let Some(Extern::Memory(mem)) = caller.get_export("memory") {
                 mem
             } else {
                 eprintln!("string.concat: Failed to get memory");
-                return 0; // Return null on failure
+                return Ok(0); // Return null on failure
             };
 
             let data = memory.data(&caller);
@@ -915,7 +916,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let p1 = ptr1 as usize;
             if p1 + 4 > data.len() {
                 eprintln!("string.concat: ptr1 out of bounds");
-                return 0;
+                return Ok(0);
             }
             let len1 =
                 u32::from_le_bytes([data[p1], data[p1 + 1], data[p1 + 2], data[p1 + 3]]) as usize;
@@ -924,19 +925,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Ok(s) => s.to_string(),
                     Err(e) => {
                         eprintln!("string.concat: str1 UTF-8 error: {}", e);
-                        return 0;
+                        return Ok(0);
                     }
                 }
             } else {
                 eprintln!("string.concat: str1 content out of bounds");
-                return 0;
+                return Ok(0);
             };
 
             // Read second string (length-prefixed)
             let p2 = ptr2 as usize;
             if p2 + 4 > data.len() {
                 eprintln!("string.concat: ptr2 out of bounds");
-                return 0;
+                return Ok(0);
             }
             let len2 =
                 u32::from_le_bytes([data[p2], data[p2 + 1], data[p2 + 2], data[p2 + 3]]) as usize;
@@ -945,12 +946,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Ok(s) => s.to_string(),
                     Err(e) => {
                         eprintln!("string.concat: str2 UTF-8 error: {}", e);
-                        return 0;
+                        return Ok(0);
                     }
                 }
             } else {
                 eprintln!("string.concat: str2 content out of bounds");
-                return 0;
+                return Ok(0);
             };
 
             // Concatenate strings
@@ -965,13 +966,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "string_concat",
-        |mut caller: Caller<'_, ()>, ptr1: i32, ptr2: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, ptr1: i32, ptr2: i32| -> wasmtime::Result<i32> {
             // Get memory
             let memory = if let Some(Extern::Memory(mem)) = caller.get_export("memory") {
                 mem
             } else {
                 eprintln!("string_concat: Failed to get memory");
-                return 0;
+                return Ok(0);
             };
 
             let data = memory.data(&caller);
@@ -980,7 +981,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let p1 = ptr1 as usize;
             if p1 + 4 > data.len() {
                 eprintln!("string_concat: ptr1 out of bounds");
-                return 0;
+                return Ok(0);
             }
             let len1 =
                 u32::from_le_bytes([data[p1], data[p1 + 1], data[p1 + 2], data[p1 + 3]]) as usize;
@@ -989,19 +990,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Ok(s) => s.to_string(),
                     Err(e) => {
                         eprintln!("string_concat: str1 UTF-8 error: {}", e);
-                        return 0;
+                        return Ok(0);
                     }
                 }
             } else {
                 eprintln!("string_concat: str1 content out of bounds");
-                return 0;
+                return Ok(0);
             };
 
             // Read second string (length-prefixed)
             let p2 = ptr2 as usize;
             if p2 + 4 > data.len() {
                 eprintln!("string_concat: ptr2 out of bounds");
-                return 0;
+                return Ok(0);
             }
             let len2 =
                 u32::from_le_bytes([data[p2], data[p2 + 1], data[p2 + 2], data[p2 + 3]]) as usize;
@@ -1010,12 +1011,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Ok(s) => s.to_string(),
                     Err(e) => {
                         eprintln!("string_concat: str2 UTF-8 error: {}", e);
-                        return 0;
+                        return Ok(0);
                     }
                 }
             } else {
                 eprintln!("string_concat: str2 content out of bounds");
-                return 0;
+                return Ok(0);
             };
 
             // Concatenate strings
@@ -1161,27 +1162,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "string_repeat",
-        |mut caller: Caller<'_, ()>, str_ptr: i32, _str_len: i32, count: i32| -> i32 {
+        |mut caller: Caller<'_, ()>,
+         str_ptr: i32,
+         _str_len: i32,
+         count: i32|
+         -> wasmtime::Result<i32> {
             let memory = if let Some(Extern::Memory(mem)) = caller.get_export("memory") {
                 mem
             } else {
-                return 0;
+                return Ok(0);
             };
             let result = {
                 let data = memory.data(&caller);
                 let ptr = str_ptr as usize;
                 if ptr + 4 > data.len() {
-                    return 0;
+                    return Ok(0);
                 }
                 let len =
                     u32::from_le_bytes([data[ptr], data[ptr + 1], data[ptr + 2], data[ptr + 3]])
                         as usize;
                 if ptr + 4 + len > data.len() {
-                    return 0;
+                    return Ok(0);
                 }
                 let s = match std::str::from_utf8(&data[ptr + 4..ptr + 4 + len]) {
                     Ok(s) => s.to_string(),
-                    Err(_) => return 0,
+                    Err(_) => return Ok(0),
                 };
                 let repeat_count = count.max(0) as usize;
                 s.repeat(repeat_count)
@@ -1193,27 +1198,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "string.repeat",
-        |mut caller: Caller<'_, ()>, str_ptr: i32, _str_len: i32, count: i32| -> i32 {
+        |mut caller: Caller<'_, ()>,
+         str_ptr: i32,
+         _str_len: i32,
+         count: i32|
+         -> wasmtime::Result<i32> {
             let memory = if let Some(Extern::Memory(mem)) = caller.get_export("memory") {
                 mem
             } else {
-                return 0;
+                return Ok(0);
             };
             let result = {
                 let data = memory.data(&caller);
                 let ptr = str_ptr as usize;
                 if ptr + 4 > data.len() {
-                    return 0;
+                    return Ok(0);
                 }
                 let len =
                     u32::from_le_bytes([data[ptr], data[ptr + 1], data[ptr + 2], data[ptr + 3]])
                         as usize;
                 if ptr + 4 + len > data.len() {
-                    return 0;
+                    return Ok(0);
                 }
                 let s = match std::str::from_utf8(&data[ptr + 4..ptr + 4 + len]) {
                     Ok(s) => s.to_string(),
-                    Err(_) => return 0,
+                    Err(_) => return Ok(0),
                 };
                 let repeat_count = count.max(0) as usize;
                 s.repeat(repeat_count)
@@ -1249,14 +1258,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "string_trim",
-        |mut caller: Caller<'_, ()>, ptr: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, ptr: i32| -> wasmtime::Result<i32> {
             // Extract string content first (immutable borrow)
             let trimmed_string = {
                 if let Some(memory) = caller.get_export("memory") {
                     if let Some(memory) = memory.into_memory() {
                         let data = memory.data(&caller);
                         if ptr as usize + 4 > data.len() {
-                            return 0;
+                            return Ok(0);
                         }
                         let len = u32::from_le_bytes([
                             data[ptr as usize],
@@ -1265,17 +1274,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             data[ptr as usize + 3],
                         ]) as usize;
                         if ptr as usize + 4 + len > data.len() {
-                            return 0;
+                            return Ok(0);
                         }
                         match std::str::from_utf8(&data[ptr as usize + 4..ptr as usize + 4 + len]) {
                             Ok(s) => s.trim().to_string(),
-                            Err(_) => return 0,
+                            Err(_) => return Ok(0),
                         }
                     } else {
-                        return 0;
+                        return Ok(0);
                     }
                 } else {
-                    return 0;
+                    return Ok(0);
                 }
             };
             // Now allocate with mutable borrow
@@ -1284,20 +1293,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     return allocate_string_in_memory(&memory, &mut caller, &trimmed_string);
                 }
             }
-            0
+            Ok(0)
         },
     )?;
 
     linker.func_wrap(
         "env",
         "string_trim_start",
-        |mut caller: Caller<'_, ()>, ptr: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, ptr: i32| -> wasmtime::Result<i32> {
             let trimmed_string = {
                 if let Some(memory) = caller.get_export("memory") {
                     if let Some(memory) = memory.into_memory() {
                         let data = memory.data(&caller);
                         if ptr as usize + 4 > data.len() {
-                            return 0;
+                            return Ok(0);
                         }
                         let len = u32::from_le_bytes([
                             data[ptr as usize],
@@ -1306,17 +1315,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             data[ptr as usize + 3],
                         ]) as usize;
                         if ptr as usize + 4 + len > data.len() {
-                            return 0;
+                            return Ok(0);
                         }
                         match std::str::from_utf8(&data[ptr as usize + 4..ptr as usize + 4 + len]) {
                             Ok(s) => s.trim_start().to_string(),
-                            Err(_) => return 0,
+                            Err(_) => return Ok(0),
                         }
                     } else {
-                        return 0;
+                        return Ok(0);
                     }
                 } else {
-                    return 0;
+                    return Ok(0);
                 }
             };
             if let Some(memory) = caller.get_export("memory") {
@@ -1324,20 +1333,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     return allocate_string_in_memory(&memory, &mut caller, &trimmed_string);
                 }
             }
-            0
+            Ok(0)
         },
     )?;
 
     linker.func_wrap(
         "env",
         "string_trim_end",
-        |mut caller: Caller<'_, ()>, ptr: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, ptr: i32| -> wasmtime::Result<i32> {
             let trimmed_string = {
                 if let Some(memory) = caller.get_export("memory") {
                     if let Some(memory) = memory.into_memory() {
                         let data = memory.data(&caller);
                         if ptr as usize + 4 > data.len() {
-                            return 0;
+                            return Ok(0);
                         }
                         let len = u32::from_le_bytes([
                             data[ptr as usize],
@@ -1346,17 +1355,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             data[ptr as usize + 3],
                         ]) as usize;
                         if ptr as usize + 4 + len > data.len() {
-                            return 0;
+                            return Ok(0);
                         }
                         match std::str::from_utf8(&data[ptr as usize + 4..ptr as usize + 4 + len]) {
                             Ok(s) => s.trim_end().to_string(),
-                            Err(_) => return 0,
+                            Err(_) => return Ok(0),
                         }
                     } else {
-                        return 0;
+                        return Ok(0);
                     }
                 } else {
-                    return 0;
+                    return Ok(0);
                 }
             };
             if let Some(memory) = caller.get_export("memory") {
@@ -1364,7 +1373,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     return allocate_string_in_memory(&memory, &mut caller, &trimmed_string);
                 }
             }
-            0
+            Ok(0)
         },
     )?;
 
@@ -1420,14 +1429,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "string_replace",
-        |mut caller: Caller<'_, ()>, string_ptr: i32, search_ptr: i32, replace_ptr: i32| -> i32 {
+        |mut caller: Caller<'_, ()>,
+         string_ptr: i32,
+         search_ptr: i32,
+         replace_ptr: i32|
+         -> wasmtime::Result<i32> {
             if let Some(memory) = caller.get_export("memory") {
                 if let Some(memory) = memory.into_memory() {
                     let data = memory.data(&caller);
 
                     // Read source string
                     if string_ptr as usize + 4 > data.len() {
-                        return 0;
+                        return Ok(0);
                     }
                     let len1 = u32::from_le_bytes([
                         data[string_ptr as usize],
@@ -1442,7 +1455,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                     // Read search string
                     if search_ptr as usize + 4 > data.len() {
-                        return 0;
+                        return Ok(0);
                     }
                     let len2 = u32::from_le_bytes([
                         data[search_ptr as usize],
@@ -1457,7 +1470,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                     // Read replace string
                     if replace_ptr as usize + 4 > data.len() {
-                        return 0;
+                        return Ok(0);
                     }
                     let len3 = u32::from_le_bytes([
                         data[replace_ptr as usize],
@@ -1477,7 +1490,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     return allocate_string_in_memory(&memory, &mut caller, &result);
                 }
             }
-            0
+            Ok(0)
         },
     )?;
 
@@ -1634,7 +1647,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "integer.toString",
-        |mut caller: Caller<'_, ()>, value: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, value: i32| -> wasmtime::Result<i32> {
             let string_value = value.to_string();
 
             // Get memory to store the string
@@ -1644,7 +1657,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            0 // Return null pointer on failure
+            Ok(0) // Return null pointer on failure
         },
     )?;
 
@@ -1662,7 +1675,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "number.toString",
-        |mut caller: Caller<'_, ()>, value: f64| -> i32 {
+        |mut caller: Caller<'_, ()>, value: f64| -> wasmtime::Result<i32> {
             let string_value = value.to_string();
 
             // Get memory to store the string
@@ -1672,7 +1685,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            0 // Return null pointer on failure
+            Ok(0) // Return null pointer on failure
         },
     )?;
 
@@ -1704,7 +1717,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap(
         "env",
         "boolean.toString",
-        |mut caller: Caller<'_, ()>, value: i32| -> i32 {
+        |mut caller: Caller<'_, ()>, value: i32| -> wasmtime::Result<i32> {
             let string_value = if value != 0 { "true" } else { "false" };
 
             // Get memory to store the string
@@ -1714,7 +1727,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            0 // Return null pointer on failure
+            Ok(0) // Return null pointer on failure
         },
     )?;
 

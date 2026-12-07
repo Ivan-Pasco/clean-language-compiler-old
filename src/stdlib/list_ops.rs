@@ -10,7 +10,7 @@ use crate::stdlib::list_class::{missing, ListClass};
 use crate::stdlib::register_stdlib_function;
 use crate::stdlib::string_class::StringClass;
 use crate::types::WasmType;
-use wasm_encoder::{BlockType, Instruction, MemArg};
+use wasm_encoder::{Instruction, MemArg};
 
 /// 4-byte aligned access to a list header word at `offset`.
 fn header(offset: u64) -> MemArg {
@@ -99,14 +99,8 @@ impl ListManager {
             Instruction::I32Const(LIST_HEADER_BYTES),
             Instruction::I32Add,
             Instruction::Call(malloc),
+            // `__malloc` stops the program when memory cannot grow (#144).
             Instruction::LocalSet(1),
-            // `__malloc` returns 0 when memory cannot grow: trap instead of
-            // writing the header over address 0.
-            Instruction::LocalGet(1),
-            Instruction::I32Eqz,
-            Instruction::If(BlockType::Empty),
-            Instruction::Unreachable,
-            Instruction::End,
             // size = 0
             Instruction::LocalGet(1),
             Instruction::I32Const(0),
