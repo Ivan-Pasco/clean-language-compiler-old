@@ -1,0 +1,16 @@
+// Migrate: contract-blocks (decision 2.8 of batch 2)
+// Expected output:
+//   6
+
+start:
+	print(safe(2, 3))
+
+functions:
+	integer safe(integer a, integer b)
+		before:
+			a >= 0
+		// both must be small
+			b < 100
+		after:
+			result >= 0
+		return a * b

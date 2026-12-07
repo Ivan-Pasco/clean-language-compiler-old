@@ -22,7 +22,7 @@ start:
 
 functions:
 	any probe()
-		later r = api.get("/x")
+		later ApiResponse r = start api.get("/x")
 		if r.ok
 			print(r.json("name"))
 			print(r.body)

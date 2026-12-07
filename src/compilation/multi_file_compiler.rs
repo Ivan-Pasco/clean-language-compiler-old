@@ -373,7 +373,16 @@ impl MultiFileCompiler {
         unit.project_root = root.clone();
 
         // Discover and load all modules via explicit import: statements
-        self.discover_modules(&mut unit, &mut graph, &search_paths, &root)?;
+        let mut discovered: HashSet<CompilationModuleId> = HashSet::new();
+        let entry_module = unit.entry_module;
+        self.discover_modules(
+            &mut unit,
+            &mut graph,
+            &search_paths,
+            &root,
+            vec![entry_module],
+            &mut discovered,
+        )?;
 
         // If a manifest declared shared: folders, scan them and add any .cln files
         // that were not already discovered via imports.  These files compile as part of
@@ -621,6 +630,25 @@ impl MultiFileCompiler {
                 graph.add_module(id);
                 tracing::debug!("Generated synthetic page route registrations (E-PGREG fix)");
             }
+        }
+
+        // A file of a `shared:` folder lists what it uses in `import:` like
+        // every other file (MOD-19): its imports are loaded and linked too.
+        let not_discovered: Vec<CompilationModuleId> = unit
+            .modules
+            .iter()
+            .filter(|(id, m)| !m.plugin_generated && !discovered.contains(*id))
+            .map(|(id, _)| *id)
+            .collect();
+        if !not_discovered.is_empty() {
+            self.discover_modules(
+                &mut unit,
+                &mut graph,
+                &search_paths,
+                &root,
+                not_discovered,
+                &mut discovered,
+            )?;
         }
 
         // Determine compilation order. Modules are named by name and path so
@@ -1201,10 +1229,11 @@ impl MultiFileCompiler {
         graph: &mut ModuleGraph,
         search_paths: &[PathBuf],
         root: &Path,
+        starts: Vec<CompilationModuleId>,
+        processed: &mut HashSet<CompilationModuleId>,
     ) -> Result<(), Vec<CompilerError>> {
         let mut errors = Vec::new();
-        let mut to_process: Vec<CompilationModuleId> = vec![unit.entry_module];
-        let mut processed: HashSet<CompilationModuleId> = HashSet::new();
+        let mut to_process: Vec<CompilationModuleId> = starts;
 
         while let Some(current_id) = to_process.pop() {
             if processed.contains(&current_id) {

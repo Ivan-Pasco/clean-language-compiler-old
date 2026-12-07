@@ -1332,15 +1332,16 @@ impl HirValidator {
 
             HirStatement::LaterAssignment {
                 variable,
+                declared_type,
                 expression,
                 location: _,
             } => {
                 Self::validate_expression(context, expression);
                 // Declare the variable for later use (async context)
-                let inferred_type = HirType::Inferred {
+                let inferred_type = declared_type.clone().unwrap_or(HirType::Inferred {
                     id: 0,
                     location: expression.location().clone(),
-                };
+                });
                 context.declare_variable(variable.clone(), inferred_type);
             }
 
@@ -2229,7 +2230,11 @@ mod class005_tests {
         hir_builder.build_hir(ast).expect("hir build failed").hir
     }
 
-    /// CLASS005: `ensure` appearing after non-contract logic must be rejected.
+    /// CLASS005: an `after:` block appearing after non-contract logic must be
+    /// rejected.
+    // Updated: convergence decision 02-types-functions-modules 2.8 (`require`
+    // and `ensure` lines were removed; the contracts are `before:` / `after:`
+    // blocks, and a misplaced block is CLASS005 when the body is parsed).
     #[test]
     fn test_class005_ensure_after_logic_is_error() {
         let source = concat!(
@@ -2237,22 +2242,29 @@ mod class005_tests {
             "\tprint(divide(10, 2).toString())\n",
             "\nfunctions:\n",
             "\tinteger divide(integer a, integer b)\n",
-            "\t\trequire b != 0\n",
-            "\t\tinteger result = a / b\n",
-            "\t\tensure result * b == a\n",
-            "\t\treturn result\n",
+            "\t\tbefore:\n",
+            "\t\t\tb != 0\n",
+            "\t\tinteger quotient = a / b\n",
+            "\t\tafter:\n",
+            "\t\t\tresult * b == a\n",
+            "\t\treturn quotient\n",
         );
-        let hir = build_hir(source);
-        let result = HirValidator::validate(&hir);
-        assert!(
-            result.is_err(),
-            "CLASS005: expected error when ensure appears after variable declaration"
-        );
-        let errors = result.unwrap_err();
+        let source_code = SourceCode::new(source.to_string(), "test.cln".to_string());
+        let tokens = SpecificationLexer::new(&source_code)
+            .tokenize()
+            .expect("lex failed");
+        let errors = match SpecificationParser::new(tokens).parse_program() {
+            Ok(ast) => match HirBuilder::new().build_hir(ast) {
+                Ok(built) => HirValidator::validate(&built.hir).err().unwrap_or_default(),
+                Err(e) => vec![e],
+            },
+            Err(e) => vec![e],
+        };
         assert!(
             errors
                 .iter()
-                .any(|e| e.to_string().contains("CLASS005") || e.to_string().contains("ensure")),
+                .any(|e| e.to_string().contains("CLASS005")
+                    || e.to_string().contains("out of place")),
             "Expected CLASS005 error, got: {:?}",
             errors
         );
@@ -2266,8 +2278,11 @@ mod class005_tests {
             "\tprint(\"ok\")\n",
             "\nfunctions:\n",
             "\tinteger double(integer x)\n",
-            "\t\trequire x >= 0\n",
-            "\t\tensure result > 0\n",
+            // Updated: convergence decision 02 2.8 (before:/after: blocks).
+            "\t\tbefore:\n",
+            "\t\t\tx >= 0\n",
+            "\t\tafter:\n",
+            "\t\t\tresult > 0\n",
             "\t\treturn x * 2\n",
         );
         let hir = build_hir(source);

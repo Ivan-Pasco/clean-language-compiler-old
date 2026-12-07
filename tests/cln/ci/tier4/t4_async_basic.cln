@@ -6,7 +6,7 @@
 //   plain function in the `functions:` block.
 
 start:
-	later result = start fetchGreeting()
+	later string result = start fetchGreeting()
 	print(result)
 
 functions:

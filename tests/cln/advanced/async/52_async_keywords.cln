@@ -1,11 +1,11 @@
 start:
 
 	// Test start keyword for async execution
-	later result1 = start fetchData("https://api.example.com/data1")
+	later string result1 = start fetchData("https://api.example.com/data1")
 	print("Started async fetch for data1")
 
 	// Test later keyword for deferred execution
-	later data2 = start fetchData("https://api.example.com/data2")
+	later string data2 = start fetchData("https://api.example.com/data2")
 	print("Scheduled async fetch for data2")
 
 	// Test background keyword for fire-and-forget operations

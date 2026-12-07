@@ -1,0 +1,17 @@
+// Test: bugfixes/phase4c_intent_rejected
+// Grammar: setup_block (description)
+// Semantic: AI-07 — `intent` was removed; a function states its purpose with `description`; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: `intent` was removed
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print(one())
+
+functions:
+	integer one()
+		intent "Return one"
+		return 1

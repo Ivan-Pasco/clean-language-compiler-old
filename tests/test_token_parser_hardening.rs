@@ -235,7 +235,11 @@ fn build_and_source_blocks_reject_unknown_keys() {
         "{}",
         error
     );
-    let error = parse_err("source:\n\tspec \"a\"\n\tbogus \"b\"\n\nstart:\n\tprint(1)\n");
+    // Updated: convergence decision 03 AI-04/AI-05 — `source:` keys take a
+    // colon and both `spec` and `version` are written.
+    let error = parse_err(
+        "source:\n\tspec: \"a\"\n\tversion: \"1\"\n\tbogus \"b\"\n\nstart:\n\tprint(1)\n",
+    );
     assert!(
         error
             .to_string()
@@ -243,16 +247,20 @@ fn build_and_source_blocks_reject_unknown_keys() {
         "{}",
         error
     );
-    let error = parse_err("source:\n\tspec 42\n\nstart:\n\tprint(1)\n");
+    let error = parse_err("source:\n\tspec: 42\n\nstart:\n\tprint(1)\n");
     assert!(
         error.to_string().contains("Expected a string after 'spec'"),
         "{}",
         error
     );
-    for src in [
-        "source:\n\tspec \"pricing/rules\"\n\tversion \"v2\"\n\nstart:\n\tprint(1)\n",
-        "source:\n\tspec: \"pricing/rules\"\n\tversion: \"v2\"\n\nstart:\n\tprint(1)\n",
-    ] {
+    let error =
+        parse_err("source:\n\tspec \"pricing/rules\"\n\tversion: \"v2\"\n\nstart:\n\tprint(1)\n");
+    assert!(
+        error.to_string().contains("Write the key with a colon"),
+        "{}",
+        error
+    );
+    for src in ["source:\n\tspec: \"pricing/rules\"\n\tversion: \"v2\"\n\nstart:\n\tprint(1)\n"] {
         let program = parse(src).unwrap_or_else(|e| panic!("must parse: {:?}", e));
         match program.source_block {
             Some(Statement::SourceBlock {

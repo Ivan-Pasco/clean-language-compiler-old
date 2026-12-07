@@ -431,3 +431,136 @@ impl<'a> TypeInference<'a> {
         ));
     }
 }
+
+/// Phase 4C (functions and classes) old forms that need types.
+impl<'a> TypeInference<'a> {
+    /// `later x = ...` without a type (ASY-01): under `cln migrate`, the
+    /// rewrite writes the value's type in. Outside it the parser reports
+    /// the error.
+    pub(super) fn record_later_type(
+        &mut self,
+        variable: &str,
+        value_type: &ConcreteType,
+        location: &SourceLocation,
+    ) {
+        if !collector::active() {
+            return;
+        }
+        let kind = match self.clean_type_name(value_type) {
+            Some(type_name) => SiteKind::Replace {
+                old: format!("later {variable}"),
+                new: format!("later {type_name} {variable}"),
+            },
+            None => SiteKind::Todo {
+                message: format!(
+                    "write the type of `{variable}`: `later T {variable} = start f()`"
+                ),
+            },
+        };
+        collector::record("later-typed", location.clone(), kind);
+    }
+
+    /// A function's last line used as its result (decision 2.5 of batch
+    /// 2): the result is returned with `return`. `location` is where the
+    /// line starts.
+    pub(super) fn report_automatic_return(&mut self, location: &SourceLocation) {
+        if collector::active() {
+            collector::record(
+                "explicit-return",
+                location.clone(),
+                SiteKind::Insert {
+                    text: "return ".to_string(),
+                },
+            );
+            return;
+        }
+        if !crate::migrate::rules::enforced("explicit-return") {
+            return;
+        }
+        self.errors.push(CompilerError::Validation {
+            context: Box::new(
+                ErrorContext::new(
+                    "A function returns its result with `return`: the last line is not returned \
+                     by itself"
+                        .to_string(),
+                    Some("return total".to_string()),
+                    ErrorType::Validation,
+                    Some(location.clone()),
+                )
+                .with_error_code("FUNC004"),
+            ),
+        });
+    }
+
+    /// `Point()` for a class whose automatic constructor needs arguments
+    /// (decision 2.10 of batch 2): the old form left those fields at their
+    /// zero values; the rewrite passes the zero values by name.
+    pub(super) fn report_short_constructor_call(
+        &mut self,
+        class_name: &str,
+        missing: &[(String, ConcreteType)],
+        location: &SourceLocation,
+    ) {
+        let names: Vec<&str> = missing.iter().map(|(n, _)| n.as_str()).collect();
+        if collector::active() {
+            let values: Option<Vec<String>> = missing
+                .iter()
+                .map(|(name, t)| zero_value(t).map(|v| format!("{name}: {v}")))
+                .collect();
+            let kind = match values {
+                Some(values) => SiteKind::Replace {
+                    old: format!("{class_name}()"),
+                    new: format!("{class_name}({})", values.join(", ")),
+                },
+                None => SiteKind::Todo {
+                    message: format!(
+                        "`{class_name}()` needs a value for {}: pass them, or give the fields starting values",
+                        names.join(", ")
+                    ),
+                },
+            };
+            collector::record("constructor-args", location.clone(), kind);
+            return;
+        }
+        if !crate::migrate::rules::enforced("constructor-args") {
+            return;
+        }
+        self.errors.push(CompilerError::semantic_error_with_code(
+            format!(
+                "'{class_name}' needs a value for {}: its fields have no starting value",
+                names
+                    .iter()
+                    .map(|n| format!("'{n}'"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Some(format!(
+                "Pass them, e.g. `{class_name}({})`, or give the fields starting values",
+                names
+                    .iter()
+                    .map(|n| format!("{n}: ..."))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+            Some(location.clone()),
+            "FUNC002",
+        ));
+    }
+}
+
+/// The value a field without a starting value used to hold (the old zero
+/// value), written in Clean; `None` for a class or other type with no
+/// literal.
+fn zero_value(t: &ConcreteType) -> Option<String> {
+    Some(match t {
+        ConcreteType::Integer | ConcreteType::IntegerSized { .. } => "0".to_string(),
+        ConcreteType::Number | ConcreteType::NumberSized { .. } => "0.0".to_string(),
+        ConcreteType::String => "\"\"".to_string(),
+        ConcreteType::Boolean => "false".to_string(),
+        ConcreteType::Array(_) => "[]".to_string(),
+        ConcreteType::Pairs(_, _) => "{}".to_string(),
+        ConcreteType::Optional(_) => "none".to_string(),
+        _ if t.is_integer64() => "0".to_string(),
+        _ => return None,
+    })
+}

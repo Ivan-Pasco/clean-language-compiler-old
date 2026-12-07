@@ -45,8 +45,10 @@ use wasmparser::{Parser as WasmParser, Payload, Validator};
 
 use clean_language_compiler::MemoryTier;
 
+// Updated: convergence decision 02 2.10 — the automatic constructor takes
+// every field without a starting value, so the repro passes `score`.
 const REPRO: &str = r#"start:
-	Container c = Container()
+	Container c = Container(score: 0.0)
 	c.set_score(3.14)
 	print(c.render())
 

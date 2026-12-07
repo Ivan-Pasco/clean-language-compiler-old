@@ -3,13 +3,16 @@ start:
 	print(discount.toString())
 	string message = greet("World")
 	print(message)
-// Test: combined spec, intent, and require in functions
+// Test: combined description, spec, and before: in functions
+// Updated: convergence decision 03-stdlib-state-async-testing AI-07 (`intent`
+// was removed; a function states its purpose with `description`).
 
 functions:
 	number calculateDiscount(number price, string tier)
+		description "Apply tier-based percentage discount to price"
 		spec "pricing/discount-rules"
-		intent "Apply tier-based percentage discount to price"
-		require price > 0.0
+		before:
+			price > 0.0
 		if tier == "gold"
 			return price * 0.20
 		if tier == "silver"
@@ -17,8 +20,9 @@ functions:
 		return price * 0.05
 
 	string greet(string name)
+		description "Create a personalized greeting message"
 		spec "ui/greeting"
-		intent "Create a personalized greeting message"
-		require name != ""
+		before:
+			name != ""
 		return "Hello, " + name + "!"
 

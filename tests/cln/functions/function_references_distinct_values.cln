@@ -1,29 +1,24 @@
-// Test: functions — First-class function references yield distinct stable indices
-// Regression: COMPILER_FN_POINTERS_UNIMPL — previously every function reference
-// compiled to i32.const 0, so every handler shared the same value. Fix emits the
-// function's WASM index plus a __indirect_function_table so hosts can dispatch.
-// Changed in 0.33.184: a function reference is held by a `handler` (grammar.ebnf
-// handler_type), not an `integer`; passing a function where an integer is
-// expected is SEM001, and a handler is not compared with 0 (developer decision)
+// Test: functions — a function is not a value
+// Grammar: type (no handler_type)
+// Semantic: decision 2.6 (batch 2) — the `handler` type was removed; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: The `handler` type was removed: functions are not values
+//
+// Updated: convergence decision 02-types-functions-modules 2.6 (this test
+// checked that function references held by `handler` were distinct; function
+// values were removed from the language).
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 start:
-	handler a = handler_a
-	handler b = handler_b
-	handler a2 = handler_a
-	// Distinct references must produce distinct values.
-	// Same function must produce the same value across references.
-	if same(a, b)
-		print("FAIL: distinct functions collided")
-	if not same(a, a2)
-		print("FAIL: same function produced different values")
-	if not same(handler_b, b)
-		print("FAIL: a function passed directly differs from its handler")
+	handler a = handlerA
+	handler b = handlerB
 	print("OK")
 
 functions:
-	boolean same(handler first, handler second)
-		return first == second
-	handler_a()
-		integer x = 0
-	handler_b()
-		integer x = 0
+	void handlerA()
+		print("a")
+	void handlerB()
+		print("b")

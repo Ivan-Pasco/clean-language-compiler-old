@@ -1,6 +1,6 @@
 //! Multi-file import diagnostics.
 //!
-//! * Two files joined into one namespace (file-path imports, `shared:`)
+//! * Two files joined into one namespace (file-path imports)
 //!   that define a function with the same name are a SEM003 redefinition;
 //!   modules imported by name may each declare the same public name. The merge used to keep whichever came first
 //!   (HashMap order), so one module silently called the other's function.
@@ -149,4 +149,85 @@ fn import_cycle_names_modules_and_import_location() {
     );
     // The import that closes the cycle is on line 2 of its file.
     assert!(joined.contains("@2:2"), "{joined}");
+}
+
+/// A package manifest with `app/lib` as a `shared:` folder and
+/// `app/server/main.cln` as the entry; `files` are written under the root.
+fn shared_project(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("app/lib")).unwrap();
+    std::fs::create_dir_all(dir.path().join("app/server")).unwrap();
+    std::fs::write(
+        dir.path().join("main.cln"),
+        "package: Demo\n\tversion: \"1.0.0\"\n\tshared: [app/lib]\n\ttarget: server\n\t\tentry: app/server/main.cln\n",
+    )
+    .unwrap();
+    for (path, text) in files {
+        std::fs::write(dir.path().join(path), text).unwrap();
+    }
+    dir
+}
+
+const TRIPLE: &str = "functions:\n\tpublic:\n\t\tinteger triple(integer x)\n\t\t\treturn x * 3\n";
+const BOX: &str =
+    "class Box\n\tinteger v\n\tfunctions:\n\t\tpublic:\n\t\t\tinteger get()\n\t\t\t\treturn v\n";
+
+/// MOD-19: a `shared:` folder only says which folders are compiled; a file
+/// that uses a function or class of one of its files imports it.
+#[test]
+fn shared_folder_names_need_an_import() {
+    let dir = shared_project(&[
+        ("app/lib/math3.cln", TRIPLE),
+        ("app/lib/Box.cln", BOX),
+        (
+            "app/server/main.cln",
+            "start:\n\tprint(triple(5))\n\tBox b = Box(2)\n\tprint(b.get())\n",
+        ),
+    ]);
+    let errors = compile_errors(dir.path(), "main.cln").join("\n");
+    assert!(
+        errors.contains("'triple' is declared in app/lib/math3, which this file does not import"),
+        "{errors}"
+    );
+    assert!(
+        errors.contains("Class 'Box' is declared in app/lib/Box, which this file does not import"),
+        "{errors}"
+    );
+}
+
+#[test]
+fn shared_folder_names_work_when_imported() {
+    let dir = shared_project(&[
+        ("app/lib/math3.cln", TRIPLE),
+        ("app/lib/Box.cln", BOX),
+        (
+            "app/server/main.cln",
+            "import:\n\tapp/lib/math3\n\tapp/lib/Box\n\nstart:\n\tprint(math3.triple(5))\n\tBox b = Box(2)\n\tprint(b.get())\n",
+        ),
+    ]);
+    compile_multi_file_with_memory_tier(
+        dir.path().join("main.cln"),
+        vec![dir.path().to_path_buf()],
+        0,
+        None,
+        MemoryTier::Standard,
+        false,
+    )
+    .expect("imported shared-folder names compile");
+}
+
+/// MOD-19 with decision 2.4 of batch 2: only the entry file has `start:`,
+/// files of `shared:` folders included.
+#[test]
+fn start_in_a_shared_folder_file_is_import006() {
+    let dir = shared_project(&[
+        ("app/lib/setup.cln", "start:\n\tprint(\"setup\")\n"),
+        ("app/server/main.cln", "start:\n\tprint(\"main\")\n"),
+    ]);
+    let errors = compile_errors(dir.path(), "main.cln").join("\n");
+    assert!(
+        errors.contains("IMPORT006")
+            || errors.contains("Only the program's entry file has `start:`"),
+        "{errors}"
+    );
 }

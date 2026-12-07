@@ -1,0 +1,13 @@
+// Test: bugfixes/phase4c_spec_outside_header_rejected
+// Grammar: function_header (spec line)
+// Semantic: AI-02 — `spec` is only a line of a function header; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: `spec` links a function to its document: write it in the function's header
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	spec "docs/start.md"
+	print(1)

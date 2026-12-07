@@ -1,0 +1,6 @@
+class Box
+	integer v
+	functions:
+		public:
+			integer doubled()
+				return v * 2

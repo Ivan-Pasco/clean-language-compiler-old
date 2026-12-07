@@ -686,11 +686,25 @@ impl TokenParser {
                 Ok(Expression::Variable(token.text))
             }
             TokenKind::Start => {
-                // start keyword for async execution: start fetchData()
+                // `start f()` is only the value of a `later` declaration
+                // (ASY-08), which reads it itself; anywhere else it is the
+                // old form and the call runs right away.
                 let location = self.current().location.clone();
                 self.bump(); // consume 'start'
                 self.skip_whitespace();
                 let expression = Box::new(self.parse_expression()?);
+                // Reported once the value parsed: a plugin's own statement
+                // that starts with the word (frame.canvas `start animState
+                // "fly"`) is not this form.
+                if matches!(
+                    expression.as_ref(),
+                    Expression::Call(..)
+                        | Expression::MethodCall { .. }
+                        | Expression::StaticMethodCall { .. }
+                        | Expression::NamespaceCall { .. }
+                ) {
+                    self.check_start_outside_later(&location);
+                }
                 Ok(Expression::StartExpression {
                     expression,
                     location,

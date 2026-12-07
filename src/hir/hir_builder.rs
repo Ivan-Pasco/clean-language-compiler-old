@@ -518,14 +518,17 @@ impl HirBuilder {
     /// Not built when the class's parent declares a constructor (the child
     /// must declare one and call `base(...)`, CLASS009), when the parent is
     /// not declared in this file, or when the class has no fields.
-    fn collect_automatic_constructors(&mut self, program: &Program) {
+    fn collect_automatic_constructors(&mut self, program: &Program) -> Result<(), CompilerError> {
         let classes: HashMap<&str, &Class> = program
             .classes
             .iter()
             .map(|c| (c.name.as_str(), c))
             .collect();
         for class in &program.classes {
-            if class.constructor.is_some() {
+            if let Some(constructor) = &class.constructor {
+                if constructor.body.is_empty() {
+                    self.report_bodyless_constructor(class, constructor, &classes)?;
+                }
                 continue;
             }
             let Some(fields) = Self::automatic_constructor_fields(class, &classes) else {
@@ -552,6 +555,134 @@ impl HirBuilder {
                 },
             );
         }
+        Ok(())
+    }
+
+    /// A body-less `constructor(...)` (decision 2.10 of batch 2) is the
+    /// old form: the automatic constructor stores the fields. The rewrite
+    /// removes it when the automatic constructor takes the same arguments,
+    /// and otherwise writes the constructor with a body that does what the
+    /// old form did (each parameter named like a field stored in it, other
+    /// fields at their old zero value).
+    fn report_bodyless_constructor(
+        &mut self,
+        class: &Class,
+        constructor: &Constructor,
+        classes: &HashMap<&str, &Class>,
+    ) -> Result<(), CompilerError> {
+        let Some(location) = constructor.location.clone() else {
+            return Ok(());
+        };
+        if crate::parser::token_parser::old_forms::is_plugin_generated(&location) {
+            return Ok(());
+        }
+        let kind = Self::bodyless_constructor_rewrite(class, constructor, classes);
+        let error = CompilerError::semantic_error_with_code(
+            "A constructor without a body was removed: the automatic constructor takes the \
+             fields, or write a body"
+                .to_string(),
+            Some(
+                "Remove the line (the automatic constructor takes every field), or write \
+                 `constructor(integer startX)` with a body that sets the fields"
+                    .to_string(),
+            ),
+            Some(location.clone()),
+            "SYN002",
+        );
+        if crate::migrate::collector::active() {
+            crate::migrate::collector::record("constructor-body", location, kind);
+        } else if crate::migrate::rules::enforced("constructor-body") {
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn bodyless_constructor_rewrite(
+        class: &Class,
+        constructor: &Constructor,
+        classes: &HashMap<&str, &Class>,
+    ) -> crate::migrate::collector::SiteKind {
+        use crate::migrate::collector::SiteKind;
+        let todo = |message: &str| SiteKind::Todo {
+            message: message.to_string(),
+        };
+        if constructor
+            .parameters
+            .iter()
+            .any(|p| p.default_value.is_some())
+        {
+            return todo("give this constructor a body that sets the fields (its parameters have default values)");
+        }
+        let params = &constructor.parameters;
+        if let Some(fields) = Self::automatic_constructor_fields(class, classes) {
+            let same_prefix = params.len() <= fields.len()
+                && params
+                    .iter()
+                    .zip(&fields)
+                    .all(|(p, f)| p.name == f.name && p.type_ == f.type_);
+            let rest_have_values = fields
+                .iter()
+                .skip(params.len())
+                .all(|f| f.default_value.is_some());
+            if same_prefix && rest_have_values {
+                return SiteKind::DeleteLine;
+            }
+        }
+        if class.base_class.is_some() {
+            return todo(
+                "write this constructor with a body that calls `base(...)` and sets the fields",
+            );
+        }
+        let field_names: HashSet<&str> = class.fields.iter().map(|f| f.name.as_str()).collect();
+        let param_name = |name: &str| {
+            if field_names.contains(name) {
+                format!("{name}Value")
+            } else {
+                name.to_string()
+            }
+        };
+        let header = format!(
+            "constructor({})",
+            params
+                .iter()
+                .map(|p| format!("{} {}", p.type_, param_name(&p.name)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        let mut lines = vec![header];
+        for param in params {
+            if field_names.contains(param.name.as_str()) {
+                lines.push(format!("\t{} = {}", param.name, param_name(&param.name)));
+            }
+        }
+        for field in &class.fields {
+            if field.is_static
+                || field.default_value.is_some()
+                || params.iter().any(|p| p.name == field.name)
+            {
+                continue;
+            }
+            let zero = match &field.type_ {
+                Type::Integer | Type::IntegerSized { .. } => "0".to_string(),
+                Type::Number | Type::NumberSized { .. } => "0.0".to_string(),
+                Type::String => "\"\"".to_string(),
+                Type::Boolean => "false".to_string(),
+                Type::List(..) => "[]".to_string(),
+                Type::Pairs(..) => "{}".to_string(),
+                Type::Nullable(_) => "none".to_string(),
+                _ => {
+                    return todo(&format!(
+                        "write this constructor with a body that sets `{}`",
+                        field.name
+                    ))
+                }
+            };
+            lines.push(format!("\t{} = {zero}", field.name));
+        }
+        if lines.len() == 1 {
+            return SiteKind::DeleteLine;
+        }
+        SiteKind::ReplaceLine { lines }
     }
 
     /// The fields an automatic constructor of `class` takes, parent's
@@ -1041,7 +1172,7 @@ impl HirBuilder {
         Self::validate_section_order(&program)?;
         let strip_checks = self.resolve_build_setting(&program)? || self.release_mode;
         self.collect_file_constants(&program)?;
-        self.collect_automatic_constructors(&program);
+        self.collect_automatic_constructors(&program)?;
 
         // Pre-scan phase: populate the named-argument signature registry so that
         // named args can be validated and reordered when expressions are lowered.
@@ -2621,12 +2752,18 @@ impl HirBuilder {
 
             Statement::LaterAssignment {
                 variable,
+                declared_type,
                 expression,
                 location,
             } => {
                 let hir_expr = self.build_expression(expression)?;
+                let declared_type = match declared_type {
+                    Some(t) => Some(self.build_type(t)?),
+                    None => None,
+                };
                 Ok(HirStatement::LaterAssignment {
                     variable: variable.clone(),
+                    declared_type,
                     expression: hir_expr,
                     location: location.clone().unwrap_or_default(),
                 })

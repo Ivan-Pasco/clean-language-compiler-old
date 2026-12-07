@@ -1,0 +1,11 @@
+// Migrate: intent (AI-07)
+// Expected output:
+//   1
+
+start:
+	print(one())
+
+functions:
+	integer one()
+		intent "Return one"
+		return 1

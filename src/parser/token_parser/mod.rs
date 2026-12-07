@@ -108,6 +108,14 @@ pub struct TokenParser {
     /// Byte ranges of plugin block bodies: their text is the plugin's, so
     /// the indentation rule does not look inside them.
     pub(super) raw_spans: Vec<(usize, usize)>,
+    /// True while a `spec` / `intent` line of a function header is parsed
+    /// (AI-02: `spec` is valid only there).
+    pub(super) in_spec_header: bool,
+    /// True while the header line being parsed is the body's first line
+    /// and the body has no `description` (where `intent` becomes one).
+    pub(super) header_first_line: bool,
+    /// The function whose header is being parsed has a `description`.
+    pub(super) header_has_description: bool,
 }
 
 impl TokenParser {
@@ -126,6 +134,9 @@ impl TokenParser {
             lenient_section_order: false,
             pending_synthetic_classes: Vec::new(),
             member_names: false,
+            in_spec_header: false,
+            header_first_line: false,
+            header_has_description: false,
         }
     }
 
@@ -150,6 +161,9 @@ impl TokenParser {
             lenient_section_order: false,
             pending_synthetic_classes: Vec::new(),
             member_names: false,
+            in_spec_header: false,
+            header_first_line: false,
+            header_has_description: false,
         }
     }
 

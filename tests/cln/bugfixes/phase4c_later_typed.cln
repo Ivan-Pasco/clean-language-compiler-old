@@ -1,0 +1,22 @@
+// Test: bugfixes/phase4c_later_typed
+// Grammar: later_assignment
+// Semantic: ASY-01, ASY-07 — `later T x = start f()`; the value is checked against T
+// Fixed in: compiler 0.33.212
+// Expected output:
+//   before
+//   10
+//   hello
+
+start:
+	later integer n = start twice(5)
+	later string word = start greet()
+	print("before")
+	print(n)
+	print(word)
+
+functions:
+	integer twice(integer x)
+		return x * 2
+
+	string greet()
+		return "hello"

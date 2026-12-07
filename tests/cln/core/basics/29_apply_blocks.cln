@@ -29,10 +29,9 @@ start:
 	print("Active: " + isActive.toString())
 
 	// Constant apply-blocks
-	constant:
-		integer MAX_USERS = 1000
-		string API_VERSION = "v2.1"
-		number PI_CONSTANT = 3.14159
+	integer MAX_USERS = 1000
+	string API_VERSION = "v2.1"
+	number PI_CONSTANT = 3.14159
 
 	print("Constants:")
 	print("Max users: " + MAX_USERS.toString())

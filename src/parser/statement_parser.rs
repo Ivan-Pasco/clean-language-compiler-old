@@ -773,6 +773,7 @@ fn parse_later_assignment_statement(
 
     Ok(Statement::LaterAssignment {
         variable,
+        declared_type: None,
         expression,
         location: Some(ast_location),
     })

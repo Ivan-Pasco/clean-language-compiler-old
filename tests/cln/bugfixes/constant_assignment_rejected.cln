@@ -11,8 +11,12 @@
 //
 // Regression (#100): the assignment compiled and the program printed 5.
 
+// Updated: convergence decision 03 3.1 (constants live in the top-level
+// `constant:` section; the block inside a body was removed).
+
 start:
-	constant:
-		integer MAX_SIZE = 100
 	MAX_SIZE = 5
 	print(MAX_SIZE)
+
+constant:
+	integer MAX_SIZE = 100

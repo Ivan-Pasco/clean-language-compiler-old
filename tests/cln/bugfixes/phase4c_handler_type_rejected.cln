@@ -1,0 +1,17 @@
+// Test: bugfixes/phase4c_handler_type_rejected
+// Grammar: type (no handler_type)
+// Semantic: decision 2.6 (batch 2) — functions are not values; the `handler` type was removed; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: The `handler` type was removed: functions are not values
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	handler save = onSave
+	print("x")
+
+functions:
+	void onSave()
+		print("saved")

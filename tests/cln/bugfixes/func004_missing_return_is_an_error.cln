@@ -18,7 +18,7 @@ start:
 class Box
 	integer size
 
-	constructor(integer size)
+	// Updated: convergence decision 02 2.10 (body-less constructor removed).
 
 	functions:
 		public:

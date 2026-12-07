@@ -1,0 +1,16 @@
+// Test: bugfixes/phase4c_source_key_colon_rejected
+// Grammar: source_section
+// Semantic: AI-05 — one key form, `spec: "..."`; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: Write the key with a colon: `spec: "..."`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+source:
+	spec "docs/specs/pricing.md"
+	version: "v1"
+
+start:
+	print(1)

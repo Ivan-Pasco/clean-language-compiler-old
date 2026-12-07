@@ -8,7 +8,7 @@
 //   <Class> after <method>`.
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   Contract violation: before failed at checkAge:22
+//   Contract violation: before failed at checkAge:23
 //     Expression: age <= 150
 
 start:
@@ -18,6 +18,7 @@ start:
 
 functions:
 	void checkAge(integer age)
-		require age >= 0
-		require age <= 150
+		before:
+			age >= 0
+			age <= 150
 		print("age ok")

@@ -9,11 +9,13 @@ start:
 
 functions:
 	integer divide(integer a, integer b)
-		require b != 0
+		before:
+			b != 0
 		return a / b
 
 	integer absoluteValue(integer x)
-		require x >= -2147483647
+		before:
+			x >= -2147483647
 		if x < 0
 			return 0 - x
 		return x

@@ -15,7 +15,6 @@ start:
 class Box
 	public:
 		number v
-	constructor(number v)
 
 functions:
 	number takeNum(number v)

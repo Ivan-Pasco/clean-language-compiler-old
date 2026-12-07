@@ -301,6 +301,8 @@ pub enum ResolvedHirStatement {
     LaterAssignment {
         variable: String,
         symbol_id: SymbolId,
+        /// The type written after `later` (ASY-01).
+        declared_type: Option<HirType>,
         expression: ResolvedHirExpression,
         location: SourceLocation,
     },

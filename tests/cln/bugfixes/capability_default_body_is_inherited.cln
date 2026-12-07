@@ -22,7 +22,7 @@
 // (the default had no vtable slot); `Describe d = c` was SEM004.
 
 start:
-	Circle c = Circle()
+	Circle c = Circle(radius: 0.0)
 	Square s = Square()
 	print(c.tag())
 	print(s.tag())
@@ -32,7 +32,7 @@ start:
 	print(d.tag())
 	d = s
 	print(d.tag())
-	print(label(Ring()))
+	print(label(Ring(radius: 0.0)))
 
 can Draw:
 	draw()

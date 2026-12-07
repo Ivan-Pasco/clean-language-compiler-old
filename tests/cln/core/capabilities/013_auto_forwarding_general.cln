@@ -8,7 +8,9 @@
 //   rendered
 
 start:
-	Widget w = Widget()
+	// Updated: convergence decision 02 2.10 (the automatic constructor takes
+	// every field without a starting value).
+	Widget w = Widget(renderer: Renderer())
 	w.render()
 
 can Renderable:

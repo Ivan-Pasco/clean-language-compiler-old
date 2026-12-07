@@ -1,0 +1,27 @@
+// Migrate: constructor-body (decision 2.10 of batch 2)
+// Expected output:
+//   2 []
+//   no note
+
+start:
+	Item i = Item(2)
+	print(i.show())
+	if i.hasNote()
+		print("note")
+	else
+		print("no note")
+
+class Item
+	string name
+	integer count
+	string? note
+	constructor(integer countValue)
+		count = countValue
+		name = ""
+		note = none
+	functions:
+		public:
+			string show()
+				return "{count} [{name}]"
+			boolean hasNote()
+				return note isnt none

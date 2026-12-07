@@ -11,7 +11,7 @@
 
 start:
 	integer x = 1
-	later x = start f()
+	later integer x = start f()
 	print(x)
 
 functions:

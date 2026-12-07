@@ -36,9 +36,9 @@ functions:
 		return x
 
 	void checkLater()
-		later n = start risky(1)
+		later integer n = start risky(1)
 		integer read = n onError 0
 		print(read.toString())
-		later m = start risky(2) onError 7
+		later integer m = start risky(2) onError 7
 		print(m.toString())
 		print("after failed later")

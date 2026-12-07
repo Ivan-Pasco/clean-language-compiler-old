@@ -1,0 +1,7 @@
+import:
+	lib/box
+
+functions:
+	public:
+		Box make(integer v)
+			return Box(v)

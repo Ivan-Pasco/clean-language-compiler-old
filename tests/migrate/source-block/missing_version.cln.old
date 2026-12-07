@@ -1,0 +1,8 @@
+// Migrate: source-block (AI-04)
+// Expected todo: names both `spec` and `version`
+
+source:
+	spec: "docs/specs/one.md"
+
+start:
+	print(1)

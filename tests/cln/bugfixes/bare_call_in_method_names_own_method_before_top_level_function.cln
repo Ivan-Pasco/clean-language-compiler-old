@@ -47,6 +47,7 @@ class Widget is Panel can Describe
 		string label
 
 	constructor()
+		base()
 		label = render()
 
 	functions:

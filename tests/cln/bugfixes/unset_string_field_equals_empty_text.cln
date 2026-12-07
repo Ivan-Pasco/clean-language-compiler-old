@@ -14,7 +14,7 @@
 // string-primary-key tests failed this way.
 
 start:
-	Note n = Note()
+	Note n = Note(text: "")
 	print(n.text == "")
 	print(n.text != "")
 	string empty = ""

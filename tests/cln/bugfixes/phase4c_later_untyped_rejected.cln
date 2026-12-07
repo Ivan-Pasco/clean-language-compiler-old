@@ -1,0 +1,17 @@
+// Test: bugfixes/phase4c_later_untyped_rejected
+// Grammar: later_assignment
+// Semantic: ASY-01 — a `later` declaration names its type; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: A `later` declaration names its type: write `later T x = start f()`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	later n = start slow()
+	print(n)
+
+functions:
+	integer slow()
+		return 5

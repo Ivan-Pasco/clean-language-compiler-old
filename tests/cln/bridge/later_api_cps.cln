@@ -13,7 +13,7 @@ libraries: client
 
 functions:
 	void loadUser(string userId)
-		later result = api.get("/api/users/" + userId)
+		later ApiResponse result = start api.get("/api/users/" + userId)
 		if result.ok
 			print(result.json("name"))
 		else

@@ -2124,7 +2124,7 @@ fn run_multi_file_frontend(
                     hir,
                     &qualifier,
                     module.is_entry,
-                    !module.shared && !file_joined.contains(module_id),
+                    !file_joined.contains(module_id),
                     |f| ast::is_user_source_location(&f.location),
                 ));
             }
@@ -2170,6 +2170,43 @@ fn run_multi_file_frontend(
                     .chain(m.file_imports.iter().copied())
             })
             .collect();
+        // Names that are libraries' namespaces (`auth.login()`, `db.query()`,
+        // `math.sqrt()`): a file named like one is not reached through it.
+        let library_namespaces: std::collections::HashSet<String> =
+            crate::resolver::symbol_table::BUILTIN_NAMESPACES
+                .iter()
+                .map(|(n, _)| n.to_string())
+                .chain(
+                    [
+                        "math",
+                        "string",
+                        "list",
+                        "json",
+                        "validator",
+                        "input",
+                        "file",
+                        "fs",
+                        "http",
+                        "crypto",
+                        "jwt",
+                        "db",
+                        "auth",
+                        "req",
+                        "session",
+                        "server",
+                        "env",
+                        "time",
+                    ]
+                    .iter()
+                    .map(|n| n.to_string()),
+                )
+                .chain(registry.iter().flat_map(|r| {
+                    r.language_to_bridge_map()
+                        .into_keys()
+                        .filter_map(|k| k.split_once('.').map(|(ns, _)| ns.to_string()))
+                        .collect::<Vec<_>>()
+                }))
+                .collect();
         let other_modules_of = |module: &crate::compilation::CompiledModule| {
             let mut others: std::collections::HashMap<String, String> =
                 std::collections::HashMap::new();
@@ -2182,10 +2219,9 @@ fn run_multi_file_frontend(
             for (id, other) in &unit.modules {
                 if other.id == module.id
                     || other.plugin_generated
-                    || other.shared
                     || other.is_entry
                     || own_targets.contains(id)
-                    || !imported_anywhere.contains(id)
+                    || (!imported_anywhere.contains(id) && !other.shared)
                 {
                     continue;
                 }
@@ -2196,7 +2232,7 @@ fn run_multi_file_frontend(
                 else {
                     continue;
                 };
-                if class_names.contains(&stem) {
+                if class_names.contains(&stem) || library_namespaces.contains(&stem) {
                     continue;
                 }
                 let path =
@@ -2208,6 +2244,85 @@ fn run_multi_file_frontend(
                 others.insert(stem, path);
             }
             others
+        };
+
+        // What the program's other files declare that this file does not
+        // import (decisions MOD-17, MOD-19): their public functions and
+        // state (name -> (file name, import path)) and their classes
+        // (name -> import path). `shared:` folder files are files like any
+        // other: a file lists what it uses in `import:`.
+        let foreign_names_of = |module: &crate::compilation::CompiledModule| {
+            let mut names: std::collections::HashMap<String, (String, String)> =
+                std::collections::HashMap::new();
+            let mut classes: std::collections::HashMap<String, String> =
+                std::collections::HashMap::new();
+            if module.plugin_generated {
+                return (names, classes);
+            }
+            let own_targets: std::collections::HashSet<_> = module
+                .named_imports
+                .iter()
+                .map(|i| i.target)
+                .chain(module.file_imports.iter().copied())
+                .collect();
+            let own_classes: std::collections::HashSet<String> = module
+                .hir
+                .iter()
+                .flat_map(|h| h.classes.iter().map(|c| c.name.clone()))
+                .collect();
+            let reachable_classes: std::collections::HashSet<String> = own_targets
+                .iter()
+                .filter_map(|id| unit.get_module(*id))
+                .filter_map(|m| m.hir.as_ref())
+                .flat_map(|h| h.classes.iter().map(|c| c.name.clone()))
+                .chain(own_classes.iter().cloned())
+                .collect();
+            for (id, other) in &unit.modules {
+                if other.id == module.id
+                    || other.plugin_generated
+                    || other.is_entry
+                    || own_targets.contains(id)
+                {
+                    continue;
+                }
+                let Some(path) =
+                    crate::compilation::multi_file_compiler::MultiFileCompiler::root_relative(
+                        &unit.project_root,
+                        &other.file_path,
+                    )
+                else {
+                    continue;
+                };
+                let stem = other
+                    .file_path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                if let Some(members) = module_members
+                    .get(id)
+                    .filter(|_| !library_namespaces.contains(&stem))
+                {
+                    for (name, is_private) in members.functions.iter().chain(members.state.iter()) {
+                        if !is_private {
+                            names
+                                .entry(name.clone())
+                                .or_insert_with(|| (stem.clone(), path.clone()));
+                        }
+                    }
+                }
+                if let Some(hir) = &other.hir {
+                    for class in &hir.classes {
+                        if !reachable_classes.contains(&class.name)
+                            && ast::is_user_source_location(&class.location)
+                        {
+                            classes
+                                .entry(class.name.clone())
+                                .or_insert_with(|| path.clone());
+                        }
+                    }
+                }
+            }
+            (names, classes)
         };
 
         for module_id in &unit.compilation_order {
@@ -2250,10 +2365,13 @@ fn run_multi_file_frontend(
                     }
                     _ => None,
                 };
+                let (foreign_names, foreign_classes) = foreign_names_of(module);
                 if !module.plugin_generated
                     && (!module.named_imports.is_empty()
                         || !module.file_imports.is_empty()
-                        || !other_modules_of(module).is_empty())
+                        || !other_modules_of(module).is_empty()
+                        || !foreign_names.is_empty()
+                        || !foreign_classes.is_empty())
                 {
                     use crate::compilation::NamedImportKind;
                     use crate::hir::module_scope::{
@@ -2264,8 +2382,7 @@ fn run_multi_file_frontend(
                         .iter()
                         .filter_map(|import| {
                             let members = module_members.get(&import.target)?;
-                            let joined = module.file_imports.contains(&import.target)
-                                || unit.get_module(import.target).is_some_and(|t| t.shared);
+                            let joined = module.file_imports.contains(&import.target);
                             Some(match &import.kind {
                                 NamedImportKind::Module { namespace, module } => {
                                     ImportedModule::Module {
@@ -2307,6 +2424,8 @@ fn run_multi_file_frontend(
                         }
                         let mut scope = ImportScope::new(own, &imports);
                         scope.other_modules = other_modules_of(module);
+                        scope.foreign_names = foreign_names;
+                        scope.foreign_classes = foreign_classes;
                         if crate::migrate::collector::active() {
                             // The old import forms' uses, written the new way
                             // (decision 2.3): short names from a quoted path
@@ -2448,13 +2567,11 @@ fn run_multi_file_frontend(
                         root_location = Some(hir.location.clone());
                     } else if let Some(ref module_start) = hir.start_function {
                         // Only the program's entry file has `start:` (decision
-                        // 2.4, batch 2): importing a file never runs code.
-                        // A file the manifest's `shared:` folders join to
-                        // the program is not imported and keeps its
-                        // `start:` (MOD-19 is not applied to `shared:`).
+                        // 2.4, batch 2): importing a file never runs code,
+                        // and a file of a `shared:` folder is a file like any
+                        // other (MOD-19).
                         if !module.plugin_generated
-                            && !module.shared
-                            && imported_anywhere.contains(module_id)
+                            && (module.shared || imported_anywhere.contains(module_id))
                             && ast::is_user_source_location(&module_start.location)
                         {
                             let location = module_start.location.clone();

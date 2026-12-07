@@ -22,7 +22,6 @@ class Animal
 	string name
 	integer age
 
-	constructor(string name, integer age)
 
 	functions:
 		public:

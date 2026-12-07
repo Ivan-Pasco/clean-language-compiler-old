@@ -1,0 +1,15 @@
+// Migrate: constructor-body (decision 2.10 of batch 2)
+// Expected output:
+//   3
+
+start:
+	Point p = Point(1, 2)
+	print(p.sum())
+
+class Point
+	integer x
+	integer y
+	functions:
+		public:
+			integer sum()
+				return x + y

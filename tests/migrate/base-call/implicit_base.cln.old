@@ -1,0 +1,26 @@
+// Migrate: base-call (decision 2.11 of batch 2)
+// Expected output:
+//   animal 3
+
+start:
+	Dog d = Dog(3)
+	print(d.describe())
+
+class Animal
+	string kind
+	constructor()
+		kind = "animal"
+	functions:
+		public:
+			string label()
+				return kind
+
+class Dog is Animal
+	integer age
+	constructor(integer startAge)
+		age = startAge
+	functions:
+		public:
+			string describe()
+				string text = label()
+				return "{text} {age}"

@@ -10,7 +10,9 @@
 //   deleted user
 
 start:
-	User u = User()
+	// Updated: convergence decision 02 2.10 (the automatic constructor takes
+	// every field without a starting value).
+	User u = User(data: UserData())
 	boolean ok = u.save()
 	boolean gone = u.delete()
 

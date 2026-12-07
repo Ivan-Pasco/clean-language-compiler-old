@@ -9,6 +9,8 @@
 //
 // Regression (#89): `integer f()` ending in "text" returned the string's
 // address, and ending in 2.5 returned 2, without an error.
+// Updated: convergence decision 02-types-functions-modules 2.5 (automatic return
+// was removed; the result is written with `return`, which is type-checked).
 
 start:
 	print(f())
@@ -16,7 +18,7 @@ start:
 
 functions:
 	integer f()
-		"text"
+		return "text"
 
 	integer g()
-		2.5
+		return 2.5

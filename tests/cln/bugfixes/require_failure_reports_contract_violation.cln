@@ -10,7 +10,7 @@
 // Fixed in: compiler 0.33.190
 // Expected output:
 //   5
-//   Contract violation: before failed at divide:23
+//   Contract violation: before failed at divide:24
 //     Expression: b != 0
 
 start:
@@ -20,5 +20,6 @@ start:
 
 functions:
 	integer divide(integer a, integer b)
-		require b != 0
+		before:
+			b != 0
 		return a / b

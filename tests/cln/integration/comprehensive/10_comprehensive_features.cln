@@ -41,7 +41,6 @@ start:
 class Calculator
 	string name
 
-	constructor(string name)
 
 	functions:
 		public:

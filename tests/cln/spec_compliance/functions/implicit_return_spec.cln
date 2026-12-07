@@ -1,3 +1,5 @@
+// Updated: convergence decision 02-types-functions-modules 2.5 (automatic return
+// was removed; each function writes `return`).
 start:
 	// Test 1: Simple implicit return
 	integer result1 = addOne(5)
@@ -31,21 +33,21 @@ start:
 
 functions:
 	integer addOne(integer x)
-		x + 1
+		return x + 1
 
 	string greet(string name)
-		"Hello, " + name
+		return "Hello, " + name
 
 	number double(number n)
-		n * 2.0
+		return n * 2.0
 
 	boolean isPositive(integer x)
-		x > 0
+		return x > 0
 
 	integer square(integer n)
-		n * n
+		return n * n
 
 	integer complexCalc(integer a, integer b)
 		integer temp = a + b
-		temp * 2
+		return temp * 2
 

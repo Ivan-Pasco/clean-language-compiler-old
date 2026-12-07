@@ -11,5 +11,5 @@ libraries: ui, client
 
 functions:
 	void f()
-		later result = api.get("/api/users")
+		later ApiResponse result = start api.get("/api/users")
 		string t = result.text

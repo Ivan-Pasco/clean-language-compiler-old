@@ -1,0 +1,17 @@
+// Test: bugfixes/phase4c_endpoint_test_rejected
+// Grammar: tests_section (no endpoint_test)
+// Semantic: TST-07 — endpoint tests were removed (they never ran); SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: Endpoint tests were removed: they never ran
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print("x")
+
+tests:
+	test "health check"
+		GET "/api/health"
+		status = 200

@@ -30,6 +30,20 @@ pub const REMOVED_FORM_MESSAGES: &[&str] = &[
     "a name starts with a letter",
     "is a value: write `math.",
     "is reserved and cannot be",
+    "was removed: write the condition in a",
+    "was removed: write the condition in an",
+    "The `handler` type was removed",
+    "`intent` was removed",
+    "links a function to its document",
+    "A `spec` path starts at the project root",
+    "block inside a function was removed",
+    "`start` only gives a `later` its value",
+    "A `later` value is a started call",
+    "A `later` declaration names its type",
+    "Endpoint tests were removed",
+    "cannot be marked `background`",
+    "A `source:` block names both",
+    "Write the key with a colon",
 ];
 
 /// Words that are never a name (decisions 2.7 and 2.12, the lists of the
@@ -805,5 +819,237 @@ impl TokenParser {
             },
         };
         self.old_form("print-one", open_paren.clone(), kind, error)
+    }
+}
+
+/// Phase 4C (functions and classes) old forms the parser finds.
+impl TokenParser {
+    /// `require c` / `ensure c` (decision 2.8 of batch 2): the conditions
+    /// live in `before:` / `after:` blocks at the top of the function.
+    pub(super) fn check_contract_line(
+        &mut self,
+        location: &SourceLocation,
+        keyword: &str,
+        block: &str,
+    ) -> Result<(), CompilerError> {
+        let error = old_form_error(
+            "SYN002",
+            format!(
+                "`{keyword}` was removed: write the condition in {} `{block}:` block at the top of the function",
+                if block == "after" { "an" } else { "a" }
+            ),
+            &format!("{block}:\n\tamount > 0"),
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "contract-blocks",
+            location.clone(),
+            SiteKind::ContractLine {
+                keyword: keyword.to_string(),
+                block: block.to_string(),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+        Ok(())
+    }
+
+    /// The `handler` type (decision 2.6 of batch 2): functions are not
+    /// values. Code a plugin generated keeps it (library wiring).
+    pub(super) fn check_handler_type(&mut self, location: &SourceLocation) {
+        if is_plugin_generated(location) {
+            return;
+        }
+        let error = old_form_error(
+            "SYN002",
+            "The `handler` type was removed: functions are not values; call the function by name"
+                .to_string(),
+            "onSave()",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "handler-type",
+            location.clone(),
+            SiteKind::Todo {
+                message: "functions are not values: call the function by name where it is needed instead of storing it in a `handler`".to_string(),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    /// `intent "..."` (AI-07): a function states its purpose with
+    /// `description "..."`, the first line of its body. `first_line` is true
+    /// when the intent is that line and the body has no description.
+    pub(super) fn check_intent(&mut self, location: &SourceLocation, first_line: bool) {
+        let error = old_form_error(
+            "SYN002",
+            "`intent` was removed: state the function's purpose with `description \"...\"` as the first line of its body".to_string(),
+            "description \"Adds two numbers\"",
+            location.clone(),
+        );
+        let kind = if first_line {
+            SiteKind::Replace {
+                old: "intent".to_string(),
+                new: "description".to_string(),
+            }
+        } else {
+            SiteKind::Todo {
+                message: "`intent` was removed: put its text in the function's `description \"...\"` (the first line of the body) and delete this line".to_string(),
+            }
+        };
+        if let Err(error) = self.old_form("intent", location.clone(), kind, error) {
+            self.errors.push(error);
+        }
+    }
+
+    /// `spec` outside a function header, or with an absolute path (AI-01,
+    /// AI-02).
+    pub(super) fn check_spec_line(
+        &mut self,
+        location: &SourceLocation,
+        path: &str,
+        in_header: bool,
+    ) {
+        let message = if !in_header {
+            "`spec` links a function to its document: write it in the function's header, the first lines of its body"
+        } else if path.starts_with('/') {
+            "A `spec` path starts at the project root: write it without the leading `/` or the absolute folder"
+        } else {
+            return;
+        };
+        let error = old_form_error(
+            "SYN002",
+            message.to_string(),
+            "spec \"docs/specs/pricing.md\"",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "spec-place",
+            location.clone(),
+            SiteKind::Todo {
+                message: message.to_string(),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    /// `constant:` inside a function (decision 3.1): constants live in the
+    /// top-level `constant:` section; inside a function a variable does it.
+    pub(super) fn check_local_constant(&mut self, location: &SourceLocation) {
+        let error = old_form_error(
+            "SYN002",
+            "A `constant:` block inside a function was removed: declare the values at the top level in `constant:`, or as variables here".to_string(),
+            "constant:\n\tinteger MAX_ITEMS = 50",
+            location.clone(),
+        );
+        if let Err(error) =
+            self.old_form("local-constant", location.clone(), SiteKind::Unwrap, error)
+        {
+            self.errors.push(error);
+        }
+    }
+
+    /// `start f()` that is not the value of a `later` declaration (ASY-08):
+    /// the call runs right away, so `start` says nothing.
+    pub(super) fn check_start_outside_later(&mut self, location: &SourceLocation) {
+        let error = old_form_error(
+            "SYN002",
+            "`start` only gives a `later` its value: write `later T x = start f()`, or call `f()` directly".to_string(),
+            "later integer total = start count()",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "start-later",
+            location.clone(),
+            SiteKind::Replace {
+                old: "start ".to_string(),
+                new: String::new(),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    /// `later x = f()` without `start` (ASY-07). `value` is where the value
+    /// starts.
+    pub(super) fn check_later_start(
+        &mut self,
+        name: &str,
+        name_location: &SourceLocation,
+        value: &SourceLocation,
+    ) {
+        let error = old_form_error(
+            "SYN002",
+            "A `later` value is a started call: write `later T x = start f()`".to_string(),
+            "later integer total = start count()",
+            value.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "later-typed",
+            name_location.clone(),
+            SiteKind::Replace {
+                old: format!("{name} = "),
+                new: format!("{name} = start "),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    /// `later x = ...` without the type (ASY-01). Under `cln migrate` the
+    /// type checker records the rewrite, since it knows the type.
+    pub(super) fn check_later_type(&mut self, location: &SourceLocation) {
+        if collector::active() || !crate::migrate::rules::enforced("later-typed") {
+            return;
+        }
+        self.errors.push(old_form_error(
+            "SYN002",
+            "A `later` declaration names its type: write `later T x = start f()`".to_string(),
+            "later integer total = start count()",
+            location.clone(),
+        ));
+    }
+
+    /// The endpoint-test form (TST-07): it was parsed but never ran.
+    pub(super) fn check_endpoint_test(&mut self, location: &SourceLocation) {
+        let message = "Endpoint tests were removed: they never ran. Test the handler's logic in a body test, or delete this test";
+        let error = old_form_error(
+            "SYN002",
+            message.to_string(),
+            "\"adds\":\n\tassert add(2, 3) == 5",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "endpoint-test",
+            location.clone(),
+            SiteKind::Todo {
+                message: message.to_string(),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    // A body-less `constructor(...)` (decision 2.10 of batch 2) is reported
+    // by the HIR builder, which knows the class's fields.
+
+    /// `void f() background` (decision 2.7 of batch 2): there is no
+    /// background mark on a function.
+    pub(super) fn reject_background_mark(&self, location: &SourceLocation) -> CompilerError {
+        old_form_error(
+            "SYN002",
+            "A function cannot be marked `background`: write `background f()` where you call it"
+                .to_string(),
+            "background syncCache()",
+            location.clone(),
+        )
     }
 }

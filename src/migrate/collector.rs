@@ -78,6 +78,19 @@ pub enum SiteKind {
         new: String,
         before_dot: bool,
     },
+    /// The location's line is replaced by `lines`; each keeps the line's
+    /// own indentation in front (a line may start with more tabs).
+    ReplaceLine { lines: Vec<String> },
+    /// A new line `text`, indented like the location's line, goes in
+    /// before it.
+    LineBefore { text: String },
+    /// The block header on the location's line goes away and the lines of
+    /// its block move one tab left (an in-function `constant:`).
+    Unwrap,
+    /// A `require` / `ensure` line (the location is the keyword) becomes a
+    /// line of a `before:` / `after:` block: the first of a run of such
+    /// lines opens the block (decision 2.8 of batch 2).
+    ContractLine { keyword: String, block: String },
 }
 
 /// How a [`SiteKind::CallRewrite`] call is written in the one form.

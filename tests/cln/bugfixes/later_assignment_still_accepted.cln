@@ -6,7 +6,7 @@
 // Expected compile: success
 
 start:
-	later greeting = start fetchGreeting()
+	later string greeting = start fetchGreeting()
 	print(greeting)
 
 functions:

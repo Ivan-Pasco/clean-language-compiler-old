@@ -13,7 +13,7 @@
 //             `CallCapability: no class conforms to capability #N slot 0`.
 
 start:
-	Session s = Session()
+	Session s = Session(token: "")
 	boolean ok = Registry.save(s)
 	print(ok)
 

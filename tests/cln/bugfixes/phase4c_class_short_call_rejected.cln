@@ -1,0 +1,21 @@
+// Test: bugfixes/phase4c_class_short_call_rejected
+// Grammar: constructor_call, named_argument
+// Semantic: decision 2.10 (batch 2) — the automatic constructor takes every field without a starting value; FUNC002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[FUNC002]: 'Point' needs a value for 'x', 'y'
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	Point p = Point()
+	print(p.sum())
+
+class Point
+	integer x
+	integer y
+	functions:
+		public:
+			integer sum()
+				return x + y

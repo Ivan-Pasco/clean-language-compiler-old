@@ -12,5 +12,6 @@ start:
 
 functions:
 	integer getAnswer()
-		ensure result > 0
+		after:
+			result > 0
 		return 42

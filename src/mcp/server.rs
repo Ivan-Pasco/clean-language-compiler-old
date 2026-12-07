@@ -2185,12 +2185,16 @@ start:
 
 A class with no written constructor gets an automatic one taking its fields in order
 (parent's fields first); a field's starting value is the parameter's default, and named
-arguments work: `Point(x: 1, y: 2)`. A written constructor must set every field that has
-no starting value on every path (CLASS012).
+arguments work: `Point(x: 1, y: 2)`. `Point()` with no arguments needs a starting value on
+every field (FUNC002 otherwise). A written constructor always has a body and must set every
+field that has no starting value on every path (CLASS012). When the parent has a written
+constructor, the child's constructor calls `base(...)` (or `base()`) itself (CLASS009).
+A function or method with a result always writes `return` (the last line is never returned
+by itself, FUNC004). Functions are not values: there is no `handler` type.
 
 ## Visibility model
 - **Classes:** Fields and methods are private by default. A `public:` field block exposes fields; a `public:` method block inside `functions:` exposes methods. At most one of each per class.
-- **Modules:** Top-level functions are private to their file by default. A `public:` sub-section inside `functions:` exposes them to importing modules.
+- **Modules:** Top-level functions are private to their file by default. A `public:` sub-section inside `functions:` exposes them to importing modules. A file uses another file's functions, state or classes only after listing it in `import:` (`import: app/logic/Tasks`), files of `shared:` folders included; functions are called through the file name (`utils.add()`), classes keep their name.
 - **State:** `state:` declarations are private to their file by default. A `public:` sub-section inside `state:` exposes them to importing modules.
 - **Inheritance:** Subclasses inherit only public members of their parent. Overrides of a parent's public method must themselves live inside the child's `public:` method block.
 - **Error code:** SEM005 — Access Violation.
@@ -2498,12 +2502,12 @@ functions:
 		return n * factorial(n - 1)
 ```
 
-## AI Metadata (foundation/spec/intent)
+## AI Metadata (description and spec)
 ```
 functions:
 	integer divide(integer a, integer b)
+		description "Safely divides two integers"
 		spec "math/division"
-		intent "Safely divides two integers"
 		before:
 			b != 0
 		return a / b
@@ -2571,7 +2575,7 @@ Call `list_plugins` to see what each plugin provides:
 - iterate item in list ✓
 - json.get() for JSON field access ✓
 - Response helpers (json(), html(), redirect()) ✓
-- html: block as implicit return ✓
+- html: block returns the page it builds ✓
 - {var} and {!var} interpolation in html: blocks ✓
 
 ### HTML Generation (Server-Side Rendering)
@@ -2591,7 +2595,7 @@ ALWAYS use html: blocks from frame.ui:
 Rules:
 - {var} for escaped text interpolation (safe for user content)
 - {!var} for raw HTML insertion (pre-built HTML fragments from other html: blocks)
-- html: block at the end of a function is the implicit return value
+- html: block at the end of a function returns the HTML it builds (any other result is written with `return`)
 - For intermediate HTML fragments, use helper functions that each return an html: block
 - Double quotes for HTML attributes inside html: blocks (single quotes cause lexer errors)
 
@@ -2824,7 +2828,7 @@ For JSON API responses:
     return error(code, message)                    // Error JSON
 
 For HTML page responses:
-    html:                                          // html: block is implicit return
+    html:                                          // html: block returns the page
         <html>...</html>
 
 For other content types:
@@ -3103,7 +3107,8 @@ class Email
     string value
 
     constructor(string raw)
-        require raw.contains("@")
+        before:
+            raw.contains("@")
         value = raw.toLowerCase().trim()
 ```
 
@@ -3359,7 +3364,7 @@ fn tool_get_stack_recommendation(
                 "SQL queries must return DATA only — NEVER generate HTML inside data queries",
                 "Reusable HTML components go in app/web/components/ as component: blocks — referenced as custom HTML tags",
                 "Double quotes for HTML attributes inside html: blocks (single quotes cause lexer errors)",
-                "For JSON API responses use return json(body); for full HTML pages use html: block as implicit return",
+                "For JSON API responses use return json(body); for full HTML pages end the function with an html: block, which returns the page",
             ]),
         ),
         "api" => (

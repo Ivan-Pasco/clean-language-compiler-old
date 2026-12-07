@@ -256,9 +256,11 @@ fn cps(
         match statement {
             Statement::LaterAssignment {
                 variable,
+                declared_type,
                 expression,
                 location,
             } => {
+                check_api_later_type(variable, declared_type.as_ref(), location.as_ref())?;
                 let (method, mut arguments) =
                     api_call(expression).expect("contains_api_later checked the api call");
                 for argument in arguments.iter_mut() {
@@ -748,8 +750,46 @@ fn declared_by(statement: &Statement) -> Env {
 }
 
 /// `api.<method>(args)` in any of its parsed forms.
+/// The type of a `later` that starts an `api.*` call is `ApiResponse`
+/// (CLI-01, ASY-01): `later ApiResponse r = start api.get(url)`. The old
+/// form without a type gets it written in by `cln migrate`.
+fn check_api_later_type(
+    variable: &str,
+    declared_type: Option<&Type>,
+    location: Option<&crate::ast::SourceLocation>,
+) -> Result<(), CompilerError> {
+    match declared_type {
+        None => {
+            if crate::migrate::collector::active() {
+                if let Some(location) = location {
+                    crate::migrate::collector::record(
+                        "later-typed",
+                        location.clone(),
+                        crate::migrate::collector::SiteKind::Replace {
+                            old: format!("later {variable}"),
+                            new: format!("later ApiResponse {variable}"),
+                        },
+                    );
+                }
+            }
+            Ok(())
+        }
+        Some(Type::Object(name)) | Some(Type::Class { name, .. }) if name == "ApiResponse" => Ok(()),
+        Some(other) => Err(CompilerError::semantic_error_with_code(
+            format!(
+                "An `api` call's result is an `ApiResponse`, not `{other}`: write `later ApiResponse {variable} = start api.get(url)`"
+            ),
+            None,
+            location.cloned(),
+            "SEM001",
+        )),
+    }
+}
+
 fn api_call(expression: &Expression) -> Option<(String, Vec<Expression>)> {
     match expression {
+        // `later r = start api.get(...)` (ASY-07): the started call.
+        Expression::StartExpression { expression, .. } => api_call(expression),
         Expression::NamespaceCall {
             namespace,
             function,

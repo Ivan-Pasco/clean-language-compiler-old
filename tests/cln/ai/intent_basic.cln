@@ -4,17 +4,19 @@ start:
 	boolean even = isEven(4)
 	if even
 		print("4 is even")
-// Test: intent keyword - describes function purpose
+// Test: description line - states a function's purpose
+// Updated: convergence decision 03-stdlib-state-async-testing AI-07 (`intent` was removed).
 
 functions:
 	integer factorial(integer n)
-		intent "Calculate factorial of n recursively"
-		require n >= 0
+		description "Calculate factorial of n recursively"
+		before:
+			n >= 0
 		if n <= 1
 			return 1
 		return n * factorial(n - 1)
 
 	boolean isEven(integer n)
-		intent "Check if a number is even"
+		description "Check if a number is even"
 		return n % 2 == 0
 

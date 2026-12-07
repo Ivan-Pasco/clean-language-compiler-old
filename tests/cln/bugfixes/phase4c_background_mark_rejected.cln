@@ -1,0 +1,16 @@
+// Test: bugfixes/phase4c_background_mark_rejected
+// Grammar: function_declaration (no background mark), background_statement
+// Semantic: decision 2.7 (batch 2) — `background` is only written where the function is called; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: A function cannot be marked `background`: write `background f()` where you call it
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	syncCache()
+
+functions:
+	void syncCache() background
+		print("sync")

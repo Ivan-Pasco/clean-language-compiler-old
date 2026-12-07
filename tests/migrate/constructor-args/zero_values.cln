@@ -1,0 +1,28 @@
+// Migrate: constructor-args (decision 2.10 of batch 2)
+// Expected output:
+//   0 [] false
+//   7
+
+start:
+	Box b = Box(label: "", items: [], open: false)
+	print(b.show())
+	Pair p = Pair(a: 0)
+	print(p.total())
+
+class Box
+	string label
+	list<integer> items
+	boolean open
+	functions:
+		public:
+			string show()
+				integer n = items.length()
+				return "{label}0 [] {open}"
+
+class Pair
+	integer a
+	integer b = 7
+	functions:
+		public:
+			integer total()
+				return a + b

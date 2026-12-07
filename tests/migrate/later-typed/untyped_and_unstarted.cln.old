@@ -1,0 +1,17 @@
+// Migrate: later-typed (ASY-01, ASY-07)
+// Expected output:
+//   10
+//   hello
+
+start:
+	later n = twice(5)
+	later word = start greet()
+	print(n)
+	print(word)
+
+functions:
+	integer twice(integer x)
+		return x * 2
+
+	string greet()
+		return "hello"

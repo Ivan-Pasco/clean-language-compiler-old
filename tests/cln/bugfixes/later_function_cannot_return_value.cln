@@ -12,5 +12,5 @@ libraries: ui, client
 
 functions:
 	integer f()
-		later r = api.delete("/api/x")
+		later ApiResponse r = start api.delete("/api/x")
 		return r.status

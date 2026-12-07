@@ -30,7 +30,6 @@ class Point
 		integer x
 		integer y
 
-	constructor(integer x, integer y)
 
 functions:
 	void show(string v)

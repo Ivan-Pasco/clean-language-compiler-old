@@ -11,7 +11,7 @@
 //   error[CLASS007]: Parameter 'balance' of 'deposit' has the name of a field of class 'Account'
 //   class007_parameter_named_like_field.cln:29:
 //   error[CLASS007]: Parameter 'owner' of 'rename' has the name of a field of class 'Savings'
-//   class007_parameter_named_like_field.cln:38:
+//   class007_parameter_named_like_field.cln:43:
 
 start:
 	Account a = Account(5)
@@ -32,7 +32,12 @@ class Account
 class Savings is Account
 	number rate
 
-	constructor(number rate)
+	// Updated: convergence decision 02 2.10 (body-less constructors were
+	// removed) and 2.11 (base(...) is written when the parent has a
+	// constructor).
+	constructor(number startRate)
+		base(0)
+		rate = startRate
 
 	functions:
 		void rename(string owner)

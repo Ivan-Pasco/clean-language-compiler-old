@@ -10,6 +10,8 @@
 //
 // Regression: field default initializers ran before the implicit
 // `this.f = f` stores and clobbered the parameter of the same name.
+// Updated: convergence decision 02-types-functions-modules 2.10 (body-less
+// constructors were removed; the automatic constructor stores the arguments).
 
 start:
 	Point p = Point(3, 4)
@@ -23,10 +25,8 @@ class Point
 	public:
 		integer x
 		integer y = 9
-	constructor(integer x, integer y)
 
 class Pair
 	public:
 		integer x = 0
 		integer y = 1
-	constructor(integer x, integer y)

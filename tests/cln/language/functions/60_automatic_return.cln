@@ -1,3 +1,5 @@
+// Updated: convergence decision 02-types-functions-modules 2.5 (automatic return
+// was removed; each function writes `return`).
 start:
 	testAutomaticReturn()
 	print("Automatic return test completed successfully")// Spec Section: 6.5 - Return Types
@@ -6,22 +8,22 @@ start:
 
 functions:
 	integer addOne(integer x)
-		x + 1    // Automatically returned
+		return x + 1
 
 	string greet(string name)
-		"Hello, " + name    // Automatically returned
+		return "Hello, " + name
 
 	number calculateCircleArea(number radius)
-		3.14159 * radius * radius    // Automatically returned
+		return 3.14159 * radius * radius
 
 	boolean isPositive(integer value)
-		value > 0    // Automatically returned
+		return value > 0
 
 	string formatNumber(integer num)
-		"Number: " + num.toString()    // Automatically returned
+		return "Number: " + num.toString()
 
 	integer multiply(integer a, integer b)
-		a * b    // Automatically returned
+		return a * b
 
 	void testAutomaticReturn()
 		// Test integer automatic return

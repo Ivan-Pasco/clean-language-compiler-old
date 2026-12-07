@@ -1,0 +1,6 @@
+// Migrate: spec-place (AI-02)
+// Expected todo: write it in the function's header
+
+start:
+	spec "docs/start.md"
+	print(1)

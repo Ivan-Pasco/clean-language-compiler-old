@@ -13,7 +13,9 @@ start:
 
 functions:
 	integer divide(integer a, integer b)
-		require b != 0
+		before:
+			b != 0
 		integer result = a / b
-		ensure result * b == a
+		after:
+			result * b == a
 		return result

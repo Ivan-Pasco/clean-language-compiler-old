@@ -1,0 +1,17 @@
+// Test: bugfixes/phase4c_start_outside_later_rejected
+// Grammar: later_assignment (start only as its value)
+// Semantic: ASY-08 — `start` only gives a `later` its value; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: `start` only gives a `later` its value
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	integer n = start slow()
+	print(n)
+
+functions:
+	integer slow()
+		return 5

@@ -11,7 +11,7 @@
 start:
 	background boom()
 	print("a")
-	later x = start bad()
+	later integer x = start bad()
 	integer y = x onError 7
 	print(y)
 

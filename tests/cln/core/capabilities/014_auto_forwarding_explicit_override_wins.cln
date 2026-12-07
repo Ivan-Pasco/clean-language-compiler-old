@@ -8,7 +8,9 @@
 //   custom save
 
 start:
-	Report r = Report()
+	// Updated: convergence decision 02 2.10 (the automatic constructor takes
+	// every field without a starting value).
+	Report r = Report(data: ReportData())
 	boolean ok = r.save()
 
 can Persist:

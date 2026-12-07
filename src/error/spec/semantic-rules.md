@@ -50,6 +50,17 @@ It also covers the file and import forms removed in convergence Phase 4B (decisi
 - a quoted import path — `` "Import paths are written without quotes, from the project root: write `app/utils` and call `utils.name()`" ``; a dotted import — `` "Import paths use `/`: write `data/models`" ``; a single-function import — `` "Single-function imports were removed: import `utils` and call `utils.add()`" ``
 - a needless import nickname — `` "A nickname is only for two imports with the same file name: write `app/utils` and call `utils.name()`, not `U.name()`" ``; two imports with the same file name and no nicknames — `` "Two imports end in the file name `strings`: give each a nickname, `... as stringsTwo`" ``
 
+It also covers the function and class forms removed in convergence Phase 4C:
+- the `handler` type — `` "The `handler` type was removed: functions are not values; call the function by name" `` (decision 2.6 of batch 2)
+- `require c` / `ensure c` — `` "`require` was removed: write the condition in a `before:` block at the top of the function" `` (`an `after:` block` for `ensure`, decision 2.8 of batch 2)
+- a constructor without a body — `` "A constructor without a body was removed: the automatic constructor takes the fields, or write a body" `` (decision 2.10 of batch 2)
+- a `constant:` block inside a function or `start:` — `` "A `constant:` block inside a function was removed: declare the values at the top level in `constant:`, or as variables here" `` (decision 3.1)
+- a `later` without a type — `` "A `later` declaration names its type: write `later T x = start f()`" `` (ASY-01); a `later` value that is not started — `` "A `later` value is a started call: write `later T x = start f()`" `` (ASY-07); `start` anywhere but a `later` value — `` "`start` only gives a `later` its value: write `later T x = start f()`, or call `f()` directly" `` (ASY-08)
+- a `background` mark on a function — `` "A function cannot be marked `background`: write `background f()` where you call it" `` (decision 2.7 of batch 2)
+- `intent "..."` — `` "`intent` was removed: state the function's purpose with `description \"...\"` as the first line of its body" `` (AI-07); `spec` outside a function header — `` "`spec` links a function to its document: write it in the function's header, the first lines of its body" `` (AI-02); an absolute `spec` path — `` "A `spec` path starts at the project root" `` (AI-01)
+- a `source:` block without `spec` or `version`, or with an empty one — `` "A `source:` block names both `spec` and `version`, neither empty: add `version: \"...\"`" `` (AI-04); a `source:` key without its colon — `` "Write the key with a colon: `spec: \"...\"`" `` (AI-05)
+- an endpoint test (`test "name"` + `GET "/path"` + `status = 200`) — `` "Endpoint tests were removed: they never ran. Test the handler's logic in a body test, or delete this test" `` (TST-07)
+
 **Pairs keys (decision 2.9).** A pairs key is written bare when it is a valid name: a letter, then letters, digits and `_`, and not a value word (`true false none not and or is isnt default onError if base`). Keywords such as `type`, `error` and `class` are valid bare keys. A key that is not a valid name is quoted (`"per-user"`, `"Content-Type"`, `"true"`). So a pairs literal always has text keys. Bracket assignment (`p["x"] = 1`) takes any text key.
 
 It also covers a plugin block header attribute (`html var="card":`, plugin-contract.md §1.1 `[blocks.<name>].attributes`) that the block does not declare — `` "`{name}` is not a header attribute of the `{block}` block" ``, with the help listing the accepted attributes (or saying the block takes none) — and a header attribute given twice — `` "`{name}` is given twice in the header of the `{block}` block" ``.
@@ -186,36 +197,9 @@ functions:
 
 ---
 
-### SYN101 — Missing Intent Description
+### SYN101 — Missing Intent Description (retired)
 
-The `intent` AI-metadata statement was parsed but the required string-literal
-description is missing or is not a string literal.
-
-The `intent` statement records a natural-language description of a function's
-purpose so AI tooling can reason about callers without re-reading the body.
-The argument must be a string literal; identifiers, numbers, and unquoted
-descriptions are not accepted.
-
-**Condition:** The `intent` keyword token is consumed, and the next
-non-whitespace token is not a string literal.
-
-**Example (fails — SYN101):**
-```clean
-functions:
-    void greet()
-        intent     // ← missing string literal description
-        print("hi")
-```
-
-**Example (passes):**
-```clean
-functions:
-    void greet()
-        intent "Print a friendly greeting to stdout."
-        print("hi")
-```
-
-**Message:** `"Expected string literal after 'intent'"`
+Retired with the `intent` line (AI-07): `intent "..."` is SYN002 ("`intent` was removed: state the function's purpose with `description \"...\"` as the first line of its body").
 
 ---
 
@@ -275,7 +259,7 @@ start:
 A symbol (variable, function, class) is declared more than once in the same scope.
 
 **Applies to:**
-- Function defined twice at top level, including in two files of one namespace (files joined by file path imports or `shared:` folders). Two modules imported by name (`import: greetings` / `import: farewells`) may each declare the same public function or state name; they are reached as `greetings.message()` and `farewells.message()` (18-modules-and-imports.md)
+- Function defined twice at top level, including in two files of one namespace (files joined by file path imports). Two modules imported by name (`import: greetings` / `import: farewells`) may each declare the same public function or state name; they are reached as `greetings.message()` and `farewells.message()` (18-modules-and-imports.md)
 - Class defined twice — `"Class '{name}' is already defined"`
 - State variable or computed state declared twice, or with the name of another top-level symbol — `"State variable '{name}' conflicts with existing symbol"`, `"Computed state '{name}' conflicts with existing symbol"`
 - An `external:` function with the name of a declared (non-built-in) symbol — `"External function '{name}' conflicts with existing symbol"`
@@ -746,6 +730,8 @@ It also covers the names the language dropped so every operation has one name (c
 ### FUNC002 — Argument Count Must Match Parameter Count
 The number of arguments in a function call must match the number of parameters in the function signature.
 
+`Class()` with no arguments follows the automatic constructor's rules too (decision 2.10 of batch 2): when a field has no starting value it is FUNC002 — `"'{class}' needs a value for '{field}', ...: its fields have no starting value"`.
+
 **Example (fails — FUNC002):**
 ```clean
 functions:
@@ -762,8 +748,9 @@ Only function-typed symbols can be invoked with parentheses.
 ### FUNC004 — Missing Return in Non-Void Function
 A function or method with a non-void return type must return a value on every execution path. This is an error (developer decision 2026-11-08).
 
+A body whose last line is a value is the removed automatic return (decision 2.5 of batch 2, FUN-11): FUNC004 "A function returns its result with `return`: the last line is not returned by itself". The same holds for a method and a computed state body.
+
 A path ends properly when it reaches a `return` with a value, an `error(...)` call, or a loop it never leaves (`while true` with no `break` for that loop). Also accepted:
-- a body whose last statement is an expression (automatic return, specification §10);
 - an `if` whose `then` and `else` branches both end properly, and `if true` whose body does;
 - an `onError` region whose protected statements and handler both end properly.
 
@@ -947,16 +934,16 @@ class Box
 **Fix:** create an object and call the method on it: `Box b = Box()` then `b.get()`.
 
 **Build modes:**
-- `require` and `ensure` are always checked, in every build. `--release` does not remove them.
+- `before:` is always checked, in every build; `--release` and `stripChecks` remove `after:` and `always:` only.
 - `always:` checks are included in normal builds and removed in release builds (`cln compile --release`).
 - `always:` is checked when a constructor of the class finishes and when each method of the class finishes. A false invariant stops execution (RUN005).
 
-### CLASS009 — Child Constructor Must Call `base(...)` When the Parent's Constructor Needs Arguments
-A child constructor runs its parent's constructor before its own body. When the child constructor calls `base(args...)`, that call runs the parent constructor. When it does not, and the parent's constructor takes no arguments, the parent constructor runs automatically, as if `base()` were the first statement. When it does not, and the parent's constructor needs arguments, the compiler cannot supply them: CLASS009. When the parent has the automatic constructor (it declares none, decision 2.10), nothing runs for it: the parent's fields hold their starting values. A child that declares no constructor gets the automatic one unless its parent declares one; then it is CLASS009.
+### CLASS009 — Child Constructor Must Call `base(...)` When the Parent Has a Written Constructor
+A child constructor runs its parent's constructor before its own body, through `base(args...)`. When the parent has a written constructor, the child's constructor calls it explicitly — `base()` too when it takes no arguments; leaving the call out is CLASS009 (decision 2.11 of batch 2, CLS-06). When the parent has the automatic constructor (it declares none, decision 2.10), no `base(...)` is needed: the parent's fields hold their starting values. A child that declares no constructor gets the automatic one unless its parent declares one; then it is CLASS009.
 
-**Message:** `"Constructor of '{child}' must call base(...): the constructor of '{parent}' needs arguments ({params})"`
+**Messages:** `"Constructor of '{child}' must call `base()` first: '{parent}' has a written constructor"`; `"Constructor of '{child}' must call base(...): the constructor of '{parent}' needs arguments ({params})"`
 
-**Example (passes — parent constructor runs automatically):**
+**Example (passes):**
 ```clean
 class Shape
 	public:
@@ -969,7 +956,8 @@ class Circle is Shape
 	number radius
 
 	constructor(number radiusParam)
-		radius = radiusParam        // Shape() runs first
+		base()
+		radius = radiusParam
 ```
 
 **Example (fails — CLASS009):**
@@ -997,7 +985,7 @@ A child that declares **no constructor** while its parent declares one is CLASS0
 ---
 
 ### CLASS010 — Contract With a Side Effect
-A contract condition — a `before:` / `after:` line, `require` / `ensure`, or a line of a class's or a state's `always:` block — performs I/O or changes state, directly or through a function or method it calls (decision 2.8, CON-08). I/O is printing, input, and the `file`, `fs`, `http`, `db`, `console`, `session`, `server`, `req`, `auth`, `env` namespaces and plugin bridge calls; a change of state is an assignment to a field or a state variable, a list or pairs method that changes one (`add`, `remove`, `set`, ...), or starting a task.
+A contract condition — a `before:` / `after:` line, or a line of a class's or a state's `always:` block — performs I/O or changes state, directly or through a function or method it calls (decision 2.8, CON-08). I/O is printing, input, and the `file`, `fs`, `http`, `db`, `console`, `session`, `server`, `req`, `auth`, `env` namespaces and plugin bridge calls; a change of state is an assignment to a field or a state variable, a list or pairs method that changes one (`add`, `remove`, `set`, ...), or starting a task.
 
 **Example (fails — CLASS010):**
 ```clean
@@ -1015,7 +1003,7 @@ functions:
 **Message:** `"A contract cannot have side effects: this condition calls `{name}`, which {prints | performs I/O | changes a field or state | ...}"`
 
 ### CLASS011 — `result` Is Taken in a Function With `after:`
-In a function with an `after:` block, `result` is the return value; no parameter or local variable of the function is named `result` (decision 2.8, CON-07). The old `ensure` form does not have this rule.
+In a function with an `after:` block, `result` is the return value; no parameter or local variable of the function is named `result` (decision 2.8, CON-07).
 
 **Message:** `"`result` is the return value in a function with `after:`; choose another name"`
 
@@ -1065,8 +1053,8 @@ Only list, matrix, pairs, and any types support bracket access.
 The body of a computed state declaration must produce a value matching the declared type.
 
 **Applies to:**
-- The last expression (or explicit `return`) in a computed state body must be
-  assignable to the computed variable's declared type.
+- The value of each `return` in a computed state body must be assignable to the
+  computed variable's declared type (a last line that is a value is FUNC004).
 - Circular dependencies between computed state variables are also detected here.
 
 **Example (fails — STATE003, type mismatch):**
@@ -1164,9 +1152,11 @@ An `import:` item is an unquoted path from the project root, `.cln` optional, on
 
 A nickname (`as`) is allowed only, and then required on each, when two imports end in the same file name (SYN002 otherwise). Quoted paths, dotted names and single-function imports are SYN002 (§SYN002). Class names of an imported module are always unqualified (`Circle`, never `shapes.Circle`).
 
-**No leaking (MOD-09).** A file sees only the files it imports, never what they import (SEM007).
+**No leaking (MOD-09, MOD-17).** A file sees only the files it imports, never what they import (SEM007). That holds for classes too: a class declared in a file this file does not import is SEM007 "Class '{name}' is declared in {path}, which this file does not import", and a public function or state name of such a file is SEM007 "'{name}' is declared in {path}, which this file does not import".
 
-**Imported modules never clash:** `a.message()` and `b.message()` live side by side, and so do a file's own `add` and an imported `utils.add`. Files joined by a package manifest's `shared:` folders form one namespace and use short names without an import; two of them declaring the same public function is SEM003.
+**`shared:` folders (MOD-19).** A package manifest's `shared:` folders only say which folders are compiled with the program (and where libraries find pages, components and models). Their files are files like any other: a file that uses their names imports them, and only the entry file has `start:`.
+
+**Imported modules never clash:** `a.message()` and `b.message()` live side by side, and so do a file's own `add` and an imported `utils.add`.
 
 ### IMPORT001 — Circular Dependency
 Modules cannot have circular import dependencies.
@@ -1195,8 +1185,7 @@ Two single-name imports bring in the same short name (`greetings.message` and `f
 Single-function imports were removed (decision 2.3 of batch 2), so user source no longer produces IMPORT005; module imports never clash.
 
 ### IMPORT006 — Start Block in an Imported File
-Only the program's entry file has `start:` (decision 2.4 of batch 2, MOD-10). Importing a file never runs code.
-A file joined to the program by the package manifest's `shared:` folders (or a library's own folders) is not imported and keeps its `start:`, which runs before the entry file's (`shared:` is unchanged, see MOD-19).
+Only the program's entry file has `start:` (decision 2.4 of batch 2, MOD-10). Importing a file never runs code. A file of the package manifest's `shared:` folders (or of a library's own folders) is no exception (MOD-19).
 
 **Message:** `` "Only the program's entry file has `start:`; `{file}.cln` is imported" ``, with the help `` "Move this code into a public function of the file and call it from the entry file's `start:`" ``.
 
@@ -1265,7 +1254,7 @@ A function that passed semantic analysis could not be located during code genera
 
 ### BLD001 — Invalid Build Configuration
 
-The `build:` block holds build settings for its file. Its one setting is `stripChecks = true | false` (default `false`): `true` removes the `after:` / `ensure` postconditions and the `always:` invariants of classes and of `state:` from the build, never the `before:` / `require` preconditions (decision 2.8, CON-12). `cln compile --release` does the same for one build. BLD001 is emitted when:
+The `build:` block holds build settings for its file. Its one setting is `stripChecks = true | false` (default `false`): `true` removes the `after:` postconditions and the `always:` invariants of classes and of `state:` from the build, never the `before:` / `require` preconditions (decision 2.8, CON-12). `cln compile --release` does the same for one build. BLD001 is emitted when:
 
 - `stripChecks` has a value other than `true` or `false`;
 - the block has the removed `rules` setting (state `rules:` were replaced by `always:`, decision 3.4).
@@ -1363,7 +1352,7 @@ When the value is a compile-time constant, both cases are compile-time errors
 A none or invalid reference was accessed at runtime (e.g. `value!` when `value` is none).
 
 ### RUN005 — Assertion Failure
-A contract was false at runtime: a `before:` line (or `require`) when the function was called, an `after:` line (or `ensure`) when it returned, a class's `always:` invariant when a constructor finished or before or after a public method, or a state's `always:` condition after a change. Contract failures stop execution; `onError` does not catch them.
+A contract was false at runtime: a `before:` line when the function was called, an `after:` line when it returned, a class's `always:` invariant when a constructor finished or before or after a public method, or a state's `always:` condition after a change. Contract failures stop execution; `onError` does not catch them.
 
 **Messages:** `"Contract violation: before failed at {function}:{line}"` / `"after failed at {function}:{line}"` (the file line of the condition), `"always failed in {Class} before|after {method}"` (`after constructor`), `"always failed in state after {name} changed"`; then `"  Expression: {condition}"`.
 

@@ -1,0 +1,10 @@
+// Migrate: handler-type (decision 2.6 of batch 2)
+// Expected todo: functions are not values
+
+start:
+	handler save = onSave
+	print("x")
+
+functions:
+	void onSave()
+		print("saved")

@@ -428,6 +428,8 @@ pub enum HirStatement {
     /// Later assignment (async variable declaration)
     LaterAssignment {
         variable: String,
+        /// The type written after `later` (ASY-01).
+        declared_type: Option<HirType>,
         expression: HirExpression,
         location: SourceLocation,
     },

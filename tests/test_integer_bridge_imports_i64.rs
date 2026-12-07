@@ -2,8 +2,6 @@
 //!
 //! - `input.range(prompt, min, max)`: `input_range(prompt_ptr, prompt_len,
 //!   min: i64, max: i64) -> i64`.
-//! - endpoint tests: `_test_response_status(handle) -> i64` (the handle is
-//!   an opaque i32, like a pointer).
 //! - `crypto.randomHex(n)` / `crypto.randomBytes(n)` and the bridge names
 //!   `_crypto_random_hex(n)` / `_crypto_random_bytes(n)`: `(n: i64) -> i32`
 //!   (string pointer). The framework once saw an i32/i64 mismatch here; the
@@ -82,19 +80,32 @@ fn input_range_takes_and_returns_integers() {
     );
 }
 
+// Updated: convergence decision 03-stdlib-state-async-testing TST-07 (the
+// endpoint-test form was removed: it was parsed but never ran). The program
+// that lowered to `_test_response_status` is now rejected.
 #[test]
-fn endpoint_test_status_is_an_integer() {
+fn endpoint_test_form_is_rejected() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let wasm = compile(
-        dir.path(),
-        "endpoint_status",
+    let file = dir.path().join("endpoint_status.cln");
+    std::fs::write(
+        &file,
         "start:\n\tprint(\"x\")\n\ntests:\n\ttest \"health\"\n\t\tGET \"/api/health\"\n\t\tstatus = 200\n",
+    )
+    .expect("write source");
+    let out = Command::new(env!("CARGO_BIN_EXE_cln"))
+        .arg("compile")
+        .arg(&file)
+        .arg("-o")
+        .arg(dir.path().join("endpoint_status.wasm"))
+        .output()
+        .expect("run cln");
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
     );
-    let imports = import_signatures(&wasm);
-    assert_eq!(
-        imports.get("_test_response_status"),
-        Some(&(vec![ValType::I32], vec![ValType::I64]))
-    );
+    assert!(!out.status.success(), "the endpoint test must be rejected");
+    assert!(text.contains("Endpoint tests were removed"), "{text}");
 }
 
 #[test]

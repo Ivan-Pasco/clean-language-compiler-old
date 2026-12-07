@@ -9,7 +9,7 @@
 // Fixed in: compiler 0.33.190
 // Expected output:
 //   5
-//   Contract violation: after failed at half:23
+//   Contract violation: after failed at half:25
 //     Expression: result * 2 == a
 
 start:
@@ -19,6 +19,8 @@ start:
 
 functions:
 	integer half(integer a)
-		require a > 0
-		ensure result * 2 == a
+		before:
+			a > 0
+		after:
+			result * 2 == a
 		return a / 2

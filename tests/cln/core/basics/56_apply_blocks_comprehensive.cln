@@ -21,9 +21,8 @@ functions:
 			version = "1.0.0"
 
 		// Test constant apply block
-		constant:
-			integer MAX_SIZE = 100
-			number PI = 3.14159
+		integer MAX_SIZE = 100
+		number PI = 3.14159
 
 		print("Count: " + count.toString())
 

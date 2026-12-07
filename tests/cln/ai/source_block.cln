@@ -1,6 +1,6 @@
 source:
-	spec "pricing/discount-rules"
-	version "v2.1.0-abc123"
+	spec: "pricing/discount-rules"
+	version: "v2.1.0-abc123"
 
 start:
 	number result = applyDiscount(100.0, "gold")
@@ -8,9 +8,10 @@ start:
 
 functions:
 	number applyDiscount(number price, string tier)
+		description "Apply tier-based percentage discount to price"
 		spec "pricing/discount-rules"
-		intent "Apply tier-based percentage discount to price"
-		require price > 0.0
+		before:
+			price > 0.0
 		if tier == "gold"
 			return price * 0.80
 		if tier == "silver"

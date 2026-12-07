@@ -1,0 +1,11 @@
+// Migrate: intent (AI-07)
+// Expected todo: `intent` was removed
+
+start:
+	print(one())
+
+functions:
+	integer one()
+		description "One"
+		intent "Return one"
+		return 1

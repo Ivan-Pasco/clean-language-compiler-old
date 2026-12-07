@@ -1,0 +1,27 @@
+// Test: bugfixes/phase4c_base_call_missing_rejected
+// Grammar: constructor, base_call
+// Semantic: decision 2.11 (batch 2) — a child writes `base(...)` when the parent has a written constructor; CLASS009
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[CLASS009]: Constructor of 'Dog' must call `base()` first: 'Animal' has a written constructor
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	Dog d = Dog(3)
+	print(d.label())
+
+class Animal
+	string name
+	constructor()
+		name = "animal"
+	functions:
+		public:
+			string label()
+				return name
+
+class Dog is Animal
+	integer age
+	constructor(integer startAge)
+		age = startAge

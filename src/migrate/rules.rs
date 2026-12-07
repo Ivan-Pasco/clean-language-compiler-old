@@ -155,6 +155,76 @@ pub const RULES: &[Rule] = &[
         decision: "2.4 (batch 2)",
         summary: "`start:` in an imported file → a to-do (only the entry file has `start:`)",
     },
+    Rule {
+        id: "explicit-return",
+        decision: "2.5 (batch 2)",
+        summary: "a function's last line used as its result → `return <value>`",
+    },
+    Rule {
+        id: "handler-type",
+        decision: "2.6 (batch 2)",
+        summary: "a `handler` variable or parameter → a to-do (functions are not values)",
+    },
+    Rule {
+        id: "contract-blocks",
+        decision: "2.8 (batch 2)",
+        summary: "`require c` / `ensure c` lines → a `before:` / `after:` block, one condition per line",
+    },
+    Rule {
+        id: "base-call",
+        decision: "2.11 (batch 2)",
+        summary: "a child constructor without `base(...)` whose parent has a written constructor → `base()` first",
+    },
+    Rule {
+        id: "constructor-body",
+        decision: "2.10 (batch 2)",
+        summary: "a body-less `constructor(...)` → removed when the automatic constructor does the same, else a constructor with a body",
+    },
+    Rule {
+        id: "constructor-args",
+        decision: "2.10 (batch 2)",
+        summary: "`Point()` for a class with fields without starting values → `Point(x: 0, y: 0)` (their old zero values)",
+    },
+    Rule {
+        id: "local-constant",
+        decision: "3.1",
+        summary: "a `constant:` block inside a function → its lines as variables",
+    },
+    Rule {
+        id: "later-typed",
+        decision: "ASY-01, ASY-07",
+        summary: "`later x = f()` / `later x = start f()` → `later T x = start f()`",
+    },
+    Rule {
+        id: "start-later",
+        decision: "ASY-08",
+        summary: "`start f()` that is not a `later` value → `f()`",
+    },
+    Rule {
+        id: "intent",
+        decision: "AI-07",
+        summary: "`intent \"...\"` → `description \"...\"` as the first line of the body (a to-do when it cannot be)",
+    },
+    Rule {
+        id: "spec-place",
+        decision: "AI-01, AI-02",
+        summary: "`spec` outside a function header, or with an absolute path → a to-do",
+    },
+    Rule {
+        id: "source-block",
+        decision: "AI-04, AI-05",
+        summary: "`spec \"a.md\"` in `source:` → `spec: \"a.md\"`; a missing or empty `spec`/`version` → a to-do",
+    },
+    Rule {
+        id: "endpoint-test",
+        decision: "TST-07",
+        summary: "an endpoint test (`test \"name\"` + `GET \"/path\"`) → a to-do (it never ran)",
+    },
+    Rule {
+        id: "shared-import",
+        decision: "MOD-19",
+        summary: "a name from a `shared:` folder file (or another file) used without an import → the file added to `import:`, functions called through the file name",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -189,6 +259,20 @@ pub const ENFORCED: &[&str] = &[
     "start-entry",
     "json-parse",
     "http-verb",
+    "explicit-return",
+    "handler-type",
+    "contract-blocks",
+    "base-call",
+    "constructor-body",
+    "constructor-args",
+    "local-constant",
+    "later-typed",
+    "start-later",
+    "intent",
+    "spec-place",
+    "source-block",
+    "endpoint-test",
+    "shared-import",
 ];
 
 /// Whether the compiler rejects this rule's old form.

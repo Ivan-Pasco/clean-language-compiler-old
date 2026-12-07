@@ -1423,6 +1423,31 @@ impl<'a> TypeInference<'a> {
         // the fields keep their starting or zero values. It stays until the
         // old forms are removed.
         if arguments.is_empty() && self.automatic_constructors.contains(&callee) {
+            // Code a plugin generated builds its own classes this way.
+            if !crate::ast::is_user_source_location(location) {
+                return;
+            }
+            let required = self
+                .required_param_counts
+                .get(&callee)
+                .copied()
+                .unwrap_or(parameters.len());
+            if required > 0 {
+                let names = self.param_names.get(&callee).cloned().unwrap_or_default();
+                let defaults = self.param_defaults.get(&callee).cloned();
+                let missing: Vec<(String, ConcreteType)> = names
+                    .into_iter()
+                    .zip(parameters.iter().cloned())
+                    .enumerate()
+                    .filter(|(i, _)| {
+                        defaults
+                            .as_ref()
+                            .is_none_or(|d| d.get(*i).is_none_or(|v| v.is_none()))
+                    })
+                    .map(|(_, p)| p)
+                    .collect();
+                self.report_short_constructor_call(callee_name, &missing, location);
+            }
             return;
         }
         let required = self
@@ -1723,6 +1748,30 @@ impl<'a> TypeInference<'a> {
         target: &ConcreteType,
         location: &SourceLocation,
     ) {
+        // An empty `[]` / `{}` takes the type of the slot it is stored in,
+        // as in a declaration (`items: []` as an argument, `return []`).
+        let slot = match target {
+            ConcreteType::Optional(inner) => inner.as_ref(),
+            other => other,
+        };
+        match (&mut value.kind, slot) {
+            (
+                TastExpressionKind::ArrayLiteral {
+                    elements,
+                    element_type,
+                },
+                ConcreteType::Array(element),
+            ) if elements.is_empty() => {
+                *element_type = (**element).clone();
+                value.expr_type = slot.clone();
+            }
+            (TastExpressionKind::ObjectLiteral { fields }, ConcreteType::Pairs(..))
+                if fields.is_empty() =>
+            {
+                value.expr_type = slot.clone();
+            }
+            _ => {}
+        }
         self.fit_to_expected_type(value, target);
         Self::widen_literal_to_declared_type(value, target);
         Self::widen_integer_list_to_number_list(value, target);
@@ -2620,9 +2669,38 @@ impl<'a> TypeInference<'a> {
         {
             return;
         }
+        let line_location = location.clone();
         let location = Self::located_value(&expression.location, location);
         self.require_assignable(expression, &declared_type, &location);
         self.fit_into_sized_integer(expression, declared);
+        // Automatic return was removed (decision 2.5 of batch 2). A call of
+        // a function the compiler or a plugin made (`__later_1_body()`, a
+        // name users cannot write) ends code the compiler built itself.
+        // The `api.*` call that ends a function split at a `later` is the
+        // compiler's own too (later_cps.rs): users write it only as a
+        // `later` value.
+        let generated_call = match &expression.kind {
+            TastExpressionKind::FunctionCall { function, .. } => matches!(
+                &function.kind,
+                TastExpressionKind::Variable { name, .. }
+                    if name.starts_with('_') || name.starts_with("api.")
+            ),
+            TastExpressionKind::StaticMethodCall { class_name, .. } => class_name == "api",
+            _ => false,
+        };
+        if !generated_call
+            && !matches!(
+                expression.expr_type,
+                ConcreteType::Null | ConcreteType::Undefined
+            )
+        {
+            let line_location = if line_location.line == 0 {
+                location
+            } else {
+                line_location
+            };
+            self.report_automatic_return(&line_location);
+        }
     }
 
     /// FUNC004: a non-void function or method must return a value on every
@@ -3371,6 +3449,29 @@ impl<'a> TypeInference<'a> {
     ) -> Result<TastBlock, CompilerError> {
         let tast_block = self.infer_block(block)?;
 
+        // A computed body gives its value with `return` like a function
+        // (decision 2.5 of batch 2, STA-13): a last line that is a value is
+        // the old automatic return.
+        if expected.is_some() {
+            if let Some(TastStatement::Expression {
+                expression,
+                location,
+            }) = tast_block.statements.last()
+            {
+                if !matches!(
+                    expression.expr_type,
+                    ConcreteType::Null | ConcreteType::Undefined
+                ) {
+                    let at = if location.line == 0 {
+                        expression.location.clone()
+                    } else {
+                        location.clone()
+                    };
+                    self.report_automatic_return(&at);
+                }
+            }
+        }
+
         // Validate that every explicit return inside the block is compatible with
         // the expected type.  We only need to check the top-level return_type
         // recorded on the block itself because `infer_block` propagates the last
@@ -4091,14 +4192,34 @@ impl<'a> TypeInference<'a> {
             ResolvedHirStatement::LaterAssignment {
                 variable,
                 symbol_id,
+                declared_type,
                 expression,
                 location,
             } => {
-                let tast_expression = self.infer_expression(expression)?;
+                let mut tast_expression = self.infer_expression(expression)?;
 
-                // Add variable to type environment with inferred type from expression
-                self.type_env
-                    .insert(*symbol_id, tast_expression.expr_type.clone());
+                // `later T x = start f()` (ASY-01): the value is checked
+                // against the written type like any declaration. The old
+                // form without a type takes the call's type; `cln migrate`
+                // writes it in.
+                let variable_type = match declared_type {
+                    Some(declared) => {
+                        let declared_type = self.hir_type_to_concrete(declared);
+                        let value_location =
+                            Self::located_value(&tast_expression.location, location);
+                        self.require_assignable(
+                            &mut tast_expression,
+                            &declared_type,
+                            &value_location,
+                        );
+                        declared_type
+                    }
+                    None => {
+                        self.record_later_type(variable, &tast_expression.expr_type, location);
+                        tast_expression.expr_type.clone()
+                    }
+                };
+                self.type_env.insert(*symbol_id, variable_type);
 
                 Ok(TastStatement::LaterAssignment {
                     variable: variable.clone(),

@@ -59,7 +59,7 @@ Emitted during parsing. No semantic information is available at this stage — t
 | SYN011 | `InvalidPlaceholder` | A placeholder holds more than a name or field path, or a `{` in text opens no valid placeholder (write `\{`) | Error | semantic-rules.md §SYN011 |
 | SYN012 | `SecondStartBlock` | A second `start:` block in a program | Error | semantic-rules.md §SYN012 |
 | SYN100 | `MissingSpecPath` | `spec` AI-metadata statement is missing its string-literal path | Error | semantic-rules.md §SYN100 |
-| SYN101 | `MissingIntentDescription` | `intent` AI-metadata statement is missing its string-literal description | Error | semantic-rules.md §SYN101 |
+| SYN101 | `MissingIntentDescription` | Retired with the `intent` line (AI-07); `intent` is SYN002 | — | semantic-rules.md §SYN101 |
 
 ### Semantic Codes (SEM)
 
@@ -73,7 +73,7 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type; a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0` | Error | semantic-rules.md §SEM004 |
 | SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
 | SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` | Error | semantic-rules.md §SEM006 |
-| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; a bad `validate` constraint argument; an unknown `validator.type` name; `onError` after a call that never raises (`fails_by_status`); another validation error with no specific code | Error | semantic-rules.md §SEM007 |
+| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; a bad `validate` constraint argument; an unknown `validator.type` name; `onError` after a call that never raises (`fails_by_status`); another validation error with no specific code | Error | semantic-rules.md §SEM007 |
 | SEM008 | `InheritanceCycle` | Class inherits from itself directly or indirectly | Error | semantic-rules.md §SEM008 |
 | SEM009 | `InvalidTypeSpecification` | Type name does not refer to a valid type (`Undefined type '{name}'`) | Error | semantic-rules.md §SEM009 |
 | SEM010 | `InvalidMatchPattern` | Argument to `string.matches()` or `validator.match()` is not a pattern name of the one pattern list, or a `validate` block `match:` constraint names an unknown pattern | Error | semantic-rules.md §SEM010 |
@@ -108,7 +108,7 @@ Emitted during HIR validation of function definitions and call sites.
 | FUNC001 | `FunctionNotDefined` | Function called before it is defined, or a namespace function (`time.bogusThing`, `auth.hasPermission`) no built-in and no loaded plugin declares | Error | semantic-rules.md §FUNC001 |
 | FUNC002 | `ArgumentCountMismatch` | Argument count does not match parameter count | Error | semantic-rules.md §FUNC002 |
 | FUNC003 | `CallOnNonFunction` | Parenthesis-invocation of a non-function symbol | Error | semantic-rules.md §FUNC003 |
-| FUNC004 | `MissingReturn` | Non-void function has no return on some execution path | Error | semantic-rules.md §FUNC004 |
+| FUNC004 | `MissingReturn` | Non-void function has no return on some execution path, or ends with a value instead of `return` (automatic return was removed, decision 2.5 of batch 2) | Error | semantic-rules.md §FUNC004 |
 | FUNC005 | `EmptyReturnInNonVoid` | `return` with no value in a non-void function | Warning | semantic-rules.md §FUNC005 |
 | FUNC006 | `StartBlockHasParameters` | The `start:` entry point block declares parameters | Error | semantic-rules.md §FUNC006 |
 | FUNC007 | — | **Retired.** `return <value>` in `start:` or a void function is SEM001 ("A void function cannot return a value"). The code is not reused. | — | semantic-rules.md §SEM001 |
@@ -132,7 +132,7 @@ Emitted during HIR validation of class definitions.
 | CLASS006 | `AlwaysConditionNotBoolean` | Expression inside an `always:` invariant block is not boolean | Error | semantic-rules.md §CLASS006 |
 | CLASS007 | `ParameterShadowsField` | A method parameter, or a parameter of a constructor with a body, has the name of a field of its class | Error | semantic-rules.md §CLASS007 |
 | CLASS008 | `MethodNeedsObject` | `ClassName.method()` calls a method that uses the object it runs on (a field, or a method of the object that does) | Error | semantic-rules.md §CLASS008 |
-| CLASS009 | `MissingBaseCall` | A child constructor does not call `base(...)` and the parent's constructor needs arguments, or a child of a parent with a constructor declares none | Error | semantic-rules.md §CLASS009 |
+| CLASS009 | `MissingBaseCall` | A child constructor does not call `base(...)` while the parent has a written constructor (decision 2.11 of batch 2), or a child of a parent with a constructor declares none | Error | semantic-rules.md §CLASS009 |
 | CLASS010 | `ContractSideEffect` | A contract condition performs I/O or changes state, directly or through a call | Error | semantic-rules.md §CLASS010 |
 | CLASS011 | `ResultNameTaken` | A parameter or variable is named `result` in a function with `after:` | Error | semantic-rules.md §CLASS011 |
 | CLASS012 | `FieldNotSetByConstructor` | A written constructor leaves a field without a starting value unset on some path | Error | semantic-rules.md §CLASS012 |

@@ -17,9 +17,9 @@ functions:
 		string mark = who + "-"
 		integer i = 0
 		while i < times
-			later r = api.get("/api/" + who)
+			later ApiResponse r = start api.get("/api/" + who)
 			if r.ok
-				later r2 = api.post("/api/x", r.body)
+				later ApiResponse r2 = start api.post("/api/x", r.body)
 				msg = msg + mark + r.body + r2.body
 			else
 				msg = msg + mark + "failed " + r.status.toString()
@@ -35,7 +35,7 @@ component PostsPage:
 	functions:
 		void onMount()
 			string prefix = "posts: "
-			later r = api.get("/api/posts")
+			later ApiResponse r = start api.get("/api/posts")
 			if r.ok
 				text = prefix + r.body
 

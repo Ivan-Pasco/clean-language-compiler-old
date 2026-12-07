@@ -102,7 +102,11 @@ impl TokenParser {
             TokenKind::Ensure => self.parse_ensure(),
             TokenKind::Spec => self.parse_spec(),
             TokenKind::Intent => self.parse_intent(),
-            TokenKind::Constant => self.parse_constant_apply_block(),
+            TokenKind::Constant => {
+                let location = self.current().location.clone();
+                self.check_local_constant(&location);
+                self.parse_constant_apply_block()
+            }
             // Allow Test keyword to be used as a class/type name
             TokenKind::Test => {
                 let first_name = "Test".to_string();
@@ -659,6 +663,7 @@ impl TokenParser {
     /// Declares a precondition that must be true at runtime
     pub(super) fn parse_require(&mut self) -> Result<Statement, CompilerError> {
         let require_token = self.expect(&TokenKind::Require)?;
+        self.check_contract_line(&require_token.location, "require", "before")?;
         self.skip_whitespace();
 
         // Parse the condition expression
@@ -677,6 +682,7 @@ impl TokenParser {
     /// Debug builds emit a WASM trap if the condition is false; release builds strip it.
     pub(super) fn parse_ensure(&mut self) -> Result<Statement, CompilerError> {
         let ensure_token = self.expect(&TokenKind::Ensure)?;
+        self.check_contract_line(&ensure_token.location, "ensure", "after")?;
         self.skip_whitespace();
 
         // Parse the condition expression — `result` is a special identifier in this context
@@ -1020,6 +1026,18 @@ impl TokenParser {
         self.expect(&TokenKind::Later)?;
         self.skip_whitespace();
 
+        // `later T name = start f()` (ASY-01): the type comes first. The
+        // old form `later name = ...` has no type.
+        let typed = !matches!(self.peek_kind(), Some(TokenKind::Assign));
+        let declared_type = if typed {
+            let t = self.parse_type()?;
+            self.skip_whitespace();
+            Some(t)
+        } else {
+            self.check_later_type(&location);
+            None
+        };
+
         // Get variable name
         let var_token = self.expect_identifier()?;
         let var_name = var_token.text.clone();
@@ -1034,13 +1052,26 @@ impl TokenParser {
         self.expect(&TokenKind::Assign)?;
         self.skip_whitespace();
 
-        // Parse the expression (usually 'start someFunc()')
-        let expression = self.parse_expression()?;
+        // The value is a started call, `start f()` (ASY-07, ASY-08).
+        let value_location = self.current().location.clone();
+        let expression = if matches!(self.current_kind(), TokenKind::Start) {
+            self.bump(); // 'start'
+            self.skip_whitespace();
+            let expression = self.parse_expression()?;
+            Expression::StartExpression {
+                expression: Box::new(expression),
+                location: value_location,
+            }
+        } else {
+            self.check_later_start(&var_name, &var_token.location, &value_location);
+            self.parse_expression()?
+        };
 
         // Emit LaterAssignment so the HIR builder can apply the CPS transform
         // (split the function at this point; remaining statements become a continuation).
         Ok(Statement::LaterAssignment {
             variable: var_name,
+            declared_type,
             expression,
             location: Some(location),
         })

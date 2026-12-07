@@ -613,6 +613,8 @@ pub enum Statement {
     // Background statements
     LaterAssignment {
         variable: String,
+        /// The type written after `later` (ASY-01); `None` in the old form.
+        declared_type: Option<Type>,
         expression: Expression,
         location: Option<SourceLocation>,
     },

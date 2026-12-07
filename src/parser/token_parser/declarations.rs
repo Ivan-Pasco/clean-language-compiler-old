@@ -534,7 +534,9 @@ impl TokenParser {
         if setup == SetupItem::InputBlock {
             self.parse_input_block(level, inputs)?;
         }
+        self.header_has_description = description.is_some();
         let (mut body, has_after) = self.parse_contract_header(level)?;
+        self.header_has_description = false;
         body.extend(self.parse_block_statements(level, Some(inputs))?);
         if has_after {
             Self::check_result_name_free(&inputs.parameters, &body)?;
@@ -555,11 +557,19 @@ impl TokenParser {
         let mut statements = Vec::new();
         let mut seen_before = false;
         let mut seen_after = false;
-        // `spec "..."` / `intent "..."` header lines come before the
-        // contracts (header order: description, spec, before:, after:).
+        // `spec "..."` header lines come before the contracts (header
+        // order: description, spec, before:, after:). `spec` is only valid
+        // here (AI-02); `intent` was removed (AI-07).
+        let mut first = true;
         while let Some(index) = self.header_line_ahead(body_level) {
             self.cursor = index;
-            statements.push(self.parse_statement()?);
+            self.in_spec_header = true;
+            self.header_first_line = first && !self.header_has_description;
+            let statement = self.parse_statement();
+            self.in_spec_header = false;
+            self.header_first_line = false;
+            statements.push(statement?);
+            first = false;
         }
         while let Some(index) = self.contract_block_ahead(body_level) {
             self.cursor = index;
@@ -619,12 +629,9 @@ impl TokenParser {
         ) {
             end += 1;
         }
-        let next = self.next_line_start(end, body_level);
-        let more_header = matches!(
-            self.tokens.get(next).map(|t| &t.kind),
-            Some(TokenKind::Spec | TokenKind::Intent)
-        );
-        (more_header || Self::opens_contract_block(&self.tokens, next)).then_some(index)
+        // A `spec` line stays a header line wherever the code follows.
+        let _ = end;
+        Some(index)
     }
 
     /// The first token of the next line of a body at `body_level`, from `index`.
@@ -2201,7 +2208,10 @@ impl TokenParser {
             }
             // handler — first-class function reference (WASM i32 table index)
             // grammar.ebnf: sized_type alternatives include handler
-            "handler" => Type::Handler,
+            "handler" => {
+                self.check_handler_type(&type_token.location);
+                Type::Handler
+            }
             // Generic class type (grammar.ebnf `type`): `PagedResult<Item>`,
             // the same Type::Generic node the pest type parser builds.
             other if matches!(self.current_kind(), TokenKind::Less) => {
@@ -2337,6 +2347,11 @@ impl TokenParser {
                 && self.current().location.column == 1 =>
             {
                 return Ok(statements)
+            }
+            // `void f() background` (decision 2.7 of batch 2): there is
+            // no background mark on a function.
+            TokenKind::Background => {
+                return Err(self.reject_background_mark(&self.current().location.clone()));
             }
             _ => {
                 let token = self.current();

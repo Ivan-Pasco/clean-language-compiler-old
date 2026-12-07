@@ -14,7 +14,7 @@ libraries: client
 
 start:
 	Person alice = Person("Alice", 30)
-	later result = api.post("/api/users", alice)
+	later ApiResponse result = start api.post("/api/users", alice)
 
 class Person
 	string name

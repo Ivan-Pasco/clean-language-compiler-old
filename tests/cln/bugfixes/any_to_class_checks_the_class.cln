@@ -57,6 +57,7 @@ class Cat is Animal
 		integer c
 
 	constructor(integer cParam)
+		base()
 		c = cParam
 
 class Dog

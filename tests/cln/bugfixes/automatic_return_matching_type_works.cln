@@ -5,6 +5,8 @@
 // Expected output:
 //   7
 //   2.5
+// Updated: convergence decision 02-types-functions-modules 2.5 (automatic return
+// was removed; the result is written with `return`).
 
 start:
 	print(f())
@@ -12,7 +14,7 @@ start:
 
 functions:
 	integer f()
-		3 + 4
+		return 3 + 4
 
 	number g()
-		2.5
+		return 2.5

@@ -18,15 +18,15 @@
 
 start:
 	Greeter g = Greeter("Ana")
-	later message = start g.greet("Bo")
+	later string message = start g.greet("Bo")
 	print("working")
 	print(message)
 	print(message)
-	later doubled = start g.twice(21)
+	later integer doubled = start g.twice(21)
 	print(doubled.toString())
-	later halved = g.half(7.0)
+	later number halved = start g.half(7.0)
 	print("half " + halved.toString())
-	later unused = start g.greet("nobody")
+	later string unused = start g.greet("nobody")
 	print("start ends")
 
 class Greeter

@@ -1,0 +1,10 @@
+// Migrate: endpoint-test (TST-07)
+// Expected todo: Endpoint tests were removed
+
+start:
+	print("x")
+
+tests:
+	test "health"
+		GET "/api/health"
+		status = 200

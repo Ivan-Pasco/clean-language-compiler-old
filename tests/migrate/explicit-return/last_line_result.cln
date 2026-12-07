@@ -1,0 +1,26 @@
+// Migrate: explicit-return (decision 2.5 of batch 2)
+// Expected output:
+//   6
+//   hi Ann
+//   3
+
+start:
+	print(double(3))
+	print(greet("Ann"))
+	Counter c = Counter()
+	print(c.three())
+
+class Counter
+	integer n = 3
+	functions:
+		public:
+			integer three()
+				return n
+
+functions:
+	integer double(integer x)
+		return x * 2
+
+	string greet(string name)
+		string text = "hi {name}"
+		return text

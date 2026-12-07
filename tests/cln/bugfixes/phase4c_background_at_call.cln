@@ -1,0 +1,15 @@
+// Test: bugfixes/phase4c_background_at_call
+// Grammar: background_statement
+// Semantic: decision 2.7 (batch 2) — `background f()` at the call site runs the call as a task
+// Fixed in: compiler 0.33.212
+// Expected output:
+//   after
+//   sync
+
+start:
+	background syncCache()
+	print("after")
+
+functions:
+	void syncCache()
+		print("sync")

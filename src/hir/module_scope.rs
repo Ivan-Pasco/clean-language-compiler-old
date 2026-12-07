@@ -111,6 +111,13 @@ pub struct ImportScope<'a> {
     pub rewrites: HashMap<String, String>,
     /// Under `cln migrate`: a needless nickname -> the file name.
     pub alias_rewrites: HashMap<String, String>,
+    /// Public functions and state of the program's other files that this
+    /// file does not import: name -> (file name, import path). A file sees
+    /// only what it imports, `shared:` folder files included (decisions
+    /// MOD-17, MOD-19).
+    pub foreign_names: HashMap<String, (String, String)>,
+    /// Classes of those files: class name -> import path.
+    pub foreign_classes: HashMap<String, String>,
 }
 
 impl<'a> ImportScope<'a> {
@@ -127,6 +134,8 @@ impl<'a> ImportScope<'a> {
             other_modules: HashMap::new(),
             rewrites: HashMap::new(),
             alias_rewrites: HashMap::new(),
+            foreign_names: HashMap::new(),
+            foreign_classes: HashMap::new(),
         };
         // Names a symbol import brings in under their own name.
         let mut granted: HashSet<String> = HashSet::new();
@@ -231,6 +240,8 @@ impl<'a> ImportScope<'a> {
             && self.other_modules.is_empty()
             && self.rewrites.is_empty()
             && self.alias_rewrites.is_empty()
+            && self.foreign_names.is_empty()
+            && self.foreign_classes.is_empty()
     }
 }
 
@@ -240,6 +251,7 @@ pub fn apply_import_scope(hir: &mut HirProgram, scope: &ImportScope<'_>) -> Vec<
         return Vec::new();
     }
     let mut walker = Walker {
+        reported: HashSet::new(),
         scope,
         scopes: Vec::new(),
         members: HashSet::new(),
@@ -274,6 +286,8 @@ pub fn apply_import_scope(hir: &mut HirProgram, scope: &ImportScope<'_>) -> Vec<
 }
 
 struct Walker<'s, 'a> {
+    /// Errors already reported, so one line reports a name once.
+    reported: HashSet<(String, String, usize)>,
     scope: &'s ImportScope<'a>,
     scopes: Vec<HashSet<String>>,
     members: HashSet<String>,
@@ -301,6 +315,13 @@ impl<'a> Walker<'_, 'a> {
 
     fn report(&mut self, message: String, help: String, location: &SourceLocation) {
         if !crate::ast::is_user_source_location(location) {
+            return;
+        }
+        // A type and a constructor on one line name the class twice.
+        if !self
+            .reported
+            .insert((message.clone(), location.file.clone(), location.line))
+        {
             return;
         }
         self.errors.push(CompilerError::semantic_error_with_code(
@@ -516,6 +537,95 @@ impl<'a> Walker<'_, 'a> {
             let message = format!("Function '{}' is not in scope", name);
             let help = help.clone();
             self.report(message, help, location);
+            return;
+        }
+        self.foreign_name(name, location);
+    }
+
+    /// A public function or state name of a file this file does not import
+    /// (decisions MOD-17, MOD-19): the file is added to `import:` and the
+    /// name is reached through the file name.
+    fn foreign_name(&mut self, name: &str, location: &SourceLocation) {
+        let Some((stem, path)) = self.scope.foreign_names.get(name).cloned() else {
+            return;
+        };
+        if !crate::ast::is_user_source_location(location) {
+            return;
+        }
+        if crate::migrate::collector::active() {
+            crate::migrate::collector::record(
+                "shared-import",
+                location.clone(),
+                crate::migrate::collector::SiteKind::AddImport { path },
+            );
+            crate::migrate::collector::record(
+                "shared-import",
+                location.clone(),
+                crate::migrate::collector::SiteKind::RenameUses {
+                    old: name.to_string(),
+                    new: format!("{stem}.{name}"),
+                    before_dot: false,
+                },
+            );
+            return;
+        }
+        self.report(
+            format!("'{name}' is declared in {path}, which this file does not import"),
+            format!("add `{path}` to this file's import: section and write {stem}.{name}"),
+            location,
+        );
+    }
+
+    /// A class declared in a file this file does not import (decisions
+    /// MOD-17, MOD-19): the file is added to `import:`; the class keeps its
+    /// name.
+    fn class_name(&mut self, name: &str, location: &SourceLocation) {
+        let name = name.split('<').next().unwrap_or(name).trim();
+        if self.is_local(name) || self.members.contains(name) {
+            return;
+        }
+        let Some(path) = self.scope.foreign_classes.get(name).cloned() else {
+            return;
+        };
+        if !crate::ast::is_user_source_location(location) {
+            return;
+        }
+        if crate::migrate::collector::active() {
+            crate::migrate::collector::record(
+                "shared-import",
+                location.clone(),
+                crate::migrate::collector::SiteKind::AddImport { path },
+            );
+            return;
+        }
+        self.report(
+            format!("Class '{name}' is declared in {path}, which this file does not import"),
+            format!("add `{path}` to this file's import: section"),
+            location,
+        );
+    }
+
+    /// The class names a type mentions.
+    fn type_names(&mut self, t: &super::HirType, fallback: &SourceLocation) {
+        use super::HirType;
+        match t {
+            HirType::Named { name, location } => {
+                let location = if location.line == 0 {
+                    fallback
+                } else {
+                    location
+                };
+                let location = location.clone();
+                self.class_name(name, &location);
+            }
+            HirType::List(inner) | HirType::Matrix(inner) | HirType::Optional(inner) => {
+                self.type_names(inner, fallback)
+            }
+            HirType::Pairs(key, value) => {
+                self.type_names(key, fallback);
+                self.type_names(value, fallback);
+            }
+            _ => {}
         }
     }
 
@@ -539,7 +649,9 @@ impl<'a> Walker<'_, 'a> {
             let message = format!("Variable '{}' is not in scope", name);
             let help = help.clone();
             self.report(message, help, location);
+            return;
         }
+        self.foreign_name(name, location);
     }
 
     /// A bare name used as a value: a local, a state variable or a function
@@ -566,12 +678,22 @@ impl<'a> Walker<'_, 'a> {
         } else if self.scope.own.contains(name.as_str()) {
         } else if self.scope.hidden_state.contains_key(name.as_str()) {
             self.state_name(name, location);
+        } else if self.scope.foreign_classes.contains_key(name.as_str()) {
+            let class = name.clone();
+            self.class_name(&class, location);
         } else {
             self.function_name(name, location);
         }
     }
 
     fn function(&mut self, function: &mut HirFunction) {
+        let location = function.location.clone();
+        for param in &function.parameters {
+            self.type_names(&param.param_type, &location);
+        }
+        if let Some(t) = &function.return_type {
+            self.type_names(t, &location);
+        }
         self.scopes.push(HashSet::new());
         for param in &function.parameters {
             self.declare(&param.name);
@@ -586,6 +708,31 @@ impl<'a> Walker<'_, 'a> {
     }
 
     fn class(&mut self, class: &mut HirClass) {
+        let class_location = class.location.clone();
+        if let Some(parent) = &class.parent {
+            let parent = parent.clone();
+            self.class_name(&parent, &class_location);
+        }
+        for field in &class.fields {
+            let location = if field.location.line == 0 {
+                class_location.clone()
+            } else {
+                field.location.clone()
+            };
+            self.type_names(&field.field_type, &location);
+        }
+        for method in &class.methods {
+            let location = method.location.clone();
+            for param in &method.parameters {
+                self.type_names(&param.param_type, &location);
+            }
+            self.type_names(&method.return_type, &location);
+        }
+        if let Some(ctor) = &class.constructor {
+            for param in &ctor.parameters {
+                self.type_names(&param.param_type, &class_location);
+            }
+        }
         let outer = std::mem::take(&mut self.members);
         self.members
             .extend(class.fields.iter().map(|f| f.name.clone()));
@@ -647,8 +794,14 @@ impl<'a> Walker<'_, 'a> {
     fn statement(&mut self, statement: &mut HirStatement) {
         match statement {
             HirStatement::VariableDeclaration {
-                name, initializer, ..
+                name,
+                initializer,
+                var_type,
+                location,
+                ..
             } => {
+                let location = location.clone();
+                self.type_names(var_type, &location);
                 if let Some(init) = initializer {
                     self.expression(init);
                 }
@@ -697,9 +850,14 @@ impl<'a> Walker<'_, 'a> {
             }
             HirStatement::LaterAssignment {
                 variable,
+                declared_type,
                 expression,
-                ..
+                location,
             } => {
+                if let Some(t) = declared_type {
+                    let location = location.clone();
+                    self.type_names(t, &location);
+                }
                 self.expression(expression);
                 self.declare(variable);
             }
@@ -864,6 +1022,9 @@ impl<'a> Walker<'_, 'a> {
                     if let Some(Some(internal)) = self.qualified_function(&ns, &member, &location) {
                         *function = internal;
                     }
+                } else if self.scope.foreign_classes.contains_key(function.as_str()) {
+                    let class = function.clone();
+                    self.class_name(&class, &location);
                 } else {
                     self.function_name(function, &location);
                 }
@@ -891,15 +1052,47 @@ impl<'a> Walker<'_, 'a> {
                     self.expression(element);
                 }
             }
-            HirExpression::Constructor { arguments, .. }
-            | HirExpression::BaseCall { arguments, .. }
-            | HirExpression::NamespaceCall { arguments, .. }
-            | HirExpression::StaticMethodCall { arguments, .. } => {
+            HirExpression::Constructor {
+                class_name,
+                arguments,
+                location,
+            } => {
+                let (class, location) = (class_name.clone(), location.clone());
+                self.class_name(&class, &location);
                 for arg in arguments {
                     self.expression(arg);
                 }
             }
-            HirExpression::Cast { expression, .. } => self.expression(expression),
+            HirExpression::StaticMethodCall {
+                namespace,
+                class_name,
+                arguments,
+                location,
+                ..
+            } => {
+                if namespace.is_empty() {
+                    let (class, location) = (class_name.clone(), location.clone());
+                    self.class_name(&class, &location);
+                }
+                for arg in arguments {
+                    self.expression(arg);
+                }
+            }
+            HirExpression::BaseCall { arguments, .. }
+            | HirExpression::NamespaceCall { arguments, .. } => {
+                for arg in arguments {
+                    self.expression(arg);
+                }
+            }
+            HirExpression::Cast {
+                expression,
+                target_type,
+                location,
+            } => {
+                let location = location.clone();
+                self.type_names(target_type, &location);
+                self.expression(expression)
+            }
             HirExpression::OnError {
                 expression,
                 fallback,

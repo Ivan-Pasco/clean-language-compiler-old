@@ -12,8 +12,9 @@ start:
 
 functions:
 	integer safeCalculate(integer a, integer b)
-		require a >= 0
-		require b >= 0
-		require a + b < 1000
+		before:
+			a >= 0
+			b >= 0
+			a + b < 1000
 		return a * b
 

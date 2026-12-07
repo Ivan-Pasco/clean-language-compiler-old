@@ -1,0 +1,16 @@
+// Test: bugfixes/phase4c_automatic_return_rejected
+// Grammar: function_declaration, return_statement
+// Semantic: decision 2.5 (batch 2) — a function with a result writes `return`; FUNC004
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[FUNC004]: A function returns its result with `return`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print(double(3))
+
+functions:
+	integer double(integer x)
+		x * 2

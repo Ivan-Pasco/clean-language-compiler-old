@@ -22,7 +22,6 @@ start:
 class Animal
 	string name
 
-	constructor(string name)
 
 	functions:
 		public:

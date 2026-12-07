@@ -1,0 +1,10 @@
+// Migrate: source-block (AI-05)
+// Expected output:
+//   1
+
+source:
+	spec "docs/specs/one.md"
+	version "v1"
+
+start:
+	print(1)

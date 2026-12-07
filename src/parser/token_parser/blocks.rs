@@ -1443,6 +1443,7 @@ impl TokenParser {
     /// ```
     fn parse_endpoint_test(&mut self) -> Result<TestCase, CompilerError> {
         let start_location = self.current().location.clone();
+        self.check_endpoint_test(&start_location);
         self.bump(); // consume `test`
         self.skip_whitespace();
 
@@ -1835,12 +1836,14 @@ impl TokenParser {
     /// Parse spec statement: spec "path/to/spec"
     /// AI metadata that links a function to its specification document
     pub(super) fn parse_spec(&mut self) -> Result<Statement, CompilerError> {
+        let in_header = self.in_spec_header;
         let spec_token = self.expect(&TokenKind::Spec)?;
         self.skip_whitespace();
 
         if let TokenKind::StringLiteral(path) = self.current_kind() {
             let path = path.clone();
             self.bump();
+            self.check_spec_line(&spec_token.location, &path, in_header);
             return Ok(Statement::Spec {
                 path,
                 location: Some(spec_token.location),
@@ -1861,7 +1864,9 @@ impl TokenParser {
     /// Parse intent statement: intent "description of purpose"
     /// AI metadata that describes a function's purpose in natural language
     pub(super) fn parse_intent(&mut self) -> Result<Statement, CompilerError> {
+        let first_line = self.in_spec_header && self.header_first_line;
         let intent_token = self.expect(&TokenKind::Intent)?;
+        self.check_intent(&intent_token.location, first_line);
         self.skip_whitespace();
 
         if let TokenKind::StringLiteral(desc) = self.current_kind() {
@@ -2103,6 +2108,40 @@ impl TokenParser {
             }
         }
 
+        // AI-04: both keys, neither empty.
+        let missing: Vec<&str> = [
+            ("spec", spec_path.is_empty()),
+            ("version", version.as_deref().is_none_or(str::is_empty)),
+        ]
+        .iter()
+        .filter(|(_, missing)| *missing)
+        .map(|(key, _)| *key)
+        .collect();
+        if !missing.is_empty() {
+            let message = format!(
+                "A `source:` block names both `spec` and `version`, neither empty: add {}",
+                missing
+                    .iter()
+                    .map(|k| format!("`{k}: \"...\"`"))
+                    .collect::<Vec<_>>()
+                    .join(" and ")
+            );
+            let error = super::old_forms::old_form_error(
+                "SYN002",
+                message.clone(),
+                "source:\n\tspec: \"docs/specs/pricing.md\"\n\tversion: \"v2.1.0\"",
+                source_token.location.clone(),
+            );
+            if let Err(error) = self.old_form(
+                "source-block",
+                source_token.location.clone(),
+                crate::migrate::collector::SiteKind::Todo { message },
+                error,
+            ) {
+                self.errors.push(error);
+            }
+        }
+
         Ok(Statement::SourceBlock {
             spec_path,
             version,
@@ -2114,9 +2153,28 @@ impl TokenParser {
     /// (specification 1.0 §21 writes the colon form). The cursor is at the
     /// key.
     fn parse_source_field_value(&mut self, key: &str) -> Result<String, CompilerError> {
-        self.bump(); // consume the key
+        let key_token = self.bump(); // consume the key
         self.skip_whitespace();
-        self.eat(&TokenKind::Colon);
+        // AI-05: one key form, `key: "text"`.
+        if !self.eat(&TokenKind::Colon) {
+            let error = super::old_forms::old_form_error(
+                "SYN002",
+                format!("Write the key with a colon: `{key}: \"...\"`"),
+                "source:\n\tspec: \"docs/specs/pricing.md\"\n\tversion: \"v2.1.0\"",
+                key_token.location.clone(),
+            );
+            if let Err(error) = self.old_form(
+                "source-block",
+                key_token.location.clone(),
+                crate::migrate::collector::SiteKind::Replace {
+                    old: key.to_string(),
+                    new: format!("{key}:"),
+                },
+                error,
+            ) {
+                self.errors.push(error);
+            }
+        }
         self.skip_whitespace();
         if let TokenKind::StringLiteral(value) = self.current_kind() {
             let value = value.clone();

@@ -19,7 +19,7 @@ start:
 	print("{b.name} {b.age} {b.country}")
 	Kid k = Kid("Kim", 7, "CL", 3)
 	print("{k.name} {k.age} {k.grade}")
-	Person empty = Person()
+	Person empty = Person(name: "", age: 0)
 	print("{empty.age} {empty.country}")
 
 class Person

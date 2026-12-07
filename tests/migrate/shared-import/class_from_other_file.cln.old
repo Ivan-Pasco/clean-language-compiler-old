@@ -1,0 +1,10 @@
+// Migrate: shared-import (MOD-17, MOD-19)
+// Expected output:
+//   8
+
+import:
+	lib/maker
+
+start:
+	Box b = maker.make(4)
+	print(b.doubled())

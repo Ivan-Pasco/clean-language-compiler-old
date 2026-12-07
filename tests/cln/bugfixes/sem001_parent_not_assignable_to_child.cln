@@ -14,10 +14,10 @@
 // parameter.
 
 start:
-	Dog d = Dog()
+	Dog d = Dog(legs: 0, tail: 0)
 	Animal a = d
 	describe(d)
-	Dog other = Dog()
+	Dog other = Dog(legs: 0, tail: 0)
 	other = a
 	bark(a)
 

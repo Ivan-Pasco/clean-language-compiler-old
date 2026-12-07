@@ -13,7 +13,7 @@ libraries: ui, client
 
 functions:
 	void f()
-		later r = api.get("/api/a")
-		later r2 = api.get("/api/b")
+		later ApiResponse r = start api.get("/api/a")
+		later ApiResponse r2 = start api.get("/api/b")
 		print(r.body + r2.body)
 		print(r.json("name"))

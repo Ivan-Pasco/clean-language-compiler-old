@@ -17,6 +17,8 @@
 //
 // Regression: a child constructor without base(...) silently skipped the
 // parent constructor, so the parent's fields kept their zero values.
+// Updated: convergence decision 02-types-functions-modules 2.11 (a child writes
+// `base(...)` when the parent has a written constructor; no hidden call).
 
 start:
 	Circle c = Circle(2.0)
@@ -48,6 +50,7 @@ class Circle is Shape
 		number radius
 
 	constructor(number radiusParam)
+		base()
 		radius = radiusParam
 
 class Base
@@ -61,6 +64,7 @@ class Base
 
 class Gadget is Base
 	constructor(integer levelParam)
+		base()
 		level = levelParam + 1
 
 class Jewel
@@ -83,6 +87,7 @@ class Quiet is Calm
 		string own
 
 	constructor()
+		base()
 		own = "child default"
 
 class Tracked
@@ -94,6 +99,7 @@ class Tracked
 
 class Traced is Tracked
 	constructor()
+		base()
 		trail = trail + " child"
 
 class Tinted
@@ -116,8 +122,10 @@ class First
 
 class Second is First
 	constructor()
+		base()
 		trail = trail + " parent"
 
 class Third is Second
 	constructor()
+		base()
 		trail = trail + " child"

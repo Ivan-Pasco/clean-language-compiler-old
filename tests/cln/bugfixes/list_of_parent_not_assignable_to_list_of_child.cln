@@ -17,7 +17,6 @@ start:
 class Animal
 	string name
 
-	constructor(string name)
 
 class Dog is Animal
 	constructor(string dogName)

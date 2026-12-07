@@ -9,7 +9,7 @@
 libraries: client
 
 start:
-	later result = api.get("/api/users")
+	later ApiResponse result = start api.get("/api/users")
 	if result.ok
 		print(result.json("name"))
 		print(result.body)

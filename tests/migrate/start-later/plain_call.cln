@@ -1,0 +1,18 @@
+// Migrate: start-later (ASY-08)
+// Expected output:
+//   after
+//   8
+//   sync
+
+start:
+	integer n = twice(4)
+	background sync()
+	print("after")
+	print(n)
+
+functions:
+	integer twice(integer x)
+		return x * 2
+
+	void sync()
+		print("sync")

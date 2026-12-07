@@ -30,7 +30,7 @@
 // hello
 
 start:
-	Widget w = Widget()
+	Widget w = Widget(x: 0)
 	print(w.render())
 	print(w.renderSSR())
 

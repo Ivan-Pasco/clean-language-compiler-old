@@ -1,0 +1,17 @@
+// Test: bugfixes/phase4c_ensure_rejected
+// Grammar: contract_header (after_block)
+// Semantic: decision 2.8 (batch 2) — `ensure` was removed; conditions go in an `after:` block; SYN002
+// Fixed in: compiler 0.33.212
+// Expected output:
+// Expected error:
+//   error[SYN002]: `ensure` was removed: write the condition in an `after:` block
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print(half(4))
+
+functions:
+	integer half(integer x)
+		ensure result > 0
+		return x / 2

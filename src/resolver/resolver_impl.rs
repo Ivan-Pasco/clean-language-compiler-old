@@ -1615,6 +1615,38 @@ impl NameResolver {
                 return;
             }
         }
+        // The parent's constructor is written: the child calls it with
+        // `base(...)` itself (decision 2.11 of batch 2). The old form ran
+        // it as if `base()` came first, which the rewrite writes in.
+        if !constructor.body.statements.is_empty() {
+            let at = SourceLocation {
+                line: constructor.location.line + 1,
+                column: 1,
+                byte_start: None,
+                byte_end: None,
+                file: constructor.location.file.clone(),
+            };
+            if crate::migrate::collector::active() {
+                crate::migrate::collector::record(
+                    "base-call",
+                    at,
+                    crate::migrate::collector::SiteKind::LineBefore {
+                        text: "base()".to_string(),
+                    },
+                );
+            } else if crate::migrate::rules::enforced("base-call") {
+                self.error_with_help(
+                    &format!(
+                        "Constructor of '{}' must call `base()` first: '{}' has a written constructor",
+                        class.name, parent.name
+                    ),
+                    Some("constructor(integer a)\n\tbase()\n\tage = a".to_string()),
+                    constructor.location.clone(),
+                    "CLASS009",
+                );
+                return;
+            }
+        }
         let location = constructor.location.clone();
         constructor.body.statements.insert(
             0,
@@ -2371,6 +2403,7 @@ impl NameResolver {
 
             HirStatement::LaterAssignment {
                 variable,
+                declared_type,
                 expression,
                 location,
             } => {
@@ -2391,6 +2424,7 @@ impl NameResolver {
                 Ok(ResolvedHirStatement::LaterAssignment {
                     variable: variable.clone(),
                     symbol_id,
+                    declared_type: declared_type.clone(),
                     expression: resolved_expression,
                     location: location.clone(),
                 })

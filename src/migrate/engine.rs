@@ -229,6 +229,7 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
     let mut plugin_todos = BTreeSet::new();
     let mut helpers_needed: BTreeSet<String> = BTreeSet::new();
     let mut added_imports: BTreeSet<String> = BTreeSet::new();
+    let mut import_order: Vec<(&'static str, String)> = Vec::new();
     // A file can be parsed more than once (plugin discovery, then the
     // build); the last parse is the one the typechecker saw, so its sites
     // win.
@@ -355,13 +356,12 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                 .map(|at| vec![Edit { start: at, end: at, text: text.clone() }])
                 .ok_or_else(|| format!("add `{}` here", text.trim())),
             SiteKind::AddImport { path } => {
-                if !added_imports.insert(path.clone()) {
-                    continue;
+                // All the imports a pass adds go in with one edit, so a
+                // file without an `import:` section gets one section.
+                if added_imports.insert(path.clone()) {
+                    import_order.push((site.rule, path.clone()));
                 }
-                match add_import_edit(source, path) {
-                    Some(edit) => Ok(vec![edit]),
-                    None => continue,
-                }
+                continue;
             }
             SiteKind::RenameUses {
                 old,
@@ -379,6 +379,25 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                 });
                 continue;
             }
+            SiteKind::ReplaceLine { lines } => replace_line_edit(source, &starts, location.line, lines)
+                .map(|e| vec![e])
+                .ok_or_else(|| format!("replace this line with `{}`", lines.join(" ⏎ "))),
+            SiteKind::LineBefore { text } => first_code_line(source, &starts, location.line)
+                .and_then(|line| scan::line_range(source, &starts, line))
+                .map(|(from, to)| {
+                    let indent = line_indent(&source[from..to]);
+                    vec![Edit { start: from, end: from, text: format!("{indent}{text}\n") }]
+                })
+                .ok_or_else(|| format!("add `{text}` before this line")),
+            SiteKind::Unwrap => unwrap_block_edits(source, &starts, location.line)
+                .ok_or_else(|| "remove this block header and move its lines one tab left".to_string()),
+            SiteKind::ContractLine { keyword, block } => {
+                contract_line_edit(source, &starts, location, keyword, block)
+                    .map(|e| vec![e])
+                    .ok_or_else(|| {
+                        format!("move this condition into a `{block}:` block at the top of the function")
+                    })
+            }
             SiteKind::DeleteLine => scan::line_range(source, &starts, location.line)
                 .map(|(from, to)| {
                     let end = if to < source.len() { to + 1 } else { to };
@@ -394,6 +413,14 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
             }),
             Err(message) => todos.push(todo(message)),
         }
+    }
+    let paths: Vec<String> = import_order.iter().map(|(_, p)| p.clone()).collect();
+    if let Some(edit) = add_imports_edit(source, &paths) {
+        groups.push(Group {
+            rule: import_order[0].0,
+            edits: vec![edit],
+            summary: None,
+        });
     }
     // The helper functions the call rewrites use, added once at the end of
     // the file when it does not declare them yet.
@@ -1872,8 +1899,151 @@ fn reindent_edits(
     Some(edits)
 }
 
+/// The first line from `line` on that is not blank.
+fn first_code_line(source: &str, starts: &[usize], mut line: usize) -> Option<usize> {
+    loop {
+        let (a, b) = scan::line_range(source, starts, line)?;
+        if !source[a..b].trim().is_empty() {
+            return Some(line);
+        }
+        line += 1;
+    }
+}
+
+/// The leading tabs and spaces of a line.
+fn line_indent(text: &str) -> &str {
+    &text[..text.len() - text.trim_start_matches([' ', '\t']).len()]
+}
+
+/// Line `line` replaced by `lines`, each behind the line's indentation.
+fn replace_line_edit(
+    source: &str,
+    starts: &[usize],
+    line: usize,
+    lines: &[String],
+) -> Option<Edit> {
+    let (from, to) = scan::line_range(source, starts, line)?;
+    let indent = line_indent(&source[from..to]).to_string();
+    let text = lines
+        .iter()
+        .map(|l| format!("{indent}{l}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some(Edit {
+        start: from,
+        end: to,
+        text,
+    })
+}
+
+/// The header on line `line` goes away (with its newline) and every line
+/// of its block, the lines indented deeper below it, moves one tab left.
+fn unwrap_block_edits(source: &str, starts: &[usize], line: usize) -> Option<Vec<Edit>> {
+    let tabs = |text: &str| text.chars().take_while(|c| *c == '\t').count();
+    let (a, b) = scan::line_range(source, starts, line)?;
+    let depth = tabs(&source[a..b]);
+    let end = if b < source.len() { b + 1 } else { b };
+    let mut edits = vec![Edit {
+        start: a,
+        end,
+        text: String::new(),
+    }];
+    let mut next = line + 1;
+    while let Some((a, b)) = scan::line_range(source, starts, next) {
+        let text = &source[a..b];
+        if !text.trim().is_empty() {
+            if tabs(text) <= depth {
+                break;
+            }
+            edits.push(Edit {
+                start: a,
+                end: a + 1,
+                text: String::new(),
+            });
+        }
+        next += 1;
+    }
+    (edits.len() > 1).then_some(edits)
+}
+
+/// `require c` → `before:` + `\tc` (or only `\tc` when the line before is
+/// another `require` of the same run).
+fn contract_line_edit(
+    source: &str,
+    starts: &[usize],
+    location: &SourceLocation,
+    keyword: &str,
+    block: &str,
+) -> Option<Edit> {
+    let at = locate(source, starts, location, keyword)?;
+    let (from, to) = scan::line_range(source, starts, location.line)?;
+    let indent = line_indent(&source[from..to]);
+    if from + indent.len() != at {
+        return None;
+    }
+    let rest = &source[at + keyword.len()..to];
+    if !rest.starts_with([' ', '\t']) {
+        return None;
+    }
+    // The previous line with code, skipping blank lines and comments.
+    let mut continues = false;
+    let mut line = location.line;
+    while line > 1 {
+        line -= 1;
+        let Some((a, b)) = scan::line_range(source, starts, line) else {
+            break;
+        };
+        let text = &source[a..b];
+        let trimmed = text.trim_start();
+        if trimmed.is_empty() || trimmed.starts_with("//") {
+            continue;
+        }
+        continues = line_indent(text) == indent
+            && trimmed.starts_with(keyword)
+            && trimmed[keyword.len()..].starts_with([' ', '\t']);
+        break;
+    }
+    let condition = rest.trim_start_matches([' ', '\t']);
+    let text = if continues {
+        format!("\t{condition}")
+    } else {
+        format!("{block}:\n{indent}\t{condition}")
+    };
+    Some(Edit {
+        start: at,
+        end: to,
+        text,
+    })
+}
+
 /// `path` added to the file's `import:` section, or a new section with it
 /// (after `libraries:` when there is one). `None` when it is listed already.
+/// Every path of `paths` not listed yet, added with one edit.
+fn add_imports_edit(source: &str, paths: &[String]) -> Option<Edit> {
+    let mut edit: Option<Edit> = None;
+    for path in paths {
+        let Some(next) = add_import_edit(source, path) else {
+            continue;
+        };
+        match &mut edit {
+            None => edit = Some(next),
+            Some(edit) => {
+                // Every path goes to the same place: the end of the
+                // section, or the new section (which ends with a blank
+                // line when it opens the file).
+                let line = format!("\t{path}\n");
+                if edit.text.ends_with("\n\n") {
+                    let at = edit.text.len() - 1;
+                    edit.text.insert_str(at, &line);
+                } else {
+                    edit.text.push_str(&line);
+                }
+            }
+        }
+    }
+    edit
+}
+
 fn add_import_edit(source: &str, path: &str) -> Option<Edit> {
     let lines: Vec<&str> = source.split_inclusive('\n').collect();
     let mut offset = 0;

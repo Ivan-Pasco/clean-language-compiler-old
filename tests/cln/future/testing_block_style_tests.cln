@@ -15,33 +15,33 @@ functions:
 
 tests:
 	// Basic arithmetic tests
-	test "addition works correctly"
+	"addition works correctly":
 		integer result = add(2, 3)
 		print("Test 1: addition result")
 
-	test "multiplication works correctly"
+	"multiplication works correctly":
 		integer result = multiply(4, 5)
 		print("Test 2: multiplication result")
 
-	test "string concatenation works"
+	"string concatenation works":
 		string result = concatenate("Hello", " World")
 		print("Test 3: string concatenation result")
 
 	// Edge case tests
-	test "addition with zero"
+	"addition with zero":
 		integer result = add(5, 0)
 		print("Test 4: addition with zero result")
 
-	test "multiplication by zero"
+	"multiplication by zero":
 		integer result = multiply(10, 0)
 		print("Test 5: multiplication by zero result")
 
-	test "empty string concatenation"
+	"empty string concatenation":
 		string result = concatenate("test", "")
 		print("Test 6: empty string concatenation result")
 
 	// Negative number tests
-	test "negative addition"
+	"negative addition":
 		integer result = add(-5, 3)
 		print("Test 7: negative addition result")
 

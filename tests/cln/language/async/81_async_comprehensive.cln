@@ -1,6 +1,6 @@
 start:
 	// Test basic async with start/later pattern
-	later data = start fetchData("https://api.example.com/data")
+	later string data = start fetchData("https://api.example.com/data")
 	print("Working while data loads...")
 	print("Received: " + data)  // blocks here only when accessed
 
@@ -8,8 +8,8 @@ start:
 	background logAction("user_login")  // runs and ignores result
 
 	// Test multiple async operations
-	later user = start fetchData("https://api.example.com/user")
-	later posts = start fetchData("https://api.example.com/posts")
+	later string user = start fetchData("https://api.example.com/user")
+	later string posts = start fetchData("https://api.example.com/posts")
 
 	print("Processing other tasks...")
 	// Access async results (blocks if not ready)
