@@ -22,8 +22,8 @@ endpoints:
 			boolean deleted = session.delete()
 			boolean csrfSet = session.setCsrf("token123")
 			string csrf = session.getCsrf()
-			return jsonResponse("{\"a\":\"" + data + "\"}")
-		return jsonResponse("{\"ok\":true}")
+			return server.json(json.textToData("{\"a\":\"" + data + "\"}"))
+		return server.json(json.textToData("{\"ok\":true}"))
 
 start:
 	print("ok")

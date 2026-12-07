@@ -1,16 +1,24 @@
 // Test: canaries/router
 // Namespace: request + response + http_server (Layer 3, server + node-server)
-// Registry entries covered: _req_param, _req_param_int, _req_query, _req_body,
-//   _req_body_field, _req_header, _req_headers, _req_method, _req_path,
-//   _req_cookie, _req_form, _req_ip, _http_respond, _res_set_header,
-//   _res_status, _res_body, _res_json, _http_listen, _http_route,
-//   _http_sse_route (via FEED route), _sse_emit / _sse_emit_event /
-//   _sse_close / _sse_retry / _sse_is_connected (via SSE handler body)
+// Registry entries covered: _req_param, _req_query, _req_has_query,
+//   _req_body, _req_body_field, _req_header, _req_header_names, _req_method,
+//   _req_path, _req_cookie, _req_cookie_names, _req_form_names, _req_ip,
+//   _http_respond, _http_redirect, _http_set_header, _res_set_header,
+//   _res_body, _res_download, _http_listen, _http_route, _http_sse_route
+//   (via STREAM route), _sse_emit / _sse_emit_event / _sse_close / _sse_retry
+//   / _sse_is_connected (via the stream value), _http_ws_route, _ws_conn_id,
+//   _ws_send_to, _ws_close_client, _ws_room_add, _ws_room_remove,
+//   _ws_broadcast, _ws_message (via conn, message and live.server.*)
 // Grammar: 5.3 function calls, endpoints block
 // Semantic: FUNC-001 bridge function resolution, CONC002 request-context
 // Notes: Every req.* / res.* server-side call is inside a request handler and
 //   gated by a runtime-false condition so the bridge imports appear in the
 //   WASM but the calls don't execute at compile-time.
+// Updated: convergence decisions 04-libraries 4.1 and SRV-04 to SRV-33 — the
+//   request is read through req fields, responses through server.* and res.*,
+//   SSE through the stream value of a STREAM route and WebSockets through
+//   conn, message and live.server.* (the old req.*/res.*/sse.*/ws.* aliases
+//   were removed).
 // Expected output:
 //   ok
 
@@ -20,52 +28,52 @@ endpoints:
 	GET "/canary/router/:id":
 		boolean never = false
 		if never
-			string id = req.param("id")
-			integer n = req.paramInt("id")
-			string q = req.query("q")
-			string body = req.body()
-			string field = req.bodyField("email")
+			string id = req.params.id
+			integer n = req.params.id.toInteger() onError 0
+			string q = req.query.q default ""
+			string body = req.body
+			string field = req.form["email"] default ""
 			string h = req.header("Content-Type")
-			string all = req.headers()
-			string m = req.method()
-			string p = req.path()
-			string c = req.cookie("app.sid")
-			string f = req.form()
-			string ip = req.ip()
-			return jsonResponse("{\"id\":\"" + id + "\"}")
-		return jsonResponse("{\"ok\":true}")
+			pairs<string, string> all = req.headers
+			string m = req.method
+			string p = req.path
+			string c = req.cookies["app.sid"] default ""
+			string ip = req.ip
+			return server.json({ id: id, n: n, q: q, body: body, field: field, h: h, all: all.length(), m: m, p: p, c: c, ip: ip })
+		return server.json({ ok: true })
 
 	POST "/canary/router":
 		boolean never = false
 		if never
-			res.setHeader("X-Trace", "canary")
-			res.status(201)
-			res.body("hello")
-			res.json("{\"ok\":true}")
-		return jsonResponse("{\"ok\":true}")
+			res.header("X-Trace", "canary")
+			res.download("canary.txt")
+			return res.text("hello", "text/plain")
+		return server.redirect("/canary/router/1", 303)
 
-	FEED "/canary/feed":
+	STREAM "/canary/feed":
 		boolean never = false
 		if never
-			sse.emit("hello")
-			sse.emitEvent("tick", "1")
-			sse.retry(1000)
-			integer connected = sse.isConnected()
-			sse.close()
-		return jsonResponse("{\"ok\":true}")
+			stream.emit("hello")
+			stream.emitEvent("tick", "1")
+			stream.retry(1000)
+			boolean connected = stream.isConnected()
+			stream.close()
 
 	LIVE "/canary/live":
-		live.onMessage: (msg)
+		string me = conn.id()
+
+		onMessage:
 			boolean never = false
 			if never
-				ws.send(1, "hello")
-				ws.broadcast("room", "hello")
-				ws.roomJoin(1, "room")
-				ws.roomLeave(1, "room")
-				ws.roomBroadcast("room", "hello")
-				ws.close(1)
-				integer cid = ws.clientId()
-				string m = ws.message()
+				conn.reply("hello")
+				live.broadcast("room", message.text())
+				conn.join("room")
+				boolean was = conn.leave("room")
+				live.server.send("id", "hello")
+				live.server.roomAdd("id", "room")
+				boolean removed = live.server.roomRemove("id", "room")
+				live.server.closeClient("id", 1000, "")
+				conn.close(1000, "")
 
 start:
 	print("ok")

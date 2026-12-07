@@ -1218,6 +1218,16 @@ impl MirCodeGenerator<'_> {
             0,
         );
 
+        // `(message << 1) | 1` after an `error(...)` no `onError` handled
+        // ended the call: hosts read it to tell a raised error (which
+        // reaches a server's `handle:` block) from a trap (decision SRV-46,
+        // MEMORY_MODEL.md "Raised errors").
+        self.wasm_generator.export_section.export(
+            "__raised_error",
+            wasm_encoder::ExportKind::Global,
+            crate::codegen::native_stdlib::ERROR_STATE_GLOBAL,
+        );
+
         // Always export memory for WASM host interop
         self.wasm_generator
             .export_section

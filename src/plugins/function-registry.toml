@@ -1850,6 +1850,17 @@ hosts       = ["server"]
 description = "Configure CORS: allowed_origins (ptr+len, comma-separated or '*'), allowed_methods, allowed_headers, max_age_secs (integer, 0=no Max-Age), allow_credentials (boolean). Returns 0 on success, -1 if max_age_secs is negative."
 
 [[functions]]
+name        = "_security_configure"
+layer       = 3
+category    = "http_server"
+module      = "env"
+params      = ["string"]
+returns     = "i32"
+aliases     = ["security.configure"]
+hosts       = ["server"]
+description = "Set the Content-Security-Policy for HTML responses (security: csp:, called once from start:): afterwards every response whose Content-Type is text/html carries Content-Security-Policy: <csp> unless the handler set that header. Empty string = off. Returns 0, or -1 when the policy cannot be read or is not a valid header value (gap SRV-45)."
+
+[[functions]]
 name        = "_rate_limit_configure"
 layer       = 3
 category    = "http_server"
@@ -2029,8 +2040,53 @@ aliases     = ["req.ip"]
 hosts       = ["server"]
 description = "Get client IP address; checks X-Forwarded-For then X-Real-IP; returns 'unknown' if unavailable"
 
+[[functions]]
+name        = "_req_header_names"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = []
+returns     = "string"
+aliases     = ["req.header_names"]
+hosts       = ["server"]
+description = "Names of the current request's headers as _req_header matches them (lower case), in request order, without duplicates, joined by a line feed; empty string when there are none or no request is active."
+
+[[functions]]
+name        = "_req_cookie_names"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = []
+returns     = "string"
+aliases     = ["req.cookie_names"]
+hosts       = ["server"]
+description = "Names of the cookies in the current request's Cookie header as _req_cookie takes them, in request order, without duplicates, joined by a line feed; empty string when there are none or no request is active."
+
+[[functions]]
+name        = "_req_form_names"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = []
+returns     = "string"
+aliases     = ["req.form_names"]
+hosts       = ["server"]
+description = "Names of the current request's body fields as _req_body_field takes them (form-urlencoded keys, or the keys of a JSON object body), in request order, without duplicates, joined by a line feed; empty string when there are none or no request is active."
+
+[[functions]]
+name        = "_req_has_query"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = ["string"]
+returns     = "boolean"
+aliases     = ["req.has_query"]
+hosts       = ["server"]
+description = "Whether the current request's query string has the named parameter: 1 present (even when empty), 0 absent or no request active."
+
 # ============================================================
-# LAYER 3 - WEBSOCKET (9 functions — server-only, LIVE endpoints)
+# LAYER 3 - WEBSOCKET (8 functions — server-only, LIVE endpoints)
+# Connection ids are UUIDv4 text (gaps SRV-31..33, clean-server 1.9.139).
 # Implemented in clean-server commit 9a1eedcb (2026-06-15).
 # ============================================================
 
@@ -2046,15 +2102,15 @@ hosts       = ["server"]
 description = "Register WebSocket route: method, path, onConnect handler name, onMessage handler name, onClose handler name"
 
 [[functions]]
-name        = "_ws_send"
+name        = "_ws_conn_id"
 layer       = 3
 category    = "websocket"
 module      = "env"
-params      = ["i64", "string"]
-returns     = "void"
-aliases     = ["ws.send"]
+params      = []
+returns     = "string"
+aliases     = ["ws.conn_id"]
 hosts       = ["server"]
-description = "Send message to a specific WebSocket client by ID. client_id is i64 because clean-server's next_client_id() returns i64 end-to-end (long-lived connection counter, no upper bound). Per WS-SEND-I32-VS-I64-001 (e6e66d65), server prompt fa7765e2, framework prompt 57474ef0 (frame.server 2.8.2)."
+description = "Id of the WebSocket connection whose handler (onConnect/onMessage/onClose) is running: a UUIDv4 as text, unique per connection; returns empty string outside a LIVE handler (gap SRV-31)."
 
 [[functions]]
 name        = "_ws_broadcast"
@@ -2068,26 +2124,26 @@ hosts       = ["server"]
 description = "Broadcast message to all clients in a room: room, message"
 
 [[functions]]
-name        = "_ws_close"
+name        = "_ws_send_to"
 layer       = 3
 category    = "websocket"
 module      = "env"
-params      = ["i64"]
-returns     = "void"
-aliases     = ["ws.close"]
+params      = ["string", "string"]
+returns     = "i32"
+aliases     = ["ws.send_to"]
 hosts       = ["server"]
-description = "Close WebSocket connection for a specific client ID. client_id is i64 (see _ws_send)."
+description = "Send a text message to one connection: id (from _ws_conn_id), message. Returns 0 sent, -1 unknown or closed connection (gap SRV-32)."
 
 [[functions]]
-name        = "_ws_client_id"
+name        = "_ws_close_client"
 layer       = 3
 category    = "websocket"
 module      = "env"
-params      = []
-returns     = "i64"
-aliases     = ["ws.client_id"]
+params      = ["string", "integer", "string"]
+returns     = "i32"
+aliases     = ["ws.close_client"]
 hosts       = ["server"]
-description = "Get the current WebSocket client ID from the request context (inside an onConnect/onMessage/onClose handler). Returns i64 (see _ws_send)."
+description = "Close one connection with a close code and reason: id, code, reason. Returns 0 ok, -1 unknown id, -2 invalid code (allowed: 1000 or 3000-4999) or reason longer than 123 bytes (gap SRV-33)."
 
 [[functions]]
 name        = "_ws_message"
@@ -2101,37 +2157,26 @@ hosts       = ["server"]
 description = "Get the current incoming WebSocket message payload from the request context (inside an onMessage handler)"
 
 [[functions]]
-name        = "_ws_room_join"
-layer       = 3
-category    = "websocket"
-module      = "env"
-params      = ["i64", "string"]
-returns     = "void"
-aliases     = ["ws.room_join"]
-hosts       = ["server"]
-description = "Add a client to a named room: clientId, room. clientId is i64 (see _ws_send)."
-
-[[functions]]
-name        = "_ws_room_leave"
-layer       = 3
-category    = "websocket"
-module      = "env"
-params      = ["i64", "string"]
-returns     = "void"
-aliases     = ["ws.room_leave"]
-hosts       = ["server"]
-description = "Remove a client from a named room: clientId, room. clientId is i64 (see _ws_send)."
-
-[[functions]]
-name        = "_ws_room_broadcast"
+name        = "_ws_room_add"
 layer       = 3
 category    = "websocket"
 module      = "env"
 params      = ["string", "string"]
-returns     = "void"
-aliases     = ["ws.room_broadcast"]
+returns     = "i32"
+aliases     = ["ws.room_add"]
 hosts       = ["server"]
-description = "Broadcast message to all clients in a named room: room, message"
+description = "Put a connection in a named room (created on first use): id, room. Returns 0 ok, -1 unknown id, -2 empty room name (gap SRV-32)."
+
+[[functions]]
+name        = "_ws_room_remove"
+layer       = 3
+category    = "websocket"
+module      = "env"
+params      = ["string", "string"]
+returns     = "i32"
+aliases     = ["ws.room_remove"]
+hosts       = ["server"]
+description = "Take a connection out of a named room: id, room. Returns 1 it was in the room (removed), 0 it was not, -1 unknown id (gap SRV-33)."
 
 # ============================================================
 # LAYER 3 - JOBS (14 functions — background queue + cron scheduler)
@@ -2784,7 +2829,7 @@ params      = ["string"]
 returns     = "void"
 aliases     = ["res.download"]
 hosts       = ["server"]
-description = "Set Content-Disposition: attachment; filename=<filename> header so the browser downloads the response as a file"
+description = "Set Content-Disposition so the browser downloads the response as a file. A name of printable ASCII other than double quote and backslash: attachment; filename=\"<name>\". Any other name (RFC 6266): attachment; filename=\"<ASCII fallback, other characters as _>\"; filename*=UTF-8''<percent-encoded UTF-8> (gap SRV-19). The plugin rejects empty names and names with /, backslash or control characters before the call."
 
 # ============================================================
 # LAYER 3 - EMAIL (3 functions)
@@ -2807,10 +2852,10 @@ layer       = 3
 category    = "email"
 module      = "env"
 params      = ["string", "string", "string", "string", "string"]
-returns     = "boolean"
+returns     = "string"
 aliases     = ["email.send"]
 hosts       = ["server"]
-description = "Send email: to, subject, html-body, plain-text-body, from-override (empty = use configured default). Returns 1 on success."
+description = "Send email: to, subject, html-body, plain-text-body, from-override (empty = use configured default). Returns the Message-ID set on the message (<uuid-v4@sender-domain>, localhost when the sender has no domain) on success, empty string on failure with the reason in _email_last_error (gap SRV-36)."
 
 [[functions]]
 name        = "_email_last_error"

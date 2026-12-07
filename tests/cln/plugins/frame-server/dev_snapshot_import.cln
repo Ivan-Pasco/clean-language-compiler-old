@@ -24,4 +24,4 @@ start:
 
 endpoints:
 	GET "/ok":
-		return http.respond(200, "text/plain", "ok")
+		return res.text("ok", "text/plain")

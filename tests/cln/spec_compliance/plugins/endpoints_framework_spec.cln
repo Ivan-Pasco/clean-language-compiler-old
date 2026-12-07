@@ -26,7 +26,7 @@ endpoints:
 		return listUsers()
 
 	GET "/users/:id":
-		return getUser(req.param("id"))
+		return getUser(req.params.id)
 
 	POST "/users":
 		return createUser()

@@ -84,10 +84,16 @@ fn first_line(text: &str) -> String {
 /// Migrate one source text. `path` is where it lives (imports and plugins
 /// resolve from there); `only` limits the rewrite to one rule.
 pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
-    let mut current = source.to_string();
+    // The server library's blocks are expanded by its plugin: their old
+    // forms are rewritten on the text first (`super::server`).
+    let server = super::server::rewrite(source, path, only);
+    let mut current = server.source;
     // Original line of each current line.
-    let mut origin: Vec<usize> = (1..=current.split('\n').count()).collect();
-    let mut outcome = Outcome::default();
+    let mut origin: Vec<usize> = server.origin;
+    let mut outcome = Outcome {
+        changes: server.changes,
+        ..Outcome::default()
+    };
     for _pass in 0..12 {
         let (sites, error) = collect_sites(&current, path);
         if std::env::var_os("CLN_MIGRATE_DEBUG").is_some() {
@@ -130,6 +136,7 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         current = next;
         origin = next_origin;
     }
+    outcome.todos.extend(server.todos);
     outcome
         .todos
         .sort_by(|a, b| (a.line, &a.rule).cmp(&(b.line, &b.rule)));

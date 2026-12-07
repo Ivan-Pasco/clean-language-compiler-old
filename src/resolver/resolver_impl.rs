@@ -3011,6 +3011,36 @@ impl NameResolver {
             .filter(|_| self.symbol_table.lookup_symbol(function).is_none())
             .cloned();
         let function: &str = item_alias.as_deref().unwrap_or(function);
+        // `req.method.toString()` written as one dotted name: a method on a
+        // plugin field.
+        if let Some((prefix, method)) = function.rsplit_once('.') {
+            if let Some(receiver) = self.plugin_field_receiver(prefix, location) {
+                let mut resolved_arguments = Vec::new();
+                for arg in arguments {
+                    resolved_arguments.push(self.resolve_expression(arg)?);
+                }
+                return Ok(ResolvedHirExpression::MethodCall {
+                    argument_labels: Vec::new(),
+                    receiver: Box::new(receiver),
+                    method: method.to_string(),
+                    method_symbol_id: None,
+                    arguments: resolved_arguments,
+                    location: location.clone(),
+                });
+            }
+        }
+        // A name a plugin removed (frame.server's `httpError`), unless the
+        // program declares a function by that name itself.
+        if self
+            .pending_language_fn_defs
+            .get(function)
+            .is_some_and(|def| def.removed.is_some())
+            && self.symbol_table.lookup_symbol(function).is_none()
+        {
+            if let Some(err) = self.plugin_call_form_error(function, location) {
+                return err;
+            }
+        }
 
         // Inside a screen, an unqualified call names the screen's own
         // function (`Screen.fn`) before any app-level function.
@@ -3219,6 +3249,22 @@ impl NameResolver {
                         location: location.clone(),
                     });
                 }
+                if (function == "json" || function == "html")
+                    && self.symbol_table.lookup_symbol("server.json").is_some()
+                {
+                    // With the server library a response is written with
+                    // the library name: `server.json(data, status)` and
+                    // `server.html(text, status)` (decision 4.1).
+                    self.error_with_help(
+                        &format!(
+                            "`{function}(...)` is not a response: answer with `server.{function}(...)`"
+                        ),
+                        Some(format!("return server.{function}(value)")),
+                        location.clone(),
+                        "FUNC001",
+                    );
+                    return Err(());
+                }
                 if function == "json" {
                     // Rewrite `json(value)` → `json.dataToText(value)`
                     // json is registered as a namespace (json.get, json.dataToText,
@@ -3425,6 +3471,24 @@ impl NameResolver {
         arguments: &[HirExpression],
         location: &SourceLocation,
     ) -> Result<ResolvedHirExpression, ()> {
+        // A method on a plugin field (`"{req.method}"` lowers to
+        // `req.method.toString()`): the field's value is the receiver.
+        if let Some(dotted) = Self::field_chain_text(receiver) {
+            if let Some(value) = self.plugin_field_receiver(&dotted, location) {
+                let mut resolved_arguments = Vec::new();
+                for arg in arguments {
+                    resolved_arguments.push(self.resolve_expression(arg)?);
+                }
+                return Ok(ResolvedHirExpression::MethodCall {
+                    argument_labels: Vec::new(),
+                    receiver: Box::new(value),
+                    method: method.to_string(),
+                    method_symbol_id: None,
+                    arguments: resolved_arguments,
+                    location: location.clone(),
+                });
+            }
+        }
         if let (HirExpression::Variable { name, .. }, Some(class_id)) =
             (receiver, self.current_class)
         {
@@ -3484,6 +3548,9 @@ impl NameResolver {
                         // This is a namespace function call (e.g., logical.and, conditional.integer, string.length)
                         // NOTE: Use dot notation to match stdlib function registration
                         let qualified_name = format!("{}.{}", class_name, method);
+                        if let Some(err) = self.plugin_call_form_error(&qualified_name, location) {
+                            return err;
+                        }
 
                         // Try to look up the qualified function name in the symbol table
                         // CRITICAL: Stdlib functions (string.length, math.max, etc.) are NOT in the symbol table
@@ -3505,6 +3572,7 @@ impl NameResolver {
                             &mut resolved_arguments,
                             location,
                         );
+                        self.encode_json_arguments(&qualified_name, &mut resolved_arguments);
 
                         // Return as a regular function call (namespace functions are just functions)
                         return Ok(ResolvedHirExpression::Call {
@@ -3737,6 +3805,9 @@ impl NameResolver {
         field: &str,
         location: &SourceLocation,
     ) -> Result<ResolvedHirExpression, ()> {
+        if let Some(call) = self.plugin_field_call(object, field, location) {
+            return call;
+        }
         // NOTE: Check if object is a Variable that refers to a namespace
         // This handles cases like compare.integer where "compare" is a namespace, not a variable
         if let HirExpression::Variable { name: obj_name, .. } = object {
@@ -3785,6 +3856,199 @@ impl NameResolver {
             field_symbol_id,
             location: location.clone(),
         })
+    }
+
+    /// Encode the arguments a plugin language function declares in
+    /// `json_args` as JSON text (`json.dataToText(value)`), so the helper
+    /// behind it takes text while the caller passes any value.
+    fn encode_json_arguments(&mut self, name: &str, arguments: &mut [ResolvedHirExpression]) {
+        let Some(indices) = self
+            .pending_language_fn_defs
+            .get(name)
+            .map(|def| def.json_args.clone())
+        else {
+            return;
+        };
+        if indices.is_empty() {
+            return;
+        }
+        let encode_id = self
+            .symbol_table
+            .lookup_symbol("json.dataToText")
+            .unwrap_or(SymbolId(0));
+        for index in indices {
+            if let Some(argument) = arguments.get_mut(index) {
+                let location = argument.location().clone();
+                let value = std::mem::replace(
+                    argument,
+                    ResolvedHirExpression::Literal {
+                        value: crate::ast::Value::String(String::new()),
+                        location: location.clone(),
+                    },
+                );
+                *argument = ResolvedHirExpression::Call {
+                    function: "json.dataToText".to_string(),
+                    function_symbol_id: encode_id,
+                    arguments: vec![value],
+                    location,
+                };
+            }
+        }
+    }
+
+    /// A call to a plugin language name the plugin removed, or to one read
+    /// like a field (`req.body()` for `req.body`, `req.query("q")` for
+    /// `req.query.q`): an error naming the form to write.
+    fn plugin_call_form_error(
+        &mut self,
+        name: &str,
+        location: &SourceLocation,
+    ) -> Option<Result<ResolvedHirExpression, ()>> {
+        let def = self.pending_language_fn_defs.get(name)?;
+        let (message, help) = if let Some(instead) = def.removed.clone() {
+            (
+                format!("`{name}` was removed: write {instead} (cln migrate)"),
+                instead,
+            )
+        } else {
+            match def.field.as_deref() {
+                Some("value") => (
+                    format!("`{name}` is read like a field: write `{name}` without brackets"),
+                    name.to_string(),
+                ),
+                Some("keyed") => (
+                    format!(
+                        "`{name}` is read like a field: write `{name}.<name>`, e.g. `{name}.id`"
+                    ),
+                    format!("{name}.id"),
+                ),
+                _ => return None,
+            }
+        };
+        self.error_with_help(&message, Some(help), location.clone(), "FUNC001");
+        Some(Err(()))
+    }
+
+    /// `a.b.c` for a chain of field reads on a name, `None` otherwise.
+    fn field_chain_text(expr: &HirExpression) -> Option<String> {
+        match expr {
+            HirExpression::FieldAccess { object, field, .. } => {
+                Some(format!("{}.{}", Self::field_chain_text(object)?, field))
+            }
+            HirExpression::Variable { name, .. } => Some(name.clone()),
+            _ => None,
+        }
+    }
+
+    /// `ns.field` or `ns.field.key` naming a plugin field (with `ns` a
+    /// namespace, not a local name): the value it reads.
+    fn plugin_field_receiver(
+        &mut self,
+        dotted: &str,
+        location: &SourceLocation,
+    ) -> Option<ResolvedHirExpression> {
+        let parts: Vec<&str> = dotted.split('.').collect();
+        if parts.len() < 2 || parts.len() > 3 {
+            return None;
+        }
+        let id = self.symbol_table.lookup_symbol(parts[0])?;
+        if !matches!(
+            self.symbol_table.get_symbol(id)?.kind,
+            SymbolKind::Namespace { .. }
+        ) {
+            return None;
+        }
+        let name = format!("{}.{}", parts[0], parts[1]);
+        let kind = self.pending_language_fn_defs.get(&name)?.field.clone()?;
+        match (kind.as_str(), parts.len()) {
+            ("value", 2) => Some(self.plugin_field_value(&name, None, location)),
+            ("keyed", 3) => Some(self.plugin_field_value(&name, Some(parts[2]), location)),
+            _ => None,
+        }
+    }
+
+    /// The call a plugin field reads: `name()`, or `name("key")` for a
+    /// keyed field.
+    fn plugin_field_value(
+        &mut self,
+        name: &str,
+        key: Option<&str>,
+        location: &SourceLocation,
+    ) -> ResolvedHirExpression {
+        let function_symbol_id = self.symbol_table.lookup_symbol(name).unwrap_or(SymbolId(0));
+        let mut arguments: Vec<ResolvedHirExpression> = key
+            .map(|k| ResolvedHirExpression::Literal {
+                value: crate::ast::Value::String(k.to_string()),
+                location: location.clone(),
+            })
+            .into_iter()
+            .collect();
+        self.inject_param_defaults(name, &mut arguments, location);
+        ResolvedHirExpression::Call {
+            function: name.to_string(),
+            function_symbol_id,
+            arguments,
+            location: location.clone(),
+        }
+    }
+
+    /// A plugin language name read like a field (`PluginFunctionDef::field`,
+    /// decision SRV-06): `req.method` is the call `req.method()` and
+    /// `req.query.q` the call `req.query("q")`. `None` when the access is
+    /// not one (the namespace is shadowed by a local name, or the name is
+    /// an ordinary function).
+    fn plugin_field_call(
+        &mut self,
+        object: &HirExpression,
+        field: &str,
+        location: &SourceLocation,
+    ) -> Option<Result<ResolvedHirExpression, ()>> {
+        let namespace_name = |resolver: &Self, expr: &HirExpression| -> Option<String> {
+            let HirExpression::Variable { name, .. } = expr else {
+                return None;
+            };
+            let id = resolver.symbol_table.lookup_symbol(name)?;
+            let symbol = resolver.symbol_table.get_symbol(id)?;
+            matches!(symbol.kind, SymbolKind::Namespace { .. }).then(|| name.clone())
+        };
+        let kind_of = |resolver: &Self, name: &str| -> Option<String> {
+            resolver
+                .pending_language_fn_defs
+                .get(name)
+                .and_then(|def| def.field.clone())
+        };
+        // `ns.name`
+        if let Some(ns) = namespace_name(self, object) {
+            let full = format!("{}.{}", ns, field);
+            match kind_of(self, &full).as_deref() {
+                Some("value") => return Some(Ok(self.plugin_field_value(&full, None, location))),
+                Some("keyed") => {
+                    self.error_with_help(
+                        &format!("`{full}` holds named values: read one with `{full}.<name>`"),
+                        Some(format!("{full}.id")),
+                        location.clone(),
+                        "SEM004",
+                    );
+                    return Some(Err(()));
+                }
+                _ => return None,
+            }
+        }
+        // `ns.name.key`
+        if let HirExpression::FieldAccess {
+            object: inner,
+            field: keyed,
+            ..
+        } = object
+        {
+            if let Some(ns) = namespace_name(self, inner) {
+                let full = format!("{}.{}", ns, keyed);
+                if kind_of(self, &full).as_deref() == Some("keyed") {
+                    return Some(Ok(self.plugin_field_value(&full, Some(field), location)));
+                }
+            }
+        }
+        None
     }
 
     /// Resolve an `Index` (array subscript) expression.
@@ -3965,6 +4229,23 @@ impl NameResolver {
             }
             // `this.foo()` outside a class is a semantic error; fall through
             // and let downstream reporting flag it.
+        }
+
+        // A method on a plugin field (`req.method.toString()`,
+        // `req.params.id.toInteger()`): the field's value is the receiver.
+        if let Some(receiver) = self.plugin_field_receiver(namespace, location) {
+            let mut resolved_arguments = Vec::new();
+            for arg in arguments {
+                resolved_arguments.push(self.resolve_expression(arg)?);
+            }
+            return Ok(ResolvedHirExpression::MethodCall {
+                argument_labels: Vec::new(),
+                receiver: Box::new(receiver),
+                method: function.to_string(),
+                method_symbol_id: None,
+                arguments: resolved_arguments,
+                location: location.clone(),
+            });
         }
 
         // NOTE: Handle field access chains like test.flag.toString()
@@ -4244,6 +4525,29 @@ impl NameResolver {
         arguments: &[HirExpression],
         location: &SourceLocation,
     ) -> Result<ResolvedHirExpression, ()> {
+        // A method on a plugin field (`req.method.toString()`,
+        // `req.params.id.toInteger()`), parsed as a namespace-class-method
+        // call.
+        let dotted = namespace
+            .iter()
+            .map(String::as_str)
+            .chain(std::iter::once(class_name))
+            .collect::<Vec<_>>()
+            .join(".");
+        if let Some(receiver) = self.plugin_field_receiver(&dotted, location) {
+            let mut resolved_arguments = Vec::new();
+            for arg in arguments {
+                resolved_arguments.push(self.resolve_expression(arg)?);
+            }
+            return Ok(ResolvedHirExpression::MethodCall {
+                argument_labels: Vec::new(),
+                receiver: Box::new(receiver),
+                method: method.to_string(),
+                method_symbol_id: None,
+                arguments: resolved_arguments,
+                location: location.clone(),
+            });
+        }
         // Instance-method-on-field-access rescue path.
         //
         // The pest grammar's `three_level_method_call` rule
@@ -5392,6 +5696,17 @@ impl NameResolver {
             std::collections::HashMap::new();
 
         for (lang_name, helper_name) in language_to_helper {
+            // A call that leaves out trailing arguments gets the declared
+            // defaults (`server.json(data)` → status 200).
+            if let Some(defaults) = self
+                .pending_language_fn_defs
+                .get(lang_name.as_str())
+                .filter(|def| !def.param_defaults.is_empty())
+                .map(|def| def.param_defaults.clone())
+            {
+                self.language_fn_defaults
+                    .insert(lang_name.clone(), defaults);
+            }
             // Look up the helper function that was registered by
             // `register_top_level_symbols` from `hir.functions`. If not
             // present the helper wasn't emitted for this build; skip.

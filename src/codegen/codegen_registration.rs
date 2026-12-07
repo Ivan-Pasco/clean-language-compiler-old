@@ -1693,7 +1693,15 @@ impl super::CodeGenerator {
                 Instruction::GlobalGet(ERROR_DEPTH_GLOBAL),
                 Instruction::I32Eqz,
                 Instruction::If(BlockType::Empty),
-                // Unhandled: print the message, then trap.
+                // Unhandled: record it (the host reads the exported
+                // `__raised_error` to tell a raised error from a trap,
+                // decision SRV-46), print the message, then trap.
+                Instruction::LocalGet(0),
+                Instruction::I32Const(1),
+                Instruction::I32Shl,
+                Instruction::I32Const(1),
+                Instruction::I32Or,
+                Instruction::GlobalSet(ERROR_STATE_GLOBAL),
                 Instruction::LocalGet(0),
                 Instruction::I32Const(4),
                 Instruction::I32Add,

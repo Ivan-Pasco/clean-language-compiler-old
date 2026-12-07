@@ -114,7 +114,7 @@ fn frame_server_request_bridges_emit_canonical_names_only() {
 
 endpoints:
 	GET "/hello":
-		string name = req.query("name")
+		string name = req.query.name default ""
 		string agent = req.header("user-agent")
 		res.download("hello.txt")
 		return "hello " + name + agent

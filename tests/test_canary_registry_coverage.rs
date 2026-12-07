@@ -111,10 +111,8 @@ const PENDING_CATEGORIES: &[&str] = &[
     // or a live server host to exercise. Grouped under router.cln today,
     // but the plugin expansion emits helpers that don't reach every symbol.
     "jobs",
-    "jwt",
     "locale",
     "mcp",
-    "roles",
     "test",
     // Browser-only surfaces (Layer 3 browser) — need frame.ui / frame.canvas
     // expansion or a browser runtime. Canvas + UI have plugin expansion bugs

@@ -44,7 +44,12 @@ const PROBED_HELPER_EXPORTS: [&str; 4] = [
 fn is_reserved_export_name(name: &str) -> bool {
     matches!(
         name,
-        "memory" | "__heap_ptr" | "__indirect_function_table" | "_start" | "_run_tests"
+        "memory"
+            | "__heap_ptr"
+            | "__raised_error"
+            | "__indirect_function_table"
+            | "_start"
+            | "_run_tests"
     ) || name.starts_with("handle_event_")
         || name.starts_with("_test:")
 }

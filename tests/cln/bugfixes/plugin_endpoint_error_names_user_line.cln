@@ -14,12 +14,12 @@ libraries: server
 endpoints:
 	GET "/first":
 		integer a = 1
-		return json({ok: true, value: a})
+		return server.json({ok: true, value: a})
 
 	GET "/second":
 		integer a = 1
 		integer b = noSuchHandlerHelper(a)
-		return json({ok: true, value: b})
+		return server.json({ok: true, value: b})
 
 start:
 	print("boot")

@@ -14,6 +14,7 @@ pub mod collector;
 pub mod engine;
 pub mod rules;
 pub mod scan;
+pub mod server;
 
 pub use engine::{Change, Outcome, Todo};
 

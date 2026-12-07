@@ -39,4 +39,4 @@ functions:
 endpoints server:
 	GET "/users" :
 		list<User> result = get_users_with_role("admin")
-		return http.respond(200, "application/json", "[]")
+		return res.text("[]", "application/json")

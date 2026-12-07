@@ -766,6 +766,23 @@ pub struct PluginFunctionDef {
     /// a non-literal argument is checked when the program runs.
     #[serde(default)]
     pub registered_literal: Option<RegisteredLiteralRule>,
+    /// The name is read like a field, not called (decision SRV-06): with
+    /// `"value"`, `req.method` (no brackets) is the call `req.method()`;
+    /// with `"keyed"`, `req.query.q` is the call `req.query("q")` — the
+    /// word after the name is passed as text. Without it the name is a
+    /// function.
+    #[serde(default)]
+    pub field: Option<String>,
+    /// Arguments (zero-based) the call encodes as JSON text first:
+    /// `server.json(user, 201)` passes `json.dataToText(user)` to the
+    /// helper, so any value can be given (decision 4.1).
+    #[serde(default)]
+    pub json_args: Vec<usize>,
+    /// The name was removed from the language: the text is the form to
+    /// write instead. No bridge alias is made for it, and a call to it is an
+    /// error that names the new form (the `cln migrate` rules rewrite it).
+    #[serde(default)]
+    pub removed: Option<String>,
 }
 
 /// See [`PluginFunctionDef::registered_literal`].

@@ -827,6 +827,14 @@ impl PluginRegistry {
 
             // Phase 1: Explicit [language].functions entries (highest priority)
             for func in &manifest.language.functions {
+                if func.removed.is_some() || func.maps_to_helper.is_some() && func.maps_to.is_none()
+                {
+                    // A removed name gets no alias, and a helper-backed name
+                    // reaches its helper (`language_to_helper_map`), never a
+                    // bridge that happens to share its spelling.
+                    explicit.insert(func.name.clone());
+                    continue;
+                }
                 if let Some(ref bridge_name) = func.maps_to {
                     // Explicit override always wins
                     map.insert(func.name.clone(), bridge_name.clone());
@@ -901,6 +909,17 @@ impl PluginRegistry {
                 }
             }
         }
+
+        // Names a plugin removed or backs with a helper never take an alias
+        // from phases 2-3.
+        let reserved: HashSet<String> = self
+            .manifests
+            .values()
+            .flat_map(|m| m.language.functions.iter())
+            .filter(|f| f.removed.is_some() || f.maps_to_helper.is_some() && f.maps_to.is_none())
+            .map(|f| f.name.clone())
+            .collect();
+        map.retain(|name, _| !reserved.contains(name));
 
         map
     }
@@ -1741,6 +1760,9 @@ mod tests {
                         returns: None,
                         param_defaults: vec![],
                         registered_literal: None,
+                        field: None,
+                        json_args: vec![],
+                        removed: None,
                     },
                     // Explicit override: "db.run" -> "_db_execute"
                     PluginFunctionDef {
@@ -1753,6 +1775,9 @@ mod tests {
                         returns: None,
                         param_defaults: vec![],
                         registered_literal: None,
+                        field: None,
+                        json_args: vec![],
+                        removed: None,
                     },
                     // No matching bridge: should not appear in the map
                     PluginFunctionDef {
@@ -1765,6 +1790,9 @@ mod tests {
                         returns: None,
                         param_defaults: vec![],
                         registered_literal: None,
+                        field: None,
+                        json_args: vec![],
+                        removed: None,
                     },
                 ],
                 completions: vec![],
@@ -1975,6 +2003,9 @@ mod tests {
                         returns: None,
                         param_defaults: vec![],
                         registered_literal: None,
+                        field: None,
+                        json_args: vec![],
+                        removed: None,
                     },
                     // Explicit maps_to always wins over maps_to_helper.
                     PluginFunctionDef {
@@ -1987,6 +2018,9 @@ mod tests {
                         returns: None,
                         param_defaults: vec![],
                         registered_literal: None,
+                        field: None,
+                        json_args: vec![],
+                        removed: None,
                     },
                     // Entries with neither maps_to nor maps_to_helper stay LSP-only.
                     PluginFunctionDef {
@@ -1999,6 +2033,9 @@ mod tests {
                         returns: None,
                         param_defaults: vec![],
                         registered_literal: None,
+                        field: None,
+                        json_args: vec![],
+                        removed: None,
                     },
                 ],
                 completions: vec![],

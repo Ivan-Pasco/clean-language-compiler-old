@@ -16,4 +16,4 @@ jobs:
 endpoints:
 	GET "/x":
 		string ok = queue.enqueue("SendEmail", "\{\}")
-		return json({id: queue.enqueue("SendEmial", "\{\}")})
+		return server.json({id: queue.enqueue("SendEmial", "\{\}")})

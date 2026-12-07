@@ -81,7 +81,9 @@ fn namespace_call_fills_param_defaults() {
         eprintln!("skipping: frame.server not installed");
         return;
     }
-    let source = "libraries: server\n\nstart:\n\tboolean sent = email.send(\"a@example.com\", \"hi\", \"<b>hi</b>\", \"hi\")\n\tprint(sent)\n";
+    // Updated: convergence decision 04-libraries SRV-36 — email.send returns
+    // the Message-ID (string); the helper behind it passes the sender.
+    let source = "libraries: server\n\nstart:\n\tstring sent = email.send(\"a@example.com\", \"hi\", \"<b>hi</b>\", \"hi\")\n\tprint(sent)\n";
     let wasm = compile(source).unwrap_or_else(|e| panic!("{e}"));
     let params = import_params(&wasm, "_email_send").expect("module imports _email_send");
     assert_eq!(params.len(), 10, "five (ptr, len) string pairs");

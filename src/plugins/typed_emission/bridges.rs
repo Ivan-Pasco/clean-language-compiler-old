@@ -285,6 +285,37 @@ fn register_type_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
         },
     )?;
 
+    // _type_pairs(ctx, key_type_handle, value_type_handle) -> handle:
+    // `pairs<K, V>` (a helper returning the request headers as
+    // `pairs<string, string>`, decision SRV-11).
+    linker.func_wrap(
+        "env",
+        "_type_pairs",
+        |mut caller: Caller<'_, PluginState>,
+         ctx: i32,
+         key_handle: i32,
+         value_handle: i32|
+         -> i32 {
+            let a = arena!(caller);
+            let key = take_or_return!(a, a.take_type(ctx, key_handle));
+            let value = take_or_return!(a, a.take_type(ctx, value_handle));
+            a.alloc_type(Type::Pairs(Box::new(key), Box::new(value)))
+        },
+    )?;
+
+    // _type_any(ctx) -> handle: `any`.
+    linker.func_wrap(
+        "env",
+        "_type_any",
+        |mut caller: Caller<'_, PluginState>, ctx: i32| -> i32 {
+            let a = arena!(caller);
+            if a.check_ctx(ctx).is_err() {
+                return 0;
+            }
+            a.alloc_type(Type::Any)
+        },
+    )?;
+
     // _type_class_ref(ctx, name_lp) -> handle
     linker.func_wrap(
         "env",

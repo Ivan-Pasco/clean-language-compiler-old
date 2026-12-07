@@ -21,4 +21,4 @@ start:
 
 functions:
 	string login_redirect()
-		return redirect("/dashboard")
+		return server.redirect("/dashboard")

@@ -21,4 +21,4 @@ class Fmt
 
 endpoints server:
 	GET "/ok" :
-		return json("\{\}")
+		return server.json("\{\}")

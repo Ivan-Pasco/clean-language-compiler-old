@@ -17,6 +17,14 @@
 
 libraries: server, auth
 
+// Updated: convergence decision 04-libraries (slice 5.1) — `auth.can` is the
+// frame.auth helper, which its auth: block emits; a call without that block
+// is PLUGIN019 (compiler-old #140) instead of reaching the raw `_auth_can`.
+auth:
+	session:
+		cookie = "canary.sid"
+		timeoutMinutes = 5
+
 endpoints:
 	GET "/canary/auth":
 		boolean never = false
@@ -30,8 +38,8 @@ endpoints:
 			integer uid = auth.userId()
 			string role = auth.userRole()
 			string resetTok = auth.createResetToken(1, 3600)
-			return jsonResponse("{\"u\":" + uid.toString() + "}")
-		return jsonResponse("{\"ok\":true}")
+			return server.json(json.textToData("{\"u\":" + uid.toString() + "}"))
+		return server.json(json.textToData("{\"ok\":true}"))
 
 start:
 	print("ok")

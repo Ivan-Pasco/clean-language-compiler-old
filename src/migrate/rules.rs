@@ -265,6 +265,51 @@ pub const RULES: &[Rule] = &[
         decision: "TYP-25",
         summary: "a `list<integer>` stored where a `list<number>` is expected (a hidden copy) → a to-do (copy the items)",
     },
+    Rule {
+        id: "server-response",
+        decision: "4.1",
+        summary: "`json(x)`/`html(x)`/`httpError(s, m)`/`redirect(u)`/`notFound()`/`status(c, t)`/`jsonResponse(t)`/`httpHeader(n, v)`, `http.respond(s, t, b)`, `http.redirect(s, u)` and the other response aliases → `server.json(x, status)`, `server.html`, `server.error`, `server.redirect`, `server.notFound`, `res.header`, `res.text(b, t, s)`",
+    },
+    Rule {
+        id: "request-fields",
+        decision: "SRV-04 to SRV-12",
+        summary: "`req.param(\"id\")` → `req.params.id`, `req.query(\"q\")` → `req.query.q default \"\"`, `req.cookie(\"c\")` → `req.cookies[\"c\"] default \"\"`, `req.body()`/`req.method()`/`req.path()`/`req.ip()` → fields; `req.headers()`/`req.form()` (JSON text) are to-dos",
+    },
+    Rule {
+        id: "stream-endpoint",
+        decision: "SRV-28",
+        summary: "`FEED \"/path\" :` → `STREAM \"/path\" :`, `feed.emit(...)` → `stream.emit(...)`",
+    },
+    Rule {
+        id: "live-connection",
+        decision: "SRV-30 to SRV-32",
+        summary: "`live.onMessage:`/`live.onClose:` → `onMessage:`/`onClose:`; `live.clientId()` → `conn.id()`, `live.message()` → `message.text()`, `live.roomJoin(live.clientId(), r)` → `conn.join(r)`, other ids → `live.server.*`",
+    },
+    Rule {
+        id: "middleware-response",
+        decision: "SRV-21",
+        summary: "`Request handle(Request req)` → `Response? handle(Request req)`; `req.response = x` → `return x`, `return req` → `return none`",
+    },
+    Rule {
+        id: "route-sub-blocks",
+        decision: "SRV-24",
+        summary: "route `guard:`/`cache:`/`middleware:`/`returns:`/`handle:` sub-blocks → `[roles] cache() middleware()` on the route header and the handler under the route",
+    },
+    Rule {
+        id: "routes-to",
+        decision: "SRV-49",
+        summary: "`redirect: \"/a\" → \"/b\"` → `redirect: \"/a\" to \"/b\"`",
+    },
+    Rule {
+        id: "server-static",
+        decision: "SRV-43",
+        summary: "`server: static:` removed (files in public/ are served at /public/): a to-do",
+    },
+    Rule {
+        id: "email-send",
+        decision: "SRV-36, SRV-37",
+        summary: "`emailSendFrom(to, s, h, t, from)` → `email.sendFrom(from, to, s, h, t)`; a boolean result of `email.send`, `email.lastError()` and `email.sendFrom` argument order are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -321,6 +366,15 @@ pub const ENFORCED: &[&str] = &[
     "list-copy",
     "input-text",
     "narrowing",
+    "server-response",
+    "request-fields",
+    "stream-endpoint",
+    "live-connection",
+    "middleware-response",
+    "route-sub-blocks",
+    "routes-to",
+    "server-static",
+    "email-send",
 ];
 
 /// Whether the compiler rejects this rule's old form.

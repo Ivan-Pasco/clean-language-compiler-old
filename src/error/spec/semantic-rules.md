@@ -1284,7 +1284,7 @@ libraries: server, auth
 
 endpoints:
     GET "/p":
-        return json({ok: auth.hasRole("editor")})   // no auth: block
+        return server.json({ok: auth.hasRole("editor")})   // no auth: block
 ```
 
 ---

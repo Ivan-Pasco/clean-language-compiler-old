@@ -127,19 +127,19 @@ fn endpoints_file(error_line: usize) -> String {
         }
     };
     [
-        "// Health endpoint\n".to_string(),                        // 1
-        "\n".to_string(),                                          // 2
-        "endpoints:\n".to_string(),                                // 3
-        "\t// comment lines before the first route\n".to_string(), // 4
-        "\tGET \"/health\":\n".to_string(),                        // 5
-        "\t\tinteger a = 1\n".to_string(),                         // 6
-        call(7, "b", "a + 1"),                                     // 7
-        "\t\treturn json({ok: true, value: b})\n".to_string(),     // 8
-        "\n".to_string(),                                          // 9
-        "\tGET \"/ready\":\n".to_string(),                         // 10
-        "\t\tinteger a = 1\n".to_string(),                         // 11
-        call(12, "c", "a + 2"),                                    // 12
-        "\t\treturn json({ok: true, value: c})\n".to_string(),     // 13
+        "// Health endpoint\n".to_string(),                           // 1
+        "\n".to_string(),                                             // 2
+        "endpoints:\n".to_string(),                                   // 3
+        "\t// comment lines before the first route\n".to_string(),    // 4
+        "\tGET \"/health\":\n".to_string(),                           // 5
+        "\t\tinteger a = 1\n".to_string(),                            // 6
+        call(7, "b", "a + 1"),                                        // 7
+        "\t\treturn server.json({ok: true, value: b})\n".to_string(), // 8
+        "\n".to_string(),                                             // 9
+        "\tGET \"/ready\":\n".to_string(),                            // 10
+        "\t\tinteger a = 1\n".to_string(),                            // 11
+        call(12, "c", "a + 2"),                                       // 12
+        "\t\treturn server.json({ok: true, value: c})\n".to_string(), // 13
     ]
     .concat()
 }

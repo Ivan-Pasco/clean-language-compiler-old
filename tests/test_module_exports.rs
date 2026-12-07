@@ -46,6 +46,9 @@ fn minimal_program_exports_only_the_host_interface() {
         "free",
         "scope_push",
         "scope_pop",
+        // Updated: convergence decision 04-libraries SRV-46 — the raised-error
+        // state hosts read to tell a raised error from a trap.
+        "__raised_error",
     ]
     .iter()
     .map(|s| s.to_string())

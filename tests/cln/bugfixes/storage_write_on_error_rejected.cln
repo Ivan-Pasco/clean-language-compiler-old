@@ -11,7 +11,7 @@ libraries: server, storage
 
 endpoints:
 	POST "/a":
-		string body = req.body()
+		string body = req.body
 		storage.write("f", body) onError:
-			return status(500, json({error: "storage failed"}))
-		return json({ok: true})
+			return server.json({error: "storage failed"}, 500)
+		return server.json({ok: true})

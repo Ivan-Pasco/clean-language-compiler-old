@@ -1918,7 +1918,7 @@ This reference defines how Clean Language code MUST be written.
 - If spec-correct code does not compile, it is a COMPILER BUG — not a code problem
 - When spec-correct code fails: call `report_error` to report the bug, then write the code per spec anyway
 - NEVER modify application code to accommodate compiler limitations
-- NEVER use underscore bridge names (_db_query, _http_respond) in application code — always use dot notation (db.query, http.respond)
+- NEVER use underscore bridge names (_db_query, _http_respond) in application code — always use the library forms (db.query, server.json, res.text)
 
 ## Recommended Application Stack
 Clean Language applications should use Clean Language for ALL layers. Do NOT use JavaScript, TypeScript, or other languages when a Clean Language plugin provides the same capability.
@@ -2583,11 +2583,11 @@ Call `list_plugins` to see what each plugin provides:
 
 ### Feature Status (v0.30.27)
 - html: blocks in functions ✓
-- Plugin dot-notation (req.query, http.respond, db.query) ✓
+- Request fields (req.params.id, req.query.q, req.headers, req.body) ✓
 - iterate i in 0 to count ✓
 - iterate item in list ✓
 - JSON field access with dots and brackets (`json.textToData(text).user.name`) ✓
-- Response helpers (json(), html(), redirect()) ✓
+- Response helpers (server.json(data, status), server.html(), server.redirect(), server.error()) ✓
 - html: block returns the page it builds ✓
 - {var} and {!var} interpolation in html: blocks ✓
 
@@ -2691,7 +2691,7 @@ string get_user_display_name(integer id)
 Do NOT create a single mega `api.cln` containing every endpoint in the app. Split `endpoints:` blocks by resource/domain so each file owns one noun.
 
 **Thresholds — split a file when ANY is true:**
-- More than **6 endpoint declarations** (`GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `FEED`, `LIVE`) in one `endpoints:` block
+- More than **6 endpoint declarations** (`GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `STREAM`, `LIVE`) in one `endpoints:` block
 - File exceeds **150 lines** (excluding blank lines and comments)
 - The file mixes **two or more unrelated resources** (e.g. `/users/*` and `/orders/*` in the same `endpoints:` block)
 
@@ -2837,15 +2837,18 @@ Note: app/server/api/ endpoints that return full HTML pages still use html: bloc
 ### HTTP Response Pattern
 
 For JSON API responses:
-    return json(body)                              // 200 JSON
-    return error(code, message)                    // Error JSON
+    return server.json(data)                       // 200 JSON
+    return server.json(data, 201)                  // another status
+    return server.error(404, "Not found")          // error envelope
+    return server.notFound()                       // also badRequest, unauthorized, forbidden
 
 For HTML page responses:
     html:                                          // html: block returns the page
         <html>...</html>
 
 For other content types:
-    return http.respond(200, "application/xml", xml)   // XML, text/plain, etc.
+    return res.text(xml, "application/xml")        // XML, text/plain, etc. (optional status)
+    res.header("X-Trace", id)                      // a header, before the return
 "#;
 
     JsonRpcResponse::success(
@@ -3151,16 +3154,23 @@ class Auth
 
 `app/server/api/auth.cln`
 ```clean
+class Credentials
+    public:
+        string email
+        string password
+
 endpoints:
     POST /api/register
-        integer userId = Auth.register(req.body.email, req.body.password)
-        return json({ id: userId })
+        Credentials input = req.json(Credentials)
+        integer userId = Auth.register(input.email, input.password)
+        return server.json({ id: userId }, 201)
 
     POST /api/login
-        string? token = Auth.login(req.body.email, req.body.password)
+        Credentials input = req.json(Credentials)
+        string? token = Auth.login(input.email, input.password)
         if token is none
-            return res.status(401).json({ error: "invalid credentials" })
-        return json({ token: token! })
+            return server.error(401, "invalid credentials")
+        return server.json({ token: token! })
 ```
 
 Note the shape: entity in `app/entity/` (domain + invariants + methods), data
@@ -3377,7 +3387,7 @@ fn tool_get_stack_recommendation(
                 "SQL queries must return DATA only — NEVER generate HTML inside data queries",
                 "Reusable HTML components go in app/web/components/ as component: blocks — referenced as custom HTML tags",
                 "Double quotes for HTML attributes inside html: blocks (single quotes cause lexer errors)",
-                "For JSON API responses use return json(body); for full HTML pages end the function with an html: block, which returns the page",
+                "For JSON API responses use return server.json(data, status); for full HTML pages end the function with an html: block, which returns the page",
             ]),
         ),
         "api" => (
@@ -4087,7 +4097,7 @@ fn tool_get_changelog(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
 fn lint_endpoint_organization(source: &str, file_path: &str) -> Vec<serde_json::Value> {
     const MAX_ROUTES_PER_BLOCK: usize = 6;
     const MAX_FILE_LINES: usize = 150;
-    const HTTP_VERBS: &[&str] = &["GET", "POST", "PUT", "DELETE", "PATCH", "FEED", "LIVE"];
+    const HTTP_VERBS: &[&str] = &["GET", "POST", "PUT", "DELETE", "PATCH", "STREAM", "LIVE"];
 
     let mut warnings: Vec<serde_json::Value> = Vec::new();
     let lines: Vec<&str> = source.lines().collect();
@@ -5213,7 +5223,7 @@ mod endpoint_lint_tests {
 
     #[test]
     fn all_seven_http_verbs_count_as_routes() {
-        let src = "endpoints:\n\tGET \"/u\" -> a()\n\tPOST \"/u\" -> b()\n\tPUT \"/u\" -> c()\n\tDELETE \"/u\" -> d()\n\tPATCH \"/u\" -> e()\n\tFEED \"/u\" -> f()\n\tLIVE \"/u\" -> g()\n";
+        let src = "endpoints:\n\tGET \"/u\" -> a()\n\tPOST \"/u\" -> b()\n\tPUT \"/u\" -> c()\n\tDELETE \"/u\" -> d()\n\tPATCH \"/u\" -> e()\n\tSTREAM \"/u\" -> f()\n\tLIVE \"/u\" -> g()\n";
         let warnings = lint_endpoint_organization(src, "api/u.cln");
         let codes = codes(&warnings);
         assert!(

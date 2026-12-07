@@ -15,4 +15,4 @@ libraries: server
 endpoints:
 	GET "/x/:id" :
 		string s = req.bodySha256()
-		return json({ ok: true })
+		return server.json({ ok: true })

@@ -2066,7 +2066,17 @@ impl MirCodeGenerator<'_> {
                     };
                     let is_registered_void = function_name
                         .as_deref()
-                        .map(|name| lookup_void(name, &self.function_return_types))
+                        .map(|name| {
+                            // A `maps_to_helper` language name is the helper
+                            // the plugin emitted (`res.download` →
+                            // `__res_download`).
+                            match self.language_to_helper_map.get(name) {
+                                Some(helper) if self.function_return_types.contains_key(helper) => {
+                                    lookup_void(helper, &self.function_return_types)
+                                }
+                                _ => lookup_void(name, &self.function_return_types),
+                            }
+                        })
                         .unwrap_or(false);
 
                     if is_registered_void {
@@ -2700,6 +2710,13 @@ impl MirCodeGenerator<'_> {
                 .map(|rt| rt.is_none())
         };
 
+        // A `maps_to_helper` language name is the helper the plugin emitted
+        // (`res.download` → `__res_download`, a void helper).
+        if let Some(helper) = self.language_to_helper_map.get(name) {
+            if let Some(is_void) = try_name(helper) {
+                return is_void;
+            }
+        }
         if let Some(is_void) = try_name(name) {
             return is_void;
         }
