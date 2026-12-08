@@ -24,7 +24,12 @@
 
 libraries: data
 
-data Session:
+class Session
+	public:
+		integer? id
+		string token = ""
+
+data SessionData:
 	fields:
 		integer id primary generated
 		string token

@@ -15,13 +15,18 @@
 
 libraries: data
 
-data Widget:
-	fields:
-		integer id primary generated
-		string name
-
 start:
 	integer total = Widget.count:
 		where:
 			name == "test"
 	print(total)
+
+class Widget
+	public:
+		integer? id
+		string name = ""
+
+data WidgetData:
+	fields:
+		integer id primary generated
+		string name

@@ -6,19 +6,31 @@
 
 libraries: data
 
-data User:
+start:
+	print("Custom DSL schema test completed")
+
+class User
+	public:
+		integer? id
+		string name = ""
+		string email = ""
+
+data UserData:
 	table "users"
 	fields:
 		integer id primary generated
 		string name
 		string email
 
-data Post:
+class Post
+	public:
+		integer? id
+		integer userId = 0
+		string title = ""
+
+data PostData:
 	table "posts"
 	fields:
 		integer id primary generated
 		integer userId
 		string title
-
-start:
-	print("Custom DSL schema test completed")

@@ -34,17 +34,25 @@ fn return_orm_verb_does_not_emit_sem001() {
     };
 
     // `count` is a real frame.data verb. `return Model.count:` should compile.
+    // Updated: convergence decision 04-libraries.md 4.3 — the entity class
+    // Project and its data companion ProjectData replace `data Project`.
     let source = "\
 libraries: data
 
-data Project
-\tid: integer pk auto
-\tuser_id: integer
+data ProjectData:
+\tfields:
+\t\tinteger id primary generated
+\t\tinteger user_id
 
 start:
 \tP p = P()
 \tinteger n = p.count_them(1)
 \tprint(n)
+
+class Project
+\tpublic:
+\t\tinteger? id
+\t\tinteger user_id
 
 class P
 \tfunctions:

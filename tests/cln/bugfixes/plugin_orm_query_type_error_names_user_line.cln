@@ -4,22 +4,30 @@
 //   `Model.find:` block in a class method the error names the declaration
 //   line in this file, not a plugin fragment
 // Fixed in: compiler 0.33.174
+// Updated: convergence decision 04-libraries.md 4.3 — the entity Note and its
+//   data companion NoteData replace the one-class model; the query line moved.
 // Expected output:
 // Expected error:
 //   error[SEM001]: Type annotation 'string' contradicts
-//   plugin_orm_query_type_error_names_user_line.cln:27:
+//   plugin_orm_query_type_error_names_user_line.cln:35:
 //   string result = Note.find:
 
 libraries: data, server
 
-data Note:
+start:
+	print("boot")
+
+class Note
+	public:
+		integer? id
+		string title = ""
+		integer priority = 0
+
+data NoteData:
 	fields:
 		integer id primary generated
 		string title required
 		integer priority
-
-start:
-	print("boot")
 
 class Notes
 	functions:
@@ -28,4 +36,3 @@ class Notes
 				where:
 					priority == 1
 			return result
-

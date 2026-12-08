@@ -221,12 +221,20 @@ fn client_mode_orm_mutation_in_user_function_compiles() {
             // Fixed: was the v1 `Widget.update:` block form, retired in
             // frame-data-semantics v2.0.0; the v2 write path is
             // Database.save(entity) (DAT-S001).
-            "data Widget:\n",
-            "\tinteger id\n",
-            "\tstring name\n",
+            // Updated: convergence decision 04-libraries.md 4.3 — an entity
+            // class and its data companion replace the one-class `data Widget:`.
+            "data WidgetData:\n",
+            "\tfields:\n",
+            "\t\tinteger id primary generated\n",
+            "\t\tstring name\n",
             "\n",
             "start:\n",
             "\tprint(\"client build\")\n",
+            "\n",
+            "class Widget\n",
+            "\tpublic:\n",
+            "\t\tinteger? id\n",
+            "\t\tstring name\n",
             "\n",
             "functions:\n",
             "\tinteger touch_widget()\n",
@@ -303,19 +311,34 @@ fn client_mode_orm_count_in_class_method_compiles() {
     let tmp = TempDir::new().unwrap();
     let root = tmp.path();
 
-    std::fs::create_dir_all(root.join("app/data/models")).unwrap();
+    std::fs::create_dir_all(root.join("app/data")).unwrap();
+    std::fs::create_dir_all(root.join("app/entities")).unwrap();
     std::fs::create_dir_all(root.join("app/logic")).unwrap();
     std::fs::create_dir_all(root.join("app/ui/web/pages")).unwrap();
 
-    // Model file — only this file declares `data:`, so only this file's
-    // expansion emits the `__DesignComponent_count` ORM helper.
+    // Data companion file — only this file declares `data:`, so only this
+    // file's expansion emits the `__DesignComponent_count` ORM helper.
+    // Updated: convergence decision 04-libraries.md 4.3 — the entity lives in
+    // app/entities/, its data companion in app/data/.
     std::fs::write(
-        root.join("app/data/models/DesignComponent.cln"),
+        root.join("app/data/DesignComponentData.cln"),
         concat!(
-            "data DesignComponent:\n",
-            "\tid: integer pk auto\n",
-            "\tproject_id: integer\n",
-            "\tname: string\n",
+            "data DesignComponentData:\n",
+            "\tfields:\n",
+            "\t\tinteger id primary generated\n",
+            "\t\tinteger project_id\n",
+            "\t\tstring name\n",
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("app/entities/DesignComponent.cln"),
+        concat!(
+            "class DesignComponent\n",
+            "\tpublic:\n",
+            "\t\tinteger? id\n",
+            "\t\tinteger project_id\n",
+            "\t\tstring name\n",
         ),
     )
     .unwrap();
@@ -353,7 +376,7 @@ fn client_mode_orm_count_in_class_method_compiles() {
             "package: OrmCountRepro\n",
             "\tversion: \"0.0.1\"\n",
             "\n",
-            "\tshared: [app/logic/, app/data/]\n",
+            "\tshared: [app/logic/, app/data/, app/entities/]\n",
             "\n",
             "\ttarget: web\n",
             "\t\tplugins: [frame.data]\n",
@@ -437,13 +460,22 @@ fn client_mode_orm_mutation_with_now_compiles() {
             // Fixed: was the v1 `Document.update:` block form, retired in
             // frame-data-semantics v2.0.0; the v2 write path is
             // Database.save(entity) (DAT-S001).
-            "data Document:\n",
-            "\tinteger id\n",
-            "\tinteger user_id\n",
-            "\tinteger deleted_at\n",
+            // Updated: convergence decision 04-libraries.md 4.3 — an entity
+            // class and its data companion replace the one-class form.
+            "data DocumentData:\n",
+            "\tfields:\n",
+            "\t\tinteger id primary generated\n",
+            "\t\tinteger user_id\n",
+            "\t\tinteger deleted_at\n",
             "\n",
             "start:\n",
             "\tprint(\"client build\")\n",
+            "\n",
+            "class Document\n",
+            "\tpublic:\n",
+            "\t\tinteger? id\n",
+            "\t\tinteger user_id\n",
+            "\t\tinteger deleted_at\n",
             "\n",
             "functions:\n",
             "\tinteger doc_delete(integer id, integer uid)\n",

@@ -108,10 +108,17 @@ fn server_project(root: &Path) {
         "app/server/main.cln",
         "libraries: server, data\n\nserver:\n\tport: 3000\n\nstart:\n\tprint(\"ready\")\n",
     );
+    // Updated: convergence decision 04-libraries.md 4.3 — the entity lives in
+    // app/entities/Note.cln and its data companion in app/data/NoteData.cln.
     write(
         root,
-        "app/data/models/Note.cln",
-        "data Note:\n\tfields:\n\t\tinteger id primary generated\n\t\tstring title required\n\t\tinteger priority\n",
+        "app/data/NoteData.cln",
+        "libraries: data\n\ndata NoteData:\n\tfields:\n\t\tinteger id primary generated\n\t\tstring title required\n\t\tinteger priority\n",
+    );
+    write(
+        root,
+        "app/entities/Note.cln",
+        "class Note\n\tpublic:\n\t\tinteger? id\n\t\tstring title\n\t\tinteger priority\n",
     );
 }
 

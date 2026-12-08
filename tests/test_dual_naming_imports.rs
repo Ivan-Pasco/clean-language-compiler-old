@@ -89,7 +89,9 @@ fn assert_canonical_imports_only(
 
 #[test]
 fn db_query_emits_canonical_name_only_no_dot_notation() {
-    let source = "libraries: data\n\nstart:\n\tstring result = db.query(\"SELECT 1\", \"\")\n\tprint(result)\n";
+    // Updated: convergence decision 04-libraries.md DAT-26 — the raw read is
+    // the db.query: block.
+    let source = "libraries: data\n\nstart:\n\tlist<pairs<string, any>> result = db.query:\n\t\tsql: \"SELECT 1\"\n\tprint(result.length())\n";
 
     let Some(wasm) = compile_with(source, &["frame.data"]) else {
         return;

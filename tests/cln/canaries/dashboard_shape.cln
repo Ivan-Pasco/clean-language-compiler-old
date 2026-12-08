@@ -20,6 +20,10 @@
 // #3957fce40e09 (missing boxing before a boxed-Any wrapper). Both classes
 // leave visible fingerprints in the emitted WASM.
 //
+// Updated: convergence decision 04-libraries.md DAT-26 — the db.query(sql,
+// params) function was removed; the canary pins the call shape of the
+// expand_strings=true bridge it wrapped, so it calls `_db_query` itself.
+//
 // Notes on the shape:
 //   * Two db.query calls interleaved with sequential string concats — the
 //     exact shape that repeatedly regressed on 0.33.41-44.
@@ -60,11 +64,11 @@ functions:
 			where_clause = where_clause + " AND origin = ?"
 			params_arr = "[" + "\"" + origin_filter + "\"" + "]"
 		string cnt_sql = "SELECT COUNT(*) as cnt FROM tasks WHERE " + where_clause
-		string cnt_result = db.query(cnt_sql, params_arr)
+		string cnt_result = _db_query(cnt_sql, params_arr)
 		integer total = json.textToData(cnt_result).data.rows[0].cnt.asInteger() onError 0
 		string list_sql = ("SELECT task_id, origin, title FROM tasks WHERE " + where_clause
 			+ " ORDER BY task_id DESC LIMIT 5")
-		string list_result = db.query(list_sql, params_arr)
+		string list_result = _db_query(list_sql, params_arr)
 		any rows = json.textToData(list_result).data.rows
 		string rows_html = ""
 		integer i = 0

@@ -2,8 +2,12 @@
 // Grammar: program → plugins_block start_block functions_block
 // Expected: WASM import section contains only _db_query (canonical), NOT db.query
 
+// Updated: convergence decision 04-libraries.md DAT-26 — the raw read is the
+// db.query: block (the db.query(sql, params) function was removed).
+
 libraries: data
 
 start:
-	string result = db.query("SELECT 1", "")
-	print(result)
+	list<pairs<string, any>> result = db.query:
+		sql: "SELECT 1"
+	print(result.length())

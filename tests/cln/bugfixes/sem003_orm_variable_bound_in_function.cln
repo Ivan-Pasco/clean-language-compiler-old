@@ -14,12 +14,18 @@
 
 libraries: data, server
 
-data Item:
-	integer id : pk, auto
-	boolean active
-
 start:
 	print("ok")
+
+class Item
+	public:
+		integer? id
+		boolean active = false
+
+data ItemData:
+	fields:
+		integer id : pk, auto
+		boolean active
 
 functions:
 	list<Item> get_items()

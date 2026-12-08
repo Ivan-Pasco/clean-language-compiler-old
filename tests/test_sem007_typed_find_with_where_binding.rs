@@ -47,23 +47,34 @@ fn typed_find_with_where_clause_preserves_binding() {
     // The trigger is a typed find with a `where:` clause. The plugin's
     // lowered SQL contains `... WHERE is_active = true ...` — the `=`
     // inside that string literal previously fooled the reattach detector.
+    // Updated: convergence decision 04-libraries.md 4.3 — the entity class
+    // Language and its data companion LanguageData replace `data Language`;
+    // a `find:` gives `list<Language>`.
     let source = "\
 libraries: data
 
-data Language
-\tid: integer pk auto
-\tname: string
-\tis_default: boolean
-\tis_active: boolean
+data LanguageData:
+\tfields:
+\t\tinteger id primary generated
+\t\tstring name
+\t\tboolean is_default
+\t\tboolean is_active
 
 start:
-\tstring result = Language.find:
+\tlist<Language> result = Language.find:
 \t\twhere:
 \t\t\tis_active == true
 \t\torder:
 \t\t\tis_default desc
 \t\t\tname asc
-\tprint(result)
+\tprint(result.length())
+
+class Language
+\tpublic:
+\t\tinteger? id
+\t\tstring name
+\t\tboolean is_default
+\t\tboolean is_active
 ";
 
     let sources = vec![("entry".to_string(), source.to_string())];

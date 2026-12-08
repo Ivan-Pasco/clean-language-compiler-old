@@ -21,16 +21,24 @@
 
 libraries: data
 
-data Language:
+start:
+	list<Language> result = Language.find:
+		where:
+			is_active == true
+		order:
+			is_default desc
+	print(result.length())
+
+class Language
+	public:
+		integer? id
+		string name = ""
+		boolean is_default = false
+		boolean is_active = false
+
+data LanguageData:
 	fields:
 		integer id primary generated
 		string name
 		boolean is_default
 		boolean is_active
-
-start:
-	list<Language> result = Language.find:
-		where:
-			is_active == true
-		order: is_default desc
-	print(result.length())

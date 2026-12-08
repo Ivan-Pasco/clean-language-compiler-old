@@ -22,305 +22,705 @@
 
 libraries: data
 
-data M1:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M2:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M3:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M4:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M5:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M6:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M7:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M8:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M9:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M10:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M11:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M12:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M13:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M14:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M15:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M16:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M17:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M18:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M19:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M20:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M21:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M22:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M23:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M24:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M25:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M26:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M27:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M28:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M29:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M30:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M31:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M32:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M33:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M34:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M35:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M36:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M37:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M38:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M39:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M40:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M41:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M42:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M43:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M44:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M45:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M46:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M47:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M48:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M49:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
-data M50:
-	id: integer pk auto
-	name: string
-	count: integer
-	created_at: datetime auto
-
 start:
 	print("ok")
+
+class M1
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M1Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M2
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M2Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M3
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M3Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M4
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M4Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M5
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M5Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M6
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M6Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M7
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M7Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M8
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M8Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M9
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M9Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M10
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M10Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M11
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M11Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M12
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M12Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M13
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M13Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M14
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M14Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M15
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M15Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M16
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M16Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M17
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M17Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M18
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M18Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M19
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M19Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M20
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M20Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M21
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M21Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M22
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M22Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M23
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M23Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M24
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M24Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M25
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M25Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M26
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M26Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M27
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M27Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M28
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M28Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M29
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M29Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M30
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M30Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M31
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M31Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M32
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M32Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M33
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M33Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M34
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M34Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M35
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M35Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M36
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M36Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M37
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M37Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M38
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M38Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M39
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M39Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M40
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M40Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M41
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M41Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M42
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M42Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M43
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M43Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M44
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M44Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M45
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M45Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M46
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M46Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M47
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M47Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M48
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M48Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M49
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M49Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto
+
+class M50
+	public:
+		integer? id
+		string name = ""
+		integer count = 0
+		string created_at = ""
+
+data M50Data:
+	fields:
+		id: integer pk auto
+		name: string
+		count: integer
+		created_at: datetime auto

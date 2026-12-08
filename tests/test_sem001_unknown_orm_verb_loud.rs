@@ -41,18 +41,26 @@ fn unknown_orm_verb_fails_with_sem001() {
 
     // `fake_op_xyz` is not in any frame.data handles.expressions pattern and
     // not exported as expand_fake_op_xyz, so no plugin claims it.
+    // Updated: convergence decision 04-libraries.md 4.3 — the entity class
+    // User and its data companion UserData replace `data User`.
     let source = "\
 libraries: data
 
-data User
-\tid: integer pk auto
-\tname: string
+data UserData:
+\tfields:
+\t\tinteger id primary generated
+\t\tstring name
 
 start:
 \tinteger result = User.fake_op_xyz:
 \t\twhere:
 \t\t\tid == 1
 \tprint(result)
+
+class User
+\tpublic:
+\t\tinteger? id
+\t\tstring name
 ";
 
     let sources = vec![("entry".to_string(), source.to_string())];

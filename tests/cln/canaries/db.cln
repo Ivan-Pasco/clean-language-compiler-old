@@ -13,13 +13,17 @@
 // Expected output:
 //   ok
 
+// Updated: convergence decision 04-libraries.md DAT-26 / DAT-27 — raw SQL is
+// the db.query: and db.execute: blocks (the function forms were removed).
+
 libraries: data
 
 start:
 	boolean never = false
 	if never
-		string r = db.query("SELECT 1", "")
-		integer n = db.execute("UPDATE t SET v = 1", "")
-		print(r)
-		print(n.toString())
+		list<pairs<string, any>> r = db.query:
+			sql: "SELECT 1"
+		db.execute:
+			sql: "UPDATE t SET v = 1"
+		print(r.length())
 	print("ok")
