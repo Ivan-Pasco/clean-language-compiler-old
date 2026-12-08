@@ -903,6 +903,33 @@ pub fn resolve_type(name: &str) -> Result<Type, BatchSchemaError> {
                     return Err(BatchSchemaError::UnresolvableType(name.to_string()));
                 }
             }
+            // `pairs<K, V>` (grammar.ebnf `pairs_type`): frame.auth's
+            // helpers take and return `pairs<string, string>` claims.
+            if let Some(inner) = name
+                .strip_prefix("pairs<")
+                .and_then(|rest| rest.strip_suffix('>'))
+            {
+                let mut depth = 0usize;
+                let split = inner.char_indices().find_map(|(i, c)| match c {
+                    '<' => {
+                        depth += 1;
+                        None
+                    }
+                    '>' => {
+                        depth = depth.saturating_sub(1);
+                        None
+                    }
+                    ',' if depth == 0 => Some(i),
+                    _ => None,
+                });
+                if let Some(i) = split {
+                    return Ok(Type::Pairs(
+                        Box::new(resolve_type(&inner[..i])?),
+                        Box::new(resolve_type(&inner[i + 1..])?),
+                    ));
+                }
+                return Err(BatchSchemaError::UnresolvableType(name.to_string()));
+            }
             // Anything else that starts with an uppercase letter is treated
             // as a class reference — matches `_type_class_ref` behaviour.
             if name
@@ -1313,6 +1340,31 @@ pub fn capability_to_ast(spec: CapabilitySpec) -> Result<crate::ast::Capability,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// frame.auth helpers take `pairs<string, string>` claims and
+    /// `list<string>` roles (decision AUT-24).
+    #[test]
+    fn resolve_pairs_and_nested_types() {
+        assert_eq!(
+            resolve_type("pairs<string, string>").unwrap(),
+            Type::Pairs(Box::new(Type::String), Box::new(Type::String))
+        );
+        assert_eq!(
+            resolve_type("pairs<string, list<string>>").unwrap(),
+            Type::Pairs(
+                Box::new(Type::String),
+                Box::new(Type::List(
+                    Box::new(Type::String),
+                    crate::ast::ListBehavior::Default
+                ))
+            )
+        );
+        assert!(resolve_type("pairs<string>").is_err());
+        assert_eq!(
+            resolve_type("Identity?").unwrap(),
+            Type::Nullable(Box::new(Type::Object("Identity".to_string())))
+        );
+    }
 
     #[test]
     fn parse_minimal_batch() {

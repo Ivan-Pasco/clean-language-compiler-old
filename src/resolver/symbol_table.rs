@@ -402,6 +402,7 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
             "crypto.hmac",
         ],
     ),
+    // Removed names (decision AUT-30), kept so a call is reported as removed.
     ("jwt", &["jwt.sign", "jwt.verify", "jwt.decode"]),
     ("env", &["env.get"]),
     ("time", &["time.now", "time.unixSeconds"]),
@@ -420,24 +421,11 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
             "req.cookie",
         ],
     ),
-    (
-        "auth",
-        &[
-            "auth.getSession",
-            "auth.requireAuth",
-            "auth.requireRole",
-            "auth.can",
-            "auth.hasAnyRole",
-            "auth.setSession",
-            "auth.clearSession",
-            "auth.userId",
-            "auth.userRole",
-        ],
-    ),
-    (
-        "session",
-        &["session.get", "session.delete", "session.exists"],
-    ),
+    // The auth library's names come from frame.auth (`auth.login`, ...);
+    // the old `auth.*` / `session.*` names are removed there (FUNC001 naming
+    // the new form, decisions AUT-21 to AUT-46).
+    ("auth", &[]),
+    ("session", &[]),
     ("server", &["server.sleep"]),
 ];
 
@@ -1416,16 +1404,6 @@ impl GlobalSymbolTable {
             // boolean) instead of an untyped value; a plugin declaring the same
             // names registers the same signatures.
             (
-                "crypto.hashPassword",
-                vec![HirType::String],
-                HirType::String,
-            ),
-            (
-                "crypto.verifyPassword",
-                vec![HirType::String, HirType::String],
-                HirType::Boolean,
-            ),
-            (
                 "crypto.randomBytes",
                 vec![HirType::Integer],
                 HirType::String,
@@ -1435,6 +1413,22 @@ impl GlobalSymbolTable {
                 "crypto.hmac",
                 vec![HirType::String, HirType::String, HirType::String],
                 HirType::String,
+            ),
+            // crypto.hashPassword / crypto.verifyPassword and jwt.sign /
+            // jwt.verify / jwt.decode were removed (decisions AUT-20, AUT-30):
+            // passwords are auth.hashPassword / auth.verifyPassword and tokens
+            // auth.jwt.issue / auth.jwt.verify, from the auth library. The
+            // names stay known so a call is typed and reported as removed
+            // (FUNC001, `migrate::rules::removed_builtin`).
+            (
+                "crypto.hashPassword",
+                vec![HirType::String],
+                HirType::String,
+            ),
+            (
+                "crypto.verifyPassword",
+                vec![HirType::String, HirType::String],
+                HirType::Boolean,
             ),
             (
                 "jwt.sign",

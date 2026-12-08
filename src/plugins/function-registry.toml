@@ -1799,6 +1799,17 @@ hosts       = ["server"]
 description = "Register authentication-required route: method (ptr+len), path pattern (ptr+len), handler export name (ptr+len), role constraint (ptr+len); returns 0 on success"
 
 [[functions]]
+name        = "_http_route_csrf_exempt"
+layer       = 3
+category    = "http_server"
+module      = "env"
+params      = ["string", "string"]
+returns     = "boolean"
+aliases     = []
+hosts       = ["server"]
+description = "Exempt the registered route method (ptr+len) path pattern (ptr+len) from the CSRF check: the route is declared csrf(\"exempt\") (decision AUT-14). Returns 1."
+
+[[functions]]
 name        = "_http_serve_static"
 layer       = 3
 category    = "http_server"
@@ -2500,7 +2511,7 @@ params      = ["string"]
 returns     = "boolean"
 aliases     = ["session.set_csrf"]
 hosts       = ["server"]
-description = "Store CSRF token (ptr+len) for the current session; returns 1 on success, 0 if no active session"
+description = "Replace the client's CSRF token (ptr+len): the cl_csrf cookie is set to it on this response (decision AUT-32); returns 1, or 0 for an empty token"
 
 [[functions]]
 name        = "_session_get_csrf"
@@ -2639,21 +2650,42 @@ params      = ["string", "string", "string", "i64"]
 returns     = "ptr"
 aliases     = ["jwt.refresh_and_rotate"]
 hosts       = ["server"]
-description = "Atomically verify a JWT refresh token, mark its jti as consumed, and return a newly-signed token with new jti and new_ttl_seconds lifetime. Returns empty string on invalid, expired, or replayed tokens. Enforces AUTH-J007/AUTH-J009 single-use rotation."
+description = "Atomically verify a JWT refresh token, mark its jti as consumed, and return a newly-signed token of the same family (fam) with new jti, iat, nbf and new_ttl_seconds lifetime. Returns empty string on invalid, expired, replayed or revoked tokens; a replayed token revokes its whole family (decision AUT-27)."
+
+[[functions]]
+name        = "_jwt_revoke"
+layer       = 3
+category    = "auth"
+module      = "env"
+params      = ["string", "string", "string"]
+returns     = "boolean"
+aliases     = []
+hosts       = ["server"]
+description = "Revoke the refresh-token family of a valid refresh token (token, secret, algorithm): no token of that sign-in refreshes again. Returns 1, or 0 for a token that does not verify or is not a refresh token. Backs auth.jwt.revoke(req)."
+
+[[functions]]
+name        = "_auth_identity"
+layer       = 3
+category    = "auth"
+module      = "env"
+params      = []
+returns     = "ptr"
+aliases     = []
+hosts       = ["server"]
+description = "The current request's identity as JSON {userId, roles, claims, method} (method \"session\" or \"token\"), or \"\" when nobody is signed in. A session created earlier in the request counts. Backs auth.user(req)."
 
 [[functions]]
 name        = "_auth_create_reset_token"
 layer       = 3
 category    = "auth"
 module      = "env"
-# Both params are i64 at the host ABI (matches clean-server bridge.rs:2141).
-# Wrapper widens with i64.extend_i32_s so the Clean-facing signature stays
-# `integer, integer`. Paired with frame.auth 2.4.2 plugin.toml.
-params      = ["i64", "i64"]
+# The user id is text (decision AUT-23); ttl_seconds is i64. Paired with
+# frame.auth 3.0.0 plugin.toml.
+params      = ["string", "i64"]
 returns     = "ptr"
 aliases     = ["auth.create_reset_token"]
 hosts       = ["server"]
-description = "Create a password reset token for user_id with ttl_seconds lifetime. Returns the length-prefixed plaintext token (opaque hex); server stores only sha256(token). Backs auth.createResetToken() in frame.auth spec §16. Empty string on error."
+description = "Create a password reset token for user_id (text) with ttl_seconds lifetime. Returns the length-prefixed plaintext token (opaque hex); server stores only sha256(token). Backs auth.createResetToken(). The failure pointer (reads as \"\") for an empty user id or a ttl below 1."
 
 [[functions]]
 name        = "_auth_consume_reset_token"
@@ -2661,13 +2693,12 @@ layer       = 3
 category    = "auth"
 module      = "env"
 params      = ["string"]
-# Returns i64 user_id at the host ABI (clean-server bridge.rs:2197), which is
-# a Clean `integer` (64-bit, decision 2.9). Paired with frame.auth 2.4.2
+# Returns the user id as text (decision AUT-23). Paired with frame.auth 3.0.0
 # plugin.toml.
-returns     = "i64"
+returns     = "ptr"
 aliases     = ["auth.consume_reset_token"]
 hosts       = ["server"]
-description = "Atomically validate and consume a password reset token. Returns the associated user_id on success, or 0 if the token is invalid, expired, or already consumed. Backs auth.consumeResetToken() in frame.auth spec §16."
+description = "Atomically validate and consume a password reset token. Returns the associated user id (text) on success, or \"\" if the token is invalid, expired, or already consumed. Backs auth.consumeResetToken()."
 
 # ============================================================
 # LAYER 3 - ROLES (3 functions)

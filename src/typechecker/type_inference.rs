@@ -1745,6 +1745,12 @@ impl<'a> TypeInference<'a> {
                 }
                 if boxes {
                     value.expr_type = target.clone();
+                } else {
+                    // The literal is built as the pairs it is stored into
+                    // (the native pairs layout), also when the slot is the
+                    // parameter of a call the MIR builder reaches by name
+                    // (a plugin helper behind `maps_to_helper`, AUT-24).
+                    value.expr_type = slot.clone();
                 }
             }
             _ => {}
@@ -5305,8 +5311,38 @@ impl<'a> TypeInference<'a> {
 
         // Get the function type and add parameter type constraints.
         // Skip constraint check for namespace symbols — these resolve by name
-        // in infer_function_return_type, not by symbol type.
-        if let Some(function_type) = self.type_env.get(function_symbol_id).cloned() {
+        // in infer_function_return_type, not by symbol type. A plugin
+        // language name backed by an emitted helper (`auth.login`) has the
+        // helper's parameter types: its arguments are fitted to them like a
+        // user function's (an inline `{...}` claims literal is a
+        // `pairs<string, string>`, decision AUT-24).
+        let function_type = self.type_env.get(function_symbol_id).cloned().or_else(|| {
+            let id = self.symbol_table.lookup_symbol(function)?;
+            let symbol = self.symbol_table.get_symbol(id)?;
+            if symbol.location.file != "<plugin-language-helper>" {
+                return None;
+            }
+            match &symbol.kind {
+                SymbolKind::Function {
+                    parameters,
+                    return_type,
+                } => Some(ConcreteType::Function {
+                    parameters: parameters
+                        .iter()
+                        .map(|t| self.hir_type_to_concrete(t))
+                        .collect(),
+                    return_type: Box::new(
+                        return_type
+                            .as_ref()
+                            .map(|t| self.hir_type_to_concrete(t))
+                            .unwrap_or(ConcreteType::Null),
+                    ),
+                    is_background: false,
+                }),
+                _ => None,
+            }
+        });
+        if let Some(function_type) = function_type {
             if matches!(function_type, ConcreteType::Namespace) {
                 return Err(CompilerError::type_error(
                     format!(

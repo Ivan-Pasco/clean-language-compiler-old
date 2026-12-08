@@ -783,6 +783,19 @@ pub struct PluginFunctionDef {
     /// error that names the new form (the `cln migrate` rules rewrite it).
     #[serde(default)]
     pub removed: Option<String>,
+    /// The call takes the request first (decision AUT-04): the caller writes
+    /// `auth.logout(req)`. The argument must be `req` itself; it names the
+    /// request the handler is answering and is not passed on (the helper
+    /// reads that request through its bridges). Only for `maps_to_helper`
+    /// names.
+    #[serde(default)]
+    pub request: bool,
+    /// The helper's parameter names, for named arguments in a file that
+    /// does not hold the block emitting the helper (another module of the
+    /// program): `auth.login(req, id, claims: {...})` in
+    /// `app/server/api/login.cln`. Parallel to `params` and `param_defaults`.
+    #[serde(default)]
+    pub param_names: Vec<String>,
 }
 
 /// See [`PluginFunctionDef::registered_literal`].

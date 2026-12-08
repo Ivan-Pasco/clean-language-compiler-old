@@ -1,45 +1,49 @@
 // Test: canaries/auth
-// Namespace: auth (Layer 3, server + node-server)
-// Registry entries covered: _auth_get_session, _auth_can, _auth_has_any_role,
-//   _auth_set_session, _auth_clear_session, _auth_user_id, _auth_user_role,
-//   _auth_create_reset_token
-// Grammar: 5.3 function calls, plugins block, endpoints block
+// Namespace: auth (Layer 3, server)
+// Registry entries covered: _auth_identity, _auth_clear_session,
+//   _auth_create_reset_token, _auth_consume_reset_token, _jwt_sign,
+//   _jwt_verify, _jwt_refresh_and_rotate, _jwt_revoke, _role_has_permission
+// Grammar: 5.3 function calls, libraries line, endpoints block
 // Semantic: FUNC-001 bridge function resolution
 // Notes: Auth functions live inside a request handler. Calls are guarded by
-//   a runtime-false condition so the WASM imports every _auth_ bridge but
-//   never executes at compile-time. The frame.auth `auth: session:` /
-//   `auth: jwt:` blocks currently trip plugin expansion bugs
-//   (FRAME-AUTH-E002 + PLUGIN013 batch.arrayPush) on cln 0.33.20 +
-//   frame.auth 2.4.2, so this canary avoids them and calls the auth.*
-//   builtins directly from an endpoint handler.
+//   a runtime-false condition so the WASM imports every bridge the auth
+//   library uses but never executes them at compile-time.
+// Updated: convergence decision 04-libraries (slice 5.2) — the auth library's
+//   calls take the request they answer (AUT-04), return Identity / TokenPair
+//   (AUT-02, AUT-26, AUT-28) and raise on failure (AUT-25).
 // Expected output:
 //   ok
 
 libraries: server, auth
 
-// Updated: convergence decision 04-libraries (slice 5.1) — `auth.can` is the
-// frame.auth helper, which its auth: block emits; a call without that block
-// is PLUGIN019 (compiler-old #140) instead of reaching the raw `_auth_can`.
 auth:
 	session:
 		cookie = "canary.sid"
 		timeoutMinutes = 5
+	jwt:
+		secret = env.get("JWT_SECRET")
+	roles:
+		reader: ["read"]
 
 endpoints:
 	GET "/canary/auth":
 		boolean never = false
 		if never
-			string sess = auth.getSession()
-			// Fixed: was auth.can("read"), frame-auth.ebnf auth_ns_can_call requires auth.can(user, permission)
-			boolean canRead = auth.can(sess, "read")
-			boolean hasRole = auth.hasAnyRole("admin")
-			boolean setOk = auth.setSession("{\"k\":\"v\"}")
-			boolean cleared = auth.clearSession()
-			integer uid = auth.userId()
-			string role = auth.userRole()
-			string resetTok = auth.createResetToken(1, 3600)
-			return server.json(json.textToData("{\"u\":" + uid.toString() + "}"))
-		return server.json(json.textToData("{\"ok\":true}"))
+			auth.login(req, "u-1", roles: ["reader"], claims: {tenantId: "t1"})
+			Identity me = auth.require(req)
+			Identity? maybe = auth.user(req)
+			boolean canRead = auth.can(req, "read")
+			boolean policy = auth.hasPermission(me, "read")
+			TokenPair pair = auth.jwt.issue(me.userId, roles: me.roles)
+			Identity fromToken = auth.jwt.verify(pair.accessToken)
+			TokenPair next = auth.jwt.refresh(req)
+			auth.jwt.revoke(req)
+			string resetTok = auth.createResetToken(me.userId, 3600)
+			string resetUser = auth.consumeResetToken(resetTok)
+			string tenant = auth.tenant.require(req)
+			auth.logout(req)
+			return server.json({u: fromToken.userId, n: next.accessToken, r: resetUser, t: tenant, c: canRead, p: policy, m: maybe isnt none})
+		return server.json({ok: true})
 
 start:
 	print("ok")

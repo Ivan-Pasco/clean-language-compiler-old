@@ -97,14 +97,32 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
             .unwrap_or(line)
     };
     let server = super::server::rewrite(&validator.source, path, only);
-    let mut current = server.source;
+    // The auth library's forms likewise (`super::auth`), on the text the
+    // server rules left.
+    let auth = super::auth::rewrite(&server.source, path, only);
+    let server_to_original = |line: usize| {
+        to_original(server.origin.get(line.wrapping_sub(1)).copied().unwrap_or(line))
+    };
+    let mut current = auth.source;
     // Original line of each current line.
-    let mut origin: Vec<usize> = server.origin.iter().map(|l| to_original(*l)).collect();
+    let mut origin: Vec<usize> = auth.origin.iter().map(|l| server_to_original(*l)).collect();
     let mut changes = validator.changes;
     changes.extend(server.changes.into_iter().map(|mut c| {
         c.line = to_original(c.line);
         c
     }));
+    changes.extend(auth.changes.into_iter().map(|mut c| {
+        c.line = server_to_original(c.line);
+        c
+    }));
+    let auth_todos: Vec<Todo> = auth
+        .todos
+        .into_iter()
+        .map(|mut t| {
+            t.line = server_to_original(t.line);
+            t
+        })
+        .collect();
     let mut outcome = Outcome {
         changes,
         ..Outcome::default()
@@ -156,6 +174,7 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         t
     }));
     outcome.todos.extend(validator.todos);
+    outcome.todos.extend(auth_todos);
     outcome
         .todos
         .sort_by(|a, b| (a.line, &a.rule).cmp(&(b.line, &b.rule)));

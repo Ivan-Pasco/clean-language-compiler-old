@@ -10,6 +10,7 @@
 //! `.md` files are migrated block by block (```clean and ```cln fences); a
 //! block that is not a whole program is checked inside a `start:` section.
 
+pub mod auth;
 pub mod collector;
 pub mod engine;
 pub mod rules;

@@ -1846,14 +1846,24 @@ impl HirValidator {
     }
 
     /// A call that needs the live request: a request-context namespace,
-    /// except the pure password functions `auth.hashPassword` and
-    /// `auth.verifyPassword`, which work anywhere (issue #120), and the
+    /// except the auth functions that take no request — `auth.hashPassword`,
+    /// `auth.verifyPassword` (issue #120), `auth.hasPermission` (policy
+    /// functions take an `Identity`, decision AUT-35), `auth.createResetToken`
+    /// and `auth.consumeResetToken` — which work anywhere, and the
     /// response builders `res.text` and `res.header`, which a helper may call
     /// for its handler like `server.json` (they replace `http.respond` and
     /// `httpHeader`, decision 4.1).
     fn is_request_context_call(namespace: &str, function: &str) -> bool {
         Self::is_request_context_namespace(namespace)
-            && !(namespace == "auth" && matches!(function, "hashPassword" | "verifyPassword"))
+            && !(namespace == "auth"
+                && matches!(
+                    function,
+                    "hashPassword"
+                        | "verifyPassword"
+                        | "hasPermission"
+                        | "createResetToken"
+                        | "consumeResetToken"
+                ))
             && !(namespace == "res" && matches!(function, "text" | "header"))
     }
 

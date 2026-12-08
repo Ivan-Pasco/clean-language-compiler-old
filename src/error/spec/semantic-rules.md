@@ -1268,7 +1268,7 @@ A plugin that keeps producing framework blocks is PLUGIN011; a trap in a typed-e
 A structural typed-emission bridge (`_emit_function`, `_emit_class_full`, `_emit_stmt_from_source`, `_emit_expr_from_source`, `_emit_statement_into_start`, `_emit_statement_inline`, `_emit_external`, `_emit_state_block`, `_emit_route`, `_emit_helpers_batch`, `_emit_class_methods_from_spec`, or any `batch.*` builder) was called from inside a plugin's `assemble_typed` hook. Inside `assemble_typed`, only `_inject_source_file` is legal. See [`framework/contracts/assemble.md`](framework/contracts/assemble.md) §6.2 for the full illegal-bridge list and the rationale. Emitted at the first illegal call site; the sticky-error flag (typed-emission.md §3.15) prevents cascading duplicates.
 
 ### PLUGIN019 — Plugin Helper Not Emitted
-A plugin declares a language function with `maps_to_helper` (for example frame.auth's `auth.hashPassword`, helper `__auth_hashPassword`). The helper is a function the plugin emits while it expands one of its blocks (frame.auth emits it with an `auth:` block). A call to the function in a program where the plugin did not emit the helper cannot be compiled. The diagnostic is at the call and says which function needs which helper of which plugin; the fix is to declare the block that makes the plugin emit it. The plugin manifest does not name that block, so the message does not either.
+A plugin declares a language function with `maps_to_helper` (for example frame.auth's `auth.consumeResetToken`, helper `__auth_consumeResetToken`). The helper is a function the plugin emits while it expands one of its blocks (frame.auth emits it with an `auth:` block). A call to the function in a program where the plugin did not emit the helper cannot be compiled. The diagnostic is at the call and says which function needs which helper of which plugin; the fix is to declare the block that makes the plugin emit it. The plugin manifest does not name that block, so the message does not either.
 
 **Example (fails — PLUGIN019):**
 ```clean
@@ -1276,7 +1276,7 @@ libraries: server, auth
 
 endpoints:
     GET "/p":
-        return server.json({ok: auth.hashPassword("editor")})   // no auth: block
+        return server.json({ok: auth.consumeResetToken("editor")})   // no auth: block
 ```
 
 ---

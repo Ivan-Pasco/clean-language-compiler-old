@@ -1,0 +1,46 @@
+// Test: bugfixes/auth_named_arguments_and_typed_results
+// Semantic: FUNC008–FUNC011 — named arguments, left-out defaults and the
+//   request argument of plugin functions backed by an emitted helper
+//   (auth.login, auth.jwt.issue); an inline pairs literal argument is built
+//   as the helper's pairs<string, string> parameter; three-level names
+//   (auth.jwt.issue) are typed like two-level ones; Identity and TokenPair
+//   are classes the auth: block emits (convergence decisions 04-libraries
+//   AUT-02, AUT-04, AUT-21, AUT-24, AUT-26, AUT-28, AUT-35).
+// Fixed in: compiler 0.33.218
+// Expected output:
+// Expected compile: success
+
+libraries: server, auth
+
+auth:
+	session:
+		cookie = "sid"
+	jwt:
+		secret = env.get("JWT_SECRET")
+	roles:
+		editor: ["post.edit"]
+
+functions:
+	boolean canEdit(Identity who)
+		return auth.hasPermission(who, "post.edit")
+
+endpoints:
+	POST "/login":
+		string email = req.form["email"] default ""
+		auth.login(req, "u-7", roles: ["editor"], claims: {email: email, tenantId: "t1"})
+		auth.login(req, "u-7", claims: {email: email})
+		auth.login(req, "u-7")
+		return server.json({ok: true})
+
+	POST "/token":
+		TokenPair pair = auth.jwt.issue("u-9", claims: {plan: "pro"})
+		TokenPair other = auth.jwt.issue(userId: "u-9", roles: ["editor"])
+		return server.json({access: pair.accessToken, at: other.expiresAt})
+
+	GET "/me":
+		Identity? who = auth.user(req)
+		if who is none
+			return server.unauthorized()
+		Identity me = who!
+		string tenant = auth.tenant.getId(req) default ""
+		return server.json({id: me.userId, roles: me.roles, edit: canEdit(me), tenant: tenant})

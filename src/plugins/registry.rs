@@ -693,6 +693,35 @@ impl PluginRegistry {
             .collect()
     }
 
+    /// The plugin language functions backed by an emitted helper
+    /// (`maps_to_helper`, no `maps_to`), with what a call needs before the
+    /// helper's own parameter list applies: whether the first argument is
+    /// the request (`request = true`) and the declared defaults.
+    pub fn language_helper_calls(
+        &self,
+    ) -> std::collections::HashMap<String, crate::hir::hir_builder::LanguageHelperCall> {
+        let mut map = std::collections::HashMap::new();
+        for manifest in self.loaded_manifests().values() {
+            for func in &manifest.language.functions {
+                if func.maps_to.is_some() || func.removed.is_some() {
+                    continue;
+                }
+                if let Some(helper) = &func.maps_to_helper {
+                    map.insert(
+                        func.name.clone(),
+                        crate::hir::hir_builder::LanguageHelperCall {
+                            helper: helper.clone(),
+                            request: func.request,
+                            param_defaults: func.param_defaults.clone(),
+                            param_names: func.param_names.clone(),
+                        },
+                    );
+                }
+            }
+        }
+        map
+    }
+
     /// Every loaded plugin manifest keyed by plugin name, in plugin-load
     /// order (the order of the `plugins:` declaration). Order-sensitive
     /// consumers such as artifact orchestration rely on this.
@@ -1763,6 +1792,8 @@ mod tests {
                         field: None,
                         json_args: vec![],
                         removed: None,
+                        request: false,
+                        param_names: vec![],
                     },
                     // Explicit override: "db.run" -> "_db_execute"
                     PluginFunctionDef {
@@ -1778,6 +1809,8 @@ mod tests {
                         field: None,
                         json_args: vec![],
                         removed: None,
+                        request: false,
+                        param_names: vec![],
                     },
                     // No matching bridge: should not appear in the map
                     PluginFunctionDef {
@@ -1793,6 +1826,8 @@ mod tests {
                         field: None,
                         json_args: vec![],
                         removed: None,
+                        request: false,
+                        param_names: vec![],
                     },
                 ],
                 completions: vec![],
@@ -2006,6 +2041,8 @@ mod tests {
                         field: None,
                         json_args: vec![],
                         removed: None,
+                        request: false,
+                        param_names: vec![],
                     },
                     // Explicit maps_to always wins over maps_to_helper.
                     PluginFunctionDef {
@@ -2021,6 +2058,8 @@ mod tests {
                         field: None,
                         json_args: vec![],
                         removed: None,
+                        request: false,
+                        param_names: vec![],
                     },
                     // Entries with neither maps_to nor maps_to_helper stay LSP-only.
                     PluginFunctionDef {
@@ -2036,6 +2075,8 @@ mod tests {
                         field: None,
                         json_args: vec![],
                         removed: None,
+                        request: false,
+                        param_names: vec![],
                     },
                 ],
                 completions: vec![],

@@ -288,7 +288,7 @@ fn declared_functions(source: &str) -> Vec<String> {
 
 /// For each byte of `line`: whether it is code (not inside a string
 /// literal or a `//` comment).
-fn code_mask(line: &str) -> Vec<bool> {
+pub(super) fn code_mask(line: &str) -> Vec<bool> {
     let bytes = line.as_bytes();
     let mut mask = vec![true; bytes.len()];
     let mut in_str = false;
@@ -325,15 +325,15 @@ fn is_name_byte(c: u8) -> bool {
 
 /// A call `name(args)` found in a line: where it starts, where the
 /// closing bracket is, and its arguments as written.
-struct Call {
-    start: usize,
-    end: usize,
-    args: Vec<String>,
+pub(super) struct Call {
+    pub(super) start: usize,
+    pub(super) end: usize,
+    pub(super) args: Vec<String>,
 }
 
 /// Calls of `name` (written exactly, not part of a longer name or a member
 /// of another value) whose closing bracket is on the same line.
-fn find_calls(line: &str, name: &str) -> Vec<Call> {
+pub(super) fn find_calls(line: &str, name: &str) -> Vec<Call> {
     let mask = code_mask(line);
     let bytes = line.as_bytes();
     let pat = format!("{name}(");
@@ -390,7 +390,11 @@ fn find_calls(line: &str, name: &str) -> Vec<Call> {
 
 /// Replace each call of `name` with what `make` returns for its arguments
 /// (`None` keeps it).
-fn rename_calls(line: &str, name: &str, make: impl Fn(&[String]) -> Option<String>) -> String {
+pub(super) fn rename_calls(
+    line: &str,
+    name: &str,
+    make: impl Fn(&[String]) -> Option<String>,
+) -> String {
     let mut text = line.to_string();
     // Right to left, so earlier positions stay valid.
     let calls = find_calls(&text, name);
@@ -408,7 +412,7 @@ fn rename_calls(line: &str, name: &str, make: impl Fn(&[String]) -> Option<Strin
 }
 
 /// `head(args)` with the arguments joined.
-fn call_text(head: &str, args: &[String]) -> String {
+pub(super) fn call_text(head: &str, args: &[String]) -> String {
     format!("{head}({})", args.join(", "))
 }
 

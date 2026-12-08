@@ -1,0 +1,20 @@
+// Test: bugfixes/auth_request_argument_required
+// Semantic: FUNC011 — a plugin function declared `request = true` takes the
+//   request it answers first, written `req` (convergence decision
+//   04-libraries AUT-04); a call without it names the form to write.
+// Fixed in: compiler 0.33.218
+// Expected output:
+// Expected error:
+//   FUNC011
+//   auth.logout takes the request first: write auth.logout(req)
+
+libraries: server, auth
+
+auth:
+	session:
+		cookie = "sid"
+
+endpoints:
+	POST "/logout":
+		auth.logout()
+		return server.json({ok: true})

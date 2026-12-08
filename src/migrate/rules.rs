@@ -315,6 +315,16 @@ pub const RULES: &[Rule] = &[
         decision: "VAL-01..VAL-20",
         summary: "`validate name:` with one line per field → `validator Name:` with `field x:` and one rule per line (`messages:` → `message:` under each rule); `custom:` functions, blocks inside functions, `name.check input:` and `validator.*` calls are to-dos",
     },
+    Rule {
+        id: "auth-config",
+        decision: "AUT-07, AUT-08, AUT-12, AUT-14, AUT-15",
+        summary: "`auth:` settings: `sameSite = \"Lax\"` → `\"lax\"`; `httpOnly = true`, `path = \"/\"`, `domain? = null`, `jwt: enabled = true`, `csrf: enabled = true` and `tenant: field = \"tenantId\"` deleted; other values are to-dos",
+    },
+    Rule {
+        id: "auth-calls",
+        decision: "AUT-04, AUT-20 to AUT-47",
+        summary: "`crypto.hashPassword` → `auth.hashPassword`, `auth.csrf.generate()` → `auth.csrf.rotate(req)`, `auth.tenant.require()` → `(auth.tenant.getId(req) default \"\")`, `auth.session.destroy()` → `auth.logout(req)`, ...; calls whose result type or failure changed and the `login:` block are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -381,6 +391,8 @@ pub const ENFORCED: &[&str] = &[
     "server-static",
     "email-send",
     "validator-block",
+    "auth-config",
+    "auth-calls",
 ];
 
 /// Whether the compiler rejects this rule's old form.
@@ -426,5 +438,10 @@ pub fn removed_builtin(name: &str) -> bool {
             | "input_integer"
             | "input_number"
             | "input_yesNo"
+            | "crypto.hashPassword"
+            | "crypto.verifyPassword"
+            | "jwt.sign"
+            | "jwt.verify"
+            | "jwt.decode"
     )
 }

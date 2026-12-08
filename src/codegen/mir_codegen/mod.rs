@@ -815,12 +815,6 @@ impl MirCodeGenerator<'_> {
                     .register_crypto_builtin_imports()
                     .map_err(|e| vec![e])?;
             }
-            if !self.alias_has_declared_bridge("jwt.sign") {
-                debug_mir!("DEBUG MIR: Registering jwt builtin imports (no plugin bridge for jwt)");
-                self.wasm_generator
-                    .register_jwt_builtin_imports()
-                    .map_err(|e| vec![e])?;
-            }
             if !self.alias_has_declared_bridge("server.sleep") {
                 debug_mir!(
                     "DEBUG MIR: Registering server_sleep import (no plugin bridge for server.sleep)"
@@ -1032,12 +1026,6 @@ impl MirCodeGenerator<'_> {
                 debug_mir!("DEBUG MIR: Registering crypto builtin wrappers");
                 self.wasm_generator
                     .register_crypto_builtin_wrappers()
-                    .map_err(|e| vec![e])?;
-            }
-            if !self.alias_has_declared_bridge("jwt.sign") {
-                debug_mir!("DEBUG MIR: Registering jwt builtin wrappers");
-                self.wasm_generator
-                    .register_jwt_builtin_wrappers()
                     .map_err(|e| vec![e])?;
             }
             if !self.alias_has_declared_bridge("server.sleep") {

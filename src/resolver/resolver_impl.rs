@@ -3640,6 +3640,31 @@ impl NameResolver {
                                 resolved_arguments.push(self.resolve_expression(arg)?);
                             }
 
+                            // A plugin language name backed by an emitted
+                            // helper (`auth.jwt.issue`) is a call of that
+                            // name, typed and checked like `auth.login`.
+                            let full_name = format!("{}.{}.{}", namespace_part, class_part, method);
+                            // A three-level name the plugin removed
+                            // (`auth.jwt.signRefresh`) names its new form.
+                            if let Some(err) = self.plugin_call_form_error(&full_name, location) {
+                                return err;
+                            }
+                            if let Some(alias_id) = self.symbol_table.lookup_symbol(&full_name) {
+                                let is_helper_alias =
+                                    self.symbol_table.get_symbol(alias_id).is_some_and(|sym| {
+                                        sym.location.file == "<plugin-language-helper>"
+                                            && matches!(sym.kind, SymbolKind::Function { .. })
+                                    });
+                                if is_helper_alias {
+                                    return Ok(ResolvedHirExpression::Call {
+                                        function: full_name,
+                                        function_symbol_id: alias_id,
+                                        arguments: resolved_arguments,
+                                        location: location.clone(),
+                                    });
+                                }
+                            }
+
                             // Look up the full class name
                             let full_class_name = format!("{}.{}", namespace_part, class_part);
                             let class_symbol_id = self

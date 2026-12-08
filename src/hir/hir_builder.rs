@@ -64,6 +64,23 @@ use crate::hir::named_args::{match_arguments, CallArgument, CalleeParameters};
 use crate::hir::*;
 use std::collections::{HashMap, HashSet};
 
+/// A plugin language function backed by an emitted helper (see
+/// `PluginRegistry::language_helper_calls`).
+#[derive(Debug, Clone, Default)]
+pub struct LanguageHelperCall {
+    /// The helper function the plugin emits.
+    pub helper: String,
+    /// The first argument is the request (`auth.logout(req)`, AUT-04).
+    pub request: bool,
+    /// Defaults for the helper's parameters (plugin.toml `param_defaults`):
+    /// `""` = required, otherwise an integer, a quoted string, `[]`, `{}`,
+    /// `true`, `false` or `none`.
+    pub param_defaults: Vec<String>,
+    /// The helper's parameter names (plugin.toml `param_names`), used when
+    /// the helper is emitted in another module of the program.
+    pub param_names: Vec<String>,
+}
+
 /// Registry entry for a callable's parameter list, used for named-argument resolution
 /// (FUNC008–FUNC011 per foundation/spec/semantic-rules.md).
 #[derive(Debug, Clone)]
@@ -209,6 +226,9 @@ pub struct HirBuilder {
     /// `instance_class` template. `Name<Arg>` lowers to the class the template
     /// names with `{T}` replaced by `Arg`.
     generic_instance_classes: std::collections::HashMap<String, String>,
+    /// Plugin language functions backed by an emitted helper, by language
+    /// name (`auth.login`).
+    language_helper_calls: std::collections::HashMap<String, LanguageHelperCall>,
     /// Location of the statement currently being lowered. The AST `Call`
     /// node carries no span of its own, so a call takes its statement's
     /// line; without it, errors such as an unknown function (SEM007)
@@ -271,6 +291,7 @@ impl HirBuilder {
             string_builder_counter: 0,
             carryover_counter: 0,
             generic_instance_classes: std::collections::HashMap::new(),
+            language_helper_calls: std::collections::HashMap::new(),
             statement_location: None,
             release_mode: false,
         }
@@ -291,6 +312,195 @@ impl HirBuilder {
     ) -> Self {
         self.generic_instance_classes = table;
         self
+    }
+
+    /// Install the plugin language functions backed by emitted helpers,
+    /// usually `PluginRegistry::language_helper_calls()`. A call to one of
+    /// them takes the request first when the plugin says so, named
+    /// arguments matched to the helper's parameters, and the plugin's
+    /// defaults (FUNC008–FUNC011).
+    pub fn with_language_helper_calls(
+        mut self,
+        table: std::collections::HashMap<String, LanguageHelperCall>,
+    ) -> Self {
+        self.language_helper_calls = table;
+        self
+    }
+
+    /// The dotted name a call expression calls (`auth.login`,
+    /// `auth.jwt.refresh`) and its arguments, for the call forms the parser
+    /// produces for namespace calls.
+    fn dotted_call(expr: &Expression) -> Option<(String, &[Expression])> {
+        fn chain(e: &Expression) -> Option<String> {
+            match e {
+                Expression::Variable(n) => Some(n.clone()),
+                Expression::PropertyAccess {
+                    object, property, ..
+                } => Some(format!("{}.{}", chain(object)?, property)),
+                _ => None,
+            }
+        }
+        match expr {
+            Expression::NamespaceCall {
+                namespace,
+                function,
+                arguments,
+                ..
+            } => Some((format!("{namespace}.{function}"), arguments)),
+            Expression::MethodCall {
+                object,
+                method,
+                arguments,
+                ..
+            } => Some((format!("{}.{}", chain(object)?, method), arguments)),
+            Expression::StaticMethodCall {
+                namespace,
+                class_name,
+                method,
+                arguments,
+                ..
+            } => {
+                let mut parts = namespace.clone();
+                parts.push(class_name.clone());
+                parts.push(method.clone());
+                Some((parts.join("."), arguments))
+            }
+            _ => None,
+        }
+    }
+
+    /// The same call expression with other arguments.
+    fn with_call_arguments(expr: &Expression, arguments: Vec<Expression>) -> Expression {
+        let mut out = expr.clone();
+        match &mut out {
+            Expression::NamespaceCall { arguments: a, .. }
+            | Expression::MethodCall { arguments: a, .. }
+            | Expression::StaticMethodCall { arguments: a, .. } => *a = arguments,
+            _ => {}
+        }
+        out
+    }
+
+    /// A plugin default (`LanguageHelperCall::param_defaults`) as an
+    /// expression; `None` for a required parameter.
+    fn plugin_default_expression(text: &str) -> Option<Expression> {
+        let text = text.trim();
+        Some(match text {
+            "" => return None,
+            "[]" => Expression::Literal(Value::List(Vec::new())),
+            "{}" => Expression::ObjectLiteral {
+                fields: Vec::new(),
+                location: SourceLocation::default(),
+            },
+            "true" => Expression::Literal(Value::Boolean(true)),
+            "false" => Expression::Literal(Value::Boolean(false)),
+            "none" => Expression::Literal(Value::None),
+            _ if text.len() >= 2 && text.starts_with('"') && text.ends_with('"') => {
+                Expression::Literal(Value::String(text[1..text.len() - 1].to_string()))
+            }
+            _ => match text.parse::<i64>() {
+                Ok(n) => Expression::Literal(Value::Integer(n)),
+                Err(_) => Expression::Literal(Value::String(text.to_string())),
+            },
+        })
+    }
+
+    /// A call to a plugin language function backed by an emitted helper,
+    /// rewritten to the helper's positional argument list: the request
+    /// argument (`req`) of a `request` function checked and dropped, named
+    /// arguments matched to the helper's parameters, and left-out parameters
+    /// given the plugin's defaults. `None` when `expr` is not such a call.
+    fn rewrite_language_helper_call(
+        &self,
+        expr: &Expression,
+    ) -> Result<Option<Expression>, CompilerError> {
+        let Some((name, arguments)) = Self::dotted_call(expr) else {
+            return Ok(None);
+        };
+        let Some(call) = self.language_helper_calls.get(&name) else {
+            return Ok(None);
+        };
+        let location = match expr {
+            Expression::NamespaceCall { location, .. }
+            | Expression::MethodCall { location, .. }
+            | Expression::StaticMethodCall { location, .. } => location.clone(),
+            _ => self.enclosing_statement_location(),
+        };
+        let mut arguments: Vec<Expression> = arguments.to_vec();
+        if call.request {
+            let first_is_req =
+                matches!(arguments.first(), Some(Expression::Variable(v)) if v == "req");
+            if !first_is_req {
+                let takes_more = self
+                    .named_arg_registry
+                    .get(&call.helper)
+                    .is_some_and(|sig| !sig.param_names.is_empty());
+                let form = if takes_more {
+                    format!("{name}(req, ...)")
+                } else {
+                    format!("{name}(req)")
+                };
+                return Err(CompilerError::semantic_error_with_code(
+                    format!("FUNC011: {name} takes the request first: write {form}"),
+                    Some(form),
+                    Some(location),
+                    "FUNC011",
+                ));
+            }
+            arguments.remove(0);
+        }
+        // The helper's parameter names with the plugin's defaults: from the
+        // helper when this file holds it, else from the manifest (the helper
+        // is emitted in another module of the program).
+        let from_manifest;
+        let helper_sig = match self.named_arg_registry.get(&call.helper) {
+            Some(sig) => sig,
+            None if !call.param_names.is_empty() => {
+                from_manifest = CallableSignature {
+                    param_names: call.param_names.clone(),
+                    param_defaults: vec![None; call.param_names.len()],
+                };
+                &from_manifest
+            }
+            // The helper is not emitted in this build: the resolver reports
+            // the call (PLUGIN019).
+            None => return Ok(Some(Self::with_call_arguments(expr, arguments))),
+        };
+        let sig = CallableSignature {
+            param_names: helper_sig.param_names.clone(),
+            param_defaults: helper_sig
+                .param_names
+                .iter()
+                .enumerate()
+                .map(|(i, _)| {
+                    helper_sig.param_defaults[i].clone().or_else(|| {
+                        call.param_defaults
+                            .get(i)
+                            .and_then(|d| Self::plugin_default_expression(d))
+                    })
+                })
+                .collect(),
+        };
+        let ordered: Vec<Expression> = if Self::has_named_args(&arguments) {
+            Self::resolve_named_args(&name, &sig, &arguments, &location)?
+                .into_iter()
+                .map(|e| match e {
+                    Expression::NamedArgBinding { value, .. } => value.as_ref().clone(),
+                    other => other.clone(),
+                })
+                .collect()
+        } else {
+            arguments
+        };
+        let mut ordered = ordered;
+        // Trailing parameters the call leaves out take their defaults.
+        while ordered.len() < sig.param_names.len() {
+            match &sig.param_defaults[ordered.len()] {
+                Some(default) => ordered.push(default.clone()),
+                None => break,
+            }
+        }
+        Ok(Some(Self::with_call_arguments(expr, ordered)))
     }
 
     /// Concrete class named by the plugin generic shorthand `base<args>`, if
@@ -2913,6 +3123,16 @@ impl HirBuilder {
     }
 
     fn build_expression(&mut self, expr: &Expression) -> Result<HirExpression, CompilerError> {
+        if let Some(rewritten) = self.rewrite_language_helper_call(expr)? {
+            return self.build_expression_inner(&rewritten);
+        }
+        self.build_expression_inner(expr)
+    }
+
+    fn build_expression_inner(
+        &mut self,
+        expr: &Expression,
+    ) -> Result<HirExpression, CompilerError> {
         match expr {
             Expression::ListLiteral(elements) => {
                 // `[title, "x"]`: elements evaluated at runtime. The element

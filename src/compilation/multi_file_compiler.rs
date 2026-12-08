@@ -2241,8 +2241,15 @@ impl MultiFileCompiler {
             .as_ref()
             .map(|r| r.generic_instance_classes())
             .unwrap_or_default();
+        let language_helpers = self
+            .config
+            .plugin_registry
+            .as_ref()
+            .map(|r| r.language_helper_calls())
+            .unwrap_or_default();
         let mut hir_builder = HirBuilder::new()
             .with_generic_instance_classes(generic_instances)
+            .with_language_helper_calls(language_helpers)
             .with_release_mode(self.config.release_mode);
         let hir_result = hir_builder.build_hir(ast).map_err(|e| vec![e])?;
 

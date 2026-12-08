@@ -2050,8 +2050,6 @@ impl MirCodeGenerator<'_> {
             //                   actual import:   "_crypto_hash_sha256"
             ("crypto.sha256", "_crypto_hash_sha256"),
             ("crypto.sha512", "_crypto_hash_sha512"),
-            ("crypto.hashPassword", "_crypto_hash_password"),
-            ("crypto.verifyPassword", "_crypto_verify_password"),
             ("crypto.hmac", "_crypto_hmac"),
             // file.lines reads the file with file_read, then splits it
             ("file.lines", "file_read"),

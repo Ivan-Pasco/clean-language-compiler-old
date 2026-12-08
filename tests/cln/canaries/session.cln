@@ -1,29 +1,35 @@
 // Test: canaries/session
-// Namespace: session (Layer 3, server + node-server)
-// Registry entries covered: _session_store, _session_get, _session_delete,
-//   _session_exists, _session_set_csrf, _session_get_csrf, _http_set_cookie
-// Grammar: 5.3 function calls, plugins block, endpoints block
+// Namespace: session (Layer 3, server)
+// Registry entries covered: _session_store, _session_delete,
+//   _session_set_csrf, _session_get_csrf
+// Grammar: 5.3 function calls, libraries line, endpoints block
 // Semantic: FUNC-001 bridge function resolution, CONC002 request-context
 // Notes: Session functions live in a request handler (CONC002 requires it).
 //   Calls are inside a runtime-false guard so the WASM imports every
 //   _session_ bridge but never executes at compile-time.
+// Updated: convergence decision 04-libraries (slice 5.2) — sessions are
+//   reached through auth.login / auth.logout and the CSRF token through
+//   auth.csrf.* (AUT-21, AUT-22, AUT-32, AUT-46); session.* was removed.
 // Expected output:
 //   ok
 
 libraries: server, auth
 
+auth:
+	session:
+		cookie = "canary.sid"
+
 endpoints:
 	GET "/canary/session":
 		boolean never = false
 		if never
-			string data = session.get()
-			boolean stored = session.store("mysid", "", "{\"user\":1}", 3600, 0)
-			boolean exists = session.exists("mysid")
-			boolean deleted = session.delete()
-			boolean csrfSet = session.setCsrf("token123")
-			string csrf = session.getCsrf()
-			return server.json(json.textToData("{\"a\":\"" + data + "\"}"))
-		return server.json(json.textToData("{\"ok\":true}"))
+			auth.login(req, "u-1")
+			string csrf = auth.csrf.token(req)
+			string rotated = auth.csrf.rotate(req)
+			boolean valid = auth.csrf.validate(req, csrf)
+			auth.logout(req)
+			return server.json({a: rotated, v: valid})
+		return server.json({ok: true})
 
 start:
 	print("ok")

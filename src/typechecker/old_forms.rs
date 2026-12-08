@@ -296,6 +296,28 @@ impl<'a> TypeInference<'a> {
         let Some((namespace, name)) = function.split_once('.') else {
             return;
         };
+        // Password hashing and tokens belong to the auth library (decisions
+        // AUT-20, AUT-30). `cln migrate` rewrites them on the text (rule
+        // auth-calls), so only the compile error is reported here.
+        let auth_form = match (namespace, name) {
+            ("crypto", "hashPassword" | "verifyPassword") => Some(format!("auth.{name}")),
+            ("jwt", "sign") => {
+                Some("auth.jwt.issue(userId, roles: [...], claims: {...})".to_string())
+            }
+            ("jwt", "verify" | "decode") => Some("auth.jwt.verify(token)".to_string()),
+            _ => None,
+        };
+        if let Some(form) = auth_form {
+            if !collector::active() {
+                self.errors.push(CompilerError::semantic_error_with_code(
+                    format!("`{function}` was removed: write {form} (libraries: auth)"),
+                    Some(form),
+                    Some(location.clone()),
+                    "FUNC001",
+                ));
+            }
+            return;
+        }
         let call = |form: CallForm| SiteKind::CallRewrite {
             name: name.to_string(),
             form,

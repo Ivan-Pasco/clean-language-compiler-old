@@ -1372,62 +1372,6 @@ impl super::CodeGenerator {
         Ok(())
     }
 
-    /// Register host bridge imports for the `jwt` namespace (stdlib-reference.md
-    /// §11, Layer 2). Each string argument crosses the boundary as `(ptr, len)`.
-    /// Wrappers are created by `register_jwt_builtin_wrappers` after all imports.
-    pub(crate) fn register_jwt_builtin_imports(&mut self) -> Result<(), CompilerError> {
-        for (name, string_params) in [
-            ("_jwt_sign", 3usize),
-            ("_jwt_verify", 3),
-            ("_jwt_decode", 1),
-        ] {
-            self.register_import_function(
-                "env",
-                name,
-                &vec![WasmType::I32; string_params * 2],
-                Some(WasmType::I32),
-            )?;
-        }
-        Ok(())
-    }
-
-    /// Create local wrapper functions for the `jwt` namespace. Each wrapper takes
-    /// Clean string pointers and expands them to the `(ptr + 4, len)` pairs the
-    /// host bridge expects. Skips any name a plugin already mapped.
-    pub(crate) fn register_jwt_builtin_wrappers(&mut self) -> Result<(), CompilerError> {
-        for (raw_name, lang_name, string_params) in &[
-            ("_jwt_sign", "jwt.sign", 3u32),
-            ("_jwt_verify", "jwt.verify", 3u32),
-            ("_jwt_decode", "jwt.decode", 1u32),
-        ] {
-            if self.function_map.contains_key(*lang_name) {
-                continue;
-            }
-            if let Some(raw_idx) = self.builtin_wrapper_source(raw_name, lang_name) {
-                let mut body = Vec::new();
-                for param in 0..*string_params {
-                    body.extend([
-                        Instruction::LocalGet(param),
-                        Instruction::I32Const(4),
-                        Instruction::I32Add,
-                        Instruction::LocalGet(param),
-                        Instruction::I32Load(wasm_encoder::MemArg {
-                            offset: 0,
-                            align: 2,
-                            memory_index: 0,
-                        }),
-                    ]);
-                }
-                body.push(Instruction::Call(raw_idx));
-                let params = vec![WasmType::I32; *string_params as usize];
-                let wrap_idx =
-                    self.register_function(lang_name, &params, Some(WasmType::I32), &body)?;
-                self.function_map.insert(lang_name.to_string(), wrap_idx);
-            }
-        }
-        Ok(())
-    }
-
     /// Create local wrapper functions for the `crypto` namespace.
     /// Must be called AFTER all imports are registered.
     pub(crate) fn register_crypto_builtin_wrappers(&mut self) -> Result<(), CompilerError> {
@@ -1443,7 +1387,6 @@ impl super::CodeGenerator {
 
         // Single-string-param wrappers (expand ptr → ptr+4, len)
         for (raw_name, lang_name) in &[
-            ("_crypto_hash_password", "crypto.hashPassword"),
             ("_crypto_hash_sha256", "crypto.sha256"),
             ("_crypto_hash_sha512", "crypto.sha512"),
         ] {
@@ -1493,10 +1436,7 @@ impl super::CodeGenerator {
         }
 
         // Multi-string-param wrappers (each string expands ptr → ptr+4, len)
-        for (raw_name, lang_name, string_params) in &[
-            ("_crypto_verify_password", "crypto.verifyPassword", 2u32),
-            ("_crypto_hmac", "crypto.hmac", 3u32),
-        ] {
+        for (raw_name, lang_name, string_params) in &[("_crypto_hmac", "crypto.hmac", 3u32)] {
             if self.function_map.contains_key(*lang_name) {
                 continue;
             }
