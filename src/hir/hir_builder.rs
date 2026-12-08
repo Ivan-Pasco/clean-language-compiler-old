@@ -2742,11 +2742,24 @@ impl HirBuilder {
                         name: name.clone(),
                         location: loc.clone(),
                     },
-                    AssignmentTarget::Index { collection, index } => {
-                        let array_expr = HirExpression::Variable {
+                    AssignmentTarget::Index {
+                        collection,
+                        path,
+                        index,
+                    } => {
+                        // `obj.items[i] = x`: the indexed collection is the
+                        // field the path reaches (issue #151).
+                        let base = HirExpression::Variable {
                             name: collection.clone(),
                             location: loc.clone(),
                         };
+                        let array_expr =
+                            path.iter()
+                                .fold(base, |acc, seg| HirExpression::FieldAccess {
+                                    object: Box::new(acc),
+                                    field: seg.clone(),
+                                    location: loc.clone(),
+                                });
                         let index_expr = self.build_expression(index)?;
                         HirLValue::Index {
                             array: Box::new(array_expr),

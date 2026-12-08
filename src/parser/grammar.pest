@@ -536,7 +536,7 @@ print_bare_stmt = { "print" ~ !(ASCII_ALPHANUMERIC | "_" | ":") ~ WHITESPACE* ~ 
 // Assignment
 assignment = { assignment_target ~ WHITESPACE* ~ "=" ~ WHITESPACE* ~ expression }
 assignment_target = {
-    identifier ~ (("[" ~ additive_expression ~ "]") | ("." ~ member_name)+)?
+    identifier ~ (("[" ~ additive_expression ~ "]") | (("." ~ member_name)+ ~ ("[" ~ additive_expression ~ "]")?))?
 }
 
 // Error statement (function call syntax)

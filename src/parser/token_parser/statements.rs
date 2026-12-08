@@ -534,6 +534,35 @@ impl TokenParser {
                 }
             }
 
+            // `obj.items[i] = x`: one index on the field the path reaches
+            // (grammar.ebnf `assignment_target`, issue #151).
+            if !path.is_empty() && self.check(&TokenKind::LeftBracket) {
+                let bracket_cursor = self.cursor;
+                self.bump(); // consume [
+                self.skip_whitespace();
+                if let Ok(index) = self.parse_expression() {
+                    self.skip_whitespace();
+                    if self.eat(&TokenKind::RightBracket) {
+                        self.skip_whitespace();
+                        if self.check(&TokenKind::Assign) {
+                            self.bump(); // consume =
+                            self.skip_whitespace();
+                            let value = self.parse_assigned_value()?;
+                            return Ok(Statement::Assignment {
+                                target: AssignmentTarget::Index {
+                                    collection: first_name,
+                                    path,
+                                    index: Box::new(index),
+                                },
+                                value,
+                                location: Some(first_location),
+                            });
+                        }
+                    }
+                }
+                self.cursor = bracket_cursor;
+            }
+
             self.skip_whitespace();
             if !path.is_empty() && self.check(&TokenKind::Assign) {
                 // Property-chain assignment.
@@ -578,7 +607,11 @@ impl TokenParser {
                 if let Expression::ListAccess(list, index) = lhs_expr {
                     if let Expression::Variable(collection) = *list {
                         return Ok(Statement::Assignment {
-                            target: AssignmentTarget::Index { collection, index },
+                            target: AssignmentTarget::Index {
+                                collection,
+                                path: Vec::new(),
+                                index,
+                            },
                             value,
                             location: Some(first_location),
                         });

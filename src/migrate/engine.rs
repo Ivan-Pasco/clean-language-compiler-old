@@ -1385,9 +1385,18 @@ fn call_rewrite_edits(
         CallForm::IndexWrite => {
             let whole_statement =
                 first == 0 && (close + 1 == toks.len() || toks[close + 1].kind == Kind::Comment);
-            // `items[i] = x` assigns into a name only (grammar.ebnf
-            // `assignment_target`): `obj.items.set(i, x)` has no such form.
-            if args.len() != 2 || !whole_statement || first + 1 != d {
+            // `items[i] = x` assigns into a name or a property path
+            // (grammar.ebnf `assignment_target`, issue #151):
+            // `obj.items.set(i, x)` becomes `obj.items[i] = x`; a receiver
+            // with a call or an index in it has no such form.
+            let name_path = (first..d).all(|i| {
+                if (i - first) % 2 == 0 {
+                    toks[i].kind == Kind::Name
+                } else {
+                    toks[i].text(source) == "."
+                }
+            }) && (d - first) % 2 == 1;
+            if args.len() != 2 || !whole_statement || !name_path {
                 return Err(fail());
             }
             replace(format!("{}[{}] = {}", receiver.trim_end(), arg(0), arg(1)))

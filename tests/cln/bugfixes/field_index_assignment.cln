@@ -1,0 +1,40 @@
+// Test: bugfixes/field_index_assignment
+// Grammar: assignment_target (grammar.ebnf): a property path followed by one index
+// Semantic: an element of a list or pairs field is written with
+//   `obj.items[i] = x` (type-system.md "an element is written with items[i] = x",
+//   issue #151).
+// Fixed in: compiler 0.33.221
+// Expected output:
+//   5
+//   v
+//   7
+//   8
+
+start:
+	Box b = Box()
+	b.items[0] = 5
+	print(b.items[0])
+	b.tags["k"] = "v"
+	print(b.tags["k"])
+	b.inner.items[1] = 7
+	print(b.inner.items[1])
+	b.items[0] = b.items[0] + 3
+	print(b.items[0])
+
+class Inner
+	public:
+		list<integer> items
+
+	constructor()
+		items = [1, 2]
+
+class Box
+	public:
+		list<integer> items
+		pairs<string, string> tags
+		Inner inner
+
+	constructor()
+		items = [1]
+		tags = {}
+		inner = Inner()

@@ -1676,6 +1676,12 @@ impl<'a> TypeInference<'a> {
                 let element = (**element).clone();
                 let boxes = element.optional_primitive().is_some();
                 self.fit_literal_rows(elements, element_type, &element, &mut value.expr_type);
+                self.fit_pairs_literal_elements(
+                    elements,
+                    element_type,
+                    &element,
+                    &mut value.expr_type,
+                );
                 for item in elements.iter_mut() {
                     if item.expr_type == ConcreteType::Null || boxes {
                         let location = item.location.clone();
@@ -1803,6 +1809,36 @@ impl<'a> TypeInference<'a> {
             location: location.clone(),
             role,
         });
+    }
+
+    /// The pairs literals of a list literal stored where `pairs` elements
+    /// are expected (`[{a: 1}, {b: 2}]` as `list<pairs<string, integer>>`):
+    /// each is built as that pairs type rather than as an untyped `any`
+    /// object, and the list takes the pairs element type (issue #150).
+    fn fit_pairs_literal_elements(
+        &mut self,
+        elements: &mut [TastExpression],
+        element_type: &mut ConcreteType,
+        pairs_target: &ConcreteType,
+        literal_type: &mut ConcreteType,
+    ) {
+        if !matches!(pairs_target, ConcreteType::Pairs(..))
+            || !elements
+                .iter()
+                .any(|e| matches!(e.kind, TastExpressionKind::ObjectLiteral { .. }))
+        {
+            return;
+        }
+        for item in elements.iter_mut() {
+            if matches!(item.kind, TastExpressionKind::ObjectLiteral { .. }) {
+                let location = item.location.clone();
+                self.require_assignable(item, pairs_target, &location);
+            }
+        }
+        if elements.iter().all(|e| e.expr_type == *pairs_target) {
+            *element_type = pairs_target.clone();
+            *literal_type = ConcreteType::Array(Box::new(pairs_target.clone()));
+        }
     }
 
     /// The rows of a nested list literal stored where rows of `row_target`

@@ -187,8 +187,23 @@ fn parse_assignment_statement(
         None => AssignmentTarget::Variable(identifier),
         Some(index) if index.as_rule() == Rule::additive_expression => AssignmentTarget::Index {
             collection: identifier,
+            path: Vec::new(),
             index: Box::new(parse_expression(index.clone())?),
         },
+        // `obj.items[i] = x`: one index on the field the path reaches
+        // (issue #151).
+        Some(_)
+            if rest
+                .last()
+                .is_some_and(|p| p.as_rule() == Rule::additive_expression) =>
+        {
+            let (index, path) = rest.split_last().expect("checked above");
+            AssignmentTarget::Index {
+                collection: identifier,
+                path: path.iter().map(|p| p.as_str().to_string()).collect(),
+                index: Box::new(parse_expression(index.clone())?),
+            }
+        }
         Some(_) => AssignmentTarget::Property {
             object: identifier,
             path: rest.iter().map(|p| p.as_str().to_string()).collect(),

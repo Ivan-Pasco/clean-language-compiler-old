@@ -2179,25 +2179,11 @@ impl MirBuilder {
             None => None,
         };
 
-        // The counter is an `integer:64` when a bound or the step is one
-        // (the type checker types the loop variable the same way), otherwise
-        // an `integer`; the other values are widened to it.
-        let is_int64 = |context: &FunctionBuildContext, id: ValueId| {
-            context
-                .function
-                .locals
-                .get(&id)
-                .is_some_and(|l| matches!(l.local_type, MirType::I64 | MirType::U64))
-        };
-        let counter_type = if [Some(start_value_id), Some(end_value_id), step_value_id]
-            .into_iter()
-            .flatten()
-            .any(|id| is_int64(context, id))
-        {
-            MirType::I64
-        } else {
-            MirType::I32
-        };
+        // The counter is a plain `integer` (64-bit, decision 2.9), the type
+        // the checker gives the loop variable: a 32-bit counter would be read
+        // as an i64 wherever the variable's checked type is used (boxed into
+        // an `any`, issue #149). Narrower bounds and steps are widened to it.
+        let counter_type = MirType::I64;
         let counter_constant = |value: i64| match counter_type {
             MirType::I64 => MirConstant::Integer64(value),
             _ => MirConstant::Integer(value),

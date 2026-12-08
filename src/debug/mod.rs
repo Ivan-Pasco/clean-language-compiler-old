@@ -111,7 +111,16 @@ impl DebugUtils {
             Statement::Assignment { target, .. } => {
                 let target_str = match target {
                     AssignmentTarget::Variable(name) => name.clone(),
-                    AssignmentTarget::Index { collection, .. } => format!("{collection}[…]"),
+                    AssignmentTarget::Index {
+                        collection, path, ..
+                    } => {
+                        let mut base = collection.clone();
+                        for segment in path {
+                            base.push('.');
+                            base.push_str(segment);
+                        }
+                        format!("{base}[…]")
+                    }
                     AssignmentTarget::Property { object, path } => {
                         format!("{object}.{}", path.join("."))
                     }

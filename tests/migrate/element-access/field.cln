@@ -1,0 +1,27 @@
+// Migrate: element-access (decision TYP-07) on a field (issue #151)
+// Expected output:
+//   5
+//   7
+
+start:
+	Box b = Box()
+	b.items[0] = 5
+	print(b.items[0])
+	b.inner.tags["k"] = 7
+	print(b.inner.tags["k"])
+
+class Inner
+	public:
+		pairs<string, integer> tags
+
+	constructor()
+		tags = {}
+
+class Box
+	public:
+		list<integer> items
+		Inner inner
+
+	constructor()
+		items = [1]
+		inner = Inner()

@@ -1,0 +1,26 @@
+// Test: bugfixes/range_variable_into_any_pairs
+// Grammar: iterate_statement, assignment_target (grammar.ebnf)
+// Semantic: a range loop variable is a plain `integer` (64-bit, decision 2.9);
+//   stored into a `pairs<string, any>` it is boxed as an integer (issue #149).
+// Fixed in: compiler 0.33.221
+// Expected output:
+//   {"x":3}
+//   {"a":1,"b":2}
+//   [1,2,3]
+
+start:
+	pairs<string, any> p = {}
+	iterate i in 1 to 3
+		p["x"] = i
+	print(json.dataToText(p))
+	pairs<string, any> q = {}
+	iterate n in 1 to 2
+		if n == 1
+			q["a"] = n
+		else
+			q["b"] = n
+	print(json.dataToText(q))
+	list<any> items = []
+	iterate k in 1 to 3
+		items.add(k)
+	print(json.dataToText(items))

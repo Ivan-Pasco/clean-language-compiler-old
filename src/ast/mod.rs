@@ -228,16 +228,20 @@ pub enum UnaryOperator {
 }
 
 /// Assignment target variants as defined by `assignment_target` in foundation/spec/grammar.ebnf:
-///   assignment_target = identifier
-///                     , [ ( "[" , additive_expression , "]" )
-///                       | ( "." , identifier , { "." , identifier } ) ]
+///   assignment_target = name
+///                     , [ ( "[" , expression , "]" )
+///                       | ( "." , member_name , { "." , member_name }
+///                         , [ "[" , expression , "]" ] ) ]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub enum AssignmentTarget {
     /// Simple variable assignment: `name = value`
     Variable(String),
-    /// List index assignment: `list[index] = value`
+    /// Element assignment: `list[index] = value`, or on a field reached by a
+    /// property path, `obj.items[index] = value` (`path` = `["items"]`;
+    /// empty for a plain variable).
     Index {
         collection: String,
+        path: Vec<String>,
         index: Box<Expression>,
     },
     /// Property chain assignment: `obj.prop = value` or `obj.a.b = value`
