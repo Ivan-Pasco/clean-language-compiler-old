@@ -1,0 +1,30 @@
+// Test: bugfixes/optional_text_none_boxes_as_none
+// Semantic: type-system.md §8/§9 — a `string?` holding none stored in an `any` is none: `is none` is true and its JSON text is null (it was boxed as the text "", compiler-old #155)
+// Fixed in: compiler 0.33.225
+// Expected output:
+//   none
+//   none
+//   null
+//   Ann
+
+start:
+	any found = lookup("bob")
+	if found is none
+		print("none")
+	string? missing = lookup2("bob")
+	any held = missing
+	if held is none
+		print("none")
+	print(json.dataToText(held))
+	any present = lookup("ann")
+	if present isnt none
+		print(present.asString())
+
+functions:
+	any lookup(string handle)
+		return lookup2(handle)
+
+	string? lookup2(string handle)
+		if handle == "ann"
+			return "Ann"
+		return none

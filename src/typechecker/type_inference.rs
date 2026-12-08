@@ -55,6 +55,10 @@ pub struct TypeInference<'a> {
     /// Automatic constructors (decision 2.10): `Class()` with no arguments
     /// is still accepted for them.
     automatic_constructors: std::collections::HashSet<SymbolId>,
+    /// Classes with a constructor (written, automatic or the old body-less
+    /// one). `Class(args)` of any other class passes arguments nothing takes
+    /// (compiler-old #153).
+    classes_with_constructor: std::collections::HashSet<SymbolId>,
 
     /// Capability conformance closure per class, derived from the resolver's
     /// vtable_descriptors. `class_conformance[class_sym]` is the full set of
@@ -139,6 +143,7 @@ impl<'a> TypeInference<'a> {
             param_names: HashMap::new(),
             class_constructors: HashMap::new(),
             automatic_constructors: std::collections::HashSet::new(),
+            classes_with_constructor: std::collections::HashSet::new(),
             class_conformance: HashMap::new(),
             plugin_generated_files: std::collections::HashSet::new(),
             plugin_function_blocks: HashMap::new(),
@@ -1353,6 +1358,10 @@ impl<'a> TypeInference<'a> {
         // Register method signatures
         for method in &class.methods {
             self.register_method_signature(method);
+        }
+
+        if class.constructor.as_ref().is_some_and(|c| !c.is_implicit) {
+            self.classes_with_constructor.insert(class.symbol_id);
         }
 
         // An explicit constructor's signature checks `Class(args)` calls. A
@@ -6897,6 +6906,26 @@ impl<'a> TypeInference<'a> {
         let mut tast_arguments = Vec::new();
         for arg in arguments {
             tast_arguments.push(self.infer_expression(arg)?);
+        }
+        // FUNC002: arguments to a class without a constructor were dropped
+        // without a word (compiler-old #153). A type a library declares has
+        // none: its values come from the library's functions.
+        if !arguments.is_empty() && !self.classes_with_constructor.contains(class_symbol_id) {
+            let reason = match self.symbol_table.plugin_types.get(class_name) {
+                Some(origin) => origin.clone(),
+                None => "it declares no constructor and gets no automatic one".to_string(),
+            };
+            self.errors.push(CompilerError::semantic_error_with_code(
+                format!(
+                    "'{}' takes no constructor arguments, got {}: {}",
+                    class_name,
+                    arguments.len(),
+                    reason
+                ),
+                None,
+                Some(location.clone()),
+                "FUNC002",
+            ));
         }
         self.check_call_arguments(
             *constructor_symbol_id,

@@ -147,6 +147,10 @@ pub struct ResolvedHirConstructor {
     pub body: ResolvedHirBlock,
     /// The automatic constructor of a class that declares none (decision 2.10).
     pub is_automatic: bool,
+    /// The empty constructor the resolver gives a class that has none (no
+    /// written, automatic or body-less one): it takes no arguments, and a
+    /// call that passes some is FUNC002 (compiler-old #153).
+    pub is_implicit: bool,
     pub location: SourceLocation,
 }
 

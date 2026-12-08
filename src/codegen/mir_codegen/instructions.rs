@@ -3803,10 +3803,14 @@ impl MirCodeGenerator<'_> {
         // Stack: [ptr]
         self.current_instructions
             .push(Instruction::I32Const(tag.as_i32()));
-        if tag == AnyTypeTag::Object && !matches!(source_type, MirType::F64 | MirType::I64) {
-            // A null instance (`Post?` holding null) boxes as null: an
-            // object payload of 0 is not a value (BOXED_ANY_ABI §6), and
-            // `== null` reads the tag.
+        if matches!(
+            tag,
+            AnyTypeTag::Object | AnyTypeTag::String | AnyTypeTag::Bytes
+        ) && !matches!(source_type, MirType::F64 | MirType::I64)
+        {
+            // A null instance, text or bytes (`Post?`, `string?`, `bytes?`
+            // holding none) boxes as null: a payload pointer of 0 is not a
+            // value (BOXED_ANY_ABI §6), and `is none` reads the tag.
             self.current_instructions
                 .push(Instruction::I32Const(AnyTypeTag::Null.as_i32()));
             self.current_instructions

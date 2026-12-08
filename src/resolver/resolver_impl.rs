@@ -1886,6 +1886,7 @@ impl NameResolver {
                     location: class.location.clone(),
                 },
                 is_automatic: false,
+                is_implicit: true,
                 location: class.location.clone(),
             })
         };
@@ -2000,6 +2001,7 @@ impl NameResolver {
             parameters: resolved_parameters,
             body: resolved_body,
             is_automatic: constructor.is_automatic,
+            is_implicit: false,
             location: constructor.location.clone(),
         })
     }

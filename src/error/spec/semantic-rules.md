@@ -777,6 +777,8 @@ The number of arguments in a function call must match the number of parameters i
 
 `Class()` with no arguments follows the automatic constructor's rules too (decision 2.10 of batch 2): when a field has no starting value it is FUNC002 — `"'{class}' needs a value for '{field}', ...: its fields have no starting value"`.
 
+A class without a constructor — no written one and no automatic one (it has no fields, or its parent is declared in another file) — and a type a plugin declares (plugin-contract.md §4.1) take no arguments: `Class(args)` is FUNC002 — `"'{class}' takes no constructor arguments, got {n}: it declares no constructor and gets no automatic one"`, and for a plugin type `"...: it is a type of the {library} library, and a value of it comes from {functions}"` (compiler-old #153; the arguments used to be dropped).
+
 **Example (fails — FUNC002):**
 ```clean
 functions:

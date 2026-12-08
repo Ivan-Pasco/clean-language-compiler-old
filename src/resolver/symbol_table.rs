@@ -228,6 +228,13 @@ pub struct GlobalSymbolTable {
     /// declaring plugin). A call to one of these cannot be compiled; the
     /// type checker reports it (PLUGIN019) instead of "function not found".
     pub(crate) unemitted_plugin_helpers: HashMap<String, (String, String)>,
+
+    /// Types declared by a library (plugin.toml `[language].types`): type
+    /// name -> how a program gets a value of it (the library and the
+    /// functions that return one). Such a type has no constructor taking
+    /// arguments; the type checker names this text when a call passes some
+    /// (compiler-old #153).
+    pub(crate) plugin_types: HashMap<String, String>,
 }
 
 impl Clone for GlobalSymbolTable {
@@ -242,6 +249,7 @@ impl Clone for GlobalSymbolTable {
             scope_depth_errors: Mutex::new(self.scope_depth_errors.lock().unwrap().clone()),
             raw_ptr_params: self.raw_ptr_params.clone(),
             unemitted_plugin_helpers: self.unemitted_plugin_helpers.clone(),
+            plugin_types: self.plugin_types.clone(),
         }
     }
 }
@@ -482,6 +490,7 @@ impl GlobalSymbolTable {
             scope_depth_errors: Mutex::new(Vec::new()),
             raw_ptr_params: HashMap::new(),
             unemitted_plugin_helpers: HashMap::new(),
+            plugin_types: HashMap::new(),
         };
 
         // Create global scope

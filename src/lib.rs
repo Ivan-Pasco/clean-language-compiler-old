@@ -2868,6 +2868,12 @@ fn run_multi_file_frontend(
     // made a class-typed field (`Request.auth`) an `any`, so a chained read
     // (`req.auth.userId`) became a dynamic lookup on a class instance and
     // returned an empty value.
+    //
+    // A library type has no constructor taking arguments (compiler-old
+    // #153): `plugin_types` records, per injected type, how a program gets a
+    // value of it, for the type checker's message.
+    let mut plugin_types: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
     if let Some(ref reg) = registry {
         use crate::hir::hir_builder::HirBuilder;
         use crate::hir::{HirClass, HirField};
@@ -2876,6 +2882,10 @@ fn run_multi_file_frontend(
                 if merged_hir.classes.iter().any(|c| c.name == type_def.name) {
                     continue;
                 }
+                plugin_types.insert(
+                    type_def.name.clone(),
+                    plugin_type_origin(manifest, &type_def.name),
+                );
                 let fields: Vec<HirField> = type_def
                     .fields
                     .iter()
@@ -3006,7 +3016,8 @@ fn run_multi_file_frontend(
             .map(|r| r.language_helper_owners())
             .unwrap_or_default(),
     )?;
-    let resolved_hir = resolution_result.resolved_hir;
+    let mut resolved_hir = resolution_result.resolved_hir;
+    resolved_hir.symbol_table.plugin_types = plugin_types;
 
     // Stage 5: Type checking
     // Compute required-param-count overrides for language alias functions that have
@@ -3036,6 +3047,45 @@ fn run_multi_file_frontend(
         function_count,
         type_count,
     })
+}
+
+/// How a program gets a value of the type `type_name` that the plugin of
+/// `manifest` declares: the library's name and the language functions whose
+/// result holds the type (`req.files()`, `req.file(fieldName)`).
+fn plugin_type_origin(manifest: &plugins::PluginManifest, type_name: &str) -> String {
+    let plugin = manifest.plugin.name.as_str();
+    let library = plugin.strip_prefix("frame.").unwrap_or(plugin);
+    let makers: Vec<String> = manifest
+        .language
+        .functions
+        .iter()
+        .filter(|f| {
+            f.returns.as_deref().is_some_and(|returns| {
+                returns
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .any(|word| word == type_name)
+            })
+        })
+        .map(|f| {
+            let shown = f
+                .signature
+                .split("->")
+                .next()
+                .unwrap_or(&f.signature)
+                .trim();
+            if shown.contains('(') {
+                shown.to_string()
+            } else {
+                format!("{}()", f.name)
+            }
+        })
+        .collect();
+    let source = match makers.as_slice() {
+        [] => "that library".to_string(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} or {}", rest.join(", "), last),
+    };
+    format!("it is a type of the {library} library, and a value of it comes from {source}")
 }
 
 /// Name resolution with plugin bridges, language aliases (`db.query`),

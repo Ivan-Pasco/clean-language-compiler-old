@@ -1,0 +1,17 @@
+// Test: bugfixes/class_without_constructor_arguments
+// Semantic: FUNC002 — a class with no constructor and no automatic one (it has no fields) takes no arguments; a call that passes some is an error instead of dropping them (compiler-old #153, gap CLS-01)
+// Fixed in: compiler 0.33.225
+// Expected output:
+// Expected error:
+//   FUNC002
+//   'Greeter' takes no constructor arguments, got 1: it declares no constructor and gets no automatic one
+
+start:
+	Greeter g = Greeter("Ann")
+	print(g.hello())
+
+class Greeter
+	functions:
+		public:
+			string hello()
+				return "hello"

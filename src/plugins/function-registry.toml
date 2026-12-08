@@ -1843,7 +1843,7 @@ hosts       = ["server"]
 description = "Register an island component for client-side hydration: component name (ptr+len), WASM module path (ptr+len), hydration mode (ptr+len: on|visible|idle|only); returns 0 on success"
 
 # ============================================================
-# LAYER 3 - SERVER RUNTIME CONFIG (4 functions)
+# LAYER 3 - SERVER RUNTIME CONFIG (5 functions)
 # Populated during WASM init from the `server:` block. Values
 # are stashed in the shared runtime config and read by the
 # server when building the axum router. See frame-server.ebnf.
@@ -1903,6 +1903,17 @@ returns     = "i32"
 aliases     = ["http.set_global_error_handler"]
 hosts       = ["server"]
 description = "Register the WASM export name (ptr+len) invoked when a route handler errors. The server forwards the error message in the X-Clean-Error request header before dispatching. Returns 0 on success, -1 on empty handler name."
+
+[[functions]]
+name        = "_http_error_page"
+layer       = 3
+category    = "http_server"
+module      = "env"
+params      = ["integer", "string"]
+returns     = "i32"
+aliases     = ["http.error_page"]
+hosts       = ["server"]
+description = "Register the render handler (ptr+len) of the error page of a status, from routes: error: <code> to \"<page>\" (gap SRV-50). The server renders the page for an error answer it makes itself (no route, a protected route without the session or role, an unhandled failure) to a GET or HEAD request whose Accept names text/html, with that status. Returns 0 on success, -1 for a status outside 400-599 or an empty handler name."
 
 # ============================================================
 # LAYER 3 - REQUEST CONTEXT (23 functions)

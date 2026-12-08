@@ -1,0 +1,13 @@
+// Test: bugfixes/library_type_constructor_arguments
+// Semantic: FUNC002 — a type a library declares (plugin.toml [language].types) has no constructor taking arguments; a call that passes some is an error naming where its values come from, instead of dropping the arguments (compiler-old #153)
+// Fixed in: compiler 0.33.225
+// Expected output:
+// Expected error:
+//   FUNC002
+//   'UploadedFile' takes no constructor arguments, got 2: it is a type of the server library, and a value of it comes from req.files() or req.file(fieldName)
+
+libraries: server
+
+start:
+	UploadedFile upload = UploadedFile("photo", "a.png")
+	print(upload.fileName)
