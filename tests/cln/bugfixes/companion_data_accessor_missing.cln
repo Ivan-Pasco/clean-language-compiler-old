@@ -1,0 +1,14 @@
+// Test: bugfixes/companion_data_accessor_missing
+// Grammar: method_call (identifier "." "data" "." identifier argument_list)
+// Semantic: decision CLS-09 (gap CLS-18) — `Entity.data.method(...)` needs the companion class `EntityData`
+// Fixed in: compiler 0.33.224
+// Expected output:
+// Expected error:
+//   `Order.data.find(...)` calls a query of the data companion `OrderData`, which is not declared
+
+start:
+	print(Order.data.find(1))
+
+class Order
+	public:
+		integer total

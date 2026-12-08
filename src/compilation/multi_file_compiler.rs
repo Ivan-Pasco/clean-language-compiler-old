@@ -1994,6 +1994,19 @@ impl MultiFileCompiler {
         // Nothing imports the entry, so moving it last keeps the order valid.
         let mut order = unit.compilation_order.clone();
         order.sort_by_key(|id| unit.get_module(*id).is_some_and(|m| m.is_entry));
+        // Named arguments in a call to a function or class of another file
+        // (an entity in app/entities/ built in an endpoint) need its
+        // parameter list: collect every module's signatures first.
+        let mut signatures = std::collections::HashMap::new();
+        for module_id in &order {
+            if let Some(module) = unit.get_module(*module_id) {
+                if let Some(program) = self.parse_only(&module.source, &module.file_path) {
+                    for (name, signature) in HirBuilder::collect_signatures(&program) {
+                        signatures.entry(name).or_insert(signature);
+                    }
+                }
+            }
+        }
         for module_id in order {
             if let Some(module) = unit.get_module_mut(module_id) {
                 let is_entry = module.is_entry;
@@ -2002,6 +2015,7 @@ impl MultiFileCompiler {
                     &module.file_path,
                     is_entry,
                     module.plugin_expansion.clone(),
+                    &signatures,
                 ) {
                     Ok((hir, function_blocks)) => {
                         module.set_hir(hir);
@@ -2026,12 +2040,32 @@ impl MultiFileCompiler {
     /// `is_entry` controls preamble injection: only the entry module receives
     /// plugin preamble helpers (e.g. `redirect`).  Shared modules only get their
     /// own framework blocks expanded so the merged HIR never contains duplicates.
+    /// Lex and parse `source` without expanding or building it; `None`
+    /// when it does not parse (the full build reports the error).
+    fn parse_only(&self, source: &str, file_path: &Path) -> Option<crate::ast::Program> {
+        let source_code =
+            SourceCode::new(source.to_string(), file_path.to_string_lossy().to_string());
+        let tokens = SpecificationLexer::new(&source_code).tokenize().ok()?;
+        let plugin_keywords = self
+            .config
+            .plugin_registry
+            .as_ref()
+            .map(|r| r.get_all_block_keywords())
+            .unwrap_or_default();
+        let mut parser = SpecificationParser::with_plugin_keywords(tokens, plugin_keywords);
+        if let Some(ref registry) = self.config.plugin_registry {
+            parser.set_block_header_attributes(registry.get_block_header_attributes());
+        }
+        parser.parse_program_all().ok()
+    }
+
     fn parse_module_to_hir(
         &self,
         source: &str,
         file_path: &Path,
         is_entry: bool,
         plugin_expansion: Option<ModulePluginExpansion>,
+        signatures: &std::collections::HashMap<String, crate::hir::hir_builder::CallableSignature>,
     ) -> Result<
         (
             HirProgram,
@@ -2250,7 +2284,8 @@ impl MultiFileCompiler {
         let mut hir_builder = HirBuilder::new()
             .with_generic_instance_classes(generic_instances)
             .with_language_helper_calls(language_helpers)
-            .with_release_mode(self.config.release_mode);
+            .with_release_mode(self.config.release_mode)
+            .with_external_signatures(signatures.clone());
         let hir_result = hir_builder.build_hir(ast).map_err(|e| vec![e])?;
 
         Ok((hir_result.hir, function_blocks))

@@ -2825,6 +2825,9 @@ fn run_multi_file_frontend(
             location,
         }
     };
+    // A plugin's class extensions (frame.data companions) join the class
+    // they extend now that every module's classes are in one list.
+    crate::hir::class_extension::apply_class_extensions(&mut merged_hir.classes)?;
     let strip_checks = merged_hir.strip_checks;
 
     let function_count = merged_hir

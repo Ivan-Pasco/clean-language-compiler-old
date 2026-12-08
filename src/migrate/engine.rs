@@ -34,6 +34,11 @@ pub struct Outcome {
     pub todos: Vec<Todo>,
     /// Why some rules may have missed old forms (the file does not compile).
     pub notes: Vec<String>,
+    /// Files a rule writes besides this one (the data library's entity,
+    /// companion and migration files).
+    pub new_files: Vec<(std::path::PathBuf, String)>,
+    /// The file holds no code any more and is deleted.
+    pub remove: bool,
 }
 
 impl Outcome {
@@ -131,7 +136,13 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
                 .unwrap_or(line),
         )
     };
+    // The data library's forms (`super::data`), on the text the mcp rules
+    // left.
+    let data = super::data::rewrite(&mcp.source, path, only);
     let mcp_to_original = |line: usize| {
+        if line == 0 {
+            return 0;
+        }
         jobs_to_original(
             mcp.origin
                 .get(line.wrapping_sub(1))
@@ -139,18 +150,28 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
                 .unwrap_or(line),
         )
     };
+    let data_to_original = |line: usize| {
+        if line == 0 {
+            return 0;
+        }
+        match data.origin.get(line.wrapping_sub(1)).copied() {
+            Some(0) => 0,
+            Some(l) => mcp_to_original(l),
+            None => mcp_to_original(line),
+        }
+    };
     // The `bytes` type (decision TYP-02): the body and stored content are
-    // bytes now; on the text the mcp rules left. One line in, one line out,
+    // bytes now; on the text the data rules left. One line in, one line out,
     // so the lines keep their origin.
     let bytes = if only.is_none_or(|r| r == super::bytes::BYTES) {
         super::bytes::rewrite(
-            &mcp.source,
-            super::server::uses_server(&mcp.source, path),
-            super::jobs::uses_storage(&mcp.source),
+            &data.source,
+            super::server::uses_server(&data.source, path),
+            super::jobs::uses_storage(&data.source),
         )
     } else {
         super::bytes::Rewrite {
-            source: mcp.source.clone(),
+            source: data.source.clone(),
             changes: Vec::new(),
         }
     };
@@ -159,7 +180,7 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     let client = super::client::rewrite(&bytes.source, path, only);
     let locale = super::locale::rewrite(&client.source, path, only);
     let client_to_original = |line: usize| {
-        mcp_to_original(
+        data_to_original(
             client
                 .origin
                 .get(line.wrapping_sub(1))
@@ -191,12 +212,16 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         c.line = jobs_to_original(c.line);
         c
     }));
-    changes.extend(bytes.changes.into_iter().map(|mut c| {
+    changes.extend(data.changes.into_iter().map(|mut c| {
         c.line = mcp_to_original(c.line);
         c
     }));
+    changes.extend(bytes.changes.into_iter().map(|mut c| {
+        c.line = data_to_original(c.line);
+        c
+    }));
     changes.extend(client.changes.into_iter().map(|mut c| {
-        c.line = mcp_to_original(c.line);
+        c.line = data_to_original(c.line);
         c
     }));
     changes.extend(locale.changes.into_iter().map(|mut c| {
@@ -219,8 +244,12 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         t.line = jobs_to_original(t.line);
         t
     }));
-    auth_todos.extend(client.todos.into_iter().map(|mut t| {
+    auth_todos.extend(data.todos.into_iter().map(|mut t| {
         t.line = mcp_to_original(t.line);
+        t
+    }));
+    auth_todos.extend(client.todos.into_iter().map(|mut t| {
+        t.line = data_to_original(t.line);
         t
     }));
     auth_todos.extend(locale.todos.into_iter().map(|mut t| {
@@ -229,6 +258,8 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     }));
     let mut outcome = Outcome {
         changes,
+        new_files: data.new_files,
+        remove: data.remove,
         ..Outcome::default()
     };
     for _pass in 0..12 {

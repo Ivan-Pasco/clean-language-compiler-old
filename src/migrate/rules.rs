@@ -355,6 +355,11 @@ pub const RULES: &[Rule] = &[
         decision: "LOC-07, LOC-10, LOC-11, LOC-14, LOC-16, LOC-17, LOC-20",
         summary: "`i18n.*` → `t` / `tc` / `locale.*`; JSON-text params and options → pairs literals; `locale.formatNumber(v, tag, options)` → `(v, options, tag)`; a `\"\"` or `locale.current()` tag left out; a seconds literal in `formatDate` → milliseconds; `detection = \"header\"` deleted; `cookie` / `query` detection, a `path` line and an `app/i18n` folder are to-dos",
     },
+    Rule {
+        id: "data-model",
+        decision: "4.3, DAT-01..DAT-03, DAT-13, DAT-14, DAT-17, DAT-18, DAT-20, DAT-22, DAT-26, DAT-27, DAT-31, DAT-36, DAT-38",
+        summary: "`data M:` → `class M` (app/entities/M.cln) + `data MData:` (app/data/MData.cln); `M.migrate()` → a `migrate \"000_create_<table>\":` block; `x.save()` / `x.delete()` → `Database.save(x)` / `Database.delete(x)`; `M.query(...)` → `M.data.query(...)`; key reads → `x.id!` / `is none`; one-line list clauses → blocks, `paginate:` / `cursor:` sub-blocks flattened; `db.execute(sql, params)` → `db.execute:`; join:/group:/having:, db.query(...), db.begin/commit/rollback and used `Database.*` results are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -429,6 +434,7 @@ pub const ENFORCED: &[&str] = &[
     "bytes-body",
     "client-calls",
     "locale-calls",
+    "data-model",
 ];
 
 /// Whether the compiler rejects this rule's old form.

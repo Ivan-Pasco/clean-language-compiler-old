@@ -1,0 +1,20 @@
+// Test: bugfixes/optional_field_without_value_is_none
+// Grammar: class_declaration, field_declaration (type_ref "?")
+// Semantic: type-system.md §8 — an optional field without a starting value holds none; the automatic constructor may leave it out
+// Fixed in: compiler 0.33.224
+// Expected output:
+//   none
+//   7
+
+start:
+	Entry a = Entry(name: "a")
+	if a.id is none
+		print("none")
+	Entry b = Entry(id: 7, name: "b")
+	integer bid = b.id!
+	print(bid)
+
+class Entry
+	public:
+		integer? id
+		string name

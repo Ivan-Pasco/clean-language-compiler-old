@@ -2619,9 +2619,9 @@ Under frame.data v2 there are exactly three places to touch persisted data:
 
 1. **`Entity.data.<method>(args)`** — for reads. `<method>` is declared in the paired data block's `queries:` sub-block and returns `Entity`, `Entity?`, or `list<Entity>`.
 2. **`Database.save(entity)` / `Database.delete(entity)` / `Database.deleteOrFail(entity)` / `Database.saveAll(list)` / `Database.deleteAll(list)`** — for writes.
-3. **`db.query(sql, params)` / `db.queryAs(Type): sql: ... params: ...`** — raw SQL escape hatch, used inside report classes in `app/data/reports/` when the DSL can't express the query.
+3. **`db.queryAs(Type): sql: ... params: ...` / `db.query: sql: ...` / `db.execute: sql: ...`** — raw SQL escape hatch, used inside report classes in `app/data/reports/` when the DSL can't express the query. `db.queryAs` builds each row with `Type.fromData`; `db.query:` gives `list<pairs<string, any>>`; `db.execute:` is a raw write that returns nothing.
 
-**Removed under v2 (compile-time error — E FRAME-DATA-E021):** `Model.insert:`, `Model.insert_id:`, `Model.update:`, `Model.upsert:`, `Model.delete:` block forms. `db.update:`, `db.insert:`, `db.delete:` block forms are also removed.
+**Removed (compile-time error):** the one-class `data M:` form, `M.migrate()`, `Model.insert:` / `insert_id:` / `update:` / `upsert:` / `delete:` block forms (FRAME-DATA-E021), `join:` / `group:` / `having:` query clauses, and the `db.query(sql, json)` / `db.execute(sql, json)` / `db.begin()` / `db.commit()` / `db.rollback()` functions.
 
 **Migration recipes (v1 → v2):**
 
@@ -2657,34 +2657,39 @@ Database.delete(u)       // lenient — no error if already gone
 
 // CORRECT (v2) — raw SQL still the escape hatch for aggregates / joins that
 // the DSL can't express. Lives in a report class under app/data/reports/.
+class MonthCount
+    public:
+        string month
+        integer total
+
 class MonthlySignups
     functions:
         public:
-            list<map<string, any>> byMonth()
-                return db.query:
-                    sql: "SELECT DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) AS cnt FROM users GROUP BY month"
-                    params: []
+            list<MonthCount> byMonth()
+                return db.queryAs(MonthCount):
+                    sql: "SELECT substr(created_at, 1, 7) AS month, COUNT(*) AS total FROM users GROUP BY month"
 ```
 
 **Reads use the `.data` accessor** — `Entity.data.<method>` resolves at compile time to a `queries:` method on the paired data block. It cannot be captured (`var q = User.data` is a compile-time error per DAT-A001).
 
-See specs `foundation/spec/plugins/frame-data-semantics.md` DAT-S001..S010 (`Database`), DAT-A001..A005 (`.data`), DAT-Q014/DAT-Q015 (retired mutation blocks).
+See specs `foundation/spec/framework/frame-data-semantics.md` DAT-S000..S008 (`Database`), DAT-A001..A005 (`.data`), DAT-R001..R003 (report classes) and `foundation/docs/libraries/data.md`.
 
 ### Rule B — Compose functions, never duplicate queries
 
 Never repeat a SQL query that another function in the same file already performs. If you need decorated or filtered data from an existing query, call the existing function and transform the result. A second DB round-trip for data you already fetched is a bug.
 
 ```
-// WRONG — duplicates the query from get_user()
-string get_user_display_name(integer id)
-    string sql = "SELECT first_name, last_name FROM users WHERE id = ?"
-    any row = json.textToData(db.query(sql, id.toString())).data.rows[0]
-    return row.first_name.asString() + " " + row.last_name.asString()
+// WRONG — duplicates the query of User.data.findOrFailById(id)
+string displayName(integer userId)
+    User u = User.findOrFail:
+        where:
+            id == userId
+    return u.firstName + " " + u.lastName
 
-// CORRECT — reuse the existing function, transform the result
-string get_user_display_name(integer id)
-    any row = json.textToData(get_user(id)).data.rows[0]
-    return row.first_name.asString() + " " + row.last_name.asString()
+// CORRECT — reuse the existing query, transform the result
+string displayName(integer userId)
+    User u = User.data.findOrFailById(userId)
+    return u.firstName + " " + u.lastName
 ```
 
 ### Rule C — One resource per endpoints file (frame.server)
@@ -2876,20 +2881,20 @@ Does NOT apply to plugins, library packages, or single-file scripts under 200 LO
 ```
 my-app/
 ├── main.cln                    REQUIRED — declares shared: and target: blocks
-│                               (also holds the frame.data: connection config
-│                                under v2 — no more app/data/config.cln)
+│                               (the database URL is given to the server at
+│                                start-up: --database or DATABASE_URL)
 ├── public/{css,images}/        Static assets
 └── app/
     ├── auth/                   frame.auth configuration and guards
     ├── types/                  Validated value types (Email, Money, Slug)
-    ├── entity/                 Entity classes — the DOMAIN shape
+    ├── entities/               Entity classes — the DOMAIN shape, one per
+    │                           file named like the class (User.cln)
     │                           (fields + invariants + methods; NO persistence)
-    ├── data/
-    │   ├── models/             data <T>: blocks — the PERSISTENCE view of an
-    │   │                         entity T. Sub-block form (table, fields:,
-    │   │                         indexes:, relations:, queries:). One per file.
+    ├── data/                   data <T>Data: companions — the PERSISTENCE view
+    │   │                         of entity T (table, fields:, indexes:,
+    │   │                         relations:, queries:), in <T>Data.cln
     │   ├── reports/            Report classes — cross-entity or aggregate
-    │   │                         queries using db.query / db.queryAs
+    │   │                         queries using db.queryAs / db.query
     │   └── migrations/         Versioned schema migration files
     ├── logic/                  Business logic — ONE class per capability
     ├── server/
@@ -2905,30 +2910,32 @@ No other folders inside `app/`. FORBIDDEN filenames anywhere in `app/`:
 `utils.cln`, `helpers.cln`, `common.cln`, `misc.cln`, `lib.cln`, `shared.cln`,
 `tools.cln`, `core.cln`. These always degrade into junk drawers.
 
-**Entity ↔ data pairing (v2, DAT-P001..P005).** An entity class `User` lives in
-`app/entity/user.cln`. Its persistence view — table name, indexes, relations,
-queries — lives in `app/data/models/user.cln` as a `data User:` block. The two
-files must share a basename. An entity may exist without a data block (session
-shapes, request DTOs), but every data block requires a paired entity.
+**Entity ↔ data pairing (decision 4.3).** An entity class `User` lives in
+`app/entities/User.cln`. Its persistence view — table name, stored fields,
+indexes, relations, queries — lives in `app/data/UserData.cln` as a
+`data UserData:` block, paired by name. Every stored field exists on the entity
+with the same type (DATA001, DATA002); the generated key is `integer? id` on
+the entity. An entity may exist without a companion (session shapes, request
+DTOs), but every companion requires its entity (DATA005).
 
 ## 2. The Two Laws (non-negotiable)
 
 ### Law 1 — Dependency direction is one-way
 
 ```
-api, pages, components, middleware  →  logic  →  data/models, data/reports
+api, pages, components, middleware  →  logic  →  data, data/reports
                                           ↓         ↓
-                                        entity     entity
+                                       entities  entities
                                           ↓
                                         types
 ```
 
 - `types/` imports nothing from the app
-- `entity/` imports only from `types/` (entities are persistence-ignorant, DAT-E003)
-- `data/models/` and `data/reports/` import from `entity/` and `types/`
-- `logic/` imports from `entity/`, `data/models/`, `data/reports/`, and `types/`
+- `entities/` imports only from `types/` (entities are persistence-ignorant, DAT-E003)
+- `data/` and `data/reports/` use `entities/` and `types/`
+- `logic/` imports from `entities/`, `data/reports/`, and `types/`
 - `server/api/`, `server/middleware/`, `web/pages/`, `web/components/` import
-  from `logic/`, `entity/`, and `types/`
+  from `logic/`, `entities/`, and `types/`
 - A reverse import is a structural error
 
 ### Law 2 — One class per logic file, called statically
@@ -2947,15 +2954,14 @@ Apply in order. First match wins.
    → `app/types/<name>.cln`
 2. Represents a domain object — fields, invariants, business methods
    (User, Order, Product; whether persistent or not)?
-   → `class T` in `app/entity/<basename>.cln`
+   → `class T` in `app/entities/T.cln`
 3. Persistence view of an entity — table, indexes, relations, entity-scoped
    queries returning `T` / `T?` / `list<T>`?
-   → `data T:` block in `app/data/models/<basename>.cln` (basename matches
-     the entity file per DAT-M014)
+   → `data TData:` block in `app/data/TData.cln` (paired by name, DAT-M014)
 4. Cross-entity, aggregate, or raw-SQL query (returns a report shape, not
    an entity type)?
-   → Report class in `app/data/reports/<capability>.cln` — uses `db.query`
-     or `db.queryAs(SomeType)` (see DAT-R001..R003)
+   → Report class in `app/data/reports/<Capability>.cln` — uses
+     `db.queryAs(RowClass):` or `db.query:` (see DAT-R001..R003)
 5. ANY behavior that orchestrates entities + persistence + I/O — workflow,
    validation, computation across multiple entities?
    → method on a class in `app/logic/<capability>.cln` — calls
@@ -2973,11 +2979,11 @@ Apply in order. First match wins.
     → `app/web/layouts/<name>.html`
 11. Auth configuration?
     → `app/auth/`
-12. Schema migration?
+12. Schema migration (every table comes from one)?
     → `app/data/migrations/`
 13. Database connection configuration (engine, host, credentials, pool)?
-    → `frame.data:` block in `main.cln` (v2: NOT `app/data/config.cln`;
-      per DAT-I004)
+    → given to the server at start-up (`--database` or `DATABASE_URL`,
+      DAT-I004); never in Clean source
 
 If nothing matches, the code does not belong in the app.
 
@@ -2986,9 +2992,10 @@ If nothing matches, the code does not belong in the app.
 | Element | Rule | OK | Forbidden |
 |---|---|---|---|
 | Value type | Singular PascalCase | `Email`, `Money`, `Slug` | `UserEmail`, `PriceValue` |
-| Model | Singular PascalCase | `User`, `Order`, `Product` | `Users`, `UserData`, `UserRecord` |
+| Entity | Singular PascalCase | `User`, `Order`, `Product` | `Users`, `UserRecord` |
+| Data companion | Entity name + `Data` | `UserData`, `OrderData` | `UsersData`, `UserModel` |
 | Logic class | Capability — never entity | `Auth`, `Checkout`, `Mailer`, `Billing`, `Search`, `Profile`, `Onboarding` | `User`, `UserService`, `OrderManager`, `ProductHelper`, `UserUtils`, `UserRepository` |
-| Filename | snake_case, matches primary export | `user.cln` → `User`; `auth.cln` → `Auth`; `email.cln` → `Email` | `User.cln`, `auth_service.cln`, `Email.cln` |
+| Filename | Named like its class in `entities/` and `data/` (`User.cln`, `UserData.cln`); snake_case elsewhere | `auth.cln` → `Auth`; `email.cln` → `Email` | `auth_service.cln`, `user_data.cln` |
 
 ## 5. Reserved Lowercase Identifiers (do NOT use as variable names)
 
@@ -3006,7 +3013,7 @@ If you ever need an instance, pick a name the plugins don't own:
 |---|---|
 | `E-STRUCT-001` | Junk-drawer filename (`utils.cln`, `helpers.cln`, etc.) |
 | `E-STRUCT-002` | Entity-named logic class or file (`UserService`, `OrderManager`) |
-| `E-STRUCT-003` | `functions:` block inside a `data:` block (v2: business methods go on the entity, not the data block; queries go in `queries:` sub-block) |
+| `DATA004` | `functions:` / `always:` / constructor inside a data block (business methods go on the entity; queries go in `queries:`) |
 | `E-STRUCT-004` | Database call from `app/server/api/`, `app/web/components/`, or page companion |
 | `E-STRUCT-005` | More than one class or `data:` block in a single file |
 | `E-STRUCT-006` | Logic class with fields or constructor (must be stateless namespace) |
@@ -3014,10 +3021,10 @@ If you ever need an instance, pick a name the plugins don't own:
 | `E-STRUCT-008` | Reverse import (lower layer importing from higher layer) |
 | `E-STRUCT-009` | Logic file importing another logic file |
 | `W-STRUCT-010` | Variable shadows reserved plugin namespace |
-| `E-STRUCT-012` | `data T:` block without a paired `class T` in `app/entity/` (DAT-P001) |
-| `E-STRUCT-013` | Bare-field `data T:` declaration (v1) — use the sub-block form under v2 |
-| `E-STRUCT-014` | Field named in `fields:` not declared on the paired entity (DAT-P003) |
-| `E-STRUCT-015` | Non-optional entity field missing from `fields:` (DAT-P004) |
+| `DATA005` | `data TData:` block without a declared `class T` |
+| `DATA001` | Field named in `fields:` not declared on the paired entity |
+| `DATA002` | Field named in `fields:` with another type on the entity |
+| `FRAME-DATA-E030` | In a project, the entity is not in `app/entities/T.cln` or the companion not in `app/data/TData.cln` |
 | `FRAME-DATA-E021` | Removed v1 block form (`Model.insert:`, `Model.update:`, `Model.delete:`, `Model.upsert:`, `Model.insert_id:`) — use `Database.save` / `Database.delete` |
 
 (Error codes are reserved but not yet enforced. They will be promoted to
@@ -3030,8 +3037,8 @@ A new app starts with ONLY:
 ```
 main.cln
 app/
-├── entity/
-├── data/models/
+├── entities/
+├── data/
 ├── server/api/
 └── web/pages/
 ```
@@ -3051,134 +3058,132 @@ Add the rest ONLY when the first real need arises:
 
 Empty folders are FORBIDDEN.
 
-## 8. Known Limitations and v2 Migration Notes (today)
+## 8. Known Limitations and Notes
 
-- **Under v2, the entity class IS the type.** `class User` in `app/entity/user.cln`
-  is the type used throughout the app: `User u = User.data.findOrFailById(id)`,
-  `void notify(User user)`, `list<User> subscribers`. The `data User:` block in
-  `app/data/models/user.cln` is the persistence view, not the type declaration.
-- **`.data` is a compile-time namespace, not a value** (DAT-A001). `var q = User.data`
-  is a compile-time error. Call methods directly: `User.data.findByEmail(email)`.
-- **`Database` is a compile-time namespace, not a value** (DAT-S007). `var db = Database`
-  is a compile-time error.
-- **Bare-field `data: T` (v1) and `Model.insert:`/`update:`/`delete:`/`upsert:`
-  block forms are removed.** They emit `FRAME-DATA-E021` at compile time with a
-  message pointing at the v2 replacement. Do not attempt to use them in new code.
-- **Business methods go on the entity, not the data block.** The `data T:` block
-  is schema and queries only. Behavior lives in the entity's `functions:` block
-  or in `app/logic/` capabilities.
+- **The entity class IS the type.** `class User` in `app/entities/User.cln` is
+  the type used throughout the app: `User u = User.data.findOrFailById(id)`,
+  `void notify(User user)`, `list<User> subscribers`. The `data UserData:` block
+  in `app/data/UserData.cln` is the persistence view, not the type declaration.
+- **`.data` is a compile-time namespace, not a value** (DAT-A001). Call methods
+  directly: `User.data.findByEmail(email)`.
+- **`Database` calls return nothing; a failure raises** its data-error case
+  (`constraint-violation: ...`). Handle it with `onError`.
+- **The one-class `data T:` form, `T.migrate()` and the `Model.insert:` /
+  `update:` / `delete:` / `upsert:` block forms are removed.** `cln migrate`
+  rewrites the one-class form.
+- **Business methods go on the entity, not the data block.** The data block is
+  schema and queries only.
+- **Files that use an entity import it** (`import:` + `app/entities/User`).
 
-## 9. Example — Auth Capability End-to-End (v2)
+## 9. Example — Auth Capability End-to-End
 
-`app/entity/user.cln`
+`app/entities/User.cln`
 ```clean
+libraries: auth
+
 class User
-    integer? id
-    string email
-    private string passwordHash
-    string status
-    datetime createdAt
+	public:
+		integer? id
+		string email
+		string passwordHash
+		string status = "pending"
 
-    always:
-        status in ["active", "pending", "suspended"]
+	always:
+		status == "active" or status == "pending" or status == "suspended"
 
-    functions:
-        public:
-            boolean canPost()
-                return status == "active"
+	functions:
+		public:
+			boolean canPost()
+				return status == "active"
 
-            boolean verifiesPassword(string input)
-                return crypto.verify(input, passwordHash)
+			boolean verifiesPassword(string input)
+				return auth.verifyPassword(input, passwordHash)
 ```
 
-`app/data/models/user.cln`
+`app/data/UserData.cln`
 ```clean
-data User:
-    table "users"
+libraries: data
 
-    fields:
-        id primary generated
-        email required unique
-        passwordHash required as "password_hash"
-        status required default: "pending"
-        createdAt required as "created_at"
+data UserData:
+	table "users"
 
-    indexes:
-        email unique
-        (status, createdAt)
+	fields:
+		integer id primary generated
+		string email required unique
+		string passwordHash as "password_hash" required
+		string status required
 
-    queries:
-        User? byEmail(string email)
-            return User.first: where: email == email
+	indexes:
+		email unique
+		status
 
-        User findOrFailById(integer id)
-            return User.findOrFail: where: id == id
+	queries:
+		User? byEmail(string address)
+			return User.first:
+				where:
+					email == address
 
-        list<User> activeUsers()
-            return User.find: where: status == "active"
+		User findOrFailById(integer userId)
+			return User.findOrFail:
+				where:
+					id == userId
 ```
 
-`app/types/email.cln`
+`app/data/migrations/001_create_users.cln`
 ```clean
-class Email
-    string value
+libraries: data
 
-    constructor(string raw)
-        before:
-            raw.contains("@")
-        value = raw.toLowerCase().trim()
+migrate "001_create_users":
+	up:
+		createTable("users", "integer id primary generated", "string email required unique", "string password_hash required", "string status required")
+	down:
+		dropTable("users")
 ```
 
 `app/logic/auth.cln`
 ```clean
+libraries: data, auth
+
+import:
+	app/entities/User
+
 class Auth
-    functions:
-        public:
-            integer register(string email, string password)
-                User u = User(email: email, passwordHash: hash(password), status: "pending", createdAt: time.now())
-                Database.save(u)               // mutates u.id in place, enforces always: invariants
-                Mailer.sendWelcome(u.email)
-                return u.id!
+	functions:
+		public:
+			integer register(string email, string password)
+				User u = User(email: email, passwordHash: auth.hashPassword(password))
+				Database.save(u)               // sets u.id in place
+				return u.id!
 
-            string? login(string email, string password)
-                User? candidate = User.data.byEmail(email)
-                if candidate is none
-                    return none
-                User u = candidate!
-                if not u.verifiesPassword(password)
-                    return none
-                return Sessions.issue(u.id!)
-
-            void logout(string sessionToken)
-                Sessions.revoke(sessionToken)
+			User? login(string email, string password)
+				User? candidate = User.data.byEmail(email)
+				if candidate is none
+					return none
+				User u = candidate!
+				if not u.verifiesPassword(password)
+					return none
+				return u
 ```
 
 `app/server/api/auth.cln`
 ```clean
-class Credentials
-    public:
-        string email
-        string password
+import:
+	app/logic/auth
 
 endpoints:
-    POST /api/register
-        Credentials input = req.json(Credentials)
-        integer userId = Auth.register(input.email, input.password)
-        return server.json({ id: userId }, 201)
-
-    POST /api/login
-        Credentials input = req.json(Credentials)
-        string? token = Auth.login(input.email, input.password)
-        if token is none
-            return server.error(401, "invalid credentials")
-        return server.json({ token: token! })
+	POST "/api/register":
+		any body = json.textToData(req.body.toText())
+		string email = body.email.asString() onError ""
+		string password = body.password.asString() onError ""
+		integer userId = Auth().register(email, password)
+		return server.json({id: userId}, 201)
 ```
 
-Note the shape: entity in `app/entity/` (domain + invariants + methods), data
-block in `app/data/models/` (schema + queries), logic in `app/logic/` (orchestrates
-entities + Database + other capabilities), endpoint in `app/server/api/` (thin
-call to logic method). No `functions:` in the data block, no `Model.insert:`
-anywhere, no `db.query` in this flow (it's an escape hatch, not a default).
+Note the shape: entity in `app/entities/` (domain + invariants + methods), data
+companion in `app/data/` (schema + queries), a migration for the table, logic in
+`app/logic/` (orchestrates entities + Database), endpoint in `app/server/api/`
+(thin call to logic method). No `functions:` in the data block, no raw SQL in
+this flow (it's an escape hatch, not a default).
 "##;
 
     JsonRpcResponse::success(
@@ -3187,7 +3192,7 @@ anywhere, no `db.query` in this flow (it's an escape hatch, not a default).
             "success": true,
             "architecture": architecture,
             "version": crate::VERSION,
-            "tip": "Apply the decision tree (§3) BEFORE creating any .cln file. Under v2 the domain shape (fields + invariants + methods) lives in app/entity/<name>.cln; the persistence view (table, indexes, queries) lives in app/data/models/<name>.cln paired by basename. Reads go through <Entity>.data.<method>; writes go through Database.save / Database.delete. Logic classes are stateless capabilities called as Auth.register(...) without instantiating. If a file or class name doesn't fit a capability, it almost certainly belongs in app/entity/, app/data/models/, or app/types/ instead."
+            "tip": "Apply the decision tree (§3) BEFORE creating any .cln file. The domain shape (fields + invariants + methods) lives in app/entities/<Entity>.cln; the persistence view (table, stored fields, indexes, queries) lives in app/data/<Entity>Data.cln as `data <Entity>Data:`, paired by name. Reads go through the query DSL and <Entity>.data.<query>; writes go through Database.save / Database.delete (no result; a failure raises). Tables come from migrate blocks in app/data/migrations/. If a file or class name doesn't fit a capability, it almost certainly belongs in app/entities/, app/data/, or app/types/ instead."
         }),
     )
 }
@@ -3358,7 +3363,8 @@ fn tool_get_stack_recommendation(
                 "main.cln": "Package manifest — declares shared: folders and target: blocks with plugins (REQUIRED)",
                 "app/server/api/": "HTTP endpoint handlers (endpoints: blocks) — owned by frame.server",
                 "app/server/middleware/": "Request filters — owned by frame.server",
-                "app/data/models/": "Data model definitions — one .cln file per model — owned by frame.data",
+                "app/entities/": "Entity classes — one .cln file per class, named like it — owned by frame.data",
+                "app/data/": "Data companions (data <Entity>Data:) — one per entity, in <Entity>Data.cln — owned by frame.data",
                 "app/data/migrations/": "Schema migration files — owned by frame.data",
                 "app/logic/": "Shared business logic — no plugin, compiled for every target",
                 "app/web/pages/": "HTML templates (.html) with .cln companion adapters — auto-routed by filename — owned by frame.ui",
@@ -3395,7 +3401,8 @@ fn tool_get_stack_recommendation(
             vec!["frame.server", "frame.data", "frame.auth"],
             json!({
                 "app/server/main.cln": "Server entry point with API routes",
-                "app/data/models.cln": "Data models and database schema",
+                "app/entities/": "Entity classes, one per file named like the class",
+                "app/data/": "Data companions (data <Entity>Data:) and migrations in app/data/migrations/",
                 "app/auth/auth.cln": "Authentication configuration and guards",
                 "app/server/middleware.cln": "Custom middleware"
             }),
@@ -5287,8 +5294,11 @@ mod app_structure_tests {
 
         // Spot-check the canonical folder names — these are the load-bearing
         // structural decisions of the rule.
+        // Updated: convergence decision 04-libraries.md 4.3 — entities live in
+        // app/entities/, their data companions in app/data/ (no app/data/models/).
         for folder in [
-            "app/data/models/",
+            "app/entities/",
+            "app/data/reports/",
             "app/logic/",
             "app/types/",
             "app/server/api/",

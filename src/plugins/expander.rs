@@ -1328,6 +1328,15 @@ impl<'a> PluginExpander<'a> {
                     .entry(function.name.clone())
                     .or_insert_with(|| location.clone());
             }
+            // A class extension's diagnostics (the extended class is not
+            // declared) point at the block that asked for it.
+            for class in expansion.classes.iter_mut() {
+                if class.location.is_none()
+                    && crate::hir::class_extension::is_extension_name(&class.name)
+                {
+                    class.location = Some(location.clone());
+                }
+            }
         }
         if let (Some(plugin_name), Some(block)) = (plugin_name, block) {
             for function in &expansion.functions {

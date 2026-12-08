@@ -145,6 +145,12 @@ pub struct ClassSpec {
     /// Optional; unused unless a `from_spec` method references it.
     #[serde(default)]
     pub table_name: Option<String>,
+    /// Amendment 15 §3.13.1: the spec adds methods and capabilities to a
+    /// class the program declares (`extend`), instead of declaring a class.
+    /// Its `fields` are the fields that class must declare, with these
+    /// types; they are checked, not added.
+    #[serde(default)]
+    pub extend: Option<ClassExtendSpec>,
     /// Amendment 10 §3.17: raw method entries prior to `from_spec` expansion.
     /// Populated by [`parse_class_spec_with_entries`]. When present, this
     /// supersedes `methods` — the bridge expands `from_spec` entries against
@@ -595,6 +601,8 @@ pub fn parse_class_spec_with_entries(json: &str) -> Result<ClassSpec, BatchSchem
         cans: Vec<String>,
         #[serde(default)]
         table_name: Option<String>,
+        #[serde(default)]
+        extend: Option<ClassExtendSpec>,
     }
     let raw: Raw = serde_json::from_str(json).map_err(|e| json_err(&e, json))?;
     Ok(ClassSpec {
@@ -604,8 +612,53 @@ pub fn parse_class_spec_with_entries(json: &str) -> Result<ClassSpec, BatchSchem
         methods: Vec::new(),
         cans: raw.cans,
         table_name: raw.table_name,
+        extend: raw.extend,
         method_entries: Some(raw.methods),
     })
+}
+
+/// Amendment 15 §3.13.1: how a class extension names itself in diagnostics.
+/// `origin` is the block that asked for it (`data UserData`); the codes are
+/// the plugin's own: the class is not declared, a required field is
+/// missing, a required field has another type.
+#[derive(Debug, Deserialize, Clone)]
+pub struct ClassExtendSpec {
+    pub origin: String,
+    #[serde(default)]
+    pub missing_class_code: String,
+    #[serde(default)]
+    pub missing_field_code: String,
+    #[serde(default)]
+    pub field_type_code: String,
+    /// In a project (files under `app/`): the file the class must be
+    /// declared in and the file the requesting block must be in, relative
+    /// to the project root (`app/entities/User.cln`, `app/data/UserData.cln`),
+    /// and the code of the error when either is elsewhere.
+    #[serde(default)]
+    pub class_home: String,
+    #[serde(default)]
+    pub block_home: String,
+    #[serde(default)]
+    pub home_code: String,
+}
+
+impl ClassExtendSpec {
+    /// The name the extension's AST class carries until it is merged into
+    /// the class it extends (`crate::hir::class_extension`).
+    pub fn encode_name(&self, class: &str) -> String {
+        format!(
+            "{}{}|{}|{}|{}|{}|{}|{}|{}",
+            crate::hir::class_extension::EXTENSION_PREFIX,
+            class,
+            self.origin,
+            self.missing_class_code,
+            self.missing_field_code,
+            self.field_type_code,
+            self.class_home,
+            self.block_home,
+            self.home_code
+        )
+    }
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -1206,7 +1259,11 @@ pub fn class_to_ast(
             reason: "internal: method_bodies length mismatch".to_string(),
         });
     }
-    let mut class = Class::new(spec.name, None);
+    let name = match &spec.extend {
+        Some(extend) => extend.encode_name(&spec.name),
+        None => spec.name,
+    };
+    let mut class = Class::new(name, None);
     class.base_class = spec.parent;
     class.capabilities = spec.cans;
 

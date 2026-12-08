@@ -956,6 +956,16 @@ impl<'a> Walker<'_, 'a> {
                     return None;
                 };
                 let (ns, field, location) = (ns.clone(), field.clone(), location.clone());
+                // `Entity.data.query()` on an entity whose file name is its
+                // class name: the data companion's accessor (data.md §3.5),
+                // not a state variable of the module.
+                if field == "data"
+                    && self
+                        .namespace(&ns)
+                        .is_some_and(|members| members.state_var("data").is_none())
+                {
+                    return None;
+                }
                 let found = self.qualified_state(&ns, &field, &location)?;
                 if let Some(internal) = found {
                     *expression = HirExpression::Variable {

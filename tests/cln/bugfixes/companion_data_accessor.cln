@@ -1,0 +1,23 @@
+// Test: bugfixes/companion_data_accessor
+// Grammar: method_call (identifier "." "data" "." identifier argument_list)
+// Semantic: decision CLS-09 (gap CLS-18) — `Entity.data.method(...)` calls the method of the companion class `EntityData`; data.md §3.5
+// Fixed in: compiler 0.33.224
+// Expected output:
+//   query for Ana
+//   2
+
+start:
+	print(Person.data.describe("Ana"))
+	Person p = Person(data: 2)
+	integer d = p.data
+	print(d)
+
+class Person
+	public:
+		integer data
+
+class PersonData
+	functions:
+		public:
+			string describe(string name)
+				return "query for {name}"

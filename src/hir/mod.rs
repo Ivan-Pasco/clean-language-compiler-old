@@ -12,6 +12,7 @@ use crate::error::CompilerError;
 // HashMap import removed - not needed in HIR definitions
 
 pub mod capability_defaults;
+pub mod class_extension;
 pub mod hir_builder;
 pub mod later_cps;
 pub mod module_scope;

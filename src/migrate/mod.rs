@@ -14,6 +14,7 @@ pub mod auth;
 pub mod bytes;
 pub mod client;
 pub mod collector;
+pub mod data;
 pub mod engine;
 pub mod jobs;
 pub mod locale;
@@ -289,11 +290,35 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
             println!("{shown}: note: {note}");
         }
         *todos += outcome.todos.len();
+        for (new_path, _) in &outcome.new_files {
+            println!("{shown}: [data-model] writes {}", new_path.display());
+        }
+        if outcome.remove {
+            println!("{shown}: [data-model] the file holds no code any more: removed");
+        }
         if outcome.changed() {
             changed_files += 1;
             change_count += outcome.changes.len();
-            if options.write && outcome.source != text {
-                if let Err(e) = std::fs::write(path, &outcome.source) {
+            if options.write && (outcome.source != text || !outcome.new_files.is_empty()) {
+                for (new_path, content) in &outcome.new_files {
+                    if new_path.exists() {
+                        eprintln!("{}: exists already, not overwritten", new_path.display());
+                        *todos += 1;
+                        continue;
+                    }
+                    if let Some(dir) = new_path.parent() {
+                        let _ = std::fs::create_dir_all(dir);
+                    }
+                    if let Err(e) = std::fs::write(new_path, content) {
+                        eprintln!("{}: cannot write: {e}", new_path.display());
+                    }
+                }
+                let result = if outcome.remove {
+                    std::fs::remove_file(path)
+                } else {
+                    std::fs::write(path, &outcome.source)
+                };
+                if let Err(e) = result {
                     eprintln!("{shown}: cannot write: {e}");
                 }
                 return true;
@@ -310,6 +335,10 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
         let mut foreign_written = false;
         let mut round_todos = 0;
         for path in &files {
+            if !path.exists() {
+                // Removed by an earlier rewrite (its data models moved out).
+                continue;
+            }
             let Ok(text) = std::fs::read_to_string(path) else {
                 eprintln!("{}: cannot read", path.display());
                 continue;

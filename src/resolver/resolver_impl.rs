@@ -3464,6 +3464,43 @@ impl NameResolver {
     /// 5. Regular instance method call.
     ///
     /// A `base.method(args)` call is resolved first.
+    /// `Entity.data.method(args)` when `Entity` names a class: the static
+    /// call `EntityData.method(args)` on its data companion. `None` when
+    /// `Entity` is not a class (a variable's `data` field is an ordinary
+    /// field access).
+    fn resolve_companion_call(
+        &mut self,
+        entity: &str,
+        method: &str,
+        arguments: &[HirExpression],
+        location: &SourceLocation,
+    ) -> Option<Result<ResolvedHirExpression, ()>> {
+        let is_class = |this: &Self, name: &str| {
+            this.symbol_table
+                .lookup_symbol(name)
+                .and_then(|id| this.symbol_table.get_symbol(id))
+                .is_some_and(|s| matches!(s.kind, SymbolKind::Class { .. }))
+        };
+        if !is_class(self, entity) {
+            return None;
+        }
+        let companion = format!("{entity}Data");
+        if !is_class(self, &companion) {
+            self.error_with_help(
+                &format!(
+                    "`{entity}.data.{method}(...)` calls a query of the data companion `{companion}`, which is not declared"
+                ),
+                Some(format!(
+                    "Declare `data {companion}:` with a `queries:` block holding `{method}` (in a project: app/data/{companion}.cln)"
+                )),
+                location.clone(),
+                "SEM001",
+            );
+            return Some(Err(()));
+        }
+        Some(self.resolve_namespace_call_expression(&companion, method, arguments, location))
+    }
+
     fn resolve_method_call_expression(
         &mut self,
         receiver: &HirExpression,
@@ -3471,6 +3508,20 @@ impl NameResolver {
         arguments: &[HirExpression],
         location: &SourceLocation,
     ) -> Result<ResolvedHirExpression, ()> {
+        // `User.data.findByEmail(e)`: a query of the data companion
+        // `UserData`, reached through the entity's name (decision CLS-09
+        // keeps this one companion form, gap CLS-18; data.md §3.5).
+        if let HirExpression::FieldAccess { object, field, .. } = receiver {
+            if field == "data" {
+                if let HirExpression::Variable { name, .. } = object.as_ref() {
+                    if let Some(result) =
+                        self.resolve_companion_call(name, method, arguments, location)
+                    {
+                        return result;
+                    }
+                }
+            }
+        }
         // A method on a plugin field (`"{req.method}"` lowers to
         // `req.method.toString()`): the field's value is the receiver.
         if let Some(dotted) = Self::field_chain_text(receiver) {

@@ -2619,6 +2619,7 @@ fn register_batch_emitters(linker: &mut Linker<PluginState>) -> Result<()> {
                         methods: builder_class.methods,
                         cans: Vec::new(),
                         table_name: None,
+                        extend: None,
                         method_entries: None,
                     }
                 }

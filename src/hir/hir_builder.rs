@@ -84,7 +84,7 @@ pub struct LanguageHelperCall {
 /// Registry entry for a callable's parameter list, used for named-argument resolution
 /// (FUNC008–FUNC011 per foundation/spec/semantic-rules.md).
 #[derive(Debug, Clone)]
-struct CallableSignature {
+pub struct CallableSignature {
     /// Ordered list of parameter names exactly as declared.
     param_names: Vec<String>,
     /// The default value of each parameter, `None` for a required one.
@@ -301,6 +301,29 @@ impl HirBuilder {
     /// then turns the state rules off.
     pub fn with_release_mode(mut self, release: bool) -> Self {
         self.release_mode = release;
+        self
+    }
+
+    /// The callable signatures (free functions, constructors and methods)
+    /// declared in `program`, for named arguments in calls from other files
+    /// of the same build.
+    pub fn collect_signatures(
+        program: &Program,
+    ) -> std::collections::HashMap<String, CallableSignature> {
+        let mut builder = HirBuilder::new();
+        let _ = builder.collect_automatic_constructors(program);
+        builder.prescan_signatures(program);
+        builder.named_arg_registry
+    }
+
+    /// Signatures declared in the other files of the build: a call with
+    /// named arguments to a function or class of another file reorders
+    /// them like a call in the same file. The file's own declarations win.
+    pub fn with_external_signatures(
+        mut self,
+        signatures: std::collections::HashMap<String, CallableSignature>,
+    ) -> Self {
+        self.named_arg_registry = signatures;
         self
     }
 
@@ -762,7 +785,13 @@ impl HirBuilder {
                 .map(|field| Parameter {
                     name: field.name.clone(),
                     type_: field.type_.clone(),
-                    default_value: field.default_value.clone(),
+                    // An optional field without a starting value holds
+                    // `none` (type-system.md §8), so its argument may be
+                    // left out.
+                    default_value: field.default_value.clone().or_else(|| {
+                        matches!(field.type_, crate::ast::Type::Nullable(_))
+                            .then(|| crate::ast::Expression::Literal(crate::ast::Value::None))
+                    }),
                     default_location: class.location.clone(),
                 })
                 .collect();
