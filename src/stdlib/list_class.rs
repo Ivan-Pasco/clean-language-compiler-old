@@ -4,10 +4,15 @@
 //! (see `foundation/spec/platform/MEMORY_MODEL.md`):
 //!
 //! ```text
-//! [length: i32 @0][capacity: i32 @4][type_id: i32 @8][flags: i32 @12][elements @16]
+//! [length: i32 @0][capacity: i32 @4][data: i32 @8][flags: i32 @12][first elements @16]
 //! ```
 //!
-//! `capacity` counts 4-byte slots, so an f64 element occupies two of them.
+//! `data` is the address of the elements. A new list keeps them inline,
+//! right after the header (`data = list + 16`); growing moves them to a
+//! larger block and updates `data`, so the list's own address never changes
+//! and every holder of the list sees the change (MEMORY_MODEL.md).
+//! `capacity` counts the 4-byte slots at `data`, so an f64 element occupies
+//! two of them.
 //! Element stride is 4 bytes for i32-represented values (integer, boolean,
 //! string and object pointers) and 8 bytes for `number` (f64).
 //!
@@ -23,7 +28,6 @@
 //! never applies to them.
 
 use crate::codegen::CodeGenerator;
-use crate::codegen::LIST_TYPE_ID;
 use crate::error::CompilerError;
 use crate::mir::mir_types::AnyTypeTag;
 use crate::stdlib::json_class::JSON_TAG_NUMBER;
@@ -32,8 +36,19 @@ use crate::stdlib::{register_stdlib_function, register_stdlib_function_with_loca
 use crate::types::WasmType;
 use wasm_encoder::{BlockType, Instruction, MemArg, ValType};
 
-/// Byte offset of the first element.
+/// Byte offset of the inline elements of a new list (the header size).
 pub(crate) const DATA: i32 = 16;
+
+/// Byte offset of the header field holding the address of the elements.
+pub(crate) const DATA_PTR: u64 = 8;
+
+/// Push the address of the elements of the list in `list_local`.
+pub(crate) fn data_ptr(list_local: u32) -> [Instruction<'static>; 2] {
+    [
+        Instruction::LocalGet(list_local),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
+    ]
+}
 
 /// The runtime function that stops the program with RUN022 (`__list_index_error(list, index)`).
 pub(crate) const LIST_INDEX_ERROR: &str = "__list_index_error";
@@ -80,23 +95,23 @@ impl Elem {
 
     pub(crate) fn load(self) -> Instruction<'static> {
         match self {
-            Elem::F64 => Instruction::F64Load(mem(DATA as u64, 3)),
-            Elem::I64 => Instruction::I64Load(mem(DATA as u64, 3)),
-            Elem::I32 | Elem::Str | Elem::Boxed => Instruction::I32Load(mem(DATA as u64, 2)),
+            Elem::F64 => Instruction::F64Load(mem(0, 3)),
+            Elem::I64 => Instruction::I64Load(mem(0, 3)),
+            Elem::I32 | Elem::Str | Elem::Boxed => Instruction::I32Load(mem(0, 2)),
         }
     }
 
     pub(crate) fn store(self) -> Instruction<'static> {
         match self {
-            Elem::F64 => Instruction::F64Store(mem(DATA as u64, 3)),
-            Elem::I64 => Instruction::I64Store(mem(DATA as u64, 3)),
-            Elem::I32 | Elem::Str | Elem::Boxed => Instruction::I32Store(mem(DATA as u64, 2)),
+            Elem::F64 => Instruction::F64Store(mem(0, 3)),
+            Elem::I64 => Instruction::I64Store(mem(0, 3)),
+            Elem::I32 | Elem::Str | Elem::Boxed => Instruction::I32Store(mem(0, 2)),
         }
     }
 }
 
-/// Push the address `list + index * stride` (element offset is folded into the
-/// load/store `MemArg`).
+/// Push the address `data + index * stride` of an element of the list in
+/// `list_local`; `Elem::load` / `Elem::store` use it as is.
 pub(crate) fn elem_addr(
     list_local: u32,
     index_local: u32,
@@ -104,6 +119,7 @@ pub(crate) fn elem_addr(
 ) -> Vec<Instruction<'static>> {
     vec![
         Instruction::LocalGet(list_local),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
         Instruction::LocalGet(index_local),
         Instruction::I32Const(elem.stride()),
         Instruction::I32Mul,
@@ -140,11 +156,12 @@ fn emit_alloc_like(
         Instruction::I32Const(stride / 4),
         Instruction::I32Mul,
         Instruction::I32Store(mem(4, 2)),
-        // type id
+        // elements inline after the header
         Instruction::LocalGet(dst_local),
-        Instruction::LocalGet(src_local),
-        Instruction::I32Load(mem(8, 2)),
-        Instruction::I32Store(mem(8, 2)),
+        Instruction::LocalGet(dst_local),
+        Instruction::I32Const(DATA),
+        Instruction::I32Add,
+        Instruction::I32Store(mem(DATA_PTR, 2)),
         // behavior flags
         Instruction::LocalGet(dst_local),
         Instruction::LocalGet(src_local),
@@ -153,7 +170,7 @@ fn emit_alloc_like(
     ]
 }
 
-/// Allocate a fresh list (type id `LIST_TYPE_ID`, no behavior flags) holding
+/// Allocate a fresh list (elements inline, no behavior flags) holding
 /// `len_local` elements of `stride` bytes; capacity is the slot count.
 pub(crate) fn emit_alloc_fresh(
     malloc: u32,
@@ -178,18 +195,39 @@ pub(crate) fn emit_alloc_fresh(
         Instruction::I32Mul,
         Instruction::I32Store(mem(4, 2)),
         Instruction::LocalGet(dst_local),
-        Instruction::I32Const(LIST_TYPE_ID as i32),
-        Instruction::I32Store(mem(8, 2)),
+        Instruction::LocalGet(dst_local),
+        Instruction::I32Const(DATA),
+        Instruction::I32Add,
+        Instruction::I32Store(mem(DATA_PTR, 2)),
         Instruction::LocalGet(dst_local),
         Instruction::I32Const(0),
         Instruction::I32Store(mem(12, 2)),
     ]
 }
 
-/// Copy `words_local` 4-byte words from `src_local + 16` to
-/// `dst_local + 16 + dst_word_offset_local * 4`, using `i_local` as counter.
+/// Where `emit_copy_words` reads from.
+#[derive(Clone, Copy)]
+enum Source {
+    /// The elements of the list in this local.
+    List(u32),
+    /// The address in this local.
+    Address(u32),
+}
+
+impl Source {
+    fn push(self) -> Vec<Instruction<'static>> {
+        match self {
+            Source::List(list) => data_ptr(list).to_vec(),
+            Source::Address(addr) => vec![Instruction::LocalGet(addr)],
+        }
+    }
+}
+
+/// Copy `words_local` 4-byte words from `src` to the elements of the list in
+/// `dst_local`, starting `dst_word_offset_local` words in, using `i_local` as
+/// counter.
 fn emit_copy_words(
-    src_local: u32,
+    src: Source,
     dst_local: u32,
     dst_word_offset_local: Option<u32>,
     words_local: u32,
@@ -205,6 +243,7 @@ fn emit_copy_words(
         Instruction::I32GeS,
         Instruction::BrIf(1),
         Instruction::LocalGet(dst_local),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
         Instruction::LocalGet(i_local),
     ];
     if let Some(off) = dst_word_offset_local {
@@ -215,13 +254,15 @@ fn emit_copy_words(
         Instruction::I32Const(4),
         Instruction::I32Mul,
         Instruction::I32Add,
-        Instruction::LocalGet(src_local),
+    ]);
+    v.extend(src.push());
+    v.extend([
         Instruction::LocalGet(i_local),
         Instruction::I32Const(4),
         Instruction::I32Mul,
         Instruction::I32Add,
-        Instruction::I32Load(mem(DATA as u64, 2)),
-        Instruction::I32Store(mem(DATA as u64, 2)),
+        Instruction::I32Load(mem(0, 2)),
+        Instruction::I32Store(mem(0, 2)),
         Instruction::LocalGet(i_local),
         Instruction::I32Const(1),
         Instruction::I32Add,
@@ -250,7 +291,7 @@ fn emit_halt_if_empty(list_local: u32, len_local: u32) -> Vec<Instruction<'stati
 /// `first` / `last` / `peek`: params (list); local 1 = len.
 fn gen_end_element(elem: Elem, last: bool) -> Vec<Instruction<'static>> {
     let mut v = emit_halt_if_empty(0, 1);
-    v.push(Instruction::LocalGet(0));
+    v.extend(data_ptr(0));
     if last {
         v.extend([
             Instruction::LocalGet(1),
@@ -445,8 +486,8 @@ fn gen_reverse(malloc: u32, elem: Elem) -> Vec<Instruction<'static>> {
     ]);
     // dst[i] = src[len - 1 - i]
     v.extend(elem_addr(2, 3, elem));
+    v.extend(data_ptr(0));
     v.extend([
-        Instruction::LocalGet(0),
         Instruction::LocalGet(1),
         Instruction::I32Const(1),
         Instruction::I32Sub,
@@ -528,19 +569,20 @@ fn gen_slice(malloc: u32, elem: Elem) -> Vec<Instruction<'static>> {
     ]);
     v.extend(emit_alloc_like(malloc, 0, 3, 4, stride));
     v.extend([
-        // words = new_len * slots per element; src_base = list + start * stride
+        // words = new_len * slots per element; src_base = data + start * stride
         Instruction::LocalGet(3),
         Instruction::I32Const(stride / 4),
         Instruction::I32Mul,
         Instruction::LocalSet(6),
         Instruction::LocalGet(0),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
         Instruction::LocalGet(1),
         Instruction::I32Const(stride),
         Instruction::I32Mul,
         Instruction::I32Add,
         Instruction::LocalSet(7),
     ]);
-    v.extend(emit_copy_words(7, 4, None, 6, 5));
+    v.extend(emit_copy_words(Source::Address(7), 4, None, 6, 5));
     v.push(Instruction::LocalGet(4));
     v
 }
@@ -679,7 +721,7 @@ fn gen_sort(malloc: u32, elem: Elem, str_cmp: Option<u32>) -> Vec<Instruction<'s
         Instruction::I32Mul,
         Instruction::LocalSet(5),
     ]);
-    v.extend(emit_copy_words(0, 2, None, 5, 3));
+    v.extend(emit_copy_words(Source::List(0), 2, None, 5, 3));
     v.extend([
         Instruction::I32Const(1),
         Instruction::LocalSet(3),
@@ -747,12 +789,11 @@ fn gen_sort(malloc: u32, elem: Elem, str_cmp: Option<u32>) -> Vec<Instruction<'s
 }
 
 /// `insert(index, value)`: params (list, index, value);
-/// locals 3 = old_len, 4 = list (possibly moved), 5 = new_len, 6 = j.
+/// locals 3 = old_len, 4 = list (as `list.add` returns it), 5 = new_len, 6 = j.
 ///
 /// Appends through `list.add` / `list.add_f64` (which grows the block and
 /// honours behavior flags), then rotates the new element into `index`.
-/// Returns the possibly moved list pointer; the MIR builder writes it back
-/// into the receiver. Halts when `index` is outside `0..=length`.
+/// Returns the list (a growing list moves its elements, never its header). Halts when `index` is outside `0..=length`.
 fn gen_insert(elem: Elem, list_add: u32) -> Vec<Instruction<'static>> {
     let stride = elem.stride();
     let mut v = vec![
@@ -1059,8 +1100,8 @@ fn gen_concat(malloc: u32, elem: Elem) -> Vec<Instruction<'static>> {
         Instruction::I32Mul,
         Instruction::LocalSet(8),
     ]);
-    v.extend(emit_copy_words(0, 5, None, 7, 6));
-    v.extend(emit_copy_words(1, 5, Some(7), 8, 6));
+    v.extend(emit_copy_words(Source::List(0), 5, None, 7, 6));
+    v.extend(emit_copy_words(Source::List(1), 5, Some(7), 8, 6));
     v.push(Instruction::LocalGet(5));
     v
 }
@@ -1811,7 +1852,7 @@ impl ListClass {
             }
         }
 
-        // insert — returns the possibly moved list pointer
+        // insert — returns the list
         let insert = register_stdlib_function_with_locals(
             codegen,
             "list.insert",

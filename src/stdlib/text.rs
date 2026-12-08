@@ -967,8 +967,13 @@ pub fn register_text_functions(codegen: &mut CodeGenerator) -> Result<(), Compil
         get(3),
         I::Call(char_end),
         set(5),
-        // list[slot] = text bytes [offset, end)
+        // list.data[slot] = text bytes [offset, end)
         get(2),
+        I::I32Load(MemArg {
+            offset: crate::stdlib::list_class::DATA_PTR,
+            align: 2,
+            memory_index: 0,
+        }),
         get(4),
         I::I32Const(4),
         I::I32Mul,
@@ -978,7 +983,7 @@ pub fn register_text_functions(codegen: &mut CodeGenerator) -> Result<(), Compil
         get(5),
         I::Call(substring_bytes),
         I::I32Store(MemArg {
-            offset: crate::stdlib::list_class::DATA as u64,
+            offset: 0,
             align: 2,
             memory_index: 0,
         }),

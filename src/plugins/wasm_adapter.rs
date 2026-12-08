@@ -1215,10 +1215,10 @@ impl WasmPluginAdapter {
         //   str_ptr   - pointer to length-prefixed source string
         //   delim_ptr - pointer to length-prefixed delimiter string
         //
-        // Returns a pointer to a list structure:
-        //   Header (16 bytes): [length: i32, capacity: i32, type_tag: i32, flags: i32]
-        //   Data (4 bytes * length): i32 pointers, each pointing to a
-        //                            length-prefixed substring in linear memory.
+        // Returns a pointer to a list structure (MEMORY_MODEL.md):
+        //   Header (16 bytes): [length: i32, capacity: i32, data: i32, flags: i32]
+        //   Data (4 bytes * length, right after the header, where `data`
+        //   points): i32 pointers, each to a length-prefixed substring.
         //
         // Returns 0 on any memory error.
         linker.func_wrap(
@@ -1251,7 +1251,7 @@ impl WasmPluginAdapter {
                 }
 
                 // Build the list header + pointer array.
-                // Header: [length(i32), capacity(i32), type_tag(i32), flags(i32)] = 16 bytes
+                // Header: [length(i32), capacity(i32), data(i32), flags(i32)] = 16 bytes
                 // Each element is a 4-byte i32 pointer.
                 let header_size = 16usize;
                 let data_size = count * 4;
@@ -1278,12 +1278,13 @@ impl WasmPluginAdapter {
                     }
                 }
 
-                // Write header: length = count, capacity = count, type_tag = 0, flags = 0
+                // Write header: length = count, capacity = count,
+                // data = the elements after the header, flags = 0
                 let count_u32 = count as u32;
                 let header_bytes = [
                     count_u32.to_le_bytes(),
                     count_u32.to_le_bytes(),
-                    0u32.to_le_bytes(),
+                    ((list_ptr + header_size) as u32).to_le_bytes(),
                     0u32.to_le_bytes(),
                 ]
                 .concat();
@@ -2096,8 +2097,7 @@ impl WasmPluginAdapter {
     // =========================================
     fn register_list_functions(linker: &mut Linker<PluginState>) -> Result<()> {
         // env.list.push_f64(list, value) -> list — append an f64 element.
-        // Returns the list pointer the caller must use from then on: the
-        // same list when it had room, or a grown copy.
+        // Returns the list; a full list moves its elements, never its header.
         linker.func_wrap(
             "env",
             "list.push_f64",
@@ -4838,13 +4838,13 @@ fn host_allocate_in_memory(
 /// `list.push_f64(list, value) -> list` for plugin code.
 ///
 /// List layout (MEMORY_MODEL.md, `list.allocate`): a 16-byte header
-/// `[length:i32][capacity:i32][type_id:i32][flags:i32]` followed by the
-/// elements. `capacity` counts 4-byte slots — `list.allocate` reserves
-/// `capacity * 4` bytes — and an f64 element takes two of them. When the
-/// next element does not fit, the list is copied into a block with double
-/// the room and the new pointer is returned, like the runtime's growable
-/// lists. Returns 0 (with the cause recorded for the trap report) when the
-/// pointer is invalid or memory runs out; never writes past the list.
+/// `[length:i32][capacity:i32][data:i32][flags:i32]`; the elements are at
+/// `data`. `capacity` counts 4-byte slots at `data` and an f64 element takes
+/// two of them. When the next element does not fit, the elements move to a
+/// block with double the room and `data` / `capacity` are updated; the
+/// header stays where it is, so every holder of the list sees the element.
+/// Returns the list, or 0 (with the cause recorded for the trap report) when
+/// the pointer is invalid or memory runs out; never writes past the list.
 fn list_push_f64(mut caller: Caller<'_, PluginState>, list_ptr: i32, value: f64) -> i32 {
     const HEADER: usize = 16;
     let Some(memory) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
@@ -4858,32 +4858,45 @@ fn list_push_f64(mut caller: Caller<'_, PluginState>, list_ptr: i32, value: f64)
         return 0;
     };
     let read = |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap()) as usize;
-    let (length, capacity) = (read(0), read(4));
+    let (length, capacity, data_word) = (read(0), read(4), read(8));
+    // A module built before compiler 0.33.219 keeps a type id (below 16) in
+    // the `data` word, its elements right after the header, and expects a
+    // full list to be copied whole to a new address.
+    let legacy = data_word < HEADER;
+    let elements = if legacy { ptr + HEADER } else { data_word };
     let used = length * 8;
     let room = capacity * 4;
-    if used > room || ptr + HEADER + room > data.len() {
+    if used > room || elements + room > data.len() {
         // A header that claims more than the list holds or than memory has.
         return 0;
     }
 
-    let (list, room) = if used + 8 <= room {
-        (ptr, room)
+    let (list, elements) = if used + 8 <= room {
+        (ptr, elements)
     } else {
         let new_room = (room * 2).max(used + 8).max(64);
-        let Some((_, new_ptr)) =
-            host_allocate_in_memory(&mut caller, HEADER + new_room, PluginState::allocate)
+        let block = if legacy { HEADER + new_room } else { new_room };
+        let Some((_, new_block)) =
+            host_allocate_in_memory(&mut caller, block, PluginState::allocate)
         else {
             return 0;
         };
         let data = memory.data_mut(&mut caller);
-        data.copy_within(ptr..ptr + HEADER + used, new_ptr);
-        data[new_ptr + 4..new_ptr + 8].copy_from_slice(&((new_room / 4) as u32).to_le_bytes());
-        (new_ptr, new_room)
+        let capacity = ((new_room / 4) as u32).to_le_bytes();
+        if legacy {
+            data.copy_within(ptr..ptr + HEADER + used, new_block);
+            data[new_block + 4..new_block + 8].copy_from_slice(&capacity);
+            (new_block, new_block + HEADER)
+        } else {
+            data.copy_within(elements..elements + used, new_block);
+            data[ptr + 4..ptr + 8].copy_from_slice(&capacity);
+            data[ptr + 8..ptr + 12].copy_from_slice(&(new_block as u32).to_le_bytes());
+            (ptr, new_block)
+        }
     };
-    debug_assert!(used + 8 <= room);
 
     let data = memory.data_mut(&mut caller);
-    let at = list + HEADER + used;
+    let at = elements + used;
     data[at..at + 8].copy_from_slice(&value.to_le_bytes());
     data[list..list + 4].copy_from_slice(&((length + 1) as u32).to_le_bytes());
     list as i32
@@ -5446,19 +5459,21 @@ mod tests {
         }
     }
 
-    /// `list.push_f64` appends within the list's capacity and grows the list
-    /// (returning the new pointer) when it is full, instead of writing past
-    /// the allocation.
+    /// `list.push_f64` appends within the list's capacity and, when it is
+    /// full, moves the elements to a larger block instead of writing past the
+    /// allocation. The header keeps its address (#145).
+    // Updated: #145 — a growing list keeps its header and moves its elements
+    // (MEMORY_MODEL.md "List / Array"); it used to be copied whole.
     #[test]
     fn list_push_f64_grows_a_full_list() {
-        // A list at 1024 with capacity 2 slots (= one f64), followed by a
-        // guard word that must survive.
+        // A list at 1024 with capacity 2 slots (= one f64) at data = 1040,
+        // followed by a guard word that must survive.
         let wat = r#"
             (module
               (import "env" "list.push_f64" (func $push (param i32 f64) (result i32)))
               (memory (export "memory") 2)
               (global (export "__heap_ptr") (mut i32) (i32.const 4096))
-              (data (i32.const 1024) "\00\00\00\00\02\00\00\00\00\00\00\00\00\00\00\00")
+              (data (i32.const 1024) "\00\00\00\00\02\00\00\00\10\04\00\00\00\00\00\00")
               (data (i32.const 1048) "\ef\be\ad\de")
               (func (export "run") (result i32)
                 (local $l i32)
@@ -5481,20 +5496,67 @@ mod tests {
         let data = memory.data(&store);
         let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
         let f64_at = |at: usize| f64::from_le_bytes(data[at..at + 8].try_into().unwrap());
-        assert_ne!(list, 1024, "a full list must be copied, not overflowed");
+        assert_eq!(list, 1024, "the list keeps its address");
         assert_eq!(word(list), 3, "length");
         assert!(
             word(list + 4) as usize * 4 >= 3 * 8,
             "capacity covers the elements"
         );
+        let elements = word(list + 8) as usize;
+        assert_ne!(elements, 1040, "a full list moves its elements");
         assert_eq!(
-            [f64_at(list + 16), f64_at(list + 24), f64_at(list + 32)],
+            [
+                f64_at(elements),
+                f64_at(elements + 8),
+                f64_at(elements + 16)
+            ],
             [1.5, 2.5, 3.5]
         );
         assert_eq!(
             word(1048),
             0xdead_beef,
             "memory after the old list is untouched"
+        );
+    }
+
+    /// A module built before compiler 0.33.219 keeps a type id in the `data`
+    /// word: `list.push_f64` writes right after the header and copies a full
+    /// list whole, as that module expects.
+    #[test]
+    fn list_push_f64_keeps_the_layout_of_older_modules() {
+        let wat = r#"
+            (module
+              (import "env" "list.push_f64" (func $push (param i32 f64) (result i32)))
+              (memory (export "memory") 2)
+              (global (export "__heap_ptr") (mut i32) (i32.const 4096))
+              (data (i32.const 1024) "\00\00\00\00\04\00\00\00\04\00\00\00\00\00\00\00")
+              (func (export "run") (result i32)
+                (local $l i32)
+                i32.const 1024
+                f64.const 1.5
+                call $push
+                local.set $l
+                local.get $l
+                f64.const 2.5
+                call $push
+                local.set $l
+                local.get $l
+                f64.const 3.5
+                call $push))
+        "#;
+        let (mut store, instance, memory) =
+            instantiate_with(wat, WasmPluginAdapter::register_list_functions);
+        let run: TypedFunc<(), i32> = instance.get_typed_func(&mut store, "run").unwrap();
+        let list = run.call(&mut store, ()).expect("push must not trap") as usize;
+        let data = memory.data(&store);
+        let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+        let f64_at = |at: usize| f64::from_le_bytes(data[at..at + 8].try_into().unwrap());
+        assert_ne!(list, 1024, "a full list of an older module is copied whole");
+        assert_eq!(word(list), 3, "length");
+        assert_eq!(word(list + 8), 4, "the type id is kept");
+        assert_eq!(
+            [f64_at(list + 16), f64_at(list + 24), f64_at(list + 32)],
+            [1.5, 2.5, 3.5]
         );
     }
 

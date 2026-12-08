@@ -36,24 +36,30 @@ pub const STRING_DATA_OFFSET: u32 = 4;
 
 pub const PAIRS_COUNT_OFFSET: u32 = 0;
 pub const PAIRS_CAPACITY_OFFSET: u32 = 4;
-pub const PAIRS_HEADER_SIZE: u32 = 8;
+pub const PAIRS_ENTRIES_PTR_OFFSET: u32 = 8;
+pub const PAIRS_HEADER_SIZE: u32 = 16; // a new map's entries follow the header
 pub const PAIRS_ENTRY_SIZE: u32 = 8;
 pub const PAIRS_KEY_OFFSET: u32 = 0;
 pub const PAIRS_VAL_OFFSET: u32 = 4;
 
 /// List/Array memory layout (matches list_ops.rs and MIR codegen):
 /// - Offset 0: size (i32, 4 bytes)
-/// - Offset 4: capacity (i32, 4 bytes)
-/// - Offset 8: type_id (i32, 4 bytes)
+/// - Offset 4: capacity (i32, 4-byte slots at `data`)
+/// - Offset 8: data (i32, address of the elements)
 /// - Offset 12: behavior flags (i32, 4 bytes)
-/// - Offset 16: elements (i32 or f64 depending on type)
+/// - Offset 16: the elements of a new list (`data = list + 16`)
 ///
-/// CRITICAL: This 16-byte header format MUST match:
+/// A growing list moves its elements to a larger block and updates `data`;
+/// the header never moves, so every holder of the list sees the change.
+///
+/// CRITICAL: This header format MUST match:
 ///   - stdlib/list_ops.rs generate_list_allocate()
 ///   - stdlib/list_class.rs and stdlib/list_behavior.rs
-///   - mir_codegen GetElementPtr for list access (offset 16)
+///   - mir_codegen GetElementPtr for list access (through `data`)
+///   - every host that builds or reads a list (MEMORY_MODEL.md)
 pub const LIST_LENGTH_OFFSET: u32 = 0;
-pub const LIST_DATA_OFFSET: u32 = 16; // Elements start after 16-byte header
+pub const LIST_DATA_PTR_OFFSET: u32 = 8;
+pub const LIST_DATA_OFFSET: u32 = 16; // Inline elements of a new list
 pub const LIST_ELEMENT_SIZE_I32: u32 = 4;
 
 /// Global variable indices.

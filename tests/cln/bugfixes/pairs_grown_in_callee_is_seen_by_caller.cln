@@ -1,0 +1,91 @@
+// Test: bugfixes/pairs_grown_in_callee_is_seen_by_caller
+// Grammar: function_call, index_assignment, pairs_type
+// Semantic: type-system "Composite & Generic Types": a pairs is one value
+//   shared by every name that holds it; an entry a callee sets is seen by
+//   the caller, also when the pairs grows (#145)
+// Fixed in: compiler 0.33.219
+// Expected output:
+//   21
+//   {"a":1,"x1":1,"x2":2,"x3":3,"x4":4,"x5":5,"x6":6,"x7":7,"x8":8,"x9":9,"x10":10,"x11":11,"x12":12,"x13":13,"x14":14,"x15":15,"x16":16,"x17":17,"x18":18,"x19":19,"x20":20}
+//   30
+//   30
+//   30
+//   21
+//   20
+//   12
+//   7
+//   21
+//   99
+//   21
+//   21
+//   11
+//
+// Regression: a pairs grew by moving to a new block; the caller kept the old
+// address, so the entries a callee set were lost once the pairs was full.
+
+start:
+	pairs<string, any> p = {a: 1}
+	put(p, 20)
+	print(p.length())
+	print(json.dataToText(p))
+	Tags t = Tags()
+	tagAll(t, 30)
+	print(t.tags.length())
+	print(t.tags["k30"])
+	t.tagOwn(11)
+	print(t.tags.length())
+	pairs<string, list<integer>> lists = {xs: [1]}
+	grow(lists["xs"], 20)
+	print(lists["xs"].length())
+	print(lists["xs"][20])
+	pairs<string, integer> first = {a: 1}
+	pairs<string, integer> second = {b: 2}
+	list<pairs<string, integer>> maps = [first, second]
+	count(maps[0], 11)
+	print(maps[0].length())
+	print(maps[0]["k7"])
+	pairs<string, integer> shared = {a: 1}
+	pairs<string, integer> alias = shared
+	count(alias, 20)
+	alias["k1"] = 99
+	print(shared.length())
+	print(shared["k1"])
+	pairs<string, integer> holder = {a: 1}
+	fillAndKeep(maps, holder)
+	print(holder.length())
+	print(maps[2].length())
+	print(maps[3].length())
+
+class Tags
+	public:
+		pairs<string, integer> tags
+
+	constructor()
+		tags = {}
+
+	functions:
+		public:
+			void tagOwn(integer n)
+				count(tags, n)
+
+functions:
+	void put(pairs<string, any> data, integer n)
+		iterate i in 1 to n
+			integer v = i
+			data["x{i}"] = v
+	void count(pairs<string, integer> data, integer n)
+		iterate i in 1 to n
+			integer v = i
+			data["k{i}"] = v
+	void tagAll(Tags owner, integer n)
+		pairs<string, integer> own = owner.tags
+		count(own, n)
+	void grow(list<integer> items, integer n)
+		iterate i in 1 to n
+			items.add(i)
+	void fillAndKeep(list<pairs<string, integer>> maps, pairs<string, integer> data)
+		count(data, 20)
+		maps.add(data)
+		pairs<string, integer> extra = {z: 0}
+		count(extra, 10)
+		maps.add(extra)

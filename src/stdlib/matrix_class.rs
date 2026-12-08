@@ -26,7 +26,7 @@
 
 use crate::codegen::CodeGenerator;
 use crate::error::CompilerError;
-use crate::stdlib::list_class::{elem_addr, emit_alloc_fresh, mem, missing, Elem, DATA};
+use crate::stdlib::list_class::{elem_addr, emit_alloc_fresh, mem, missing, Elem, DATA_PTR};
 use crate::stdlib::register_stdlib_function_with_locals;
 use crate::types::WasmType;
 use wasm_encoder::{BlockType, Instruction, ValType};
@@ -173,11 +173,12 @@ fn raise_return(message: u32, err_raise: u32, zero: Instruction<'static>) -> Cod
 fn row(matrix: u32, index: u32) -> Code {
     vec![
         get(matrix),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
         get(index),
         Instruction::I32Const(4),
         Instruction::I32Mul,
         Instruction::I32Add,
-        Instruction::I32Load(mem(DATA as u64, 2)),
+        Instruction::I32Load(mem(0, 2)),
     ]
 }
 
@@ -185,12 +186,13 @@ fn row(matrix: u32, index: u32) -> Code {
 fn store_row(matrix: u32, index: u32, value: u32) -> Code {
     vec![
         get(matrix),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
         get(index),
         Instruction::I32Const(4),
         Instruction::I32Mul,
         Instruction::I32Add,
         get(value),
-        Instruction::I32Store(mem(DATA as u64, 2)),
+        Instruction::I32Store(mem(0, 2)),
     ]
 }
 
@@ -330,7 +332,8 @@ fn gen_cols_checked() -> (Frame, Code) {
         Instruction::Return,
         Instruction::End,
         get(0),
-        Instruction::I32Load(mem(DATA as u64, 2)),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
+        Instruction::I32Load(mem(0, 2)),
         Instruction::I32Load(mem(0, 2)),
         set(cols),
     ]);
@@ -359,7 +362,8 @@ fn gen_cols() -> Code {
         Instruction::I32Const(0),
         Instruction::Else,
         get(0),
-        Instruction::I32Load(mem(DATA as u64, 2)),
+        Instruction::I32Load(mem(DATA_PTR, 2)),
+        Instruction::I32Load(mem(0, 2)),
         Instruction::I32Load(mem(0, 2)),
         Instruction::End,
     ]

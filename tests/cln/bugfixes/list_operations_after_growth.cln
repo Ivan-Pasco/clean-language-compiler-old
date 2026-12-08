@@ -1,0 +1,152 @@
+// Test: bugfixes/list_operations_after_growth
+// Grammar: method_call, index_expression, iterate_statement
+// Semantic: stdlib core "List Module"; type-system "Composite & Generic
+//   Types": every list operation reads a list whose items moved when it grew
+//   (#145)
+// Fixed in: compiler 0.33.219
+// Expected output:
+//   12
+//   1
+//   12
+//   true
+//   false
+//   5
+//   11
+//   [4,5,6]
+//   [12,11,10,9,8,7,6,5,4,3,2,1]
+//   [1,2,3,4,5,6,7,8,9,10,11,12]
+//   1-2-3-4-5-6-7-8-9-10-11-12
+//   78
+//   12
+//   1
+//   [100,2,3,4,5,6,7,8,9,10,11,99]
+//   10
+//   [3,4,5,6,7,8,9,10,11,99,7]
+//   [1.5,2.5,3.5,4.5,5.5,6.5,7.5,8.5,9.5,10.5]
+//   10.5
+//   ["w1","w2","w3","w4","w5","w6","w7","w8","w9","w10"]
+//   w1,w10,w2
+//   [true,false,true,false,true,false,true,false,true,false]
+//   9
+//   3
+//   1
+//   9
+//   [1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9]
+//   3
+//   9
+//   {"n":[1,2,3,4,5,6,7,8,9,10]}
+//   2
+//   20
+//   [2,3]
+//   12
+//
+// Regression: list code read the elements right after the list header; a
+// list that grew keeps its elements elsewhere.
+
+start:
+	list<integer> xs = []
+	fill(xs, 12)
+	print(xs.length())
+	print(xs[0])
+	print(xs.last())
+	print(xs.contains(12))
+	print(xs.contains(13))
+	print(xs.indexOf(6))
+	print(xs.lastIndexOf(12))
+	print(json.dataToText(xs.slice(3, 6)))
+	print(json.dataToText(xs.reverse()))
+	print(json.dataToText(xs.reverse().sort()))
+	list<string> words = []
+	iterate x in xs
+		words.add(x.toString())
+	print(words.join("-"))
+	integer sum = 0
+	iterate x in xs
+		sum = sum + x
+	print(sum)
+	print(xs.removeLast() + 0)
+	print(xs.first())
+	xs[0] = 100
+	xs.add(99)
+	print(json.dataToText(xs))
+	xs.remove(0)
+	print(xs[8])
+	xs.remove(0)
+	xs.insert(10, 7)
+	print(json.dataToText(xs))
+	list<number> ns = []
+	iterate i in 1 to 10
+		ns.add(i.toNumber() + 0.5)
+	print(json.dataToText(ns))
+	print(ns.last())
+	list<string> ws = []
+	iterate i in 1 to 10
+		ws.add("w{i}")
+	print(json.dataToText(ws))
+	list<string> sorted = ws.sort()
+	string s0 = sorted[0]
+	string s1 = sorted[1]
+	string s2 = sorted[2]
+	print("{s0},{s1},{s2}")
+	list<boolean> flags = []
+	iterate i in 1 to 10
+		flags.add(i % 2 == 1)
+	print(json.dataToText(flags))
+	list<integer>.unique seen = []
+	iterate i in 1 to 9
+		seen.add(i)
+	iterate i in 1 to 9
+		seen.add(i)
+	print(seen.length())
+	list<integer>.line queue = []
+	iterate i in 1 to 9
+		queue.add(i)
+	queue.remove()
+	queue.remove()
+	print(queue.peek())
+	list<integer>.pile stack = []
+	iterate i in 1 to 9
+		stack.add(i)
+	print(stack.remove() - 8)
+	print(stack.peek() + 1)
+	list<integer> nine = []
+	iterate i in 1 to 9
+		nine.add(i)
+	print(json.dataToText(nine + nine))
+	list<list<integer>> grid = [[1, 2], [3, 4]]
+	grid.add([5, 6])
+	print(grid.length())
+	print(grid[2][1] + 3)
+	pairs<string, any> doc = {}
+	list<integer> tenth = []
+	iterate i in 1 to 10
+		tenth.add(i)
+	doc["n"] = tenth
+	print(json.dataToText(doc))
+	list<integer?> maybe = []
+	iterate i in 1 to 9
+		maybe.add(none)
+	maybe[1] = 2
+	print(maybe[1] default 0)
+	list<string> parts = "a,b".split(",")
+	iterate i in 1 to 18
+		parts.add("x")
+	print(parts.length())
+	list<integer> picked = nine.slice(1, 3)
+	print(json.dataToText(picked))
+	list<Item> items = []
+	iterate i in 1 to 12
+		items.add(Item(i))
+	print(items[11].id)
+
+class Item
+	public:
+		integer id
+
+	constructor(integer idParam)
+		id = idParam
+
+functions:
+	void fill(list<integer> items, integer n)
+		iterate i in 1 to n
+			items.add(i)

@@ -4,8 +4,14 @@
 //!
 //! Pairs memory layout:
 //!   [count: i32 at offset 0]       — number of key/value entries currently stored
-//!   [capacity: i32 at offset 4]    — maximum entries before reallocation is needed
-//!   [entries at offset 8, each 8 bytes: key_ptr (i32) + val_ptr (i32)]
+//!   [capacity: i32 at offset 4]    — entries the block at `entries` holds
+//!   [entries: i32 at offset 8]     — address of the entries, each 8 bytes:
+//!                                    key_ptr (i32) + val_ptr (i32)
+//!   [0: i32 at offset 12]
+//!   [the entries of a new map at offset 16]
+//!
+//! A full map moves its entries to a larger block and updates `entries`;
+//! the header never moves, so every holder of the map sees the change.
 //!
 //! Offsets within each entry (relative to entry base):
 //!   [key_ptr: i32 at offset 0]
@@ -21,8 +27,10 @@ use wasm_encoder::{BlockType, Instruction, MemArg, ValType};
 pub const PAIRS_COUNT_OFFSET: u32 = 0;
 /// Offset of the capacity field from the map base pointer.
 pub const PAIRS_CAPACITY_OFFSET: u32 = 4;
-/// Total header size in bytes before the first entry.
-pub const PAIRS_HEADER_SIZE: u32 = 8;
+/// Offset of the field holding the address of the entries.
+pub const PAIRS_ENTRIES_PTR_OFFSET: u32 = 8;
+/// Header size in bytes; a new map keeps its entries right after it.
+pub const PAIRS_HEADER_SIZE: u32 = 16;
 /// Size of one key/value entry in bytes.
 pub const PAIRS_ENTRY_SIZE: u32 = 8;
 /// Offset of the key pointer within an entry.
@@ -168,7 +176,7 @@ pub(crate) fn gen_pairs_new_impl(malloc_idx: u32) -> Vec<Instruction<'static>> {
         Instruction::I32Const(8),
         Instruction::End,
         Instruction::LocalSet(0), // local 0 = effective_capacity
-        // size = 8 + effective_capacity * 8
+        // size = 16 + effective_capacity * 8
         Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
         Instruction::LocalGet(0),
         Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
@@ -193,6 +201,23 @@ pub(crate) fn gen_pairs_new_impl(malloc_idx: u32) -> Vec<Instruction<'static>> {
             align: 2,
             memory_index: 0,
         }),
+        // mem[ptr + PAIRS_ENTRIES_PTR_OFFSET] = ptr + PAIRS_HEADER_SIZE
+        Instruction::LocalGet(1),
+        Instruction::LocalGet(1),
+        Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
+        Instruction::I32Add,
+        Instruction::I32Store(MemArg {
+            offset: PAIRS_ENTRIES_PTR_OFFSET as u64,
+            align: 2,
+            memory_index: 0,
+        }),
+        Instruction::LocalGet(1),
+        Instruction::I32Const(0),
+        Instruction::I32Store(MemArg {
+            offset: 12,
+            align: 2,
+            memory_index: 0,
+        }),
         // return ptr
         Instruction::LocalGet(1),
     ]
@@ -201,14 +226,14 @@ pub(crate) fn gen_pairs_new_impl(malloc_idx: u32) -> Vec<Instruction<'static>> {
 /// Generate WASM instructions for
 /// __pairs_set(map_ptr: i32, key_ptr: i32, val_ptr: i32) -> i32
 ///
-/// Sets (or inserts) a key/value pair in the map and returns the map's
-/// address. If the key already exists (by byte-equality), the value is updated
-/// in place. Otherwise the entry is appended; a full map is first moved to a
-/// block with double the capacity (minimum 8), so the returned address may
-/// differ from `map_ptr` and the caller must keep using the returned one.
+/// Sets (or inserts) a key/value pair in the map and returns the map. If the
+/// key already exists (by byte-equality), the value is updated in place.
+/// Otherwise the entry is appended; a full map first moves its entries to a
+/// block with double the capacity (minimum 8). The header never moves, so the
+/// map keeps its address.
 ///
 /// Parameters:
-///   local 0 = map_ptr (i32) — replaced by the new block when the map grows
+///   local 0 = map_ptr (i32)
 ///   local 1 = key_ptr (i32)
 ///   local 2 = val_ptr (i32)
 ///
@@ -217,7 +242,7 @@ pub(crate) fn gen_pairs_new_impl(malloc_idx: u32) -> Vec<Instruction<'static>> {
 ///   local 4 = i         (i32) — loop counter (scan, then copy offset)
 ///   local 5 = entry_ptr (i32)
 ///   local 6 = new_cap   (i32)
-///   local 7 = new_ptr   (i32)
+///   local 7 = new_ptr   (i32) — the new entries block
 ///
 /// Block structure:
 ///   block $outer (void)          -- early exit; depth from inside: 0=this
@@ -261,10 +286,13 @@ pub fn gen_pairs_set(str_eq_idx: u32, malloc_idx: u32) -> Vec<Instruction<'stati
         Instruction::LocalGet(3),
         Instruction::I32GeS,
         Instruction::BrIf(1), // break to $scan_outer (fall through to append)
-        // entry_ptr = map_ptr + 8 + i * 8
+        // entry_ptr = map.entries + i * 8
         Instruction::LocalGet(0),
-        Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
-        Instruction::I32Add,
+        Instruction::I32Load(MemArg {
+            offset: PAIRS_ENTRIES_PTR_OFFSET as u64,
+            align: 2,
+            memory_index: 0,
+        }),
         Instruction::LocalGet(4),
         Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
         Instruction::I32Mul,
@@ -319,12 +347,10 @@ pub fn gen_pairs_set(str_eq_idx: u32, malloc_idx: u32) -> Vec<Instruction<'stati
         Instruction::I32Const(8),
         Instruction::LocalSet(6),
         Instruction::End,
-        // new_ptr = malloc(8 + new_cap * 8)
-        Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
+        // new_ptr = malloc(new_cap * 8): the new entries block
         Instruction::LocalGet(6),
         Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
         Instruction::I32Mul,
-        Instruction::I32Add,
         Instruction::Call(malloc_idx),
         Instruction::LocalTee(7),
         // Memory cannot grow: trap instead of losing the entry.
@@ -332,24 +358,23 @@ pub fn gen_pairs_set(str_eq_idx: u32, malloc_idx: u32) -> Vec<Instruction<'stati
         Instruction::If(BlockType::Empty),
         Instruction::Unreachable,
         Instruction::End,
-        // Copy the header and the `count` entries word by word:
-        // for (i = 0; i < 8 + count * 8; i += 4) new_ptr[i] = map_ptr[i]
+        // Copy the `count` entries word by word:
+        // for (i = 0; i < count * 8; i += 4) new_ptr[i] = entries[i]
         Instruction::I32Const(0),
         Instruction::LocalSet(4),
         Instruction::Block(BlockType::Empty), // $copy_done
         Instruction::Loop(BlockType::Empty),  // $copy
         Instruction::LocalGet(4),
-        Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
         Instruction::LocalGet(3),
         Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
         Instruction::I32Mul,
-        Instruction::I32Add,
         Instruction::I32GeS,
         Instruction::BrIf(1), // to $copy_done
         Instruction::LocalGet(7),
         Instruction::LocalGet(4),
         Instruction::I32Add,
         Instruction::LocalGet(0),
+        Instruction::I32Load(word(PAIRS_ENTRIES_PTR_OFFSET)),
         Instruction::LocalGet(4),
         Instruction::I32Add,
         Instruction::I32Load(word(0)),
@@ -361,17 +386,21 @@ pub fn gen_pairs_set(str_eq_idx: u32, malloc_idx: u32) -> Vec<Instruction<'stati
         Instruction::Br(0), // continue $copy
         Instruction::End,   // end $copy
         Instruction::End,   // end $copy_done
-        // mem[new_ptr + PAIRS_CAPACITY_OFFSET] = new_cap; continue with new_ptr
+        // The header keeps its address: record the new block in it.
+        Instruction::LocalGet(0),
         Instruction::LocalGet(7),
+        Instruction::I32Store(word(PAIRS_ENTRIES_PTR_OFFSET)),
+        Instruction::LocalGet(0),
         Instruction::LocalGet(6),
         Instruction::I32Store(word(PAIRS_CAPACITY_OFFSET)),
-        Instruction::LocalGet(7),
-        Instruction::LocalSet(0),
         Instruction::End, // end grow
-        // entry_ptr = map_ptr + 8 + count * 8
+        // entry_ptr = map.entries + count * 8
         Instruction::LocalGet(0),
-        Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
-        Instruction::I32Add,
+        Instruction::I32Load(MemArg {
+            offset: PAIRS_ENTRIES_PTR_OFFSET as u64,
+            align: 2,
+            memory_index: 0,
+        }),
         Instruction::LocalGet(3),
         Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
         Instruction::I32Mul,
@@ -404,7 +433,7 @@ pub fn gen_pairs_set(str_eq_idx: u32, malloc_idx: u32) -> Vec<Instruction<'stati
             memory_index: 0,
         }),
         Instruction::End,         // end $outer
-        Instruction::LocalGet(0), // the (possibly moved) map
+        Instruction::LocalGet(0), // the map
     ]
 }
 
@@ -455,10 +484,13 @@ pub fn gen_pairs_get(str_eq_idx: u32) -> Vec<Instruction<'static>> {
         Instruction::LocalGet(2),
         Instruction::I32GeS,
         Instruction::BrIf(1), // break to $scan_outer
-        // entry_ptr = map_ptr + 8 + i * 8
+        // entry_ptr = map.entries + i * 8
         Instruction::LocalGet(0),
-        Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
-        Instruction::I32Add,
+        Instruction::I32Load(MemArg {
+            offset: PAIRS_ENTRIES_PTR_OFFSET as u64,
+            align: 2,
+            memory_index: 0,
+        }),
         Instruction::LocalGet(3),
         Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
         Instruction::I32Mul,
@@ -534,10 +566,13 @@ pub fn gen_pairs_has(str_eq_idx: u32) -> Vec<Instruction<'static>> {
         Instruction::LocalGet(2),
         Instruction::I32GeS,
         Instruction::BrIf(1), // break to $scan_outer
-        // entry_ptr = map_ptr + 8 + i * 8
+        // entry_ptr = map.entries + i * 8
         Instruction::LocalGet(0),
-        Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
-        Instruction::I32Add,
+        Instruction::I32Load(MemArg {
+            offset: PAIRS_ENTRIES_PTR_OFFSET as u64,
+            align: 2,
+            memory_index: 0,
+        }),
         Instruction::LocalGet(3),
         Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
         Instruction::I32Mul,

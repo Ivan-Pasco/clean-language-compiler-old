@@ -7,9 +7,8 @@
 //! allocated next (in `while_outer_list_push_escape.cln`, the strings being
 //! pushed: `first=` printed empty and `total_len` was garbage).
 //!
-//! Fix: `list.add` moves a full list to a block with double the capacity and
-//! returns the new address; the MIR builder writes the returned pointer back
-//! into the receiver variable or field.
+//! Fix: `list.add` moves a full list's elements to a block with double the
+//! capacity and records it in the list header, which never moves (#145).
 //!
 //! The test grows two lists that were allocated back to back, so an
 //! overflowing push on the first lands on the second's header, then sums

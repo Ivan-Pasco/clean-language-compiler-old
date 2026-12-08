@@ -1,0 +1,61 @@
+// Test: bugfixes/collection_large_growth_in_callee
+// Grammar: function_call, method_call
+// Semantic: type-system "Composite & Generic Types": a list or pairs grown
+//   by a callee through many moves of its items is still the caller's (#145)
+// Fixed in: compiler 0.33.219
+// Expected output:
+//   200001
+//   20000100000
+//   200000
+//   100000
+//   5000050000
+//   30001
+//   s30000
+//   2001
+//   2000
+//   200001
+//
+// Regression: every growth moved the list to a new block; only the first
+// block's items were seen by the caller.
+
+start:
+	list<integer> xs = [0]
+	grow(xs, 200000)
+	print(xs.length())
+	integer sum = 0
+	iterate x in xs
+		sum = sum + x
+	print(sum)
+	print(xs[200000])
+	list<number> ns = []
+	growNumbers(ns, 100000)
+	print(ns.length())
+	number total = 0.0
+	iterate n in ns
+		total = total + n
+	print(total.toInteger())
+	list<string> ss = ["s"]
+	growStrings(ss, 30000)
+	print(ss.length())
+	print(ss[30000])
+	pairs<string, integer> tags = {a: 0}
+	tag(tags, 2000)
+	print(tags.length())
+	print(tags["k2000"])
+	list<integer> alias = xs
+	print(alias.length())
+
+functions:
+	void grow(list<integer> items, integer n)
+		iterate i in 1 to n
+			items.add(i)
+	void growNumbers(list<number> items, integer n)
+		iterate i in 1 to n
+			items.add(i.toNumber())
+	void growStrings(list<string> items, integer n)
+		iterate i in 1 to n
+			items.add("s{i}")
+	void tag(pairs<string, integer> data, integer n)
+		iterate i in 1 to n
+			integer v = i
+			data["k{i}"] = v

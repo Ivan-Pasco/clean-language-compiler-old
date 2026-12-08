@@ -4,7 +4,6 @@
 //! native allocator.
 
 use crate::codegen::CodeGenerator;
-use crate::codegen::LIST_TYPE_ID;
 use crate::error::CompilerError;
 use crate::stdlib::list_class::{missing, ListClass};
 use crate::stdlib::register_stdlib_function;
@@ -85,7 +84,8 @@ impl ListManager {
         // hand out misaligned blocks.
         //
         // Memory layout per list (see native_stdlib LIST_* constants):
-        // [size:i32 @0][cap:i32 @4][type_id:i32 @8][flags:i32 @12][elements @16].
+        // [size:i32 @0][cap:i32 @4][data:i32 @8][flags:i32 @12][elements @16];
+        // `data` points at the inline elements until the list grows.
         // Every header word is written: `__malloc` does not zero memory, and
         // a stale flags word would give a plain list behaviors it never had.
         // The elements region is not zeroed; list.push / list.add write it.
@@ -109,9 +109,11 @@ impl ListManager {
             Instruction::LocalGet(1),
             Instruction::LocalGet(0),
             Instruction::I32Store(header(4)),
-            // type id
+            // data: the elements right after the header
             Instruction::LocalGet(1),
-            Instruction::I32Const(LIST_TYPE_ID as i32),
+            Instruction::LocalGet(1),
+            Instruction::I32Const(LIST_HEADER_BYTES),
+            Instruction::I32Add,
             Instruction::I32Store(header(8)),
             // behavior flags: none
             Instruction::LocalGet(1),

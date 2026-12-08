@@ -254,7 +254,7 @@ A `while` / `iterate` whose body always ends in `break` (or `return`) has no bac
 - Registering an allocating stdlib function before `register_memory_operations` — `__malloc` does not exist yet, which previously left `padStart`/`padEnd` as identity functions.
 - Allocating through the host's `memory_runtime.mem_alloc` import. Compiled code allocates only with `__malloc` (MEMORY_MODEL.md "Allocation"; boxes, class instances, object literals, class JSON trees and validators moved in #40). The import stays because EXECUTION_LAYERS.md lists `memory_runtime.*` as always emitted. Regression: `tests/test_compiled_code_allocates_with_malloc.rs`.
 - f64-returning stdlib functions named `list.*` / `string.*`: the MIR return-type heuristic treats those prefixes as i32. Use an internal `__` name and `record_wasm_return_type`.
-- New lists must set capacity to the allocated slot count (4-byte slots; two per `number`) — `list.add` trusts it when appending in place.
+- New lists must set capacity to the allocated slot count (4-byte slots; two per `number`) and `data` (offset 8) to `list + 16` — `list.add` trusts both when appending in place (§30).
 
 ## 17. Compile Entry Points Share Two Front Ends
 
@@ -419,3 +419,13 @@ Literals: a decimal literal above `i64::MAX` lexes as `UnsignedIntegerLiteral` (
 **Loops (CF-02..CF-09):** `build_range_for_loop` copies the end and the step (`snapshot_value`) before the first pass and checks a non-literal step with `emit_fatal_check` ("range step is 0"); the list loop copies the list reference and reads its length once. A literal `step 0` is SEM004 in `infer_range_expression`; `inclusive` is a parse error.
 
 **Regression:** `tests/test_phase3_semantics.rs`, `tests/cln/bugfixes/text_counts_unicode_code_points.cln`, `operator_precedence_power_and_comparison.cln`, `loop_end_step_and_list_worked_out_once.cln`, `any_used_without_conversion_rejected.cln`, `variable_read_before_set_rejected.cln`, `loop_name_is_read_only.cln`, `range_step_zero_rejected.cln`, `range_step_zero_at_run_time_stops.cln`, `json_whole_numbers_stay_integer.cln`.
+
+## 30. Lists and Pairs Keep Their Address (#145, compiler 0.33.219)
+
+**What:** a list or pairs is one shared value. Its 16-byte header never moves; the items live at the address in the header (`data` at offset 8 for a list, `entries` at offset 8 for a pairs), which is `header + 16` for a new collection. `list.add` / `list.add_f64` / `list.add_i64` (`list_behavior.rs`) and `pairs.set` (`pairs_ops.rs`) move only the items to a block of double the room and update `data`/`entries` and `capacity`. Before, growth moved the whole collection and the MIR builder wrote the new address back into the receiver variable or field, so every other holder (the caller of a function, an alias, a collection element, a task) kept the old block and lost the new items. The write-back is gone.
+
+**Rule:** every element access goes through the header: `list_class::elem_addr` / `data_ptr` (offset-0 `Elem::load` / `store`), `emit_list_element_address` (`GetElementPtr`), the JSON/any converters (`json_class.rs`), `file.lines`, matrix rows and the class-JSON list builder. Reading `list + 16 + i * stride` is only right until the list first grows — the tests in `tests/cln/bugfixes/list_operations_after_growth.cln` grow every list before using it. Hosts: `string.split` writes `data = list + 16`; `list.push_f64` writes at `data` and never moves the header (wasm_adapter, wasmtime_runner, clean-server host-bridge, frame.ui loader).
+
+**State without `start:`:** a non-literal state initializer runs at the top of its file's start. A file without `start:` now gets a synthesized one (`HirBuilder`, empty location, so IMPORT006 does not fire) and a browser build keeps the state-initialization prefix of every file's start (`lib.rs` `state_init_prefix`, matched by the declarations' locations). Before, frame.ui's `__ui_islands_<tag>` / `instance_<tag>` stayed 0 in `frontend.wasm`; the objects lived at address 0 and only worked through the old write-back. Regression: `tests/test_state_initialized_without_start.rs`.
+
+**Regression:** `tests/cln/bugfixes/list_grown_in_callee_is_seen_by_caller.cln`, `pairs_grown_in_callee_is_seen_by_caller.cln`, `collection_grown_in_task_is_seen_by_caller.cln`, `list_operations_after_growth.cln`, `collection_large_growth_in_callee.cln`.

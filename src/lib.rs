@@ -1609,6 +1609,37 @@ fn extract_package_target(entry_source: &str) -> Option<String> {
     None
 }
 
+/// The statements at the top of `start` that give the state variables of
+/// `state` their declared values (`HirBuilder` puts them there, located at
+/// their declarations). A browser build keeps these and drops the rest.
+fn state_init_prefix(
+    start: &crate::hir::HirFunction,
+    state: Option<&crate::hir::HirStateBlock>,
+) -> Vec<crate::hir::HirStatement> {
+    let Some(state) = state else {
+        return Vec::new();
+    };
+    let declared: Vec<&crate::ast::SourceLocation> = state
+        .declarations
+        .iter()
+        .map(|decl| &decl.location)
+        .collect();
+    start
+        .body
+        .statements
+        .iter()
+        .take_while(|statement| {
+            let location = match statement {
+                crate::hir::HirStatement::Assignment { location, .. }
+                | crate::hir::HirStatement::Expression { location, .. } => location,
+                _ => return false,
+            };
+            declared.contains(&location)
+        })
+        .cloned()
+        .collect()
+}
+
 /// Returns true if a module is server-only and must be excluded from a
 /// `frontend.wasm` build. Used by `compile_multi_file_client_mode`.
 ///
@@ -2077,6 +2108,8 @@ fn run_multi_file_frontend(
         let mut extra_start_stmts: Vec<crate::hir::HirStatement> = Vec::new();
         // Non-entry modules' `start:` bodies, in compilation order.
         let mut module_starts: Vec<(String, crate::hir::HirFunction)> = Vec::new();
+        // The state initialization at the top of the entry's start body.
+        let mut entry_state_init: Vec<crate::hir::HirStatement> = Vec::new();
         let mut all_imports = Vec::new();
         let mut all_tests = Vec::new();
         let mut all_externals = Vec::new();
@@ -2572,6 +2605,10 @@ fn run_multi_file_frontend(
                     merged_screen_blocks.extend(hir.screen_blocks.iter().cloned());
                     if module.is_entry {
                         start_function = hir.start_function.clone();
+                        entry_state_init = start_function
+                            .as_ref()
+                            .map(|start| state_init_prefix(start, hir.state.as_ref()))
+                            .unwrap_or_default();
                         strip_checks = hir.strip_checks;
                         merged_watch_blocks = hir.watch_blocks.clone();
                         root_location = Some(hir.location.clone());
@@ -2606,7 +2643,16 @@ fn run_multi_file_frontend(
                                 import_scope_errors.push(error);
                             }
                         }
-                        module_starts.push((module.name.clone(), module_start.clone()));
+                        let mut module_start = module_start.clone();
+                        if client_mode {
+                            // A browser build runs no module's own start code,
+                            // only the initialization of its state.
+                            module_start.body.statements =
+                                state_init_prefix(&module_start, hir.state.as_ref());
+                        }
+                        if !module_start.body.statements.is_empty() || !client_mode {
+                            module_starts.push((module.name.clone(), module_start));
+                        }
                     }
                     for import in &hir.imports {
                         all_imports.push(import.clone());
@@ -2628,10 +2674,8 @@ fn run_multi_file_frontend(
         // every non-entry start body to a private function and call it, in
         // compilation order, ahead of the entry start body — instead of
         // splicing the statements into one shared scope (SEM007 clash).
-        // Client builds never run non-entry start bodies (see below).
-        if client_mode {
-            module_starts.clear();
-        }
+        // Client builds keep only the state initialization of a non-entry
+        // start body (see where `module_starts` is filled).
         for (module_name, module_start) in module_starts {
             let base: String = module_name
                 .chars()
@@ -2679,20 +2723,20 @@ fn run_multi_file_frontend(
         // client_init. See expander.rs `collect_slot_statements` and `expand_program`.
         if client_mode {
             // CLIENT_PULLS_SERVER: non-entry module start: blocks are server-side
-            // code (db init, migration registration, etc.) — always discard them
-            // in client builds. The entry module's start_function was already
+            // code (db init, migration registration, etc.) — client builds
+            // keep only their state initialization (`extra_start_stmts` calls
+            // those). The entry module's start_function was already
             // cleared and rebuilt by the expander to contain only browser-safe
             // plugin output (program_init + client_init). See expander.rs.
-            extra_start_stmts.clear();
-
             let any_client_init = registry
                 .as_ref()
                 .map(|r| r.any_plugin_declares_lifecycle_slot("client_init"))
                 .unwrap_or(false);
             if !any_client_init {
-                // Legacy path: no client_init slot, clear the entry start body too.
+                // Legacy path: no client_init slot, clear the entry start body
+                // too, except the initialization of its state.
                 if let Some(ref mut sf) = start_function {
-                    sf.body.statements.clear();
+                    sf.body.statements = std::mem::take(&mut entry_state_init);
                 }
             }
             // When any_client_init: the expander already replaced the entry

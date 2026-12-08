@@ -688,7 +688,7 @@ fn block_class(w: &mut Writer, block: &ValidatorBlock) {
     }
     w.line(4, "return names");
     w.line(0, "");
-    // __checkInto(data, prefix, errors)
+    // __checkInto(data, prefix)
     w.line(
         3,
         "__ValidatorRun __checkInto(pairs<string, any> data, string prefix)",

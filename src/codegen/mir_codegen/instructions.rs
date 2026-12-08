@@ -3647,8 +3647,8 @@ impl MirCodeGenerator<'_> {
     /// Address of `list[index]`, with the list pointer on the stack.
     ///
     /// Stops the program (the trap RUN022) when `index` is outside
-    /// `0..length`, as `.get(index)` does (decision 2.1). The list header is 16 bytes (size,
-    /// capacity, type_id, flags; `native_stdlib::LIST_DATA_OFFSET`) and the
+    /// `0..length`, as `.get(index)` does (decision 2.1). The elements are at
+    /// the address in the list header (`native_stdlib::LIST_DATA_PTR_OFFSET`) and the
     /// stride comes from the element type the MIR builder puts in the
     /// destination's `Ptr<T>`: 8 bytes for f64/i64 elements, 4 otherwise.
     fn emit_list_element_address(
@@ -3692,30 +3692,30 @@ impl MirCodeGenerator<'_> {
                 )
             })?;
         // One unsigned compare covers `index < 0 || index >= length`. Out of
-        // range, the trap (RUN022) stops the program; the access pointed at
-        // the list header after it only keeps the WASM valid.
-        let to_header = -(crate::codegen::native_stdlib::LIST_DATA_OFFSET as i32 / element_stride);
+        // range, the trap (RUN022) stops the program; the index 0 after it
+        // only keeps the WASM valid.
+        let word = |offset: u32| wasm_encoder::MemArg {
+            offset: offset as u64,
+            align: 2,
+            memory_index: 0,
+        };
         self.current_instructions.extend([
             Instruction::LocalGet(index_local),
             Instruction::LocalGet(list_local),
-            Instruction::I32Load(wasm_encoder::MemArg {
-                offset: crate::codegen::native_stdlib::LIST_LENGTH_OFFSET as u64,
-                align: 2,
-                memory_index: 0,
-            }),
+            Instruction::I32Load(word(crate::codegen::native_stdlib::LIST_LENGTH_OFFSET)),
             Instruction::I32GeU,
             Instruction::If(BlockType::Empty),
             Instruction::LocalGet(list_local),
             Instruction::LocalGet(index_local),
             Instruction::Call(index_error),
-            Instruction::I32Const(to_header),
+            Instruction::I32Const(0),
             Instruction::LocalSet(index_local),
             Instruction::End,
+            // data + index * stride
+            Instruction::I32Load(word(crate::codegen::native_stdlib::LIST_DATA_PTR_OFFSET)),
             Instruction::LocalGet(index_local),
             Instruction::I32Const(element_stride),
             Instruction::I32Mul,
-            Instruction::I32Add,
-            Instruction::I32Const(crate::codegen::native_stdlib::LIST_DATA_OFFSET as i32),
             Instruction::I32Add,
         ]);
         Ok(())

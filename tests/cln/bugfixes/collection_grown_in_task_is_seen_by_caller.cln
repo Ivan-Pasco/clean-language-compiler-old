@@ -1,0 +1,47 @@
+// Test: bugfixes/collection_grown_in_task_is_seen_by_caller
+// Grammar: later_declaration, background_statement
+// Semantic: async "Start expression", "Background Functions"; type-system
+//   "Composite & Generic Types": a list or pairs grown by a `later` or
+//   `background` call is the caller's list or pairs (#145)
+// Fixed in: compiler 0.33.219
+// Expected output:
+//   before
+//   21
+//   21
+//   20
+//   26
+//   start done
+//   41
+//   31
+//
+// Regression: a task that grew a list or pairs past its room moved it to a
+// new block, so the caller (and the next task) still saw the old items.
+
+start:
+	list<integer> xs = [1]
+	pairs<string, integer> tags = {a: 1}
+	later integer added = start grow(xs, 20)
+	print("before")
+	print(added + 1)
+	print(xs.length())
+	print(xs[20])
+	later integer counted = start tag(tags, 25)
+	print(counted)
+	background grow(xs, 20)
+	background tag(tags, 30)
+	background report(xs, tags)
+	print("start done")
+
+functions:
+	integer grow(list<integer> items, integer n)
+		iterate i in 1 to n
+			items.add(i)
+		return n
+	integer tag(pairs<string, integer> data, integer n)
+		iterate i in 1 to n
+			integer v = i
+			data["k{i}"] = v
+		return data.length()
+	void report(list<integer> items, pairs<string, integer> data)
+		print(items.length())
+		print(data.length())

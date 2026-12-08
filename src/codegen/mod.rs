@@ -26,9 +26,6 @@ use self::memory::MemoryUtils;
 pub use mir_codegen::{MirCodeGenerator, MirCodegenResult};
 use type_manager::TypeManager;
 
-/// Type id stored in a list's header (offset 8).
-pub const LIST_TYPE_ID: u32 = 4;
-
 /// Lowest address a data segment may occupy: the first kilobyte is the
 /// null-pointer guard.
 ///

@@ -989,8 +989,8 @@ impl JsonClass {
 
     /// Generate WASM body for `__json_from_cln_list(list_ptr: i32, elem_tag: i32) -> i32`.
     ///
-    /// Converts a native Clean list (header `[len@0][cap@4][type_id@8][pad@12]`,
-    /// raw elements from offset 16) into the JSON-array tree layout
+    /// Converts a native Clean list (header `[len@0][cap@4][data@8][flags@12]`,
+    /// raw elements at `data`) into the JSON-array tree layout
     /// `[count:i32][boxed_elem_ptr_0:i32]…` that `__json_stringify_array`
     /// expects. Each element is wrapped in a fresh 12-byte boxed Any
     /// `[tag][val_lo][val_hi]` so the recursive stringify walks correctly even
@@ -1019,7 +1019,7 @@ impl JsonClass {
         //   6: json_array_ptr (result)
         //   7: dest_slot_addr (in json array)
         //   8: elem_stride (4 or 8)
-        const LIST_DATA_OFFSET: u32 = 16;
+        const LIST_DATA_PTR_OFFSET: u64 = 8;
         let mut v: Vec<Instruction<'static>> = Vec::new();
 
         // count = mem[list_ptr + 0]
@@ -1081,10 +1081,13 @@ impl JsonClass {
             Instruction::LocalGet(2),
             Instruction::I32GeU,
             Instruction::BrIf(1),
-            // elem_addr = list_ptr + 16 + i * elem_stride
+            // elem_addr = list.data + i * elem_stride
             Instruction::LocalGet(0),
-            Instruction::I32Const(LIST_DATA_OFFSET as i32),
-            Instruction::I32Add,
+            Instruction::I32Load(MemArg {
+                offset: LIST_DATA_PTR_OFFSET,
+                align: 2,
+                memory_index: 0,
+            }),
             Instruction::LocalGet(3),
             Instruction::LocalGet(8),
             Instruction::I32Mul,
@@ -1209,8 +1212,8 @@ impl JsonClass {
 
     /// Generate WASM body for `__json_from_cln_pairs(pairs_ptr: i32, val_tag: i32) -> i32`.
     ///
-    /// Converts a native Clean pairs map (header `[count@0][cap@4]`, entries
-    /// from offset 8 as `[key_ptr][val]` of 8 bytes) into the JSON-object
+    /// Converts a native Clean pairs map (header `[count@0][cap@4][entries@8]`,
+    /// entries `[key_ptr][val]` of 8 bytes at `entries`) into the JSON-object
     /// tree layout `[count:i32][key_ptr][boxed_val_ptr]…` of BOXED_ANY_ABI §3.3. Each value is wrapped in a fresh
     /// 12-byte boxed Any tagged with `val_tag`; the key string pointer is
     /// reused as-is (strings are immutable).
@@ -1226,7 +1229,7 @@ impl JsonClass {
         //   7: json_object_ptr (result)
         //   8: box_ptr (12-byte boxed Any per entry)
         //   9: dest_entry_addr (in json object)
-        const PAIRS_HEADER_SIZE: u32 = 8;
+        const PAIRS_ENTRIES_PTR_OFFSET: u64 = 8;
         const PAIRS_ENTRY_SIZE: u32 = 8;
         let mut v: Vec<Instruction<'static>> = Vec::new();
 
@@ -1274,10 +1277,13 @@ impl JsonClass {
             Instruction::LocalGet(2),
             Instruction::I32GeU,
             Instruction::BrIf(1),
-            // entry_addr = pairs_ptr + 8 + i * 8
+            // entry_addr = pairs.entries + i * 8
             Instruction::LocalGet(0),
-            Instruction::I32Const(PAIRS_HEADER_SIZE as i32),
-            Instruction::I32Add,
+            Instruction::I32Load(MemArg {
+                offset: PAIRS_ENTRIES_PTR_OFFSET,
+                align: 2,
+                memory_index: 0,
+            }),
             Instruction::LocalGet(3),
             Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
             Instruction::I32Mul,
@@ -1431,7 +1437,7 @@ impl JsonClass {
 
     /// Generate WASM body for `__json_from_cln_list_boxed(list_ptr: i32) -> i32`.
     ///
-    /// The Clean list keeps its 4-byte elements from offset 16; each one is a
+    /// The Clean list keeps its 4-byte elements at `data`; each one is a
     /// boxed-Any pointer and goes into the JSON array `[count][elem_ptr]…`
     /// unchanged, except that 0 becomes a null box (`__json_try_decode_v2`).
     fn generate_from_cln_list_boxed_instructions(
@@ -1468,18 +1474,19 @@ impl JsonClass {
             Instruction::LocalGet(1),
             Instruction::I32GeU,
             Instruction::BrIf(1),
-            // json_array_ptr[4 + i*4] = box_or_null(mem[list_ptr + 16 + i*4])
+            // json_array_ptr[4 + i*4] = box_or_null(list.data[i])
             Instruction::LocalGet(3),
             Instruction::LocalGet(2),
             Instruction::I32Const(4),
             Instruction::I32Mul,
             Instruction::I32Add,
             Instruction::LocalGet(0),
+            Instruction::I32Load(word(8)),
             Instruction::LocalGet(2),
             Instruction::I32Const(4),
             Instruction::I32Mul,
             Instruction::I32Add,
-            Instruction::I32Load(word(16)),
+            Instruction::I32Load(word(0)),
             Instruction::Call(null_or_box_idx),
             Instruction::I32Store(word(4)),
             Instruction::LocalGet(2),
@@ -1545,7 +1552,7 @@ impl JsonClass {
             Instruction::LocalTee(3),
             Instruction::LocalGet(2),
             Instruction::I32Store(word(0)),
-            // for i in 0..count: list[16 + i*4] = raw[4 + i*4]
+            // for i in 0..count: list.data[i] = raw[4 + i*4]
             Instruction::I32Const(0),
             Instruction::LocalSet(4),
             Instruction::Block(BlockType::Empty),
@@ -1555,6 +1562,7 @@ impl JsonClass {
             Instruction::I32GeU,
             Instruction::BrIf(1),
             Instruction::LocalGet(3),
+            Instruction::I32Load(word(8)),
             Instruction::LocalGet(4),
             Instruction::I32Const(4),
             Instruction::I32Mul,
@@ -1565,7 +1573,7 @@ impl JsonClass {
             Instruction::I32Mul,
             Instruction::I32Add,
             Instruction::I32Load(word(4)),
-            Instruction::I32Store(word(16)),
+            Instruction::I32Store(word(0)),
             Instruction::LocalGet(4),
             Instruction::I32Const(1),
             Instruction::I32Add,
@@ -1623,7 +1631,7 @@ impl JsonClass {
             Instruction::LocalTee(3),
             Instruction::LocalGet(2),
             Instruction::I32Store(word(0)),
-            // for i in 0..count: list[16 + i*4] = box(string, charAt(str, i))
+            // for i in 0..count: list.data[i] = box(string, charAt(str, i))
             Instruction::I32Const(0),
             Instruction::LocalSet(4),
             Instruction::Block(BlockType::Empty),
@@ -1646,12 +1654,13 @@ impl JsonClass {
             Instruction::I32Const(0),
             Instruction::I32Store(word(8)),
             Instruction::LocalGet(3),
+            Instruction::I32Load(word(8)),
             Instruction::LocalGet(4),
             Instruction::I32Const(4),
             Instruction::I32Mul,
             Instruction::I32Add,
             Instruction::LocalGet(5),
-            Instruction::I32Store(word(16)),
+            Instruction::I32Store(word(0)),
             Instruction::LocalGet(4),
             Instruction::I32Const(1),
             Instruction::I32Add,
@@ -2169,10 +2178,8 @@ impl ClnToAnyRuntime {
     const ARGUMENT: u32 = 11;
     const ENTRY: u32 = 12;
 
-    /// Offset of a list's first element (after len, cap, type_id, pad).
-    const LIST_DATA_OFFSET: i32 = 16;
-    /// Offset of a pairs map's first entry (after count, capacity).
-    const PAIRS_ENTRIES_OFFSET: i32 = 8;
+    /// Offset of the header word holding the address of a pairs map's entries.
+    const PAIRS_ENTRIES_PTR_OFFSET: u64 = 8;
 
     fn word(offset: u64) -> MemArg {
         AnyConvertRuntime::word(offset)
@@ -2350,10 +2357,11 @@ impl ClnToAnyRuntime {
         ]);
         v.extend(self.allocate_tree(4));
         let mut body = vec![
-            // address = list + 16 + i * stride
+            // address = list.data + i * stride
             Instruction::LocalGet(Self::VALUE),
-            Instruction::I32Const(Self::LIST_DATA_OFFSET),
-            Instruction::I32Add,
+            Instruction::I32Load(Self::word(
+                crate::codegen::native_stdlib::LIST_DATA_PTR_OFFSET as u64,
+            )),
             Instruction::LocalGet(Self::I),
             Instruction::LocalGet(Self::STRIDE),
             Instruction::I32Mul,
@@ -2390,10 +2398,9 @@ impl ClnToAnyRuntime {
         ]);
         v.extend(self.allocate_tree(8));
         let mut body = vec![
-            // entry = pairs + 8 + i * 8: [key_ptr][value]
+            // entry = pairs.entries + i * 8: [key_ptr][value]
             Instruction::LocalGet(Self::VALUE),
-            Instruction::I32Const(Self::PAIRS_ENTRIES_OFFSET),
-            Instruction::I32Add,
+            Instruction::I32Load(Self::word(Self::PAIRS_ENTRIES_PTR_OFFSET)),
             Instruction::LocalGet(Self::I),
             Instruction::I32Const(8),
             Instruction::I32Mul,
@@ -2855,8 +2862,11 @@ impl AnyConvertRuntime {
         body.extend(self.wide_element());
         body.extend([
             Instruction::Else,
-            // slot = list + 16 + i*4
+            // slot = list.data + i*4
             Instruction::LocalGet(Self::RESULT),
+            Instruction::I32Load(Self::word(
+                crate::codegen::native_stdlib::LIST_DATA_PTR_OFFSET as u64,
+            )),
             Instruction::LocalGet(Self::I),
             Instruction::I32Const(4),
             Instruction::I32Mul,
@@ -2874,7 +2884,7 @@ impl AnyConvertRuntime {
         body.extend([
             Instruction::LocalGet(Self::SLOT),
             Instruction::LocalGet(Self::ELEMENT),
-            Instruction::I32Store(Self::word(16)),
+            Instruction::I32Store(Self::word(0)),
             Instruction::End,
             Instruction::LocalGet(Self::I),
             Instruction::I32Const(1),
@@ -2906,20 +2916,23 @@ impl AnyConvertRuntime {
         ]
     }
 
-    /// Store element `i` (a `number` or `integer:64`) at `list + 16 + i*8`.
+    /// Store element `i` (a `number` or `integer:64`) at `list.data + i*8`.
     /// A number element takes a number or an integer (widened); an
     /// `integer:64` element an integer; both take null as 0.
     fn wide_element(&self) -> Vec<Instruction<'static>> {
         let mut v = vec![
-            // slot = list + i*8 (the elements start at offset 16)
+            // slot = list.data + i*8
             Instruction::LocalGet(Self::RESULT),
+            Instruction::I32Load(Self::word(
+                crate::codegen::native_stdlib::LIST_DATA_PTR_OFFSET as u64,
+            )),
             Instruction::LocalGet(Self::I),
             Instruction::I32Const(8),
             Instruction::I32Mul,
             Instruction::I32Add,
             Instruction::LocalSet(Self::SLOT),
         ];
-        v.extend(self.wide_value(Self::SLOT, 16));
+        v.extend(self.wide_value(Self::SLOT, 0));
         v
     }
 

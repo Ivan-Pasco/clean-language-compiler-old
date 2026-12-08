@@ -157,7 +157,7 @@ impl MirBuilder {
                     // labels the literal's `expr_type` as `Any` rather than `Pairs<>`.
                     // Without propagating the declared type, ObjectLiteral codegen would
                     // produce the JSON-object layout (4-byte header) instead of the
-                    // pairs layout (8-byte header with capacity), and `pairs.get/set`
+                    // pairs layout (16-byte header with capacity), and `pairs.get/set`
                     // would scan the wrong offsets. Materialize a re-typed copy of the
                     // initializer so the literal codegen takes the typed-collection path.
                     let propagated;
@@ -798,7 +798,7 @@ impl MirBuilder {
                                     location,
                                 );
                                 self.emit_pairs_set(
-                                    context, array, array_id, index_id, value_id, location,
+                                    context, array_id, index_id, value_id, location,
                                 )?;
                             }
                             other => {

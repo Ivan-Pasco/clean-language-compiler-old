@@ -1657,6 +1657,32 @@ impl HirBuilder {
         // a list, an expression over other values) cannot be encoded in the
         // WASM global's constant initializer. Evaluate it at the top of start
         // so the variable holds its declared value before any other code runs.
+        // A file without `start:` (a component file whose state a plugin
+        // emitted, a module of shared state) gets a start of its own holding
+        // only these statements; the multi-file build calls it from the
+        // entry's start, also in a browser build (`state_init_prefix`).
+        // Before, such state stayed 0 and was used as an object at address 0.
+        let needs_state_init = program.state.as_ref().is_some_and(|state| {
+            state
+                .declarations
+                .iter()
+                .any(|decl| !Self::is_constant_state_initializer(&decl.initializer))
+        });
+        if needs_state_init && start_function.is_none() {
+            start_function = Some(HirFunction {
+                name: "start".to_string(),
+                parameters: Vec::new(),
+                return_type: None,
+                body: HirBlock {
+                    statements: Vec::new(),
+                    location: SourceLocation::default(),
+                },
+                is_start: true,
+                is_private: false,
+                owner_screen: None,
+                location: SourceLocation::default(),
+            });
+        }
         if let (Some(ast_state), Some(ref mut start_fn)) = (&program.state, &mut start_function) {
             let mut state_init = Vec::new();
             for decl in &ast_state.declarations {

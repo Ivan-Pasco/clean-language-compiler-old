@@ -350,8 +350,8 @@ impl MirBuilder {
 
     /// Capture a method receiver. `this` keeps its name, so the call is
     /// lowered as a call on `this`. A receiver field (`obj.items.add(x)`)
-    /// is read in the task from the captured object, so a list that grows
-    /// is written back into the field. A name that is not a local (a state
+    /// is read in the task from the captured object, so the task works on
+    /// the object's current list. A name that is not a local (a state
     /// variable or a namespace) is read in the task.
     fn capture_receiver(
         &mut self,

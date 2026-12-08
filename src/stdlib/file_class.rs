@@ -213,9 +213,10 @@ impl FileClass {
             align: 2,
             memory_index: 0,
         };
-        // Address of element `index_local` of the list in local 1.
+        // Address of element `index_local` of the list in local 1 (at its
+        // `data` address).
         let element_address = |index: Vec<Instruction<'static>>| {
-            let mut code = vec![Instruction::LocalGet(1)];
+            let mut code = vec![Instruction::LocalGet(1), Instruction::I32Load(word(8))];
             code.extend(index);
             code.extend([
                 Instruction::I32Const(2),
@@ -248,7 +249,7 @@ impl FileClass {
         ];
         code.extend(element_address(vec![Instruction::LocalGet(3)]));
         code.extend([
-            Instruction::I32Load(word(16)),
+            Instruction::I32Load(word(0)),
             Instruction::LocalSet(4),
             Instruction::LocalGet(4),
             Instruction::I32Load(word(0)),
@@ -296,7 +297,7 @@ impl FileClass {
         ];
         code.extend(element_address(last));
         code.extend([
-            Instruction::I32Load(word(16)),
+            Instruction::I32Load(word(0)),
             Instruction::I32Load(word(0)),
             Instruction::I32Eqz,
             Instruction::If(BlockType::Empty),

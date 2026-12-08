@@ -2409,12 +2409,6 @@ impl MirBuilder {
                                 location: expression.location.clone(),
                             };
                             self.add_instruction(context, instruction);
-                            self.write_back_list_receiver(
-                                context,
-                                receiver,
-                                result_id,
-                                &expression.location,
-                            )?;
                             return Ok(result_id);
                         }
                         "push" => {
@@ -2454,12 +2448,6 @@ impl MirBuilder {
                                 location: expression.location.clone(),
                             };
                             self.add_instruction(context, instruction);
-                            self.write_back_list_receiver(
-                                context,
-                                receiver,
-                                result_id,
-                                &expression.location,
-                            )?;
                             return Ok(result_id);
                         }
                         "size" | "length" => {
@@ -2669,16 +2657,6 @@ impl MirBuilder {
                                     location: expression.location.clone(),
                                 },
                             );
-                            // insert grows the list through list.add and returns the
-                            // (possibly moved) list pointer.
-                            if method_name == "insert" {
-                                self.write_back_list_receiver(
-                                    context,
-                                    receiver,
-                                    result_id,
-                                    &expression.location,
-                                )?;
-                            }
                             return Ok(result_id);
                         }
                         _ => {} // Fall through for other methods
@@ -3233,7 +3211,6 @@ impl MirBuilder {
                         );
                         return self.emit_pairs_set(
                             context,
-                            receiver,
                             receiver_id,
                             key_id,
                             value_id,
@@ -3988,14 +3965,12 @@ impl MirBuilder {
                     "Method call type check"
                 );
 
-                // list.add and pairs.set may move a full collection to a larger
-                // block and return its (possibly new) address, which is written
-                // back into the receiver after the call — so their result is
-                // never discarded.
-                let writes_back_list = Self::is_list_add_symbol(function_symbol)
+                // list.add and pairs.set return the collection (the WASM
+                // functions have an i32 result), so the call is not void.
+                let returns_list = Self::is_list_add_symbol(function_symbol)
                     || (matches!(receiver_actual_type, ConcreteType::Pairs(_, _))
                         && method_name == "set");
-                let (is_void, result_type) = if writes_back_list {
+                let (is_void, result_type) = if returns_list {
                     (false, MirType::I32)
                 } else {
                     (is_void, result_type)
@@ -4069,14 +4044,6 @@ impl MirBuilder {
                 };
 
                 self.add_instruction(context, instruction);
-                if writes_back_list {
-                    self.write_back_list_receiver(
-                        context,
-                        receiver,
-                        result_id,
-                        &expression.location,
-                    )?;
-                }
                 Ok(result_id)
             }
 
@@ -4557,7 +4524,7 @@ impl MirBuilder {
                             operation: MirOperation::GetElementPtr {
                                 base: MirOperand::Value(array_id),
                                 indices: vec![MirOperand::Value(index_id)],
-                                is_array: true, // Array access, needs 16-byte header offset
+                                is_array: true, // List element: through the header's data address
                             },
                             location: expression.location.clone(),
                         };
@@ -4867,17 +4834,11 @@ impl MirBuilder {
                     ConcreteType::Array(t) => Some((**t).clone()),
                     _ => None,
                 };
-                // Empty list literals (`[]`) must reserve some capacity or the
-                // first `list.push`/`list.add` writes past the allocation and
-                // clobbers the next heap allocation (bump-allocated adjacent
-                // list, string buffer, etc.). `list.add` (behavior-aware) does
-                // an in-place write at `list_ptr + 16 + size*4` with no growth
-                // check; `list_ops.rs::generate_list_add`'s contract is that
-                // the caller pre-allocates capacity. Reserve 8 slots by
-                // default — matches the invariant documented in
-                // `native_stdlib/list_ops.rs::gen_push_i32_inplace`. For
-                // non-empty literals we already have `elements.len()` slots
-                // which is sufficient for the initial fill.
+                // Empty list literals (`[]`) reserve 8 slots so the first adds
+                // need no move of the elements (`list.add` grows a full list).
+                // Non-empty literals get exactly `elements.len()` slots: the
+                // in-place literal append (`gen_push_i32_inplace`) has no
+                // growth check.
                 const EMPTY_LIST_MIN_CAPACITY: i64 = 8;
                 let raw_capacity = if element_is_f64 {
                     (elements.len() * 2) as i64

@@ -1818,7 +1818,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
 
             // Allocate list structure:
-            // List header: size(4) + capacity(4) + type_id(4) + padding(4) = 16 bytes
+            // List header: size(4) + capacity(4) + data(4) + flags(4) = 16 bytes
             // Then: num_parts * 4 bytes for string pointers
             let list_size = 16 + num_parts * 4;
 
@@ -1863,9 +1863,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             data_mut[list_ptr..list_ptr + 4].copy_from_slice(&(num_parts as u32).to_le_bytes());
             // capacity
             data_mut[list_ptr + 4..list_ptr + 8].copy_from_slice(&(num_parts as u32).to_le_bytes());
-            // type_id (3 = i32 list of string pointers)
-            data_mut[list_ptr + 8..list_ptr + 12].copy_from_slice(&4u32.to_le_bytes());
-            // padding
+            // data: the elements right after the header
+            data_mut[list_ptr + 8..list_ptr + 12]
+                .copy_from_slice(&((list_ptr + 16) as u32).to_le_bytes());
+            // flags
             data_mut[list_ptr + 12..list_ptr + 16].copy_from_slice(&0u32.to_le_bytes());
 
             // Write element pointers
@@ -2008,8 +2009,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Write list header
             data_mut[list_ptr..list_ptr + 4].copy_from_slice(&(num_parts as u32).to_le_bytes()); // size
             data_mut[list_ptr + 4..list_ptr + 8].copy_from_slice(&(num_parts as u32).to_le_bytes()); // capacity
-            data_mut[list_ptr + 8..list_ptr + 12].copy_from_slice(&3u32.to_le_bytes()); // type_id (3 = string)
-            data_mut[list_ptr + 12..list_ptr + 16].copy_from_slice(&0u32.to_le_bytes()); // padding
+            data_mut[list_ptr + 8..list_ptr + 12]
+                .copy_from_slice(&((list_ptr + 16) as u32).to_le_bytes()); // data
+            data_mut[list_ptr + 12..list_ptr + 16].copy_from_slice(&0u32.to_le_bytes()); // flags
 
             // Write string pointers to list
             for (i, &ptr) in string_ptrs.iter().enumerate() {
@@ -2097,8 +2099,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
 
     // Add list.push_f64: pushes an f64 element to a list
-    // Parameters: (array_ptr: i32, value: f64) -> i32 (new array pointer or same)
-    // List memory layout: [length(4), capacity(4), type_id(4), flags(4), data...]
+    // Parameters: (array_ptr: i32, value: f64) -> i32 (the list)
+    // List memory layout: [length(4), capacity(4), data(4), flags(4)]; the
+    // elements are at `data` (MEMORY_MODEL.md).
     linker.func_wrap(
         "env",
         "list.push_f64",
@@ -2122,17 +2125,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let length =
                 u32::from_le_bytes([data[ptr], data[ptr + 1], data[ptr + 2], data[ptr + 3]])
                     as usize;
-            // Read capacity from offset 4
-            let _capacity =
+            // Read capacity (4-byte slots) from offset 4
+            let capacity =
                 u32::from_le_bytes([data[ptr + 4], data[ptr + 5], data[ptr + 6], data[ptr + 7]])
                     as usize;
-
-            // Data starts at offset 16, each f64 element is 8 bytes
-            let data_offset = ptr + 16;
+            // The elements are at `data` (offset 8), each f64 element is 8
+            // bytes. A module built before compiler 0.33.219 keeps a type id
+            // (below 16) there and its elements right after the header.
+            let data_word =
+                u32::from_le_bytes([data[ptr + 8], data[ptr + 9], data[ptr + 10], data[ptr + 11]])
+                    as usize;
+            let data_offset = if data_word < 16 { ptr + 16 } else { data_word };
             let element_offset = data_offset + length * 8;
 
-            if element_offset + 8 > data.len() {
-                eprintln!("[list.push_f64: out of memory bounds]");
+            // Only list literals call this, and they are sized up front.
+            if (length + 1) * 2 > capacity || element_offset + 8 > data.len() {
+                eprintln!("[list.push_f64: list is full]");
                 return array_ptr;
             }
 

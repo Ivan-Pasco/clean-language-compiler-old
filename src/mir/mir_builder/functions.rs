@@ -817,7 +817,7 @@ impl MirBuilder {
     /// `list<ClassName>`: every element becomes the object of its own class
     /// (`__json_tree_instance`), or null.
     pub(super) fn build_class_json_list(symbol_id: SymbolId, class_name: &str) -> MirFunction {
-        const LIST_DATA_OFFSET: i64 = 16;
+        const LIST_DATA_PTR_OFFSET: i64 = 8;
         let loc = SourceLocation::default();
         let mut locals: HashMap<ValueId, MirLocal> = HashMap::new();
         let mut next_vid: usize = 0;
@@ -889,13 +889,20 @@ impl MirBuilder {
         )];
         let body = vec![
             instruction(Some(offset), binary(MirBinaryOp::Mul, value(index), int(4))),
+            // source = list.data + offset
             instruction(
                 Some(source),
-                binary(MirBinaryOp::Add, value(list), value(offset)),
+                binary(MirBinaryOp::Add, value(list), int(LIST_DATA_PTR_OFFSET)),
             ),
             instruction(
                 Some(source),
-                binary(MirBinaryOp::Add, value(source), int(LIST_DATA_OFFSET)),
+                MirOperation::Load {
+                    source: value(source),
+                },
+            ),
+            instruction(
+                Some(source),
+                binary(MirBinaryOp::Add, value(source), value(offset)),
             ),
             instruction(
                 Some(element),
