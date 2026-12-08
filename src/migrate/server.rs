@@ -774,7 +774,19 @@ fn email_calls(line: &str, at: usize, todos: &mut Vec<Todo>) -> String {
             "email.send returns the Message-ID (string) and raises an error when the send fails: drop the boolean and handle the failure with onError",
         ));
     }
-    if !find_calls(line, "email.sendFrom").is_empty() {
+    // The old order put the sender last (`email.sendFrom(to, subject, html,
+    // text, from)`): a second argument that is a subject (text without `@`)
+    // or a last one named like a sender marks a call still in that order.
+    let old_order = find_calls(line, "email.sendFrom").iter().any(|c| {
+        c.args.len() == 5 && {
+            let second = c.args[1].trim();
+            let last = c.args[4].to_lowercase();
+            (second.starts_with('"') && !second.contains('@'))
+                || last.contains("from")
+                || last.contains("sender")
+        }
+    });
+    if old_order {
         todos.push(todo(
             at,
             EMAIL,
@@ -1370,6 +1382,19 @@ mod tests {
             run(src).source,
             "endpoints:\n\tGET \"/a\" [admin, editor] cache(300) middleware(Audit) :\n\t\treturn server.json(1)\n"
         );
+    }
+
+    #[test]
+    fn send_from_in_the_old_order_is_a_todo() {
+        let old = run("endpoints:\n\tGET \"/a\" :\n\t\tstring id = email.sendFrom(to, \"Hi\", html, text, from)\n\t\treturn server.json(id)\n");
+        assert_eq!(
+            old.todos.len(),
+            1,
+            "{:?}",
+            old.todos.iter().map(|t| &t.message).collect::<Vec<_>>()
+        );
+        let new = run("endpoints:\n\tGET \"/a\" :\n\t\tstring id = email.sendFrom(\"s@b.c\", \"a@b.c\", \"Hi\", html, text)\n\t\treturn server.json(id)\n");
+        assert!(new.todos.is_empty());
     }
 
     #[test]
