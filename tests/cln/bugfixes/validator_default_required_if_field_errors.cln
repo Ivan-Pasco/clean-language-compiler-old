@@ -1,60 +1,33 @@
 // Test: bugfixes/validator_default_required_if_field_errors
-// Grammar: function_call (validator.default, validator.requiredIf,
-//   validator.fieldErrors)
-// Semantic: stdlib-reference §15 (developer decision) —
-//   `validator.default(v, value)`: a missing field takes `value` before its
-//   other rules run; `validator.requiredIf(v, otherField)`: the field is
-//   required when `otherField` is present and not empty;
-//   `validator.fieldErrors(r)`: the errors per field as
-//   pairs<string, list<string>>
+// Grammar: validator_rule (`default:`, `requiredIf:`), method_call errorsFor
+// Semantic: libraries/validator.md §3.2, §3.5 — `default:` fills an absent field and is not
+//   checked; `requiredIf: "other", value` requires the field when the other
+//   field holds that value; `result.errorsFor(field)` lists one field's errors
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-08, VAL-09, VAL-29 — block lines `default:` / `requiredIf:` and
+//   `errorsFor` replace the functions; the one-argument requiredIf is gone.
 // Expected output:
 //   true
-//   {"theme":"light","size":"20"}
-//   true
+//   {"size":20,"theme":"light"}
 //   false
-//   vat is required
-//   {"vat":["vat is required"]}
-//   2
-//   {"email":["email is required"],"address.city":["address.city is required"]}
 //   1
-//   {}
-//
-// Regression: validator.default and validator.requiredIf only stored their
-// argument and were never applied, and validator.fieldErrors returned 0
-// (printing it trapped). None of them were declared, so their calls were not
-// checked.
+//   vat is required
+//   0
 
 start:
-	integer prefs = validator.field(validator.create(), "theme")
-	prefs = validator.default(prefs, "light")
-	prefs = validator.minLength(prefs, 4)
-	prefs = validator.field(prefs, "size")
-	prefs = validator.default(prefs, "20")
-	prefs = validator.type(prefs, "integer")
-	pairs<string, any> empty = {}
-	integer r = validator.run(prefs, empty)
-	print(validator.isOk(r))
-	print(json.dataToText(validator.getValue(r)))
+	ValidationResult first = Prefs.check({size: 20})
+	print(first.ok)
+	print(json.dataToText(first.value!))
+	ValidationResult second = Prefs.check({size: 20, account: "business"})
+	print(second.ok)
+	list<ValidationError> vatErrors = second.errorsFor("vat")
+	print(vatErrors.length())
+	print(vatErrors[0].message)
+	print(second.errorsFor("size").length())
 
-	integer company = validator.field(validator.create(), "vat")
-	company = validator.requiredIf(company, "business")
-	pairs<string, any> person = {business: ""}
-	print(validator.isOk(validator.run(company, person)))
-	pairs<string, any> firm = {business: "Acme"}
-	r = validator.run(company, firm)
-	print(validator.isOk(r))
-	print(validator.getFirstError(r))
-	print(json.dataToText(validator.fieldErrors(r)))
-
-	integer address = validator.required(validator.field(validator.create(), "city"))
-	integer user = validator.required(validator.field(validator.create(), "email"))
-	user = validator.minLength(user, 3)
-	user = validator.shape(validator.field(user, "address"), address)
-	pairs<string, any> noCity = {address: {street: "Main"}}
-	r = validator.run(user, noCity)
-	pairs<string, list<string>> perField = validator.fieldErrors(r)
-	print(perField.length())
-	print(json.dataToText(perField))
-	print(perField["email"].length())
-	print(json.dataToText(validator.fieldErrors(validator.ok(1))))
+validator Prefs:
+	field theme:
+		default: "light"
+		allowedValues: "dark", "blue"
+	field vat:
+		requiredIf: "account", "business"

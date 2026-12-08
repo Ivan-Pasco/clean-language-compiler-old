@@ -1,43 +1,31 @@
 // Test: bugfixes/validate_top_level_visible_in_functions
-// Grammar: validate_block (top level), validate_check
-// Semantic: SCOPE — a top-level `validate` block is visible in every
-//   function of the file, not only in `start:` (issue #113).
+// Grammar: validator_block (top level), method_call Rules.check
+// Semantic: a `validator` block is a class: visible in every function of the file (issue #113)
 // Fixed in: compiler 0.33.200
+// Updated: convergence decision 04 VAL-01, VAL-03 — a `validator` block and `Name.check(input)`.
 // Expected output:
 //   2
 //   email must be a valid email address
 //   looks good
-//   email must be a valid email address
-//   ok
-
-validate signup:
-	email: string required match: email
-	password: string required length: 8 to 72
 
 start:
-	pairs<string, any> form = {email: "ada", password: "long enough"}
-	submitSignup(form)
-	onEmailTyped("ada@example.com")
-	onEmailTyped("ada")
-	pairs<string, any> good = {email: "ada@example.com", password: "long enough"}
-	checkBlock(good)
+	print(countProblems({email: "x", name: ""}))
+	print(firstProblem({email: "x", name: "Ann"}))
+	print(firstProblem({email: "a@b.co", name: "Ann"}))
+
+validator Signup:
+	field email:
+		match: "email"
+	field name:
+		required: true
 
 functions:
-	void submitSignup(pairs<string, any> form)
-		integer result = validator.run(signup, form)
-		if validator.isError(result)
-			list<string> problems = validator.getErrors(result)
-			print(problems.length() + 1)
-			print(problems[0])
+	integer countProblems(pairs<string, any> form)
+		ValidationResult result = Signup.check(form)
+		return result.errors.length()
 
-	void onEmailTyped(string typed)
-		integer check = validator.runField(signup, "email", typed)
-		if validator.isError(check)
-			print(validator.getFirstError(check))
-		else
-			print("looks good")
-
-	void checkBlock(pairs<string, any> x)
-		signup.check x:
-			ok: print("ok")
-			error: print("bad")
+	string firstProblem(pairs<string, any> form)
+		ValidationError? problem = Signup.check(form).firstError
+		if problem isnt none
+			return problem!.message
+		return "looks good"

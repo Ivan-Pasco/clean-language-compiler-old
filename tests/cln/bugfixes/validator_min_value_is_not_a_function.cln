@@ -1,19 +1,16 @@
 // Test: bugfixes/validator_min_value_is_not_a_function
-// Grammar: function_call (validator.minValue)
-// Semantic: FUNC001 — stdlib-reference §15 has no `validator.minValue` /
-//   `validator.maxValue`; numeric bounds are `validator.range(v, lo, hi)`
-//   (developer decision)
+// Grammar: validator_rule (rule names)
+// Semantic: VAL001 — there is no `minValue:` / `maxValue:`; numeric bounds are `min:` and
+//   `max:` (Nov 2026 decision: minValue/maxValue removed from user code)
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-05, VAL-14 — rules are block lines; bounds are `min:`/`max:`.
 // Expected output:
 // Expected error:
-//   error[FUNC001]
-//   Function 'validator.minValue' not found
-//   Use validator.range(v, lo, hi) for numeric bounds
-//
-// Regression: validator.minValue / validator.maxValue compiled though §15
-// does not have them: an undeclared validator.* call was not checked at all.
+//   error[VAL001]: `minValue` is not a validator rule
 
 start:
-	integer v = validator.field(validator.create(), "age")
-	v = validator.minValue(v, 13)
-	print(validator.isOk(validator.run(v, 0)))
+	print(Rules.check({age: 3}).ok)
+
+validator Rules:
+	field age:
+		minValue: 13

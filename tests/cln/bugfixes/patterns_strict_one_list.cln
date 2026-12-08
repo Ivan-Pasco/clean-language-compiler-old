@@ -1,10 +1,12 @@
 // Test: bugfixes/patterns_strict_one_list
-// Grammar: method_call — text.matches(pattern); validate_constraint match:
+// Grammar: method_call — text.matches(pattern); validator_rule match:
 // Semantic: SEM010 — one pattern list for `text.matches` and validator
 //   `match:` (decisions STD-14 / STD-15, issue #119): email, url, uuid,
 //   phone, date, time, integer, number, alpha, alphanumeric, numeric, slug,
 //   ipv4, hexColor, each with a strict definition.
 // Fixed in: compiler 0.33.200
+// Updated: convergence decision 04 VAL-01, VAL-13 — the validator part uses a
+//   `validator` block.
 // Expected output:
 //   [true,true,true,true]
 //   [false,false,false,false]
@@ -57,9 +59,16 @@ start:
 	print(json.dataToText(numeric28))
 	list<boolean> number30 = [("-4.25".matches("number")), ("1e3".matches("number"))]
 	print(json.dataToText(number30))
-	validate v:
-		b: string match: url
-		d: string match: phone
-		e: string match: date
 	pairs<string, any> y = {b: "http://x", d: "abc1234567", e: "2026-13-45"}
-	print(json.dataToText(validator.getErrors(validator.run(v, y))))
+	list<string> messages = []
+	iterate problem in Patterns.check(y).errors
+		messages.add(problem.message)
+	print(json.dataToText(messages))
+
+validator Patterns:
+	field b:
+		match: "url"
+	field d:
+		match: "phone"
+	field e:
+		match: "date"

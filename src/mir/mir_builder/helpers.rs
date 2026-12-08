@@ -75,8 +75,6 @@ impl MirBuilder {
                     || (name.starts_with("matrix.")
                         && !matches!(name.as_str(), "matrix.rows" | "matrix.cols"))
                     || name.starts_with(crate::typechecker::tast::INTEGER_FIT_PREFIX)
-                    // a rule on a validator without a field
-                    || crate::stdlib::validator::RULE_FUNCTIONS.contains(&name.as_str())
             }
             _ => false,
         };

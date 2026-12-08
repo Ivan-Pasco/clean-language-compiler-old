@@ -14,6 +14,7 @@ pub mod specification_parser;
 pub mod statement_parser;
 pub mod token_parser; // Token-driven parser (rustc-style)
 pub mod type_parser;
+pub mod validator_block;
 
 // Re-export main components
 pub use specification_parser::SpecificationParser;

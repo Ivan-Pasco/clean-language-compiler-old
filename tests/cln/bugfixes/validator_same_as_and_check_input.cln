@@ -1,0 +1,47 @@
+// Test: bugfixes/validator_same_as_and_check_input
+// Grammar: validator_rule (`sameAs:`), validator_block (`check:` class_name)
+// Semantic: libraries/validator.md §4.4 — `sameAs:` compares with another field; a `check:`
+//   class (capability CheckInput) checks the whole input after the field rules;
+//   with `extends:` the parent's check runs first; checkField skips both
+//   (decisions VAL-16, VAL-21, VAL-22)
+// Fixed in: compiler 0.33.217
+// Expected output:
+//   confirm [sameAs] confirm must match password
+//   postcode [custom] postcode must have 5 digits for the US
+//    [custom] second check
+//   true
+
+start:
+	ValidationResult result = Signup.check({password: "secret1", confirm: "secret2", country: "US", postcode: "123"})
+	iterate problem in result.errors
+		print(problem.field + " [" + problem.rule + "] " + problem.message)
+	print(Signup.checkField("confirm", "anything").ok)
+
+validator Base:
+	check: PostcodeCheck
+	field password:
+		minLength: 6
+
+validator Signup:
+	extends: Base
+	check: SecondCheck
+	field confirm:
+		sameAs: "password"
+
+class PostcodeCheck can CheckInput
+	functions:
+		public:
+			list<ValidationError> checkInput(pairs<string, any> data)
+				list<ValidationError> problems = []
+				string country = data["country"].asString() onError ""
+				string postcode = data["postcode"].asString() onError ""
+				if country == "US" and postcode.length() != 5
+					problems.add(ValidationError("postcode", "custom", "postcode must have 5 digits for the US"))
+				return problems
+
+class SecondCheck can CheckInput
+	functions:
+		public:
+			list<ValidationError> checkInput(pairs<string, any> data)
+				list<ValidationError> problems = [ValidationError("", "custom", "second check")]
+				return problems

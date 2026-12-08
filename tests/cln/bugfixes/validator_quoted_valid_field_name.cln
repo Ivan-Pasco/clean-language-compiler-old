@@ -1,0 +1,14 @@
+// Test: bugfixes/validator_quoted_valid_field_name
+// Grammar: validator_field (field_name: a name, or text when it is not a name)
+// Semantic: VAL002 — a field name is quoted only when it is not a valid name (decision VAL-02)
+// Fixed in: compiler 0.33.217
+// Expected output:
+// Expected error:
+//   error[VAL002]: `"email"` is a valid name: write it without quotes
+
+start:
+	print(Rules.check({}).ok)
+
+validator Rules:
+	field "email":
+		required: true

@@ -1,20 +1,22 @@
 // Test: bugfixes/validator_rule_without_field_raises
-// Grammar: function_call (validator.minLength), on_error_expression
-// Semantic: 14-error-handling.md — a rule on a validator without a field
-//   raises an error that onError catches (developer decision)
+// Grammar: method_call (Rules.checkField(field, value))
+// Semantic: libraries/validator.md §3.4 — `checkField` with a field name the block does not
+//   name, known only at run time, gives an error result (gap F-5)
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-06 — a rule without a field cannot be written; an
+//   unknown field in checkField is an error result.
 // Expected output:
-//   caught: a validator rule needs a field: call validator.field(v, name) first
-//   alpha
-//   0
-//
-// Regression: a rule on a validator without a field wrote its rule 80 bytes
-// before the field array, over memory allocated before it.
+//   false
+//   zip [field] zip is not a field of Rules
+//   true
 
 start:
-	list<string> names = ["alpha", "beta"]
-	integer v = validator.create()
-	integer w = validator.minLength(v, 3) onError:
-		print("caught: " + error)
-	print(names[0])
-	print(validator.getErrors(validator.run(v, 0)).length())
+	string name = "zip"
+	ValidationResult result = Rules.checkField(name, "x")
+	print(result.ok)
+	print(result.firstError!.field + " [" + result.firstError!.rule + "] " + result.firstError!.message)
+	print(Rules.checkField("email", "a@b.co").ok)
+
+validator Rules:
+	field email:
+		match: "email"

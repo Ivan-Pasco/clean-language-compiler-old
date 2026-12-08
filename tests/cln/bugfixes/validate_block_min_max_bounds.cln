@@ -1,33 +1,37 @@
 // Test: bugfixes/validate_block_min_max_bounds
-// Grammar: validate_block, validate_min, validate_max, validate_check_block
-// Semantic: stdlib-validator.md — `min: n` / `max: n` are numeric bounds,
-//   inclusive, built with `validator.range(v, lo, hi)` (number bounds)
+// Grammar: validator_rule (`min:`, `max:`)
+// Semantic: libraries/validator.md §3.2, §4.6 — `min:` and `max:` are inclusive numeric
+//   bounds, each with its own message (decision VAL-14)
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-14 — `min:` and `max:` each give their own message
+//   (was one "must be between" message).
 // Expected output:
-//   valid
-//   age must be between 13 and 120
-//   score must be at least 0.5
-//   level must be at most 3
-//
-// Regression: an integer field with `min:` / `max:` lowered each bound to its
-// own `validator.range` call with an `integer:64` extreme as the other bound,
-// so the module failed WASM validation (COM001, i32/i64 type mismatch). A
-// second `.check` of the same schema in a scope was SEM007 (both checks
-// declared the same result variable).
-
-validate person:
-	age: integer required min: 13 max: 120
-	score: number min: 0.5
-	level: integer max: 3
+//   ok: true
+//   ok: false
+//   age [min] age must be at least 13
+//   score [min] score must be at least 0.5
+//   level [max] level must be at most 3
+//   ok: false
+//   age [max] age must be at most 120
 
 start:
-	pairs<string, any> fine = {age: 30, score: 1.5, level: 3}
-	person.check fine:
-		ok: print("valid")
-		error: print("invalid")
-	pairs<string, any> outside = {age: 7, score: 0.25, level: 9}
-	person.check outside:
-		ok: print("valid")
-		error:
-			iterate message in errors
-				print(message)
+	show(Rules.check({age: 13, score: 0.5, level: 3}))
+	show(Rules.check({age: 12, score: 0.25, level: 4}))
+	show(Rules.check({age: 121}))
+
+validator Rules:
+	field age:
+		type: integer
+		min: 13
+		max: 120
+	field score:
+		type: number
+		min: 0.5
+	field level:
+		max: 3
+
+functions:
+	void show(ValidationResult result)
+		print("ok: {result.ok}")
+		iterate problem in result.errors
+			print(problem.field + " [" + problem.rule + "] " + problem.message)

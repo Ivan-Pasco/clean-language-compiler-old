@@ -1,0 +1,32 @@
+// Migrate: validator-block (decisions VAL-01..VAL-20)
+// Expected output:
+//   ready
+
+validator Signup:
+	field email:
+		required: true
+			message: "Bad email"
+		trim: true
+		type: string
+			message: "Bad email"
+		match: "email"
+			message: "Bad email"
+	field age:
+		type: integer
+			message: "Check this field"
+		min: 13
+			message: "Check this field"
+		max: 120
+			message: "Check this field"
+	field name:
+		type: string
+			message: "Check this field"
+		minLength: 1
+			message: "Check this field"
+		maxLength: 50
+			message: "Check this field"
+		allowedValues: "Ann", "Bob"
+			message: "Check this field"
+
+start:
+	print("ready")

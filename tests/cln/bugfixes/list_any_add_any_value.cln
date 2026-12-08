@@ -1,0 +1,18 @@
+// Test: bugfixes/list_any_add_any_value
+// Grammar: method_call (list.add)
+// Semantic: SEM023 — an `any` value may be stored in a `list<any>`
+//   (type-system.md "The any type"); `add` takes the list's own element type
+// Fixed in: compiler 0.33.217
+// Expected output:
+//   ["x",3]
+//
+// Regression (#146): the strict-any check read the parameter of the shared
+// built-in `add` symbol (a number), so `items.add(v)` was SEM023.
+
+start:
+	list<any> items = []
+	any text = "x"
+	any count = 3
+	items.add(text)
+	items.add(count)
+	print(json.dataToText(items))

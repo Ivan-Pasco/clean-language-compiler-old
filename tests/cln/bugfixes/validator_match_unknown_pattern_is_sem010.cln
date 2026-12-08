@@ -1,13 +1,17 @@
 // Test: bugfixes/validator_match_unknown_pattern_is_sem010
-// Grammar: function_call validator.match(rules, patternName)
-// Semantic: SEM010 — validator.match takes a pattern of the one pattern
-//   list as a string literal, the same as a validate block (issue #118).
+// Grammar: validator_rule (`match:` pattern name in quotes)
+// Semantic: VAL002 — the pattern name is written in quotes, as in `text.matches("email")`
+//   (decision VAL-13)
 // Fixed in: compiler 0.33.200
+// Updated: convergence decision 04 VAL-13 — `match:` takes a quoted pattern name.
 // Expected output:
 // Expected error:
-//   error[SEM010]: Unknown pattern name 'iban' in validator.match
+//   error[VAL002]: the pattern name is written in quotes
+//   match: "iban"
 
 start:
-	integer m = validator.match(validator.field(validator.create(), "c"), "iban")
-	pairs<string, any> z = {c: "anything"}
-	print(json.dataToText(validator.getErrors(validator.run(m, z))))
+	print(Rules.check({a: "x"}).ok)
+
+validator Rules:
+	field a:
+		match: iban

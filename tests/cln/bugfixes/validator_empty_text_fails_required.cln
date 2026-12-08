@@ -1,0 +1,28 @@
+// Test: bugfixes/validator_empty_text_fails_required
+// Grammar: validator_rule (`required: true`, `trim: true`)
+// Semantic: libraries/validator.md §4.1 — empty text is absent: it fails `required:`; after
+//   `trim: true`, text of spaces is empty too (decision VAL-23, gap F-2)
+// Fixed in: compiler 0.33.217
+// Expected output:
+//   a [required] a is required
+//   b [required] b is required
+//   ok: c holds 3 spaces
+
+start:
+	ValidationResult result = Rules.check({a: "", b: "   ", c: "   "})
+	iterate problem in result.errors
+		print(problem.field + " [" + problem.rule + "] " + problem.message)
+	ValidationResult spaces = Rules.check({a: "x", b: "y", c: "   "})
+	pairs<string, any> checked = spaces.value!
+	string c = checked["c"].asString() onError ""
+	integer count = c.length()
+	print("ok: c holds {count} spaces")
+
+validator Rules:
+	field a:
+		required: true
+	field b:
+		trim: true
+		required: true
+	field c:
+		required: true

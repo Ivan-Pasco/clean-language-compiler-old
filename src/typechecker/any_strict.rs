@@ -433,7 +433,19 @@ impl Checker<'_> {
                     }
                     return;
                 }
-                let parameters = self.parameters_of(self.type_env.get(method_symbol));
+                // A list method stores an element of the list's own type:
+                // the shared built-in symbol of `add` carries one element
+                // type for every list, so `list<any>.add(value)` is checked
+                // against the receiver instead.
+                let parameters = match (&receiver.expr_type, method_name.as_str()) {
+                    (ConcreteType::Array(element), "add" | "push") => {
+                        Some(vec![(**element).clone()])
+                    }
+                    (ConcreteType::Array(element), "insert" | "set") => {
+                        Some(vec![ConcreteType::Integer, (**element).clone()])
+                    }
+                    _ => self.parameters_of(self.type_env.get(method_symbol)),
+                };
                 self.arguments(arguments, parameters);
             }
             TastExpressionKind::StaticMethodCall {

@@ -1,0 +1,20 @@
+// Test: bugfixes/validator_extends_cycle_val009
+// Grammar: validator_block (`extends:`)
+// Semantic: VAL009 — a chain of `extends:` never comes back to its own block (decision VAL-21)
+// Fixed in: compiler 0.33.217
+// Expected output:
+// Expected error:
+//   error[VAL009]: the extends: chain of A comes back to A
+
+start:
+	print(A.check({}).ok)
+
+validator A:
+	extends: B
+	field a:
+		trim: true
+
+validator B:
+	extends: A
+	field b:
+		trim: true

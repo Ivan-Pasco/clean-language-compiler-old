@@ -1,0 +1,16 @@
+// Test: bugfixes/validator_check_field_unknown_val005
+// Grammar: method_call (Rules.checkField(field, value))
+// Semantic: VAL005 — `checkField` with a field name the block does not name, written as
+//   text, is a compile error (gap F-5)
+// Fixed in: compiler 0.33.217
+// Expected output:
+// Expected error:
+//   error[VAL005]: validator Rules has no field emial
+//   The fields of Rules are email
+
+start:
+	print(Rules.checkField("emial", "a@b.co").ok)
+
+validator Rules:
+	field email:
+		match: "email"

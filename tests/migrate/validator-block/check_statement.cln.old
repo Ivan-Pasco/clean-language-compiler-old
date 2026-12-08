@@ -1,0 +1,13 @@
+// Migrate: validator-block (decision VAL-03)
+// Expected todo: becomes the class `Signup`
+// Expected output:
+//   valid
+
+validate signup:
+	email: string required match: email
+
+start:
+	pairs<string, any> form = {email: "a@b.co"}
+	signup.check form:
+		ok: print("valid")
+		error: print(errors[0])

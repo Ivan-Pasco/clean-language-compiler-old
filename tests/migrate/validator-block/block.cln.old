@@ -1,0 +1,15 @@
+// Migrate: validator-block (decisions VAL-01..VAL-20)
+// Expected output:
+//   ready
+
+validate signup:
+	email: string required trim match: email
+	age: integer min: 13 max: 120
+	name: string length: 1 to 50 oneOf: "Ann", "Bob"
+
+	messages:
+		default: "Check this field"
+		email: "Bad email"
+
+start:
+	print("ready")

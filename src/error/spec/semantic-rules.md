@@ -25,6 +25,7 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | PLUGIN001–PLUGIN003, PLUGIN018, PLUGIN019 | Plugin rules | Plugin loader, plugin expansion |
 | COM001–COM006 | Compilation (codegen, module) | Code generation |
 | BLD001 | Build configuration (`build:` block) | HIR validation |
+| VAL001–VAL009 | Validator (`validator` block) | Parser, HIR builder |
 | BLD-LAYOUT, BLD-MANIFEST | Build (multi-file) | Project layout discovery |
 | RUN001–RUN005, RUN021–RUN023 | Runtime (execution) | WASM execution |
 
@@ -97,7 +98,7 @@ libraries:  →  import:  →  source:  →  start:  →  state: and constant:  
 
 Each section is optional, but when present they must follow this order. `can` comes
 strictly before `class`. Blocks with no fixed place (plugin blocks such as `endpoints:`,
-`data` and `component:`, `build:`, `external:`, `screen Name:`, `validate Name:`) may
+`data` and `component:`, `build:`, `external:`, `screen Name:`, `validator Name:`) may
 appear at any position and are not subject to this rule.
 
 `build:` still comes before `start:` and appears at most once per file. A `build:` block
@@ -249,7 +250,6 @@ A variable, function, class, or module is referenced but has not been declared.
 - Import of undefined module or symbol
 - Method call on undefined method
 - `base.method()` naming a method no ancestor class defines — `"No parent class of '{class}' defines a method '{method}'"`
-- A `messages:` key in a `validate` block that names no field of the block (and is not `default`) — `"messages: '{key}' names no field of validate {name}"`
 
 **Example (fails — SEM002):**
 ```clean
@@ -425,8 +425,6 @@ The registry first described SEM007 as a generic-type error (bad type arguments,
 - `ns.name` where `ns` is not imported as a module — `"'{ns}' is not imported as a module, so '{ns}.{name}' is not in scope"`
 - No leaking (MOD-09): a file sees only what it imports. `utils.add()` in a file that does not import `utils` itself, when only a file it imports does, is `"'utils' is not imported in this file, so 'utils.add' is not in scope"`, with the help to add the path to the file's `import:` section
 - `req`, `res` or `session` used as a bare variable outside a frame.server endpoint handler — `"Undefined variable '{name}' — '{name}' is provided by the frame.server plugin and is only available inside endpoint handler bodies …"`. (A call such as `req.param(...)` outside a handler is CONC002.)
-- A bad `validate` constraint argument (a `length` argument that is not an integer, a bound that is not a number, `oneOf` values that are not string or integer literals). An unknown pattern name in a `match:` constraint is SEM010
-- `validator.type(v, name)` whose name is not a string literal naming `string`, `integer`, `number` or `boolean` — `"Unknown type name '{name}' in validator.type. Valid types: …"` (issue #117)
 - `onError` after a call to a function that reports a failure through its result and never raises (a plugin bridge declared `fails_by_status`, such as `storage.write`) — `"'{name}' reports a failure through its result and never raises an error, so this onError handler can never run"` (issue #125)
 - Any other validation error raised without its own code (for example `import:` inside a function, `break` or `continue` outside a loop, `base()` outside a class constructor)
 
@@ -459,15 +457,15 @@ FooBar x = 42    // FooBar is not a defined type
 ---
 
 ### SEM010 — Unknown Pattern Name
-The string literal passed to `.matches()` or `validator.match(v, name)`, or the name in a `validate` block `match:` constraint, does not refer to a pattern name.
+The string literal passed to `.matches()` does not refer to a pattern name. (A validator `match:` rule naming no pattern is VAL003.)
 
-**Condition:** The argument to `.matches()` and to `validator.match` must be a string literal (not a variable), and its value must be a known pattern name. The name after `match:` in a `validate` block must be a known pattern name. All are validated at compile time; no runtime lookup is performed.
+**Condition:** The argument to `.matches()` must be a string literal (not a variable), and its value must be a known pattern name. It is validated at compile time; no runtime lookup is performed.
 
 **Pattern names:** one list for every place a pattern is named (decisions STD-14 / STD-15): `"email"`, `"url"`, `"uuid"`, `"slug"`, `"phone"`, `"date"`, `"time"`, `"integer"`, `"number"`, `"alpha"`, `"alphanumeric"`, `"numeric"`, `"ipv4"`, `"hexColor"` (`stdlib-reference.md` §4).
 
-**Messages:** `"Unknown pattern name '{name}'. Valid patterns: …"` (`.matches()`), `"Unknown pattern name '{name}' in validator.match. Valid patterns: …"`, `"Unknown pattern name '{name}' in validate match constraint. Valid patterns: …"` (`validate`)
+**Messages:** `"Unknown pattern name '{name}'. Valid patterns: …"`
 
-There are no other pattern names. Pattern packs (`import: validate.patterns.financial`, mentioned in `grammar.ebnf` §7.7) are not implemented: that import is a syntax error (finding A8-16).
+There are no other pattern names and no pattern packs.
 
 **Example (fails — SEM010):**
 ```clean
@@ -481,12 +479,6 @@ boolean ok = someString.matches("notapattern") // no such built-in pattern
 ```clean
 string pat = "email"
 boolean ok = someString.matches(pat)   // variable not allowed — must be a literal
-```
-
-**Also fails — SEM010:** an unknown pattern in a `validate` block:
-```clean
-validate signup:
-    email: string required match: emial   // "emial" is not a pattern name
 ```
 
 ---
@@ -1276,7 +1268,7 @@ A plugin that keeps producing framework blocks is PLUGIN011; a trap in a typed-e
 A structural typed-emission bridge (`_emit_function`, `_emit_class_full`, `_emit_stmt_from_source`, `_emit_expr_from_source`, `_emit_statement_into_start`, `_emit_statement_inline`, `_emit_external`, `_emit_state_block`, `_emit_route`, `_emit_helpers_batch`, `_emit_class_methods_from_spec`, or any `batch.*` builder) was called from inside a plugin's `assemble_typed` hook. Inside `assemble_typed`, only `_inject_source_file` is legal. See [`framework/contracts/assemble.md`](framework/contracts/assemble.md) §6.2 for the full illegal-bridge list and the rationale. Emitted at the first illegal call site; the sticky-error flag (typed-emission.md §3.15) prevents cascading duplicates.
 
 ### PLUGIN019 — Plugin Helper Not Emitted
-A plugin declares a language function with `maps_to_helper` (for example frame.auth's `auth.hasRole`, helper `__auth_hasRole`). The helper is a function the plugin emits while it expands one of its blocks (frame.auth emits it with an `auth:` block). A call to the function in a program where the plugin did not emit the helper cannot be compiled. The diagnostic is at the call and says which function needs which helper of which plugin; the fix is to declare the block that makes the plugin emit it. The plugin manifest does not name that block, so the message does not either.
+A plugin declares a language function with `maps_to_helper` (for example frame.auth's `auth.hashPassword`, helper `__auth_hashPassword`). The helper is a function the plugin emits while it expands one of its blocks (frame.auth emits it with an `auth:` block). A call to the function in a program where the plugin did not emit the helper cannot be compiled. The diagnostic is at the call and says which function needs which helper of which plugin; the fix is to declare the block that makes the plugin emit it. The plugin manifest does not name that block, so the message does not either.
 
 **Example (fails — PLUGIN019):**
 ```clean
@@ -1284,7 +1276,7 @@ libraries: server, auth
 
 endpoints:
     GET "/p":
-        return server.json({ok: auth.hasRole("editor")})   // no auth: block
+        return server.json({ok: auth.hashPassword("editor")})   // no auth: block
 ```
 
 ---
@@ -1308,6 +1300,52 @@ The compilation target does not support a required feature.
 
 ### COM006 — Function Not Found During Compilation
 A function that passed semantic analysis could not be located during code generation.
+
+---
+
+## Validator Rules (VAL)
+
+The `validator Name:` block (grammar.ebnf §7, `stdlib-validator.md`) is read line by line; every line has one place and one form, and no line is ever dropped. Codes VAL001–VAL009 (decision VAL-32). All are compile-time errors; a check never raises at run time.
+
+### VAL001 — Unknown Rule
+A line of a `validator` block that is no line of the block: an unknown rule word, the removed `oneOf:` / `length:` / `messages:` words (the help names the new form), a `message:` under a rule that never fails (`trim:`, `default:`, `rules:`, `items:`) or out of place, a line under `extends:` / `check:`, a line indented to no entry. Messages: `` "`{word}` is not a validator rule" ``, `` "`{word}` is not a line of a validator block" ``.
+
+```clean
+validator Rules:
+	field a:
+		foo: 3        // VAL001: `foo` is not a validator rule
+```
+
+### VAL002 — Rule Value Invalid
+A rule's value has the wrong form (the rule table of `stdlib-validator.md`): `min:` with text, `minLength:` with a negative or non-whole number, `type:` with an unknown type (`` "`foo` is not a type the validator checks" ``), `required: false` / `trim: false` (the line is left out instead), a bare pattern name (`match: email` → `match: "email"`), `custom:` / `rules:` with something that is not a class name, a quoted valid field name (`field "email":` → `field email:`, decision VAL-02), a `{placeholder}` that is not one of the seven or that its rule does not give, a second `check:` line, `sameAs:` / `requiredIf:` naming the field itself.
+
+### VAL003 — Unknown Pattern
+`match:` names no pattern of the one pattern list (`stdlib-reference.md` §4): `` "`postcode` is not a pattern name" ``, with the list in the help.
+
+### VAL004 — Custom Check Invalid
+`custom: Class` names a class of the file that does not claim the capability `Check` (`boolean check(any value)`), or names no class in a file without imports: `"custom: {Class} does not claim the capability Check"`.
+
+### VAL005 — Field Name Missing
+A `field` entry without its name or colon (`` "a field entry is written `field name:`" ``), a rule line that is not under a `field` entry, or `Rules.checkField("x", value)` whose text names a field the block (with its `extends:` chain in the file) does not have: `"validator {Rules} has no field {x}"` (gap F-5). A name known only at run time gives an error result instead.
+
+### VAL006 — Input Check Invalid
+`check: Class` names a class of the file that does not claim the capability `CheckInput` (`list<ValidationError> checkInput(pairs<string, any> data)`), or names no class in a file without imports.
+
+### VAL007 — Nested Rules Unknown
+`rules: Name` names no `validator` block: a class of the file that is not a block, or no name at all in a file without imports.
+
+### VAL008 — Rules Conflict
+A field's rules cannot both hold: `default:` with `required: true` (decision VAL-09); `items:` without `type: list`; `rules:` without `type: pairs` (gap F-6); a rule that never applies to the declared type (`min:` / `max:` need `integer` or `number`, `minLength:` / `maxLength:` / `match:` need `string`, gap F-10); a rule written twice in one field; a field named twice in one block; `sameAs:` / `requiredIf:` under `items:`.
+
+```clean
+validator Rules:
+	field role:
+		required: true
+		default: "viewer"     // VAL008: the default fills the field, so it is never missing
+```
+
+### VAL009 — Extends Invalid
+`extends:` names a class of the file that is not a `validator` block (or no name, in a file without imports), appears twice in one block, or a chain of `extends:` comes back to its own block: `"the extends: chain of {A} comes back to {A}"`.
 
 ---
 

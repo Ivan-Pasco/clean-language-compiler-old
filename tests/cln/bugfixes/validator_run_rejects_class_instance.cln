@@ -1,24 +1,21 @@
 // Test: bugfixes/validator_run_rejects_class_instance
-// Grammar: function_call (validator.run)
-// Semantic: SEM001 — stdlib-reference §15: `validator.run(v, input)` checks
-//   each field against the entry of the pairs (or JSON object) input with the
-//   field's name; a class instance has no such entries
+// Grammar: method_call (Rules.check(pairs<string, any>))
+// Semantic: SEM001 — `Rules.check` takes a `pairs<string, any>` input; a class instance
+//   has no named entries
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-03 — the check is the generated class's `check(input)`.
 // Expected output:
 // Expected error:
 //   error[SEM001]
-//   validator.run checks a pairs value, not a Person instance
-//
-// Regression: a class instance passed to `validator.run` compiled, and every
-// field read as absent, so a required field always failed.
 
 start:
-	integer v = validator.required(validator.field(validator.create(), "name"))
 	Person p = Person("Ada")
-	print(validator.isOk(validator.run(v, p)))
+	print(Rules.check(p).ok)
+
+validator Rules:
+	field name:
+		required: true
 
 class Person
-	string name
-
-	constructor(string n)
-		name = n
+	public:
+		string name

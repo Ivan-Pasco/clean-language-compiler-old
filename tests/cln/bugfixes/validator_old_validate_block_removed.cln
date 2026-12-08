@@ -1,0 +1,15 @@
+// Test: bugfixes/validator_old_validate_block_removed
+// Grammar: validator_block (`validate name:` removed)
+// Semantic: SYN001 — `validate name:` was replaced by `validator Name:` (decision VAL-01);
+//   `cln migrate --rule validator-block` rewrites it
+// Fixed in: compiler 0.33.217
+// cln migrate: keep
+// Expected output:
+// Expected error:
+//   error[SYN001]: `validate name:` blocks were removed
+
+validate signup:
+	email: string required match: email
+
+start:
+	print(1)

@@ -57,8 +57,7 @@
 use crate::ast::SourceLocation;
 use crate::ast::{
     AssignmentTarget, BinaryOperator, Class, Constructor, Expression, Function, ListBehavior,
-    Parameter, Program, ResetTarget, Statement, StringPart, Type, UnaryOperator,
-    ValidateConstraint, Value,
+    Parameter, Program, ResetTarget, Statement, StringPart, Type, UnaryOperator, Value,
 };
 use crate::error::CompilerError;
 use crate::hir::named_args::{match_arguments, CallArgument, CalleeParameters};
@@ -180,16 +179,10 @@ pub struct HirBuilder {
     /// Whether the statements being built are the body of a body-form test,
     /// the only place an `assert` line may stand (testing.md, TST-02).
     in_test_body: bool,
-    /// Counter for naming the result variable of each `.check` block.
-    validate_check_counter: usize,
-    /// Names of the top-level `validate name:` blocks. A read of such a
-    /// name anywhere in the file calls the block's rule builder
-    /// `__validate_<name>()` (issue #113: a top-level block is visible in
-    /// every function, not only in `start:`).
-    top_level_validators: std::collections::HashSet<String>,
-    /// Parameter types and return type of each free function of the file,
-    /// for checking the function a validate `custom:` rule names (#116).
-    function_types: std::collections::HashMap<String, (Vec<crate::ast::Type>, crate::ast::Type)>,
+    /// The field names of each `validator` block of the file, when they are
+    /// known at compile time: `Rules.checkField("name", value)` with a
+    /// field the block does not name is VAL005 (gap F-5).
+    validator_fields: std::collections::HashMap<String, Vec<String>>,
     /// Declarations of the top-level `state:` block in source order.
     /// Pre-scanned in `build_hir` before functions are lowered so `reset`
     /// expands inline to assignments of the declared initial values.
@@ -268,12 +261,10 @@ impl HirBuilder {
             automatic_constructors: std::collections::HashMap::new(),
             scope_depth: 0,
             named_arg_registry: std::collections::HashMap::new(),
-            function_types: std::collections::HashMap::new(),
-            top_level_validators: std::collections::HashSet::new(),
+            validator_fields: std::collections::HashMap::new(),
             error_message_scopes: Vec::new(),
             error_handler_counter: 0,
             in_test_body: false,
-            validate_check_counter: 0,
             state_decls: Vec::new(),
             screen_state_decls: std::collections::HashMap::new(),
             current_screen: None,
@@ -335,13 +326,6 @@ impl HirBuilder {
         // Free functions from program.functions
         for func in &program.functions {
             self.register_function_signature(&func.name, &func.parameters);
-            self.function_types.insert(
-                func.name.clone(),
-                (
-                    func.parameters.iter().map(|p| p.type_.clone()).collect(),
-                    func.return_type.clone(),
-                ),
-            );
         }
 
         // start function
@@ -1164,6 +1148,8 @@ impl HirBuilder {
     pub fn build_hir(&mut self, program: Program) -> Result<HirValidationResult, CompilerError> {
         // `later r = api.*(...)`: split the functions at each `later` (later_cps.rs).
         let mut program = program;
+        // `validator` blocks become classes (libraries/validator.md).
+        self.validator_fields = super::validator_gen::expand(&mut program)?;
         super::later_cps::transform_program(&mut program)?;
         // Enforce the spec-mandated section ordering before any other processing.
         Self::validate_section_order(&program)?;
@@ -1209,15 +1195,6 @@ impl HirBuilder {
         let mut start_function = None;
         let mut imports = Vec::new();
         let mut tests: Vec<HirTest> = Vec::new();
-        // Top-level `validate name:` blocks are visible in the whole file:
-        // each becomes a rule builder function `__validate_<name>()`, and a
-        // read of the name calls it (issue #113).
-        for statement in &program.statements {
-            if let Statement::ValidateDeclaration { schema, .. } = statement {
-                self.top_level_validators.insert(schema.name.clone());
-            }
-        }
-
         // Process top-level statements
         for statement in &program.statements {
             match statement {
@@ -1232,32 +1209,9 @@ impl HirBuilder {
                             .filter_map(|item| Self::build_import(item, &loc)),
                     );
                 }
-                Statement::ValidateDeclaration { schema, location } => {
-                    // Top-level `validate name:` → `integer __validate_<name>()`
-                    // that builds the rules and returns them.
-                    let loc = location.clone().unwrap_or_default();
-                    let mut body = self.desugar_validate_declaration(schema, &loc)?;
-                    body.push(HirStatement::Return {
-                        value: Some(HirExpression::Variable {
-                            name: schema.name.clone(),
-                            location: loc.clone(),
-                        }),
-                        location: loc.clone(),
-                    });
-                    functions.push(crate::hir::HirFunction {
-                        name: Self::validator_builder_name(&schema.name),
-                        parameters: vec![],
-                        return_type: Some(HirType::Integer32),
-                        body: HirBlock {
-                            statements: body,
-                            location: loc.clone(),
-                        },
-                        is_start: false,
-                        is_private: false,
-                        owner_screen: None,
-                        location: loc,
-                    });
-                }
+                // A `validator` block became its class before the build
+                // (`super::validator_gen`).
+                Statement::ValidatorDeclaration { .. } => {}
                 Statement::FrameworkBlock { name, location, .. } => {
                     // COMPILER-IMPLICIT-PLUGIN-ACTIVATION (dashboard fp 73cfeba24d14).
                     // A FrameworkBlock reaching HIR construction means the expander was
@@ -2190,17 +2144,6 @@ impl HirBuilder {
                         location: location.clone().unwrap_or_default(),
                     });
                 }
-            } else if let Statement::ValidateDeclaration { schema, location } = stmt {
-                // Desugar `validate name:` into a sequence of validator.* calls that build
-                // the ValidationRules object and store it as a local variable.
-                let loc = location.clone().unwrap_or_default();
-                let mut expanded = self.desugar_validate_declaration(schema, &loc)?;
-                hir_statements.append(&mut expanded);
-            } else if let Statement::ValidateCheck { check, location } = stmt {
-                // Desugar `schemaName.check expr:` into a validator.run + isOk branch.
-                let loc = location.clone().unwrap_or_default();
-                let mut expanded = self.desugar_validate_check(check, &loc)?;
-                hir_statements.append(&mut expanded);
             } else if let Statement::Expression {
                 expr: Expression::Call(name, arguments),
                 location,
@@ -2851,9 +2794,7 @@ impl HirBuilder {
             Statement::FrameworkBlock { .. } => "A plugin block",
             Statement::ResetStmt { .. } => "'reset'",
             Statement::ScreenBlockStmt { .. } => "A 'screen' block",
-            Statement::ValidateDeclaration { .. } | Statement::ValidateCheck { .. } => {
-                "A 'validate' block"
-            }
+            Statement::ValidatorDeclaration { .. } => "A 'validator' block",
         }
     }
 
@@ -3025,9 +2966,6 @@ impl HirBuilder {
                 if name == "error" && !self.error_message_scopes.is_empty() {
                     return self.error_message(&location);
                 }
-                if self.top_level_validators.contains(name) {
-                    return Ok(self.validator_rules(name, &location));
-                }
                 if let Some(value) = self.file_constants.get(name) {
                     return Ok(HirExpression::Literal {
                         value: value.clone(),
@@ -3109,18 +3047,23 @@ impl HirBuilder {
                 arguments,
                 location,
             } => {
-                // `validator.allowedValues` is the rule `oneOf:` builds in a
-                // `validate` block, not a function programs call.
-                if matches!(object.as_ref(), Expression::Variable(ns) if ns == "validator")
-                    && method == "allowedValues"
+                // `Rules.checkField("name", value)` names a field of the
+                // block (gap F-5).
+                if let (Expression::Variable(class), "checkField") =
+                    (object.as_ref(), method.as_str())
                 {
-                    return Err(CompilerError::semantic_error_with_code(
-                        "Function 'validator.allowedValues' not found".to_string(),
-                        crate::stdlib::validator::unknown_function_help("validator.allowedValues")
-                            .map(str::to_string),
-                        Some(location.clone()),
-                        "FUNC001",
-                    ));
+                    if let (Some(fields), Some(Expression::Literal(Value::String(field)))) =
+                        (self.validator_fields.get(class), arguments.first())
+                    {
+                        if !fields.contains(field) {
+                            return Err(CompilerError::semantic_error_with_code(
+                                format!("validator {class} has no field {field}"),
+                                Some(format!("The fields of {class} are {}", fields.join(", "))),
+                                Some(location.clone()),
+                                "VAL005",
+                            ));
+                        }
+                    }
                 }
 
                 let hir_object = self.build_expression(object)?;
@@ -3591,37 +3534,6 @@ impl HirBuilder {
             location: watch.location.clone().unwrap_or_default(),
         })
     }
-
-    // =========================================================================
-    // Validate block desugaring
-    //
-    // `validate name:` is syntactic sugar for a sequence of `validator.*` calls
-    // that build up a ValidationRules object. We desugar directly in the HIR
-    // builder so that the rest of the pipeline sees only ordinary Call nodes.
-    //
-    // The desugaring for a schema named `foo` with two fields looks like:
-    //
-    //   foo = validator.createWithName("foo")
-    //   foo = validator.field(foo, "name")
-    //   foo = validator.required(foo)
-    //   foo = validator.minLength(foo, 1)
-    //   foo = validator.maxLength(foo, 50)
-    //   foo = validator.field(foo, "email")
-    //   foo = validator.required(foo)
-    //   foo = validator.match(foo, "email")
-    //   foo = validator.message(foo, "Please enter a valid email address")
-    //   foo = validator.message(foo, "Please check this field")   // default
-    //
-    // `schemaName.check expr:` desugars to:
-    //
-    //   __result = validator.run(schemaName, expr)
-    //   if validator.isOk(__result):
-    //       value = validator.getValue(__result)
-    //       <ok_branch>
-    //   else:
-    //       errors = validator.getErrors(__result)
-    //       <error_branch>
-    // =========================================================================
 
     // =========================================================================
     // String-accumulator-loop rewrite (CMP-SSR-MALLOC-OOM-PAGE-RENDER)
@@ -8336,414 +8248,6 @@ impl HirBuilder {
             },
             location: loc,
         }
-    }
-
-    /// Desugar a `validate name:` block into a list of HIR statements.
-    fn desugar_validate_declaration(
-        &mut self,
-        schema: &crate::ast::ValidateBlock,
-        loc: &SourceLocation,
-    ) -> Result<Vec<HirStatement>, CompilerError> {
-        let mut stmts: Vec<HirStatement> = Vec::new();
-        let schema_name = schema.name.clone();
-
-        // Helper: emit `schemaName = expr` as a VariableDeclaration (first time) or Assignment.
-        // We use VariableDeclaration for the first statement and assignments for subsequent ones.
-        // Since HIR doesn't distinguish "first use", we use VariableDeclaration with `is_mutable: true`
-        // for the create call and Assignment for all subsequent calls that update the same variable.
-
-        // --- Step 1: validator.createWithName(schema_name) ---
-        let create_call = HirExpression::Call {
-            function: "validator.createWithName".to_string(),
-            arguments: vec![HirExpression::Literal {
-                value: Value::String(schema_name.clone()),
-                location: loc.clone(),
-            }],
-            location: loc.clone(),
-        };
-        stmts.push(HirStatement::VariableDeclaration {
-            name: schema_name.clone(),
-            var_type: HirType::Integer32, // rules pointer is i32 (32-bit internal handle)
-            initializer: Some(create_call),
-            is_mutable: true,
-            location: loc.clone(),
-        });
-
-        // --- Step 2: for each field, emit field + constraint calls ---
-        let assign_schema = |expr: HirExpression| -> HirStatement {
-            HirStatement::Assignment {
-                target: HirLValue::Variable {
-                    name: schema_name.clone(),
-                    location: loc.clone(),
-                },
-                value: expr,
-                location: loc.clone(),
-            }
-        };
-
-        let schema_var = || HirExpression::Variable {
-            name: schema_name.clone(),
-            location: loc.clone(),
-        };
-        let rule_call = |function: &str, mut arguments: Vec<HirExpression>| -> HirStatement {
-            arguments.insert(0, schema_var());
-            assign_schema(HirExpression::Call {
-                function: function.to_string(),
-                arguments,
-                location: loc.clone(),
-            })
-        };
-        let string_literal = |text: String| HirExpression::Literal {
-            value: Value::String(text),
-            location: loc.clone(),
-        };
-        let number_literal = |value: f64| HirExpression::Literal {
-            value: Value::Number(value),
-            location: loc.clone(),
-        };
-
-        // SEM002: a `messages:` key names a field of the block, or is
-        // `default` (grammar.ebnf §8.9).
-        if let Some(messages) = &schema.messages {
-            for (name, _) in &messages.field_messages {
-                if !schema.fields.iter().any(|field| field.name == *name) {
-                    let fields: Vec<&str> = schema.fields.iter().map(|f| f.name.as_str()).collect();
-                    return Err(CompilerError::semantic_error_with_code(
-                        format!(
-                            "messages: '{}' names no field of validate {}",
-                            name, schema.name
-                        ),
-                        Some(format!(
-                            "A messages entry is a field of the block ({}) or `default`",
-                            fields.join(", ")
-                        )),
-                        Some(loc.clone()),
-                        "SEM002",
-                    ));
-                }
-            }
-        }
-
-        for field in &schema.fields {
-            stmts.push(rule_call(
-                "validator.field",
-                vec![string_literal(field.name.clone())],
-            ));
-
-            // The field's type is checked first (stdlib-validator.md).
-            let type_name = match field.field_type {
-                crate::ast::ValidateFieldType::String => "string",
-                crate::ast::ValidateFieldType::Integer => "integer",
-                crate::ast::ValidateFieldType::Number => "number",
-                crate::ast::ValidateFieldType::Boolean => "boolean",
-            };
-            stmts.push(rule_call(
-                "validator.type",
-                vec![string_literal(type_name.to_string())],
-            ));
-
-            // `min:` and `max:` are the two bounds of one `validator.range`.
-            let mut lower: Option<HirExpression> = None;
-            let mut upper: Option<HirExpression> = None;
-
-            for constraint in &field.constraints {
-                match constraint {
-                    ValidateConstraint::Required => {
-                        stmts.push(rule_call("validator.required", vec![]));
-                    }
-                    ValidateConstraint::Trim => {
-                        stmts.push(rule_call("validator.trim", vec![]));
-                    }
-                    ValidateConstraint::Length { min, max } => {
-                        // `length` bounds are integers.
-                        for (bound, which) in [(min, "min"), (max, "max")] {
-                            if let Expression::Literal(ref v) = **bound {
-                                if !matches!(v, Value::Integer(_)) {
-                                    return Err(CompilerError::validation_error(
-                                        format!(
-                                            "validate length constraint: {} argument must be integer, found {}",
-                                            which, v
-                                        ),
-                                        loc.clone(),
-                                    ));
-                                }
-                            }
-                        }
-                        let min_hir = self.build_expression(min)?;
-                        let max_hir = self.build_expression(max)?;
-                        stmts.push(rule_call("validator.minLength", vec![min_hir]));
-                        stmts.push(rule_call("validator.maxLength", vec![max_hir]));
-                    }
-                    ValidateConstraint::Min(expr) | ValidateConstraint::Max(expr) => {
-                        let is_min = matches!(constraint, ValidateConstraint::Min(_));
-                        let which = if is_min { "min" } else { "max" };
-                        // The bounds of `validator.range` are numbers.
-                        let bound = match **expr {
-                            Expression::Literal(Value::Integer(n)) => number_literal(n as f64),
-                            Expression::Literal(Value::Number(n)) => number_literal(n),
-                            Expression::Literal(ref v) => {
-                                return Err(CompilerError::validation_error(
-                                    format!(
-                                        "validate {} constraint: argument must be number or integer, found {}",
-                                        which, v
-                                    ),
-                                    loc.clone(),
-                                ));
-                            }
-                            _ => self.build_expression(expr)?,
-                        };
-                        if is_min {
-                            lower = Some(bound);
-                        } else {
-                            upper = Some(bound);
-                        }
-                    }
-                    ValidateConstraint::Match(pattern) => {
-                        // SEM010 (validate context): match constraint argument must be a
-                        // known pattern name literal.
-                        // spec/semantic-rules.md §SEM010
-                        use crate::stdlib::patterns::PATTERN_NAMES as VALID_PATTERNS;
-                        if !VALID_PATTERNS.contains(&pattern.as_str()) {
-                            return Err(CompilerError::Validation {
-                                context: Box::new(
-                                    crate::error::ErrorContext::new(
-                                        format!(
-                                            "Unknown pattern name '{}' in validate match constraint. Valid patterns: {}",
-                                            pattern,
-                                            VALID_PATTERNS.join(", ")
-                                        ),
-                                        None,
-                                        crate::error::ErrorType::Validation,
-                                        Some(loc.clone()),
-                                    )
-                                    .with_error_code("SEM010"),
-                                ),
-                            });
-                        }
-                        stmts.push(rule_call(
-                            "validator.match",
-                            vec![string_literal(pattern.clone())],
-                        ));
-                    }
-                    ValidateConstraint::OneOf(values) => {
-                        // grammar.ebnf §8.8: string or integer literals. The
-                        // allowed values are kept as text; an integer value is
-                        // compared by its text.
-                        let mut texts = Vec::with_capacity(values.len());
-                        for value in values {
-                            match value {
-                                Expression::Literal(Value::String(s)) => {
-                                    texts.push(string_literal(s.clone()))
-                                }
-                                Expression::Literal(Value::Integer(n)) => {
-                                    texts.push(string_literal(n.to_string()))
-                                }
-                                _ => {
-                                    return Err(CompilerError::validation_error(
-                                        "validate oneOf constraint: values must be string or integer literals",
-                                        loc.clone(),
-                                    ));
-                                }
-                            }
-                        }
-                        let list_expr = HirExpression::Array {
-                            elements: texts,
-                            element_type: HirType::String,
-                            location: loc.clone(),
-                        };
-                        stmts.push(rule_call("validator.allowedValues", vec![list_expr]));
-                    }
-                    ValidateConstraint::Custom(fn_name) => {
-                        // The check function is `boolean name(string value)` (#116).
-                        if let Some((params, ret)) = self.function_types.get(fn_name) {
-                            let fits = params.len() == 1
-                                && params[0] == crate::ast::Type::String
-                                && *ret == crate::ast::Type::Boolean;
-                            if !fits {
-                                let written = format!(
-                                    "{} {}({})",
-                                    ret,
-                                    fn_name,
-                                    params
-                                        .iter()
-                                        .map(|t| t.to_string())
-                                        .collect::<Vec<_>>()
-                                        .join(", ")
-                                );
-                                return Err(CompilerError::semantic_error_with_code(
-                                    format!(
-                                        "custom: {} on field '{}' must be `boolean {}(string value)`, found `{}`",
-                                        fn_name, field.name, fn_name, written
-                                    ),
-                                    Some(
-                                        "A custom check takes the field's text and returns true when it is valid"
-                                            .to_string(),
-                                    ),
-                                    Some(loc.clone()),
-                                    "SEM001",
-                                ));
-                            }
-                        }
-                        stmts.push(rule_call(
-                            "validator.custom",
-                            vec![HirExpression::Variable {
-                                name: fn_name.clone(),
-                                location: loc.clone(),
-                            }],
-                        ));
-                    }
-                }
-            }
-
-            if lower.is_some() || upper.is_some() {
-                let lower = lower.unwrap_or_else(|| number_literal(f64::NEG_INFINITY));
-                let upper = upper.unwrap_or_else(|| number_literal(f64::INFINITY));
-                stmts.push(rule_call("validator.range", vec![lower, upper]));
-            }
-
-            // `messages:` (grammar.ebnf §8.9): the field's entry, else the
-            // `default` entry, replaces every error message of the field.
-            let message = schema.messages.as_ref().and_then(|messages| {
-                messages
-                    .field_messages
-                    .iter()
-                    .find(|(name, _)| *name == field.name)
-                    .map(|(_, text)| text.clone())
-                    .or_else(|| messages.default_message.clone())
-            });
-            if let Some(text) = message {
-                stmts.push(rule_call("validator.message", vec![string_literal(text)]));
-            }
-        }
-
-        Ok(stmts)
-    }
-
-    /// Name of the rule builder function of a top-level `validate name:`.
-    fn validator_builder_name(name: &str) -> String {
-        format!("__validate_{name}")
-    }
-
-    /// The rules of the top-level `validate name:` block: a call to its
-    /// rule builder.
-    fn validator_rules(&self, name: &str, location: &SourceLocation) -> HirExpression {
-        HirExpression::Call {
-            function: Self::validator_builder_name(name),
-            arguments: vec![],
-            location: location.clone(),
-        }
-    }
-
-    /// Desugar a `schemaName.check expr:` block into a list of HIR statements.
-    fn desugar_validate_check(
-        &mut self,
-        check: &crate::ast::ValidateCheckBlock,
-        loc: &SourceLocation,
-    ) -> Result<Vec<HirStatement>, CompilerError> {
-        let schema_name = &check.schema_name;
-
-        // Internal temporary name for the ValidationResult pointer, one per
-        // check: a schema may be checked more than once in a scope.
-        let result_var = format!(
-            "__validate_result_{}_{}__",
-            schema_name, self.validate_check_counter
-        );
-        self.validate_check_counter += 1;
-
-        // 1. __validate_result_foo__ = validator.run(foo, inputExpr)
-        let input_hir = self.build_expression(&check.input)?;
-        let rules = if self.top_level_validators.contains(schema_name) {
-            self.validator_rules(schema_name, loc)
-        } else {
-            HirExpression::Variable {
-                name: schema_name.clone(),
-                location: loc.clone(),
-            }
-        };
-        let run_call = HirExpression::Call {
-            function: "validator.run".to_string(),
-            arguments: vec![rules, input_hir],
-            location: loc.clone(),
-        };
-        let result_decl = HirStatement::VariableDeclaration {
-            name: result_var.clone(),
-            var_type: HirType::Integer32, // ValidationResult pointer is i32
-            initializer: Some(run_call),
-            is_mutable: false,
-            location: loc.clone(),
-        };
-
-        // 2. if validator.isOk(__validate_result_foo__):
-        //        value = validator.getValue(__validate_result_foo__)
-        //        <ok_branch>
-        //    else:
-        //        errors = validator.getErrors(__validate_result_foo__)
-        //        <error_branch>
-
-        // is_ok condition
-        let is_ok_cond = HirExpression::Call {
-            function: "validator.isOk".to_string(),
-            arguments: vec![HirExpression::Variable {
-                name: result_var.clone(),
-                location: loc.clone(),
-            }],
-            location: loc.clone(),
-        };
-
-        // ok branch: bind `value` then run ok statements
-        let get_value_call = HirExpression::Call {
-            function: "validator.getValue".to_string(),
-            arguments: vec![HirExpression::Variable {
-                name: result_var.clone(),
-                location: loc.clone(),
-            }],
-            location: loc.clone(),
-        };
-        let value_decl = HirStatement::VariableDeclaration {
-            name: "value".to_string(),
-            var_type: HirType::Any,
-            initializer: Some(get_value_call),
-            is_mutable: false,
-            location: loc.clone(),
-        };
-        let mut ok_hir_stmts = vec![value_decl];
-        ok_hir_stmts.extend(self.build_block(&check.ok_branch)?.statements);
-        let ok_block = HirBlock {
-            statements: ok_hir_stmts,
-            location: loc.clone(),
-        };
-
-        // error branch: bind `errors` then run error statements
-        let get_errors_call = HirExpression::Call {
-            function: "validator.getErrors".to_string(),
-            arguments: vec![HirExpression::Variable {
-                name: result_var.clone(),
-                location: loc.clone(),
-            }],
-            location: loc.clone(),
-        };
-        let errors_decl = HirStatement::VariableDeclaration {
-            name: "errors".to_string(),
-            var_type: HirType::List(Box::new(HirType::String)),
-            initializer: Some(get_errors_call),
-            is_mutable: false,
-            location: loc.clone(),
-        };
-        let mut error_hir_stmts = vec![errors_decl];
-        error_hir_stmts.extend(self.build_block(&check.error_branch)?.statements);
-        let error_block = HirBlock {
-            statements: error_hir_stmts,
-            location: loc.clone(),
-        };
-
-        let if_stmt = HirStatement::If {
-            condition: is_ok_cond,
-            then_branch: ok_block,
-            else_branch: Some(error_block),
-            location: loc.clone(),
-        };
-
-        Ok(vec![result_decl, if_stmt])
     }
 }
 

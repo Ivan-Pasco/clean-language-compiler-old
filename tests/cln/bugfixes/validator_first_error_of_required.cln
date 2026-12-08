@@ -1,32 +1,30 @@
 // Test: bugfixes/validator_first_error_of_required
-// Grammar: function_call (validator.getFirstError, validator.getErrors)
-// Semantic: stdlib-validator.md — a failing required field reports
-//   "<field> is required"; `validator.getFirstError` returns the first error
-//   message, and on an ok result an empty string (`getErrors` an empty list)
+// Grammar: method_call (result.firstError, result.errors)
+// Semantic: libraries/validator.md §3.5 — a failing required field reports
+//   "<field> is required"; `firstError` is the first error, `none` when ok;
+//   `errors` is empty when ok
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-04 — the typed ValidationResult replaces the getters.
 // Expected output:
-//   true
+//   false
 //   email is required
 //   1
-//   email is required
+//   true
 //   0
-//   0
-//   email is required
-//
-// Regression: `validator.getFirstError(r)` returned "" for a failed required
-// field: `validator.run` recorded no error messages.
+//   no error
 
 start:
-	integer v = validator.required(validator.field(validator.create(), "email"))
-	pairs<string, any> missing = {name: "Ada"}
-	integer r = validator.run(v, missing)
-	print(validator.isError(r))
-	print(validator.getFirstError(r))
-	print(validator.getErrors(r).length())
-	pairs<string, any> blank = {email: ""}
-	print(validator.getFirstError(validator.run(v, blank)))
-	pairs<string, any> present = {email: "ada@example.com"}
-	integer fine = validator.run(v, present)
-	print(validator.getFirstError(fine).length())
-	print(validator.getErrors(fine).length())
-	print(validator.getFirstError(validator.runField(v, "email", "")))
+	ValidationResult bad = Rules.check({})
+	print(bad.ok)
+	print(bad.firstError!.message)
+	print(bad.errors.length())
+	ValidationResult good = Rules.check({email: "a@b.co"})
+	print(good.ok)
+	print(good.errors.length())
+	ValidationError? none1 = good.firstError
+	if none1 is none
+		print("no error")
+
+validator Rules:
+	field email:
+		required: true

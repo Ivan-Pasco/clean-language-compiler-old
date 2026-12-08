@@ -701,9 +701,18 @@ impl TokenParser {
 
                     // "validate schemaName:" is a named validation schema declaration.
                     // Pattern: Identifier("validate") ~ Identifier(name) ~ Colon ~ NEWLINE ~ fields
-                    if name == "validate" {
-                        debug!("Parsing validate: block");
-                        match self.parse_validate_block() {
+                    if name == "validate"
+                        && matches!(self.peek_kind(), Some(TokenKind::Identifier(_)))
+                    {
+                        let error = self.reject_validate_block();
+                        self.errors.push(error);
+                        continue;
+                    }
+                    if name == "validator"
+                        && matches!(self.peek_kind(), Some(TokenKind::Identifier(_)))
+                    {
+                        debug!("Parsing validator block");
+                        match self.parse_validator_block() {
                             Ok(stmt) => statements.push(stmt),
                             Err(e) => self.errors.push(e),
                         }

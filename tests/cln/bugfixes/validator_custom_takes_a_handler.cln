@@ -1,19 +1,21 @@
 // Test: bugfixes/validator_custom_takes_a_handler
-// Grammar: function_call (validator.custom)
-// Semantic: SEM001 — `validator.custom(v, fn)` takes a `handler`: a
-//   reference to the check function `boolean fn(string value)` (developer
-//   decision)
+// Grammar: validator_rule (`custom:` class_name)
+// Semantic: VAL002 — `custom:` takes a class name, not a function (decision 2.6 batch 2:
+//   functions are not values)
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-17 — the `handler` form was replaced by a class with Check.
 // Expected output:
 // Expected error:
-//   error[SEM001]
-//   Cannot unify types: integer and handler
-//
-// Guards the decision: before the §15 declarations validator.custom took an
-// `any`, so an integer passed as the check function compiled and the run
-// called whatever function table slot it named.
+//   error[VAL002]: `custom:` has a value of the wrong form
+//   custom: StrongPassword (a class with the capability Check)
 
 start:
-	integer v = validator.field(validator.create(), "code")
-	v = validator.custom(v, 5)
-	print(validator.isOk(validator.run(v, 0)))
+	print(Rules.check({a: "x"}).ok)
+
+validator Rules:
+	field a:
+		custom: isGood
+
+functions:
+	boolean isGood(string value)
+		return true

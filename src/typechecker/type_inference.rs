@@ -416,14 +416,6 @@ impl<'a> TypeInference<'a> {
             self.type_env.insert(symbol_id, ConcreteType::Namespace);
         }
 
-        // Add validator namespace to type environment
-        if let Some(symbol_id) = self
-            .symbol_table
-            .lookup_symbol_in_scope("validator", crate::resolver::ScopeId(0))
-        {
-            self.type_env.insert(symbol_id, ConcreteType::Namespace);
-        }
-
         // Dynamically register ALL namespace symbols (including plugin-provided ones
         // like req, db, ui) so they are recognized as valid identifiers
         for (&symbol_id, symbol_info) in self.symbol_table.all_symbols() {
@@ -889,12 +881,6 @@ impl<'a> TypeInference<'a> {
                                 .iter()
                                 .map(|t| self.hir_type_to_concrete(t))
                                 .collect();
-                            if crate::stdlib::validator::OPTIONAL_LAST_PARAMETER
-                                .contains(&symbol.name.as_str())
-                            {
-                                self.required_param_counts
-                                    .insert(symbol_id, concrete_params.len() - 1);
-                            }
                             let concrete_return = return_type
                                 .as_ref()
                                 .map(|t| Box::new(self.hir_type_to_concrete(t)))
@@ -1547,146 +1533,6 @@ impl<'a> TypeInference<'a> {
         }
     }
 
-    /// The name argument of `validator.match(v, pattern)` (SEM010, #118) and
-    /// `validator.type(v, type)` (SEM007, #117) is a string literal naming a
-    /// pattern of the one pattern list / a type a field can have.
-    fn check_validator_name_argument(
-        &mut self,
-        callee_name: &str,
-        arguments: &[TastExpression],
-        location: &SourceLocation,
-    ) {
-        const FIELD_TYPES: [&str; 4] = ["string", "integer", "number", "boolean"];
-        let (what, code, valid): (&str, &str, Vec<&str>) = match callee_name {
-            "validator.match" => (
-                "pattern",
-                "SEM010",
-                crate::stdlib::patterns::PATTERN_NAMES.to_vec(),
-            ),
-            "validator.type" => ("type", "SEM007", FIELD_TYPES.to_vec()),
-            _ => return,
-        };
-        let Some(argument) = arguments.get(1) else {
-            return;
-        };
-        let message = match &argument.kind {
-            TastExpressionKind::Literal {
-                value: TastLiteral::String(name),
-            } => {
-                if valid.contains(&name.as_str()) {
-                    return;
-                }
-                format!(
-                    "Unknown {} name '{}' in {}. Valid {}s: {}",
-                    what,
-                    name,
-                    callee_name,
-                    what,
-                    valid.join(", ")
-                )
-            }
-            _ => format!(
-                "{} takes the {} name as a string literal (one of: {})",
-                callee_name,
-                what,
-                valid.join(", ")
-            ),
-        };
-        self.errors.push(CompilerError::Validation {
-            context: Box::new(
-                crate::error::ErrorContext::new(
-                    message,
-                    None,
-                    crate::error::ErrorType::Validation,
-                    Some(Self::argument_location(argument, location)),
-                )
-                .with_error_code(code),
-            ),
-        });
-    }
-
-    /// SEM001: `validator.run` / `validator.validate` look each field up by
-    /// name in a `pairs` (or JSON object) input (stdlib-reference §15). A
-    /// class instance has no named entries, so every field would be absent.
-    fn check_validator_input(
-        &mut self,
-        callee_name: &str,
-        arguments: &[TastExpression],
-        location: &SourceLocation,
-    ) {
-        if !matches!(callee_name, "validator.run" | "validator.validate") {
-            return;
-        }
-        let Some(input) = arguments.get(1) else {
-            return;
-        };
-        if matches!(
-            input.expr_type,
-            ConcreteType::Class { .. } | ConcreteType::Interface { .. }
-        ) {
-            self.errors.push(CompilerError::semantic_error_with_code(
-                format!(
-                    "{} checks a pairs value, not a {} instance",
-                    callee_name,
-                    input.expr_type.source_name(Some(self.symbol_table))
-                ),
-                Some(
-                    "Pass a pairs<string, any> whose keys are the field names, \
-                     e.g. {\"name\": person.name}"
-                        .to_string(),
-                ),
-                Some(location.clone()),
-                "SEM001",
-            ));
-        }
-    }
-
-    /// SEM004: a validator rule (`validator.required`, ...) applies to the
-    /// current field, so a rule on a validator that was just created, with
-    /// no field yet, has nothing to apply to (stdlib-reference §15). Other
-    /// chains are checked when they run: the rule raises an error.
-    fn check_validator_rule_target(
-        &mut self,
-        callee_name: &str,
-        arguments: &[TastExpression],
-        location: &SourceLocation,
-    ) {
-        if !crate::stdlib::validator::RULE_FUNCTIONS.contains(&callee_name) {
-            return;
-        }
-        let Some(rules) = arguments.first() else {
-            return;
-        };
-        let creator = match &rules.kind {
-            TastExpressionKind::FunctionCall { function, .. } => match &function.kind {
-                TastExpressionKind::Variable { name, .. } => Some(name.clone()),
-                _ => None,
-            },
-            TastExpressionKind::StaticMethodCall {
-                class_name,
-                method_name,
-                ..
-            } => Some(format!("{class_name}.{method_name}")),
-            _ => None,
-        };
-        if let Some(creator) = creator
-            .filter(|c| matches!(c.as_str(), "validator.create" | "validator.createWithName"))
-        {
-            self.errors.push(CompilerError::semantic_error_with_code(
-                format!(
-                    "{} applies to the current field, but {}() has no field yet",
-                    callee_name, creator
-                ),
-                Some(format!(
-                    "Start a field first: {}(validator.field({}(), \"name\"), ...)",
-                    callee_name, creator
-                )),
-                Some(location.clone()),
-                "SEM004",
-            ));
-        }
-    }
-
     /// Sized arguments follow the same rules as an assignment to the
     /// declared parameter (`fit_into_sized_integer`, decision TYP-05).
     fn check_sized_arguments(&mut self, callee: SymbolId, arguments: &mut [TastExpression]) {
@@ -2300,8 +2146,7 @@ impl<'a> TypeInference<'a> {
     }
 
     /// A handle from a built-in the compiler's own generated code calls
-    /// (a validator's rules and results, an arena or transient-memory
-    /// mark): stored into the 32-bit variables that code declares. The
+    /// (an arena or transient-memory mark): stored into the 32-bit variables that code declares. The
     /// runtime check stays; it is not a narrowing the user wrote.
     fn is_runtime_handle(value: &TastExpression) -> bool {
         let TastExpressionKind::FunctionCall { function, .. } = &value.kind else {
@@ -2310,8 +2155,7 @@ impl<'a> TypeInference<'a> {
         let TastExpressionKind::Variable { name, .. } = &function.kind else {
             return false;
         };
-        name.starts_with("validator.")
-            || name.starts_with("__")
+        name.starts_with("__")
             || matches!(
                 name.as_str(),
                 "_arena_scope_push"
@@ -5479,20 +5323,6 @@ impl<'a> TypeInference<'a> {
                 *function_symbol_id,
                 location,
             )?;
-            // A left-out optional last parameter is null.
-            if let ConcreteType::Function { parameters, .. } = &function_type {
-                if crate::stdlib::validator::OPTIONAL_LAST_PARAMETER.contains(&function)
-                    && tast_arguments.len() + 1 == parameters.len()
-                {
-                    tast_arguments.push(TastExpression {
-                        kind: TastExpressionKind::Literal {
-                            value: TastLiteral::Null,
-                        },
-                        expr_type: ConcreteType::Null,
-                        location: location.clone(),
-                    });
-                }
-            }
         }
 
         // SEM005: a private function or method is called only from its owner.
@@ -7924,18 +7754,13 @@ impl<'a> TypeInference<'a> {
 
                 // Skip argument count check for variadic print functions
                 if !is_variadic_print_fn && arguments.len() > parameters.len() {
-                    let help = self
-                        .symbol_table
-                        .get_symbol(function_symbol_id)
-                        .and_then(|s| crate::stdlib::validator::too_many_arguments_help(&s.name))
-                        .map(str::to_string);
                     return Err(CompilerError::semantic_error_with_code(
                         format!(
                             "Function accepts at most {} arguments, got {}",
                             parameters.len(),
                             arguments.len()
                         ),
-                        help,
+                        None,
                         Some(location.clone()),
                         "FUNC002",
                     ));
@@ -7989,9 +7814,6 @@ impl<'a> TypeInference<'a> {
                         .map(|s| s.name.clone())
                         .unwrap_or_default();
                     self.check_sized_arguments(function_symbol_id, arguments);
-                    self.check_validator_input(&name, arguments, location);
-                    self.check_validator_rule_target(&name, arguments, location);
-                    self.check_validator_name_argument(&name, arguments, location);
                     self.check_byte_arguments(&name, arguments, location);
                 }
 
@@ -9050,8 +8872,8 @@ impl<'a> TypeInference<'a> {
                 }
                 // The `json.` namespace has exactly the functions above
                 // (stdlib-reference.md §8), `math.` / `list.` the ones above
-                // and in the symbol table, and `validator.` the ones in the
-                // symbol table (§15). `file.`, `http.` and `crypto.` have the
+                // and in the symbol table, and `validator.` none (its
+                // functions were removed, VAL-05). `file.`, `http.` and `crypto.` have the
                 // functions in the symbol table (the built-ins and the ones
                 // the loaded plugins declare); `http.` and `input.`
                 // additionally have the functions the code generator
@@ -9090,21 +8912,21 @@ impl<'a> TypeInference<'a> {
                             | "res"
                     )
                 {
-                    let help = crate::stdlib::validator::unknown_function_help(&full_method_name)
-                        .map(str::to_string)
-                        .unwrap_or_else(|| {
-                            if matches!(class_name, "req" | "res") {
-                                format!(
-                                    "See the `{}.` functions the frame.server plugin declares",
-                                    class_name
-                                )
-                            } else {
-                                format!(
-                                    "See the `{}.` functions in the standard library reference",
-                                    class_name
-                                )
-                            }
-                        });
+                    let help = if class_name == "validator" {
+                        "The validator.* functions were removed (decision VAL-05): declare a \
+                         `validator Name:` block and call `Name.check(input)`"
+                            .to_string()
+                    } else if matches!(class_name, "req" | "res") {
+                        format!(
+                            "See the `{}.` functions the frame.server plugin declares",
+                            class_name
+                        )
+                    } else {
+                        format!(
+                            "See the `{}.` functions in the standard library reference",
+                            class_name
+                        )
+                    };
                     return Err(CompilerError::semantic_error_with_code(
                         format!("Function '{}' not found", full_method_name),
                         Some(help),

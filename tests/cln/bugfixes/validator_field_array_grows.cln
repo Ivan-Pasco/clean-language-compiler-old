@@ -1,29 +1,47 @@
 // Test: bugfixes/validator_field_array_grows
-// Grammar: function_call (validator.field)
-// Semantic: stdlib-reference §15 — `validator.field(v, name)` starts a new
-//   field rule; a validator holds any number of fields
+// Grammar: validator_block (any number of field entries)
+// Semantic: libraries/validator.md §3.1 — a block holds any number of fields, checked in order
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-05 — the fields are block lines (was validator.field calls).
 // Expected output:
 //   true
 //   false
-//   f12 is required
-//   f11
-//   12
-//
-// Regression: `validator.field` wrote past the 8-slot field array of
-// `validator.create()` instead of growing it, overwriting what was allocated
-// after it.
+//   f12 [required] f12 is required
+//   11
 
 start:
-	integer v = validator.create()
-	list<string> names = ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"]
-	iterate name in names
-		v = validator.required(validator.field(v, name))
 	pairs<string, any> all = {f1: 1, f2: 2, f3: 3, f4: 4, f5: 5, f6: 6, f7: 7, f8: 8, f9: 9, f10: 10, f11: 11, f12: 12}
-	print(validator.isOk(validator.run(v, all)))
-	pairs<string, any> noLast = {f1: 1, f2: 2, f3: 3, f4: 4, f5: 5, f6: 6, f7: 7, f8: 8, f9: 9, f10: 10, f11: 11}
-	integer r = validator.run(v, noLast)
-	print(validator.isOk(r))
-	print(validator.getFirstError(r))
-	print(names[10])
-	print(names.length())
+	print(Many.check(all).ok)
+	pairs<string, any> most = {f1: 1, f2: 2, f3: 3, f4: 4, f5: 5, f6: 6, f7: 7, f8: 8, f9: 9, f10: 10, f11: 11}
+	ValidationResult result = Many.check(most)
+	print(result.ok)
+	iterate problem in result.errors
+		print(problem.field + " [" + problem.rule + "] " + problem.message)
+	pairs<string, any> checked = Many.check(all).value!
+	print(checked["f11"].asInteger() onError 0)
+
+validator Many:
+	field f1:
+		required: true
+	field f2:
+		required: true
+	field f3:
+		required: true
+	field f4:
+		required: true
+	field f5:
+		required: true
+	field f6:
+		required: true
+	field f7:
+		required: true
+	field f8:
+		required: true
+	field f9:
+		required: true
+	field f10:
+		required: true
+	field f11:
+		required: true
+	field f12:
+		required: true

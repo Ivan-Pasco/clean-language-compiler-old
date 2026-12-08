@@ -701,25 +701,15 @@ pub enum Statement {
     },
 
     // ========================================================================
-    // VALIDATE BLOCK — Named, immutable validation schema declaration
-    // validate userSchema:
-    //     name: string required length: 1 to 50
-    //     ...
-    //     messages:
-    //         default: "Invalid"
+    // VALIDATOR BLOCK — a named rule set (libraries/validator.md)
+    // validator SignupRules:
+    //     field email:
+    //         required: true
     // ========================================================================
-    /// Top-level validate block: declares a named, immutable validation schema.
-    ValidateDeclaration {
-        schema: ValidateBlock,
-        location: Option<SourceLocation>,
-    },
-
-    /// validate_check_stmt: runs a schema against an input and branches on result.
-    /// schemaName.check inputExpr:
-    ///     ok: ...
-    ///     error: ...
-    ValidateCheck {
-        check: ValidateCheckBlock,
+    /// Top-level `validator Name:` block: a rule set that becomes the class
+    /// `Name` with `check` and `checkField`.
+    ValidatorDeclaration {
+        block: ValidatorBlock,
         location: Option<SourceLocation>,
     },
 }
@@ -764,8 +754,7 @@ impl Statement {
             Statement::FrameworkBlock { location, .. } => location,
             Statement::ResetStmt { location, .. } => location,
             Statement::ScreenBlockStmt { location, .. } => location,
-            Statement::ValidateDeclaration { location, .. } => location,
-            Statement::ValidateCheck { location, .. } => location,
+            Statement::ValidatorDeclaration { location, .. } => location,
         }
     }
 
@@ -805,8 +794,7 @@ impl Statement {
             Statement::FrameworkBlock { location, .. } => location.as_ref(),
             Statement::ResetStmt { location, .. } => location.as_ref(),
             Statement::ScreenBlockStmt { location, .. } => location.as_ref(),
-            Statement::ValidateDeclaration { location, .. } => location.as_ref(),
-            Statement::ValidateCheck { location, .. } => location.as_ref(),
+            Statement::ValidatorDeclaration { location, .. } => location.as_ref(),
         }
     }
 
@@ -931,11 +919,6 @@ impl Statement {
                     function.for_each_location_mut(f);
                 }
             }
-            Statement::ValidateCheck { check, .. } => {
-                check.input.for_each_location_mut(f);
-                block(&mut check.ok_branch, f);
-                block(&mut check.error_branch, f);
-            }
             Statement::Break { .. }
             | Statement::Continue { .. }
             | Statement::Import { .. }
@@ -946,13 +929,13 @@ impl Statement {
             | Statement::FrameworkBlock { .. }
             | Statement::ResetStmt { .. }
             | Statement::BuildBlock { .. }
-            | Statement::ValidateDeclaration { .. } => {}
+            | Statement::ValidatorDeclaration { .. } => {}
         }
     }
 }
 
 /// Call `f` on every statement of `statements` and on the statements nested
-/// in their bodies (if / else, loops, `onError` blocks, validate branches).
+/// in their bodies (if / else, loops, `onError` blocks).
 pub fn walk_statements(statements: &[Statement], f: &mut dyn FnMut(&Statement)) {
     for statement in statements {
         f(statement);
@@ -973,10 +956,6 @@ pub fn walk_statements(statements: &[Statement], f: &mut dyn FnMut(&Statement)) 
             | Statement::Test { body, .. }
             | Statement::StandaloneErrorHandler { body, .. } => walk_statements(body, f),
             Statement::OnErrorBlock { error_block, .. } => walk_statements(error_block, f),
-            Statement::ValidateCheck { check, .. } => {
-                walk_statements(&check.ok_branch, f);
-                walk_statements(&check.error_branch, f);
-            }
             _ => {}
         }
     }
@@ -1161,109 +1140,57 @@ impl Class {
 }
 
 // ============================================================================
-// Validate block supporting types
+// Validator block types (foundation/docs/libraries/validator.md)
 // ============================================================================
 
-/// A named validation schema declaration (`validate name:`).
+/// A `validator Name:` rule set.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct ValidateBlock {
-    /// The name bound to this schema (e.g. `userSchema`).
+pub struct ValidatorBlock {
+    /// The rule set's name, which is also the name of its class.
     pub name: String,
-    /// Ordered list of field rules.
-    pub fields: Vec<ValidateField>,
-    /// Optional `messages:` sub-block for per-field and default error messages.
-    pub messages: Option<ValidateMessages>,
+    /// `extends: Parent`.
+    pub extends: Option<(String, SourceLocation)>,
+    /// `check: ClassName` (a class with the capability `CheckInput`).
+    pub check: Option<(String, SourceLocation)>,
+    /// The `field` entries in the order written.
+    pub fields: Vec<ValidatorField>,
+    pub location: SourceLocation,
 }
 
-impl ValidateBlock {
-    /// Create a new named validation schema with no fields or messages.
-    pub fn new(name: String) -> Self {
-        Self {
-            name,
-            fields: Vec::new(),
-            messages: None,
-        }
-    }
-}
-
-/// A single field entry inside a `validate` block.
+/// A `field name:` entry and its rules.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct ValidateField {
+pub struct ValidatorField {
     pub name: String,
-    pub field_type: ValidateFieldType,
-    pub constraints: Vec<ValidateConstraint>,
+    pub rules: Vec<ValidatorRule>,
+    pub location: SourceLocation,
 }
 
-/// The declared type of a validate field.
+/// One rule line (`min: 13`), with its optional `message:` line and, for
+/// `items:`, the element rules indented under it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub enum ValidateFieldType {
-    String,
-    Integer,
-    Number,
-    Boolean,
+pub struct ValidatorRule {
+    pub name: String,
+    pub values: Vec<ValidatorValue>,
+    pub message: Option<Vec<MessagePart>>,
+    pub items: Vec<ValidatorRule>,
+    pub location: SourceLocation,
 }
 
-/// A single constraint on a validate field.
+/// A value written after a rule's colon.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub enum ValidateConstraint {
-    /// `required` — field must be present and non-empty.
-    Required,
-    /// `trim` — strip whitespace before other constraints are checked.
-    Trim,
-    /// `length: min to max` — string character count bounds.
-    Length {
-        min: Box<Expression>,
-        max: Box<Expression>,
-    },
-    /// `min: expr` — numeric lower bound.
-    Min(Box<Expression>),
-    /// `max: expr` — numeric upper bound.
-    Max(Box<Expression>),
-    /// `match: patternName` — named or user-defined regex pattern.
-    Match(String),
-    /// `oneOf: val, val, ...` — string or integer literal enumeration.
-    OneOf(Vec<Expression>),
-    /// `custom: functionName` — user-defined boolean validator function.
-    Custom(String),
+pub enum ValidatorValue {
+    Text(String),
+    Integer(i64),
+    Number(f64),
+    Boolean(bool),
+    Name(String),
 }
 
-/// Optional `messages:` sub-block inside a `validate` block.
+/// A piece of a `message:` text: plain text or a `{placeholder}`.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct ValidateMessages {
-    /// `default: "text"` — fallback message for any field not specifically listed.
-    pub default_message: Option<String>,
-    /// `fieldName: "text"` — per-field overrides.
-    pub field_messages: Vec<(String, String)>,
-}
-
-/// A `schemaName.check expr:` statement.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct ValidateCheckBlock {
-    /// The name of the schema variable to call `.check` on.
-    pub schema_name: String,
-    /// The input expression to validate.
-    pub input: Box<Expression>,
-    /// Body executed when validation passes; `value` (pairs) is implicitly bound.
-    pub ok_branch: Vec<Statement>,
-    /// Body executed when validation fails; `errors` (list<string>) is implicitly bound.
-    pub error_branch: Vec<Statement>,
-}
-
-impl ValidateCheckBlock {
-    /// Create a new validate check block.
-    pub fn new(
-        schema_name: String,
-        input: Expression,
-        ok_branch: Vec<Statement>,
-        error_branch: Vec<Statement>,
-    ) -> Self {
-        Self {
-            schema_name,
-            input: Box::new(input),
-            ok_branch,
-            error_branch,
-        }
-    }
+pub enum MessagePart {
+    Text(String),
+    Placeholder(String),
 }
 
 // ============================================================================

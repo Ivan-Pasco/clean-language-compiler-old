@@ -86,12 +86,27 @@ fn first_line(text: &str) -> String {
 pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     // The server library's blocks are expanded by its plugin: their old
     // forms are rewritten on the text first (`super::server`).
-    let server = super::server::rewrite(source, path, only);
+    // The old `validate name:` block is rewritten on the text too: the
+    // compiler rejects it before building anything (`super::validator`).
+    let validator = super::validator::rewrite(source, only);
+    let to_original = |line: usize| {
+        validator
+            .origin
+            .get(line.wrapping_sub(1))
+            .copied()
+            .unwrap_or(line)
+    };
+    let server = super::server::rewrite(&validator.source, path, only);
     let mut current = server.source;
     // Original line of each current line.
-    let mut origin: Vec<usize> = server.origin;
+    let mut origin: Vec<usize> = server.origin.iter().map(|l| to_original(*l)).collect();
+    let mut changes = validator.changes;
+    changes.extend(server.changes.into_iter().map(|mut c| {
+        c.line = to_original(c.line);
+        c
+    }));
     let mut outcome = Outcome {
-        changes: server.changes,
+        changes,
         ..Outcome::default()
     };
     for _pass in 0..12 {
@@ -136,7 +151,11 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         current = next;
         origin = next_origin;
     }
-    outcome.todos.extend(server.todos);
+    outcome.todos.extend(server.todos.into_iter().map(|mut t| {
+        t.line = to_original(t.line);
+        t
+    }));
+    outcome.todos.extend(validator.todos);
     outcome
         .todos
         .sort_by(|a, b| (a.line, &a.rule).cmp(&(b.line, &b.rule)));

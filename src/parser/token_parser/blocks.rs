@@ -20,10 +20,6 @@ use crate::error::{CompilerError, ErrorContext, ErrorType};
 use crate::lexer::specification_token::TokenKind;
 use tracing::{debug, trace};
 
-/// The rule words of a validate field line (grammar.ebnf §7).
-const VALIDATE_RULES_HELP: &str = "A validate field line is `name: type rules...`; the rules are \
-     required, trim, length: a to b, min: n, max: n, match: pattern, oneOf: values, custom: function";
-
 impl TokenParser {
     /// The rest of a typed block whose head type is already parsed: the
     /// `:` and one `name = value` line per variable.
@@ -3448,536 +3444,71 @@ impl TokenParser {
     }
 
     // =========================================================================
-    // VALIDATE BLOCK PARSING — Token-driven implementation
-    //
-    // Parses `validate schemaName:` top-level declarations and desugars them
-    // into `Statement::ValidateDeclaration` nodes for the HIR to lower.
+    // VALIDATOR BLOCK — `validator Name:` (libraries/validator.md)
     // =========================================================================
 
-    /// Parse a top-level `validate schemaName:` block.
-    ///
-    /// ```text
-    /// validate userSchema:
-    ///     name: string required length: 1 to 50
-    ///     email: string required match: email
-    ///     age: integer required min: 13 max: 120
-    ///
-    ///     messages:
-    ///         default: "Invalid"
-    ///         email: "Bad email"
-    /// ```
-    pub(super) fn parse_validate_block(&mut self) -> Result<Statement, CompilerError> {
-        use crate::ast::{ValidateBlock, ValidateMessages};
-
-        let location = Some(self.current().location.clone());
-        // The level of the `validate` line: 0 at the top level, the body's
-        // level as a statement.
-        let header_level = self.get_current_indent_level();
-
-        // Consume "validate" keyword (Identifier token)
-        self.bump();
-        self.skip_whitespace();
-
-        // Schema name
-        let name_tok = self.expect_identifier()?;
-        let schema_name = name_tok.text.clone();
-
-        self.skip_whitespace();
-        self.expect(&TokenKind::Colon)?;
-        self.skip_whitespace();
-        self.eat(&TokenKind::Newline);
-
-        // Parse fields (indented lines until de-indent or messages:)
-        let mut fields: Vec<crate::ast::ValidateField> = Vec::new();
-        let mut messages: Option<ValidateMessages> = None;
-
-        // Determine indentation level of the first field
-        let indent_level = self.current_indent_level_or(1);
-
-        loop {
-            self.skip_whitespace();
-
-            if self.is_at_end() {
-                break;
-            }
-
-            // Consume indentation tokens at the start of each line
-            if let TokenKind::Indent(_) = self.current_kind() {
-                self.bump();
-                self.skip_whitespace();
-            }
-
-            if self.is_at_end() {
-                break;
-            }
-
-            // Exit if we've de-dented below the block level
-            if let TokenKind::Dedent(level) = self.current_kind() {
-                if *level < indent_level {
-                    self.consume_dedents_to(header_level);
-                    break;
-                }
-                self.bump();
-                self.skip_whitespace();
-                continue;
-            }
-
-            // Check if this is the `messages:` sub-block (identifier "messages" followed by colon)
-            if let TokenKind::Identifier(name) = self.current_kind() {
-                let name_clone = name.clone();
-                if name_clone == "messages" {
-                    // Peek to check for colon
-                    if matches!(self.peek_kind(), Some(TokenKind::Colon)) {
-                        messages = Some(self.parse_validate_messages_block()?);
-                        self.consume_dedents_to(header_level);
-                        break;
-                    }
-                }
-
-                // Otherwise parse a field declaration
-                // A bad field line is an error, never dropped (issue #115).
-                // The rest of the block is skipped so the error is reported
-                // once, not as a cascade of top-level errors.
-                match self.parse_validate_field() {
-                    Ok(field) => fields.push(field),
-                    Err(error) => {
-                        while !self.is_at_end() {
-                            if let TokenKind::Dedent(level) = self.current_kind() {
-                                if *level < indent_level {
-                                    break;
-                                }
-                            }
-                            self.bump();
-                        }
-                        self.consume_dedents_to(header_level);
-                        return Err(error);
-                    }
-                }
-            } else if matches!(self.current_kind(), TokenKind::Newline) {
-                self.bump();
-            } else {
-                // Unknown token — stop parsing validate block
-                break;
-            }
-        }
-
-        Ok(Statement::ValidateDeclaration {
-            schema: ValidateBlock {
-                name: schema_name,
-                fields,
-                messages,
-            },
-            location,
+    /// Parse a top-level `validator Name:` block. The block's lines are the
+    /// validator's own language: they are read from the source text
+    /// (`crate::parser::validator_block`), and the tokens are skipped.
+    pub(super) fn parse_validator_block(&mut self) -> Result<Statement, CompilerError> {
+        let header = self.current().location.clone();
+        let start = header.byte_start.unwrap_or(0);
+        let end = self.skip_top_level_block(header.line);
+        let text = self.source_content.get(start..end).unwrap_or("");
+        let block = crate::parser::validator_block::parse(text, &header.file, header.line, start)?;
+        Ok(Statement::ValidatorDeclaration {
+            block,
+            location: Some(header),
         })
     }
 
-    /// Parse a single `fieldName: type constraint...` line inside a validate block.
-    /// A line that is not `name: type rules...` is an error (issue #115).
-    fn parse_validate_field(&mut self) -> Result<crate::ast::ValidateField, CompilerError> {
-        use crate::ast::{ValidateConstraint, ValidateField, ValidateFieldType};
-
-        // Field name
-        let name_tok = self.expect_identifier()?;
-        let field_line = name_tok.location.line;
-        let field_name = name_tok.text.clone();
-
-        self.skip_whitespace();
-        self.expect(&TokenKind::Colon)?;
-        self.skip_whitespace();
-
-        // Field type keyword
-        let type_tok = self.expect_identifier()?;
-        let field_type = match type_tok.text.as_str() {
-            "string" => ValidateFieldType::String,
-            "integer" => ValidateFieldType::Integer,
-            "number" => ValidateFieldType::Number,
-            "boolean" => ValidateFieldType::Boolean,
-            other => return Err(CompilerError::parse_error(
-                format!(
-                    "unsupported validate field type '{}' for field '{}'; expected string, integer, number, or boolean",
-                    other, field_name
-                ),
-                Some(type_tok.location.clone()),
-                Some(
-                    "A validate block checks string, integer, number and boolean fields; \
-                     check lists and nested objects with validator.each and validator.shape"
-                        .to_string(),
-                ),
-            )),
-        };
-
-        // Constraints (zero or more, inline on the same line)
-        let mut constraints: Vec<ValidateConstraint> = Vec::new();
-
-        loop {
-            while matches!(
-                self.current_kind(),
-                TokenKind::Comment(_) | TokenKind::BlockComment(_)
-            ) {
-                self.bump();
-            }
-
-            // Stop at the end of the line or of the file
-            if self.is_at_end()
-                || matches!(
-                    self.current_kind(),
-                    TokenKind::Newline | TokenKind::Dedent(_) | TokenKind::Indent(_)
-                )
-                || self.current().location.line != field_line
-            {
-                if matches!(self.current_kind(), TokenKind::Newline) {
-                    self.bump();
-                }
-                break;
-            }
-
-            // Each constraint starts with a keyword identifier
-            match self.current_kind() {
-                TokenKind::Identifier(kw) => {
-                    let kw_clone = kw.clone();
-                    match kw_clone.as_str() {
-                        "required" => {
-                            self.bump();
-                            constraints.push(ValidateConstraint::Required);
-                        }
-                        "trim" => {
-                            self.bump();
-                            constraints.push(ValidateConstraint::Trim);
-                        }
-                        "length" => {
-                            self.bump();
-                            self.skip_whitespace();
-                            self.expect(&TokenKind::Colon)?;
-                            self.skip_whitespace();
-                            let min_expr = self.parse_expression()?;
-                            self.skip_whitespace();
-                            // Consume `to` keyword
-                            match self.current_kind() {
-                                TokenKind::To | TokenKind::Identifier(_) => {
-                                    self.bump();
-                                }
-                                _ => {}
-                            }
-                            self.skip_whitespace();
-                            let max_expr = self.parse_expression()?;
-                            constraints.push(ValidateConstraint::Length {
-                                min: Box::new(min_expr),
-                                max: Box::new(max_expr),
-                            });
-                        }
-                        "min" => {
-                            self.bump();
-                            self.skip_whitespace();
-                            self.expect(&TokenKind::Colon)?;
-                            self.skip_whitespace();
-                            let expr = self.parse_expression()?;
-                            constraints.push(ValidateConstraint::Min(Box::new(expr)));
-                        }
-                        "max" => {
-                            self.bump();
-                            self.skip_whitespace();
-                            self.expect(&TokenKind::Colon)?;
-                            self.skip_whitespace();
-                            let expr = self.parse_expression()?;
-                            constraints.push(ValidateConstraint::Max(Box::new(expr)));
-                        }
-                        "match" => {
-                            self.bump();
-                            self.skip_whitespace();
-                            self.expect(&TokenKind::Colon)?;
-                            self.skip_whitespace();
-                            let pattern_tok = self.expect_identifier()?;
-                            constraints.push(ValidateConstraint::Match(pattern_tok.text.clone()));
-                        }
-                        "oneOf" => {
-                            self.bump();
-                            self.skip_whitespace();
-                            self.expect(&TokenKind::Colon)?;
-                            self.skip_whitespace();
-                            let mut values = Vec::new();
-                            loop {
-                                self.skip_whitespace();
-                                let val_expr = self.parse_expression()?;
-                                values.push(val_expr);
-                                self.skip_whitespace();
-                                if self.eat(&TokenKind::Comma) {
-                                    // continue to next value
-                                } else {
-                                    break;
-                                }
-                            }
-                            constraints.push(ValidateConstraint::OneOf(values));
-                        }
-                        "custom" => {
-                            self.bump();
-                            self.skip_whitespace();
-                            self.expect(&TokenKind::Colon)?;
-                            self.skip_whitespace();
-                            let fn_tok = self.expect_identifier()?;
-                            constraints.push(ValidateConstraint::Custom(fn_tok.text.clone()));
-                        }
-                        other => {
-                            // An unknown rule word is an error, never ignored (issue #114).
-                            return Err(CompilerError::parse_error(
-                                format!(
-                                    "unknown validate rule '{}' for field '{}'",
-                                    other, field_name
-                                ),
-                                Some(self.current().location.clone()),
-                                Some(VALIDATE_RULES_HELP.to_string()),
-                            ));
-                        }
+    /// Skip a top-level block whose header is on `header_line`: every token
+    /// up to the first one that starts a later line at column 0. Returns
+    /// the byte offset where that line starts (the end of the block).
+    fn skip_top_level_block(&mut self, header_line: usize) -> usize {
+        let len = self.source_content.len();
+        while !self.is_at_end() {
+            let token = self.current();
+            let layout = matches!(
+                token.kind,
+                TokenKind::Newline
+                    | TokenKind::Indent(_)
+                    | TokenKind::Dedent(_)
+                    | TokenKind::Comment(_)
+                    | TokenKind::BlockComment(_)
+            );
+            if !layout && token.location.line > header_line {
+                if let Some(at) = token.location.byte_start {
+                    if at == 0 || self.source_content.as_bytes().get(at - 1) == Some(&b'\n') {
+                        return at.min(len);
                     }
                 }
-                _ => {
-                    return Err(CompilerError::parse_error(
-                        format!(
-                            "unexpected '{}' in the rules of validate field '{}'",
-                            self.current().text,
-                            field_name
-                        ),
-                        Some(self.current().location.clone()),
-                        Some(VALIDATE_RULES_HELP.to_string()),
-                    ));
-                }
             }
-        }
-
-        Ok(ValidateField {
-            name: field_name,
-            field_type,
-            constraints,
-        })
-    }
-
-    /// Parse the `messages:` sub-block inside a validate block.
-    ///
-    /// ```text
-    ///     messages:
-    ///         default: "Invalid"
-    ///         email: "Bad email"
-    /// ```
-    fn parse_validate_messages_block(
-        &mut self,
-    ) -> Result<crate::ast::ValidateMessages, CompilerError> {
-        use crate::ast::ValidateMessages;
-
-        // Consume "messages"
-        self.bump();
-        self.skip_whitespace();
-        self.expect(&TokenKind::Colon)?;
-        self.skip_whitespace();
-        self.eat(&TokenKind::Newline);
-
-        let mut default_message: Option<String> = None;
-        let mut field_messages: Vec<(String, String)> = Vec::new();
-
-        // Determine indentation level of the message entries
-        let indent_level = self.current_indent_level_or(2);
-
-        loop {
-            self.skip_whitespace();
-            if self.is_at_end() {
-                break;
-            }
-
-            // Consume indentation tokens at the start of each message line
-            if let TokenKind::Indent(_) = self.current_kind() {
-                self.bump();
-                self.skip_whitespace();
-            }
-
-            if self.is_at_end() {
-                break;
-            }
-
-            if let TokenKind::Dedent(level) = self.current_kind() {
-                if *level < indent_level {
-                    self.bump();
-                    break;
-                }
-                self.bump();
-                self.skip_whitespace();
-                continue;
-            }
-
-            if matches!(self.current_kind(), TokenKind::Newline) {
-                self.bump();
-                continue;
-            }
-
-            // Key: either "default" or an identifier
-            let key = match self.current_kind() {
-                TokenKind::Identifier(k) => k.clone(),
-                // `default` is a keyword (grammar.ebnf §8.9 `validate_message_entry`)
-                TokenKind::Default => "default".to_string(),
-                _ => break,
-            };
             self.bump();
-            self.skip_whitespace();
-            self.expect(&TokenKind::Colon)?;
-            self.skip_whitespace();
-
-            // Value: string literal
-            let msg_text = match self.current_kind() {
-                TokenKind::StringLiteral(s) => {
-                    let text = s.clone();
-                    self.bump();
-                    text
-                }
-                _ => {
-                    let loc = Some(self.current().location.clone());
-                    return Err(CompilerError::parse_error(
-                        format!(
-                            "expected string literal for validate message '{}': key",
-                            key
-                        ),
-                        loc,
-                        None,
-                    ));
-                }
-            };
-
-            self.skip_whitespace();
-            self.eat(&TokenKind::Newline);
-
-            if key == "default" {
-                default_message = Some(msg_text);
-            } else {
-                field_messages.push((key, msg_text));
-            }
         }
-
-        Ok(ValidateMessages {
-            default_message,
-            field_messages,
-        })
+        len
     }
 
-    /// Parse a `schemaName.check expr:` statement inside a function body.
-    ///
-    /// ```text
-    /// userSchema.check formData:
-    ///     ok: print "valid"
-    ///     error: print errors[0]
-    /// ```
-    ///
-    /// Called from statement parsing when `identifier ~ "." ~ Identifier("check")` is detected.
-    pub(super) fn parse_validate_check_stmt(
-        &mut self,
-        schema_name: String,
-        location: crate::ast::SourceLocation,
-    ) -> Result<Statement, CompilerError> {
-        use crate::ast::ValidateCheckBlock;
-
-        // "check" has already been identified as the next identifier after ".".
-        // Consume the "check" identifier.
-        self.bump();
-        self.skip_whitespace();
-
-        // Parse the input expression (everything up to the colon)
-        let input = self.parse_expression()?;
-        self.skip_whitespace();
-        self.expect(&TokenKind::Colon)?;
-        self.skip_whitespace();
-        self.eat(&TokenKind::Newline);
-
-        // Parse the ok: branch
-        let ok_branch = self.parse_validate_check_branch("ok")?;
-
-        // Parse the error: branch
-        let error_branch = self.parse_validate_check_branch("error")?;
-
-        Ok(Statement::ValidateCheck {
-            check: ValidateCheckBlock {
-                schema_name,
-                input: Box::new(input),
-                ok_branch,
-                error_branch,
-            },
-            location: Some(location),
-        })
-    }
-
-    /// Parse a single labelled branch (`ok:` or `error:`) inside a `.check` block.
-    ///
-    /// Supports both inline style:  `ok: print "valid"`
-    /// and block style:
-    ///   ```text
-    ///   ok:
-    ///       print "valid"
-    ///       print "done"
-    ///   ```
-    fn parse_validate_check_branch(
-        &mut self,
-        branch_name: &str,
-    ) -> Result<Vec<Statement>, CompilerError> {
-        // Consume indentation before the branch label
-        self.skip_whitespace();
-        while let TokenKind::Indent(_) = self.current_kind() {
-            self.bump();
-            self.skip_whitespace();
-        }
-        let header_level = self.get_current_indent_level();
-
-        // Expect the branch label identifier ("ok" or "error").
-        // "error" lexes as TokenKind::Error (a keyword), so accept both Identifier and Error tokens.
-        let label_tok = match self.current_kind() {
-            TokenKind::Identifier(_) => self.bump(),
-            TokenKind::Error => self.bump(),
-            _ => {
-                let token = self.current();
-                return Err(CompilerError::parse_error(
-                    format!(
-                        "expected '{}:' in validate check block, found {:?}",
-                        branch_name, token.kind
-                    ),
-                    Some(token.location.clone()),
-                    None,
-                ));
-            }
-        };
-        // Normalise the text for the Error keyword token
-        let label_text = match &label_tok.kind {
-            TokenKind::Error => "error".to_string(),
-            _ => label_tok.text.clone(),
-        };
-        if label_text != branch_name {
-            return Err(CompilerError::parse_error(
-                format!(
-                    "expected '{}:' in validate check block, found '{}'",
-                    branch_name, label_text
-                ),
-                Some(label_tok.location.clone()),
-                None,
-            ));
-        }
-        self.skip_whitespace();
-        self.expect(&TokenKind::Colon)?;
-        self.skip_whitespace();
-
-        let mut body: Vec<Statement> = Vec::new();
-
-        // A deeper indent (`skip_whitespace` consumed the newline) starts a
-        // block-style branch: the body on the following lines.
-        if matches!(self.current_kind(), TokenKind::Indent(level) if *level > header_level) {
-            body = self.parse_block(header_level)?;
-            // The block ends at the Dedent that returns to the label's own
-            // level. That Dedent belongs to this branch: leaving it in place
-            // hides the sibling label (`error:`) that follows.
-            if matches!(self.current_kind(), TokenKind::Dedent(level) if *level == header_level) {
-                self.bump();
-            }
+    /// The removed `validate name:` block (decision VAL-01): an error that
+    /// names the new form, after skipping the block.
+    pub(super) fn reject_validate_block(&mut self) -> CompilerError {
+        let location = self.current().location.clone();
+        if self.get_current_indent_level() == 0 {
+            self.skip_top_level_block(location.line);
         } else {
-            // Inline style: the one statement on the label's line. (A
-            // statement may consume its own newline, so the next line — the
-            // `error:` label — must not be read as part of this branch.)
-            body.push(self.parse_statement()?);
-            self.skip_whitespace();
-            self.eat(&TokenKind::Newline);
+            self.skip_rejected_declaration();
         }
-
-        Ok(body)
+        CompilerError::syntax_error_with_code(
+            "`validate name:` blocks were removed: a rule set is a `validator Name:` block with one rule per line"
+                .to_string(),
+            Some(
+                "validator SignupRules:\n\tfield email:\n\t\trequired: true\n\t\tmatch: \"email\" \
+                 (`cln migrate --rule validator-block` rewrites it)"
+                    .to_string(),
+            ),
+            Some(location),
+            "SYN001",
+        )
     }
 
     /// Parse a `screen Name:` block.

@@ -1,16 +1,28 @@
 // Test: bugfixes/validate_unsupported_field_type_is_error
-// Grammar: validate_field (grammar.ebnf §7) — field type string | integer | number | boolean
-// Semantic: SYN001 — a field line with an unsupported type is an error, not
-//   dropped (issue #115).
+// Grammar: validator_rule (`type: list`, `type: pairs`)
+// Semantic: libraries/validator.md §3.2, §4.6 — `type:` includes `list` and `pairs`
+//   ("must be a list", "must be an object"), decision VAL-11
 // Fixed in: compiler 0.33.200
+// Updated: convergence decision 04 VAL-11, VAL-25 — list and pairs are block types now (an
+//   unsupported type was dropped before 0.33.200).
 // Expected output:
-// Expected error:
-//   error[SYN001]: unsupported validate field type 'list' for field 'a'
-
-validate v:
-	a: list required
-	b: string required
+//   ok: true
+//   ok: false
+//   tags [type] tags must be a list
+//   address [type] address must be an object
 
 start:
-	pairs<string, any> x = {}
-	print(json.encode(validator.getErrors(validator.run(v, x))))
+	show(Rules.check({tags: ["a"], address: {city: "x"}}))
+	show(Rules.check({tags: "a", address: 3}))
+
+validator Rules:
+	field tags:
+		type: list
+	field address:
+		type: pairs
+
+functions:
+	void show(ValidationResult result)
+		print("ok: {result.ok}")
+		iterate problem in result.errors
+			print(problem.field + " [" + problem.rule + "] " + problem.message)

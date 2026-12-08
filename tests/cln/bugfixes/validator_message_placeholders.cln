@@ -1,0 +1,37 @@
+// Test: bugfixes/validator_message_placeholders
+// Grammar: validator_message (`message:` one level under a rule)
+// Semantic: libraries/validator.md §4.6 — a `message:` line replaces its rule's message and
+//   fills {field}, {value}, {min}, {max}, {values}, {pattern} and {other}
+//   (decisions VAL-20, VAL-26)
+// Fixed in: compiler 0.33.217
+// Expected output:
+//   age is 7, under 13
+//   age 7 > 5
+//   color: red not in blue, green
+//   code is not a slug
+//   again must equal pass
+//   {literal} braces stay
+
+start:
+	ValidationResult result = Rules.check({age: 7, color: "red", code: "A B", pass: "x", again: "y", note: ""})
+	iterate problem in result.errors
+		print(problem.message)
+
+validator Rules:
+	field age:
+		min: 13
+			message: "{field} is {value}, under {min}"
+		max: 5
+			message: "{field} {value} > {max}"
+	field color:
+		allowedValues: "blue", "green"
+			message: "{field}: {value} not in {values}"
+	field code:
+		match: "slug"
+			message: "{field} is not a {pattern}"
+	field again:
+		sameAs: "pass"
+			message: "{field} must equal {other}"
+	field note:
+		required: true
+			message: "\{literal\} braces stay"

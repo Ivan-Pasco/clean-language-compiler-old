@@ -2533,7 +2533,18 @@ fn run_multi_file_frontend(
                         }
                     }
                     for class in &hir.classes {
-                        all_classes.push(class.clone());
+                        // The validator's shared classes are generated into
+                        // every file that declares a `validator` block
+                        // (hir/validator_gen.rs): keep one copy.
+                        let generated_twice = class.location.file
+                            == crate::hir::validator_gen::GENERATED_FILE
+                            && all_classes.iter().any(|c: &crate::hir::HirClass| {
+                                c.name == class.name
+                                    && c.location.file == crate::hir::validator_gen::GENERATED_FILE
+                            });
+                        if !generated_twice {
+                            all_classes.push(class.clone());
+                        }
                     }
                     // Collect capabilities (top-level `can Name:` declarations).
                     // Dedup by name — same-name duplicates from multiple modules

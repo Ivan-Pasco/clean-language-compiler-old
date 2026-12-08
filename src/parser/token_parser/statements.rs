@@ -361,13 +361,46 @@ impl TokenParser {
         self.bump(); // consume identifier
         self.skip_whitespace();
 
-        // `validate name:` is a statement (grammar.ebnf §4 `validate_block`).
-        if first_name == "validate"
+        // The removed `rules.check input:` statement with `ok:` / `error:`
+        // branches (decision VAL-03).
+        if self.check(&TokenKind::Dot)
+            && matches!(self.peek_kind(), Some(TokenKind::Identifier(m)) if m == "check")
+            && !matches!(
+                self.look_ahead(2).kind,
+                TokenKind::LeftParen
+                    | TokenKind::Dot
+                    | TokenKind::Newline
+                    | TokenKind::Eof
+                    | TokenKind::Assign
+            )
+        {
+            return Err(CompilerError::syntax_error_with_code(
+                format!("`{first_name}.check input:` with `ok:` and `error:` branches was removed"),
+                Some(format!(
+                    "Write `ValidationResult result = {first_name}.check(input)` and test `result.ok`"
+                )),
+                Some(first_location),
+                "SYN001",
+            ));
+        }
+
+        // A rule set is declared once, at the top level (decision VAL-30).
+        if (first_name == "validate" || first_name == "validator")
             && matches!(self.current_kind(), TokenKind::Identifier(_))
             && matches!(self.peek_kind(), Some(TokenKind::Colon))
         {
             self.cursor = first_cursor;
-            return self.parse_validate_block();
+            if first_name == "validate" {
+                return Err(self.reject_validate_block());
+            }
+            let location = self.current().location.clone();
+            self.skip_rejected_declaration();
+            return Err(CompilerError::syntax_error_with_code(
+                "a `validator` block is declared at the top level of a file".to_string(),
+                Some("Move the block out of the function, above `functions:`".to_string()),
+                Some(location),
+                "SYN001",
+            ));
         }
 
         // A plugin block with header attributes: `html var="card":`.
@@ -488,7 +521,6 @@ impl TokenParser {
             //   identifier , "." , identifier , { "." , identifier }
             // Peek ahead: collect dot-separated identifiers, then check for `=`.
             let mut path: Vec<String> = Vec::new();
-            let save_cursor = self.cursor;
 
             // Consume the leading dot and subsequent identifier segments.
             while self.check(&TokenKind::Dot) {
@@ -516,14 +548,6 @@ impl TokenParser {
                     value,
                     location: Some(first_location),
                 })
-            } else if path.len() == 1 && path[0] == "check" {
-                // Validate check statement: `schemaName.check expr:\n\tok: ...\n\terror: ...`
-                // Rewind to the dot, consume it, then call parse_validate_check_stmt
-                // which will consume the "check" identifier itself.
-                self.cursor = save_cursor;
-                self.bump(); // consume the "."
-                self.skip_whitespace();
-                self.parse_validate_check_stmt(first_name, first_location)
             } else {
                 // Not an assignment — backtrack to first_name and parse the
                 // whole thing as an expression (e.g. `nums.add(4)`, `s.replace(a,b)`).

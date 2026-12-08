@@ -1,30 +1,28 @@
 // Test: bugfixes/validator_fields_keep_later_values
-// Grammar: function_call (validator.create, validator.field)
-// Semantic: MEMORY_MODEL.md "Allocation" — compiled code allocates with the
-//   module's `__malloc(size)`
+// Grammar: validator_block, method_call Rules.check
+// Semantic: MEMORY_MODEL.md "Allocation" — the validator allocates with the module's
+//   `__malloc(size)`: values made after a check keep their contents
 // Fixed in: compiler 0.33.182
+// Updated: convergence decision 04 VAL-05 — the rules are a block (was validator.create/field calls).
 // Expected output:
 //   before alpha
 //   beta
 //   3
-//
-// Regression (#40): the validator functions called the host's
-// `mem_alloc(type_id, size)` with the arguments swapped, so every block was
-// as big as the type id (21 or 20 bytes, rounded to 24): the 640-byte field
-// array of `validator.create()` got 24 bytes, and adding fields overwrote
-// the list allocated after it (the run trapped in `names.get`). They now
-// allocate with `__malloc(size)` like the rest of compiled code.
+//   false
 
 start:
-	integer rules = validator.create()
-	list<string> names = ["alpha", "beta", "gamma"]
-	string label = "before " + names[0]
-	// Changed in 0.33.184: validator.field(v, name) holds no value and
-	// validator.required(v) takes no flag (developer decision)
-	validator.field(rules, "email")
-	validator.required(rules)
-	validator.field(rules, "age")
-	validator.minLength(rules, 3)
-	print(label)
+	list<string> names = ["before alpha"]
+	ValidationResult result = Rules.check({a: "", b: "", c: ""})
+	names.add("beta")
+	print(names[0])
 	print(names[1])
-	print(names.length())
+	print(result.errors.length())
+	print(result.ok)
+
+validator Rules:
+	field a:
+		required: true
+	field b:
+		required: true
+	field c:
+		required: true

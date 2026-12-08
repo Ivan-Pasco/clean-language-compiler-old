@@ -8,8 +8,7 @@
 
 use crate::ast::{
     AssignmentTarget, Capability, Class, Expression, ExternalFunction, Function, HttpTestAssertion,
-    Parameter, Program, StateBlock, Statement, StringPart, TestCase, TestCaseKind, ValidateBlock,
-    ValidateConstraint,
+    Parameter, Program, StateBlock, Statement, StringPart, TestCase, TestCaseKind,
 };
 use crate::error::CompilerError;
 use crate::plugins::plugin_abi::PluginEnforcement;
@@ -359,32 +358,6 @@ fn collect_call_names_from_test_case(test: &TestCase, names: &mut Vec<String>) {
     }
 }
 
-fn collect_call_names_from_validate_schema(schema: &ValidateBlock, names: &mut Vec<String>) {
-    for field in &schema.fields {
-        for constraint in &field.constraints {
-            match constraint {
-                ValidateConstraint::Length { min, max } => {
-                    collect_call_names_from_expr(min, names);
-                    collect_call_names_from_expr(max, names);
-                }
-                ValidateConstraint::Min(e) | ValidateConstraint::Max(e) => {
-                    collect_call_names_from_expr(e, names)
-                }
-                ValidateConstraint::OneOf(values) => {
-                    for value in values {
-                        collect_call_names_from_expr(value, names);
-                    }
-                }
-                // `custom: fn` names a validator function the schema calls.
-                ValidateConstraint::Custom(function) => names.push(function.clone()),
-                ValidateConstraint::Required
-                | ValidateConstraint::Trim
-                | ValidateConstraint::Match(_) => {}
-            }
-        }
-    }
-}
-
 /// Recursively collect function call names from statements
 fn collect_call_names_from_statements(stmts: &[Statement], names: &mut Vec<String>) {
     for stmt in stmts {
@@ -519,17 +492,10 @@ fn collect_call_names_from_statement(stmt: &Statement, names: &mut Vec<String>) 
                 collect_call_names_from_function(func, names);
             }
         }
-        Statement::ValidateDeclaration { schema, .. } => {
-            collect_call_names_from_validate_schema(schema, names)
-        }
-        Statement::ValidateCheck { check, .. } => {
-            collect_call_names_from_expr(&check.input, names);
-            collect_call_names_from_statements(&check.ok_branch, names);
-            collect_call_names_from_statements(&check.error_branch, names);
-        }
         // A nested framework block is raw DSL text; whatever it expands to is
         // checked when its own plugin expands it.
         Statement::FrameworkBlock { .. }
+        | Statement::ValidatorDeclaration { .. }
         | Statement::Import { .. }
         | Statement::Break { .. }
         | Statement::BuildBlock { .. }

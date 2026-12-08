@@ -25,6 +25,7 @@ Every diagnostic the compiler emits carries a unique code. This file provides a 
 | COM001–COM099 | Compilation | Code generation — WASM emission |
 | RUN001–RUN099 | Runtime | WASM execution — runtime assertion failures |
 | BLD001–BLD099 | Build configuration | HIR validation — the `build:` block |
+| VAL001–VAL009 | Validator | Parser and HIR builder — the `validator` block |
 | BLD-* | Build | Multi-file compiler — project layout and discovery |
 
 ---
@@ -73,10 +74,10 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type (including an operator on a `T?`); a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0` | Error | semantic-rules.md §SEM004 |
 | SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
 | SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` | Error | semantic-rules.md §SEM006 |
-| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; a bad `validate` constraint argument; an unknown `validator.type` name; `onError` after a call that never raises (`fails_by_status`); another validation error with no specific code | Error | semantic-rules.md §SEM007 |
+| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; `onError` after a call that never raises (`fails_by_status`); another validation error with no specific code | Error | semantic-rules.md §SEM007 |
 | SEM008 | `InheritanceCycle` | Class inherits from itself directly or indirectly | Error | semantic-rules.md §SEM008 |
 | SEM009 | `InvalidTypeSpecification` | Type name does not refer to a valid type (`Undefined type '{name}'`) | Error | semantic-rules.md §SEM009 |
-| SEM010 | `InvalidMatchPattern` | Argument to `string.matches()` or `validator.match()` is not a pattern name of the one pattern list, or a `validate` block `match:` constraint names an unknown pattern | Error | semantic-rules.md §SEM010 |
+| SEM010 | `InvalidMatchPattern` | Argument to `string.matches()` is not a string literal naming a pattern of the one pattern list (a validator `match:` rule is VAL003) | Error | semantic-rules.md §SEM010 |
 | SEM011 | `MissingCapabilityMethod` | A class claims `can C` but does not implement one of C's required methods | Error | semantic-rules.md §SEM011 |
 | SEM012 | `UndefinedCapability` | A class claims a capability that is not declared | Error | semantic-rules.md §SEM012 |
 | SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with the wrong signature | Error | semantic-rules.md §SEM013 |
@@ -201,7 +202,7 @@ Emitted by the plugin loader.
 | PLUGIN016 | `StatementInExpressionContext` | The user-authored source fragment passed to `_emit_expr_from_source` parses as a valid statement but is not a valid expression in an expression context (e.g. `return 42`, `x = 1`) — symmetric to PLUGIN012 | Error | typed-emission.md §3.16 (Amendment 6) |
 | PLUGIN017 | `InvalidEmissionArgument` | A typed-emission bridge (`_emit_function`, `_emit_capability`) received an argument it cannot use: an invalid arena `ctx` (not called from an active expand/assemble slot), a pointer to unreadable memory or an empty name, a malformed `params_json`, or a type, default-value or body handle that does not resolve. The message names the bridge and, when known, the function (`` _emit_function for `name`: params_json is malformed: ... ``) | Error | typed-emission.md §3.1, §3.18 |
 | PLUGIN018 | `AssembleTypedIllegalBridge` | A structural typed-emission bridge (`_emit_function`, `_emit_class_full`, `_emit_stmt_from_source`, etc.) was called from inside `assemble_typed`. Only `_inject_source_file` is legal in that slot | Error | assemble.md §6.2 |
-| PLUGIN019 | `PluginHelperNotEmitted` | A program calls a plugin function whose `plugin.toml` entry has `maps_to_helper`, but no block of the program made the plugin emit that helper (for example `auth.hasRole` without an `auth:` block). The diagnostic is at the call and names the function, the plugin and the helper | Error | semantic-rules.md §PLUGIN019 |
+| PLUGIN019 | `PluginHelperNotEmitted` | A program calls a plugin function whose `plugin.toml` entry has `maps_to_helper`, but no block of the program made the plugin emit that helper (for example `auth.hashPassword` without an `auth:` block). The diagnostic is at the call and names the function, the plugin and the helper | Error | semantic-rules.md §PLUGIN019 |
 
 ### Concurrency Codes (CONC)
 
@@ -210,7 +211,7 @@ Emitted during HIR validation.
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
 | CONC001 | — | **Retired.** A `state:` variable may be used in a `background` line: a program runs one task at a time and the call's arguments are taken where the line stands (specification 19). The code is not reused. | — | — |
-| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, `auth.*` except the pure `auth.hashPassword` / `auth.verifyPassword`) outside a request handler: `"Request-context builtin '{ns}.{fn}' is used outside a request handler (CONC002). ..."`. A function is a handler when it is a generated route wrapper, has a parameter named `req` / `request` or of type `Request`, or is registered through a bridge that declares `registers_handler_at_arg`. A local variable of that name shadows the namespace. (A bare `req` / `res` / `session` variable outside a handler is SEM007.) | Error | plugin-contract.md §3.6 |
+| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, `auth.*` except `auth.hashPassword`, `auth.verifyPassword`, `auth.hasPermission`, `auth.createResetToken` and `auth.consumeResetToken`, which take no request) outside a request handler: `"Request-context builtin '{ns}.{fn}' is used outside a request handler (CONC002). ..."`. A function is a handler when it is a generated route wrapper, has a parameter named `req` / `request` or of type `Request`, or is registered through a bridge that declares `registers_handler_at_arg`. A local variable of that name shadows the namespace. (A bare `req` / `res` / `session` variable outside a handler is SEM007.) | Error | plugin-contract.md §3.6 |
 
 ### Compilation Codes (COM)
 
@@ -224,6 +225,22 @@ Emitted during WASM code generation.
 | COM004 | `ModuleResolutionError` | Multi-file compilation failed to resolve module dependencies (no longer used for a missing import, which is IMPORT002) | Error | semantic-rules.md §COM004 |
 | COM005 | `TargetSpecificError` | Compilation target does not support a required feature | Error | semantic-rules.md §COM005 |
 | COM006 | `FunctionNotFoundDuringCompilation` | Function passed semantic analysis but could not be located during code generation | Error | semantic-rules.md §COM006 |
+
+### Validator Codes (VAL)
+
+Emitted while reading a `validator` block (parser) and turning it into its class (HIR builder). See `stdlib-validator.md` and `docs/libraries/validator.md` §6.
+
+| Code | Name | Short Description | Severity | Defined In |
+|------|------|-------------------|----------|------------|
+| VAL001 | `UnknownRule` | A line of a `validator` block that is no line of the block: an unknown rule word (`foo:`, the removed `oneOf:`, `length:`, `messages:`), a `message:` under a rule that never fails or out of place, a line under `extends:` / `check:` | Error | semantic-rules.md §VAL001 |
+| VAL002 | `RuleValueInvalid` | A rule's value of the wrong form: `min:` with text, `type:` with an unknown type, `required: false` / `trim: false`, a bare pattern name, a quoted valid field name, an unknown placeholder or one its rule does not give, a second `check:` line, `sameAs:` / `requiredIf:` naming the field itself | Error | semantic-rules.md §VAL002 |
+| VAL003 | `UnknownPattern` | `match:` names no pattern of the pattern list | Error | semantic-rules.md §VAL003 |
+| VAL004 | `CustomCheckInvalid` | `custom:` names a class that does not claim the capability `Check` (or no class, in a file without imports) | Error | semantic-rules.md §VAL004 |
+| VAL005 | `FieldNameMissing` | A `field` entry without a name or colon, a rule line outside a field entry, or `Rules.checkField("x", …)` with a field the block does not have | Error | semantic-rules.md §VAL005 |
+| VAL006 | `InputCheckInvalid` | `check:` names a class that does not claim the capability `CheckInput` (or no class, in a file without imports) | Error | semantic-rules.md §VAL006 |
+| VAL007 | `NestedRulesUnknown` | `rules:` names no `validator` block | Error | semantic-rules.md §VAL007 |
+| VAL008 | `RulesConflict` | A field combines rules that cannot both hold: `default:` with `required: true`, `items:` without `type: list`, `rules:` without `type: pairs`, a rule on the wrong type, a rule or field written twice, `sameAs:` / `requiredIf:` under `items:` | Error | semantic-rules.md §VAL008 |
+| VAL009 | `ExtendsInvalid` | `extends:` names no `validator` block, appears twice, or a chain of `extends:` comes back to its own block | Error | semantic-rules.md §VAL009 |
 
 ### Build Codes (BLD)
 

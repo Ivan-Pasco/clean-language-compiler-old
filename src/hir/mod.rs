@@ -18,6 +18,7 @@ pub mod module_scope;
 pub mod named_args;
 pub mod private_scope;
 pub mod validation;
+pub mod validator_gen;
 
 #[cfg(test)]
 pub mod tests;

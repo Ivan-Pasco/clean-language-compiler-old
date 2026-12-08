@@ -742,9 +742,6 @@ fn declared_by(statement: &Statement) -> Env {
             .iter()
             .map(|c| (c.name.clone(), c.type_.clone()))
             .collect(),
-        Statement::ValidateDeclaration { schema, .. } => {
-            vec![(schema.name.clone(), Type::Integer)]
-        }
         _ => Vec::new(),
     }
 }
@@ -1123,11 +1120,6 @@ fn walk_statement(statement: &mut Statement, f: &mut Visit) -> Result<(), Compil
         } => {
             walk_expression(expression, f)?;
             walk_block(error_block, f)
-        }
-        Statement::ValidateCheck { check, .. } => {
-            walk_expression(&mut check.input, f)?;
-            walk_block(&mut check.ok_branch, f)?;
-            walk_block(&mut check.error_branch, f)
         }
         _ => Ok(()),
     }

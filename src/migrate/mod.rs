@@ -15,6 +15,7 @@ pub mod engine;
 pub mod rules;
 pub mod scan;
 pub mod server;
+pub mod validator;
 
 pub use engine::{Change, Outcome, Todo};
 

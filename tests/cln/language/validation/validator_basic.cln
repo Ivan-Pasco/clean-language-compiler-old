@@ -1,36 +1,33 @@
 // Basic validator tests
-// Tests the validator stdlib module
+// Tests the validator: a `validator` block and its ValidationResult.
+// Updated: convergence decision 04 VAL-04, VAL-05 — the validator.* handle
+//   functions were removed; results are ValidationResult objects.
 
 start:
-	// Test 1: Create a simple validator with field rules
-	integer rules = validator.create()
-	print("Created validator rules")
-
-	// Test 2: Create validation result with ok
-	integer result = validator.ok(42)
-	boolean isValid = validator.isOk(result)
-	if isValid
-		print("validator.ok works correctly")
+	// Test 1: a valid input gives an ok result
+	ValidationResult good = Rules.check({value: 42})
+	if good.ok
+		print("ok result works correctly")
 	else
-		print("ERROR: validator.ok failed")
+		print("ERROR: ok result failed")
 
-	// Test 3: Create validation result with error
-	// Changed in 0.33.184: was `validator.error(list.allocate(1))`; the
-	// compiler's `list.allocate` helper is not callable from a program and
-	// `validator.error` takes a validator (stdlib-reference.md §15)
-	// (developer decision)
-	integer errorResult = validator.error(rules)
-	boolean hasError = validator.isError(errorResult)
-	if hasError
-		print("validator.isError works correctly")
+	// Test 2: an invalid input gives an error result
+	ValidationResult bad = Rules.check({})
+	if not bad.ok and bad.errors.length() == 1
+		print("error result works correctly")
 	else
-		print("ERROR: validator.isError failed")
+		print("ERROR: error result failed")
 
-	// Test 4: Check complementary functions
-	boolean okCheckOnError = validator.isOk(errorResult)
-	if okCheckOnError
-		print("ERROR: validator.isOk should return false for error result")
+	// Test 3: an error names its field and rule
+	ValidationError problem = bad.errors[0]
+	if problem.field == "value" and problem.rule == "required"
+		print("errors name their field - correct")
 	else
-		print("validator.isOk returns false for error result - correct")
+		print("ERROR: the error does not name its field")
 
 	print("Validator basic tests complete")
+
+validator Rules:
+	field value:
+		required: true
+		type: integer

@@ -970,20 +970,12 @@ impl MirCodeGenerator<'_> {
                     .map_err(|e| vec![e])?;
             }
 
-            // Named text patterns (`text.matches`, validator `match:`), pure
-            // WASM; before the validator, which calls `__pattern_matches`.
-            if self.wasm_generator.has_reachable_prefix("string.matches")
-                || self.wasm_generator.has_reachable_prefix("validator.match")
-            {
+            // Named text patterns (`text.matches`, the validator's `match:`
+            // rule calls it), pure WASM.
+            if self.wasm_generator.has_reachable_prefix("string.matches") {
                 crate::stdlib::patterns::register_pattern_functions(&mut self.wasm_generator)
                     .map_err(|e| vec![e])?;
             }
-
-            // After `__malloc` and `__pairs_str_eq`, which the validators call.
-            debug_mir!("DEBUG MIR: Registering validator operations");
-            self.wasm_generator
-                .register_validator_operations()
-                .map_err(|e| vec![e])?;
 
             debug_mir!("DEBUG MIR: Registering JSON operations");
             self.wasm_generator

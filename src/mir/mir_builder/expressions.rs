@@ -4169,10 +4169,39 @@ impl MirBuilder {
                     );
                     mir_arguments.push(MirOperand::Value(receiver_id));
                 }
-                for arg in arguments {
+                // The parameters of a program class method: an argument is
+                // boxed into an `any` parameter and converted into a typed
+                // one, as for a function or instance method call (a pairs
+                // literal passed to `Rules.check({...})` takes the pairs
+                // layout).
+                let callee_param_types: Vec<ConcreteType> = context
+                    .all_classes
+                    .iter()
+                    .flat_map(|c| c.methods.iter())
+                    .find(|m| m.symbol_id == callee_symbol && callee_symbol.0 != 0)
+                    .map(|m| m.parameters.iter().map(|p| p.param_type.clone()).collect())
+                    .unwrap_or_default();
+                for (index, arg) in arguments.iter().enumerate() {
                     let arg_id = self.build_expression(context, arg)?;
                     // Auto-serialize class instances to JSON strings for bridge/namespace calls.
-                    let final_id = if callee_is_program_class {
+                    let final_id = if let Some(param_type) = callee_param_types
+                        .get(index)
+                        .filter(|_| callee_is_program_class)
+                    {
+                        if matches!(param_type, ConcreteType::Any)
+                            && !matches!(arg.expr_type, ConcreteType::Any)
+                        {
+                            self.emit_box_any(context, arg_id, &arg.expr_type, &arg.location)
+                        } else {
+                            self.unbox_any_argument(
+                                context,
+                                arg_id,
+                                &arg.expr_type,
+                                Some(param_type),
+                                &arg.location,
+                            )
+                        }
+                    } else if callee_is_program_class {
                         arg_id
                     } else if matches!(arg.expr_type, ConcreteType::Class { .. }) {
                         self.emit_class_json_text(context, arg_id, &arg.expr_type, &arg.location)

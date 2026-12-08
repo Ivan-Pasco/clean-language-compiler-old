@@ -1,0 +1,36 @@
+// Test: bugfixes/validator_nested_check_input
+// Grammar: validator_rule (`rules:`), validator_block (`check:` class_name)
+// Semantic: libraries/validator.md §4.2, §4.4 — `rules: Other` checks a nested
+//   pairs value with the other rule set, its `check:` class included; the
+//   errors carry the path under the field (decisions VAL-18, VAL-22)
+// Fixed in: compiler 0.33.217
+// Expected output:
+//   shipping.city [required] shipping.city is required
+//   shipping.zip [custom] zip needs 5 digits
+//   shipping [custom] address incomplete
+
+start:
+	ValidationResult result = Order.check({shipping: {zip: "12"}})
+	iterate problem in result.errors
+		print(problem.field + " [" + problem.rule + "] " + problem.message)
+
+validator Address:
+	check: ZipCheck
+	field city:
+		required: true
+
+validator Order:
+	field shipping:
+		type: pairs
+		rules: Address
+
+class ZipCheck can CheckInput
+	functions:
+		public:
+			list<ValidationError> checkInput(pairs<string, any> data)
+				list<ValidationError> problems = []
+				string zip = data["zip"].asString() onError ""
+				if zip.length() != 5
+					problems.add(ValidationError("zip", "custom", "zip needs 5 digits"))
+				problems.add(ValidationError("", "custom", "address incomplete"))
+				return problems

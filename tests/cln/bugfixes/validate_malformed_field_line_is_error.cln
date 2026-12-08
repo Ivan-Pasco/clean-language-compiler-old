@@ -1,17 +1,16 @@
 // Test: bugfixes/validate_malformed_field_line_is_error
-// Grammar: validate_field (grammar.ebnf §7) — `name: type rules...`
-// Semantic: SYN001 — a field line without its colon is an error, not
-//   dropped (issue #115).
+// Grammar: validator_field = "field" , field_name , ":"
+// Semantic: VAL005 — a field entry without its colon or name is an error, never dropped (issue #115)
 // Fixed in: compiler 0.33.200
+// Updated: convergence decision 04 VAL-01, VAL-02 — field entries are `field name:` lines.
 // Expected output:
 // Expected error:
-//   error[SYN001]
-//   validate_malformed_field_line_is_error.cln:13:
-
-validate v:
-	a: string required
-	b string required
+//   error[VAL005]: a field entry is written `field name:`
+//   validate_malformed_field_line_is_error.cln:15:
 
 start:
-	pairs<string, any> x = {}
-	print(json.encode(validator.getErrors(validator.run(v, x))))
+	print(Rules.check({a: "x"}).ok)
+
+validator Rules:
+	field a
+		required: true

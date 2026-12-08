@@ -1,24 +1,18 @@
 // Test: bugfixes/validate_messages_key_names_a_field
-// Grammar: validate_messages_block, validate_message_entry
-// Semantic: SEM002 — a `messages:` key is a field of the validate block or
-//   `default` (developer decision)
+// Grammar: validator_rule, validator_message (one `message:` under a rule)
+// Semantic: VAL001 — the per-field `messages:` sub-block was removed; a `message:` line
+//   belongs to the rule it explains (decision VAL-20)
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-20 — messages are written per rule.
 // Expected output:
 // Expected error:
-//   error[SEM002]
-//   messages: 'emial' names no field of validate signup
-//
-// Regression: a `messages:` key that named no field was ignored, so the
-// misspelled message silently never appeared.
-
-validate signup:
-	email: string required match: email
-
-	messages:
-		emial: "Please enter a valid email address"
+//   error[VAL001]: `messages` is not a line of a validator block
 
 start:
-	pairs<string, any> form = {email: "ada"}
-	signup.check form:
-		ok: print("valid")
-		error: print("invalid")
+	print(Signup.check({email: "a"}).ok)
+
+validator Signup:
+	field email:
+		required: true
+	messages:
+		email: "Bad email"

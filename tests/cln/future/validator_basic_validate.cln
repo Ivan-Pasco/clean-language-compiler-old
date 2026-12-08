@@ -1,21 +1,31 @@
 // Test: validator/basic_validate
-// Grammar: validate_block, validate_check_stmt
-// Semantic: SEM-VAL-001 (validate block declares a named schema)
+// Grammar: validator_block, validator_field, validator_rule, validator_message
+// Semantic: libraries/validator.md §3 — a `validator` block declares a rule set;
+//   `Name.check(input)` returns a ValidationResult
+// Updated: convergence decision 04 VAL-01, VAL-03, VAL-20 — `validator Name:`
+//   with one rule per line replaces `validate name:` and its check statement.
 // Expected output:
 //   valid
 
-validate userSchema:
-	name: string required length: 1 to 50
-	email: string required match: email
-	age: integer required min: 13 max: 120
-
-	messages:
-		default: "Invalid"
-		email: "Bad email"
+validator UserSchema:
+	field name:
+		required: true
+		minLength: 1
+		maxLength: 50
+	field email:
+		required: true
+		match: "email"
+			message: "Bad email"
+	field age:
+		required: true
+		type: integer
+		min: 13
+		max: 120
 
 start:
 	pairs<string, any> formData = {name: "Alice", email: "alice@example.com", age: 25}
-
-	userSchema.check formData:
-		ok: print("valid")
-		error: print(errors[0])
+	ValidationResult result = UserSchema.check(formData)
+	if result.ok
+		print("valid")
+	else
+		print(result.errors[0].message)

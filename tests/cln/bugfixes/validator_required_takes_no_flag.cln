@@ -1,17 +1,16 @@
 // Test: bugfixes/validator_required_takes_no_flag
-// Grammar: function_call (validator.required)
-// Semantic: stdlib-reference §15 — `validator.required(v)` takes only the
-//   validator; the old `validator.required(v, flag)` form is rejected
+// Grammar: validator_rule (`required: true`)
+// Semantic: VAL002 — `required:` takes only `true`; an optional field has no line
+//   (decision VAL-07 with gap F-1)
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-07 — one form per rule line.
 // Expected output:
 // Expected error:
-//   validator.required
-//
-// Regression: the compiler accepted `validator.required(v, flag)` and
-// rejected the §15 form `validator.required(v)`.
+//   error[VAL002]: `required: false` is what a field is without the line
 
 start:
-	// Changed in 0.33.184: validator.field(v, name) holds no value (developer decision)
-	integer v = validator.field(validator.create(), "email")
-	v = validator.required(v, 1)
-	print(validator.isOk(validator.run(v, 0)))
+	print(Rules.check({a: "x"}).ok)
+
+validator Rules:
+	field a:
+		required: false

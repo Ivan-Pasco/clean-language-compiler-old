@@ -25,6 +25,8 @@ use clean_language_compiler::MemoryTier;
 // Updated: convergence decision 2.9 — a pairs key that is a valid name is written bare.
 // Updated: convergence decision 03 STD-40 — `json.get(s, "x")` path strings
 // were removed: the value is read with a dot on the parsed data.
+// Updated: convergence decision 04 VAL-05 — the `validator.*` functions were
+// removed; a `validator` block is the validator.
 const PROGRAM: &str = r#"start:
 	Point p = Point(1, 2)
 	list<Point> points = [p, (Point(3, 4))]
@@ -33,14 +35,18 @@ const PROGRAM: &str = r#"start:
 	string s = "{\"x\": 1}"
 	any v = json.textToData(s).x
 	integer? maybe = 5
-	integer rules = validator.create()
+	ValidationResult checked = Rules.check({name: "box"})
 	print(json.dataToText(p))
 	print(json.dataToText(points))
 	print(json.dataToText(obj))
 	print(boxed)
 	print(v)
 	print(maybe default 0)
-	print(validator.isOk(validator.ok(1)))
+	print(checked.ok)
+
+validator Rules:
+	field name:
+		required: true
 
 class Point
 	public:

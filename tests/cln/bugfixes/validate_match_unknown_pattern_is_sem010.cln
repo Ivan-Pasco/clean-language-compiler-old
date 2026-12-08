@@ -1,15 +1,15 @@
 // Test: bugfixes/validate_match_unknown_pattern_is_sem010
-// Grammar: validate_match, validate_pattern_name
-// Semantic: SEM010 — an unknown pattern name in a `validate` block `match:`
-//   constraint is SEM010, the same code as an unknown `.matches()` pattern
-//   (spec decision 2026-11-27, round 5)
+// Grammar: validator_rule (`match:` pattern name in quotes)
+// Semantic: VAL003 — `match:` names a pattern of the one pattern list (decisions VAL-32, STD-14)
 // Fixed in: compiler 0.33.196
+// Updated: convergence decision 04 VAL-32 — validator mistakes have their own VAL codes (was SEM010).
 // Expected output:
 // Expected error:
-//   error[SEM010]: Unknown pattern name 'postcode' in validate match constraint
-
-validate item:
-	code: string match: postcode
+//   error[VAL003]: `postcode` is not a pattern name
 
 start:
-	print("x")
+	print(Rules.check({zip: "1"}).ok)
+
+validator Rules:
+	field zip:
+		match: "postcode"

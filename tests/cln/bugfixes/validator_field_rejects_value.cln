@@ -1,17 +1,15 @@
 // Test: bugfixes/validator_field_rejects_value
-// Grammar: function_call (validator.field)
-// Semantic: FUNC002 — `validator.field(v, name)` takes two arguments; rules
-//   never hold data, so a value argument is rejected with a hint to pass the
-//   data to `validator.run` / `validator.runField`
+// Grammar: function_call (validator.*)
+// Semantic: FUNC001 — `validator.field` was removed with the other validator.* functions
+//   (decision VAL-05); data reaches the rules only through `Rules.check(input)`
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-05 — every validator.* function was removed.
+// cln migrate: keep
 // Expected output:
 // Expected error:
-//   error[FUNC002]
-//   validator.field(v, name) takes no value
-//
-// Regression: the compiler accepted `validator.field(v, name, value)` and
-// stored the value in the field rule.
+//   error[FUNC001]
+//   Function 'validator.field' not found
 
 start:
-	integer v = validator.field(validator.create(), "email", "ada@example.com")
-	print(validator.isOk(validator.run(v, 0)))
+	integer rules = validator.field(0, "email", "a@b.co")
+	print(rules)

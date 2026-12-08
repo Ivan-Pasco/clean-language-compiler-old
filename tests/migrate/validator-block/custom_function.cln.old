@@ -1,0 +1,14 @@
+// Migrate: validator-block (decisions VAL-17, 2.6 of batch 2)
+// Expected todo: write a class with the capability Check
+// Expected output:
+//   ready
+
+validate code:
+	pin: string custom: isPin
+
+start:
+	print("ready")
+
+functions:
+	boolean isPin(string value)
+		return value.length() == 4

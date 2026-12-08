@@ -1,16 +1,16 @@
 // Test: bugfixes/validator_rule_needs_a_field
-// Grammar: function_call (validator.required, validator.create)
-// Semantic: SEM004 — stdlib-reference §15: a rule applies to the current
-//   field; a validator just created has none (developer decision)
+// Grammar: validator_block (rules sit under a field entry)
+// Semantic: VAL005 — a rule line belongs to a `field name:` entry
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 04 VAL-05 — rules are block lines under a field entry.
 // Expected output:
 // Expected error:
-//   error[SEM004]
-//   validator.required applies to the current field, but validator.create() has no field yet
-//
-// Regression: a rule on a validator without a field wrote its rule before
-// the field array, over memory allocated before it.
+//   error[VAL005]: the rule `required:` is not under a field entry
 
 start:
-	integer v = validator.required(validator.create())
-	print(validator.isOk(validator.run(v, 0)))
+	print(Rules.check({a: "x"}).ok)
+
+validator Rules:
+	required: true
+	field a:
+		trim: true

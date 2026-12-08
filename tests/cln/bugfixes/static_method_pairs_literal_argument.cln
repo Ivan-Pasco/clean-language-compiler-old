@@ -1,0 +1,27 @@
+// Test: bugfixes/static_method_pairs_literal_argument
+// Grammar: static method call `Class.method(args)` with a pairs_literal argument
+// Semantic: an argument is converted to its parameter's type at every call
+//   form: a pairs literal into a `pairs<string, any>` parameter, a value
+//   into an `any` parameter
+// Fixed in: compiler 0.33.217
+// Expected output:
+//   true
+//   {"role":"boss"}
+//   string
+//
+// Regression (#147): a static method call passed its arguments without the
+// conversion, so the literal arrived as `{"":null}`.
+
+start:
+	K.show({role: "boss"})
+	print(K.kind("text"))
+
+class K
+	functions:
+		public:
+			void show(pairs<string, any> data)
+				print(data.has("role"))
+				print(json.dataToText(data))
+
+			string kind(any value)
+				return value.typeName()

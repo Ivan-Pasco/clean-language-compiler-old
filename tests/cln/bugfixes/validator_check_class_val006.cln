@@ -1,0 +1,21 @@
+// Test: bugfixes/validator_check_class_val006
+// Grammar: validator_block (`check:` class_name)
+// Semantic: VAL006 — `check:` names a class that claims the capability CheckInput (decision VAL-22)
+// Fixed in: compiler 0.33.217
+// Expected output:
+// Expected error:
+//   error[VAL006]: check: Plain does not claim the capability CheckInput
+
+start:
+	print(Rules.check({}).ok)
+
+validator Rules:
+	check: Plain
+	field a:
+		trim: true
+
+class Plain
+	functions:
+		public:
+			boolean ready()
+				return true

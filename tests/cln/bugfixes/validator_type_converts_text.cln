@@ -1,0 +1,31 @@
+// Test: bugfixes/validator_type_converts_text
+// Grammar: validator_rule (`type: integer | number | boolean`)
+// Semantic: libraries/validator.md §4.1 — `type: integer`, `number` and `boolean` accept text
+//   that converts exactly, and the value holds the converted value; anything
+//   else fails (decision VAL-24, gap F-3)
+// Fixed in: compiler 0.33.217
+// Expected output:
+//   {"count":42,"price":9.5,"agree":true,"whole":3}
+//   false
+//   count [type] count must be a whole number
+//   price [type] price must be a number
+//   agree [type] agree must be true or false
+//   whole [type] whole must be a whole number
+
+start:
+	ValidationResult good = Rules.check({count: "42", price: "9.5", agree: "true", whole: 3.0})
+	print(json.dataToText(good.value!))
+	ValidationResult bad = Rules.check({count: "42.5", price: "9,5", agree: "yes", whole: 3.5})
+	print(bad.ok)
+	iterate problem in bad.errors
+		print(problem.field + " [" + problem.rule + "] " + problem.message)
+
+validator Rules:
+	field count:
+		type: integer
+	field price:
+		type: number
+	field agree:
+		type: boolean
+	field whole:
+		type: integer

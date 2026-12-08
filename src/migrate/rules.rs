@@ -310,6 +310,11 @@ pub const RULES: &[Rule] = &[
         decision: "SRV-36, SRV-37",
         summary: "`emailSendFrom(to, s, h, t, from)` → `email.sendFrom(from, to, s, h, t)`; a boolean result of `email.send`, `email.lastError()` and `email.sendFrom` argument order are to-dos",
     },
+    Rule {
+        id: "validator-block",
+        decision: "VAL-01..VAL-20",
+        summary: "`validate name:` with one line per field → `validator Name:` with `field x:` and one rule per line (`messages:` → `message:` under each rule); `custom:` functions, blocks inside functions, `name.check input:` and `validator.*` calls are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -375,6 +380,7 @@ pub const ENFORCED: &[&str] = &[
     "routes-to",
     "server-static",
     "email-send",
+    "validator-block",
 ];
 
 /// Whether the compiler rejects this rule's old form.
