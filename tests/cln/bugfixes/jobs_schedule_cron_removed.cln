@@ -1,0 +1,15 @@
+// Test: bugfixes/jobs_schedule_cron_removed
+// Semantic: FUNC001 — frame.jobs removed `schedule.cron` with its whole
+//   namespace (decision JOB-13): the call names the form to write instead of
+//   "Undefined variable 'schedule'".
+// cln migrate: keep (checks that schedule.cron is rejected)
+// Fixed in: compiler 0.33.220
+// Expected output:
+// Expected error:
+//   error[FUNC001]: `schedule.cron` was removed: write a `schedule <name> "<cron>":` entry in a jobs: block (cln migrate)
+
+libraries: jobs, server
+
+start:
+	string id = schedule.cron("nightly", "0 3 * * *", "report")
+	print(id)

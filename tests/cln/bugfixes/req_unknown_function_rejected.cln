@@ -5,14 +5,16 @@
 // Expected output:
 // Expected error:
 //   FUNC001
-//   Function 'req.bodySha256' not found
+//   Function 'req.bodyMd5' not found
 //
 // Regression (#131): `cln check` passed and the build failed with a bare
 // "Code Generation Error" (function not found in function map).
+// Updated: convergence decision lib-storage STO-13 — req.bodyMd5() is a
+// frame.server function now, so the unknown name is req.bodyMd5().
 
 libraries: server
 
 endpoints:
 	GET "/x/:id" :
-		string s = req.bodySha256()
+		string s = req.bodyMd5()
 		return server.json({ ok: true })

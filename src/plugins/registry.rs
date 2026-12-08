@@ -998,6 +998,18 @@ impl PluginRegistry {
         map
     }
 
+    /// The namespaces of the language names a plugin removed (`schedule` of
+    /// frame.jobs' `schedule.cron`, decision JOB-13), so a call there reaches
+    /// the resolver, which names the form to write.
+    pub fn removed_language_namespaces(&self) -> HashSet<String> {
+        self.manifests
+            .values()
+            .flat_map(|manifest| manifest.language.functions.iter())
+            .filter(|func| func.removed.is_some())
+            .filter_map(|func| func.name.split_once('.').map(|(ns, _)| ns.to_string()))
+            .collect()
+    }
+
     /// The plugin that declares each `maps_to_helper` language function
     /// (language name -> plugin name), so a call whose helper the plugin did
     /// not emit can name the plugin in its diagnostic.

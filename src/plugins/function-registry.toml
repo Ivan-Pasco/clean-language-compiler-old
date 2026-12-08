@@ -1024,7 +1024,7 @@ hosts       = ["server"]
 description = "Return true when the second argument is a valid column name for the table named in the first argument; used for runtime ORDER BY safety checks"
 
 # ============================================================
-# LAYER 2 - FILE I/O (5 functions, all canonical)
+# LAYER 2 - FILE I/O (6 functions, all canonical)
 # ============================================================
 
 [[functions]]
@@ -1091,7 +1091,7 @@ params      = ["string", "ptr"]
 returns     = "i32"
 aliases     = ["fs.write_bytes", "storage.write"]
 hosts       = ["server"]
-description = "Write an opaque byte sequence to path. First param is the destination path (ptr+len). Second param is a pointer to a length-prefixed byte buffer ([4-byte LE length][bytes]) — the identical layout produced by _req_body_bytes, so bytes read from a request body flow through verbatim without any UTF-8 detour. Host implementations MUST: (1) reject paths containing '..', null bytes, or paths outside the host-configured allowlist (default: none — hosts SHOULD document a tarball-root env var); (2) write atomically via 'path.tmp' + rename so a partial write never leaves a corrupt file at path; (3) mkdir -p on the parent directory; (4) overwrite existing files (repeat calls to the same path replace prior contents). Returns 0 on success; non-zero error code on failure — 1 = permission denied, 2 = disk full, 3 = invalid path (allowlist violation, '..', null byte), 4 = parent path exists but is not a directory, 5 = generic I/O error. Additive to file_write (UTF-8 string surface) — this bridge is binary-safe. Bridge implementations ship in clean-server (Rust std::fs) and clean-node-server (Node fs.writeFileSync + rename). Motivation: the errors dashboard's POST /api/v1/reports/tarball-upload endpoint hashes _req_body_bytes and writes the exact wire bytes to disk; a UTF-8 detour would corrupt gzip payloads and break SHA-256 integrity checks. Public surface exported by frame.storage plugin (aliased as storage.write)."
+description = "Write a byte sequence to path under the host storage root. First param is the path (ptr+len), second a pointer to a length-prefixed byte buffer ([4-byte LE length][bytes]) — the layout of a Clean string. Host implementations MUST: (1) refuse a path that is empty, absolute, contains a '..' segment or a NUL byte (invalidPath, logged SRV009) or resolves outside the root (invalidPath, logged SRV010); (2) refuse a payload over the write cap (tooLarge, logged SRV011; 200 MB or FRAME_STORAGE_MAX_WRITE_MB); (3) write atomically via 'path.tmp' + rename; (4) create missing parent folders; (5) replace an existing file. Returns 0 on success, non-zero on failure (1 permission, 2 disk full, 3 invalid path, 4 parent not a folder, 5 I/O, 6 no storage root, 7 too large); the failure's case is read with _fs_last_error. frame.storage's storage.write helper raises it (decision STO-02)."
 
 [[functions]]
 name        = "_fs_read_bytes"
@@ -1102,7 +1102,7 @@ params      = ["string"]
 returns     = "ptr"
 aliases     = ["fs.read_bytes", "storage.read"]
 hosts       = ["server"]
-description = "Read raw bytes from path under the host storage root. Returns a length-prefixed byte buffer ([4-byte LE length][bytes]) — same layout as _fs_write_bytes accepts and as _crypto_sha256_bytes returns, so read bytes can be hashed or re-written without conversion. Host implementations MUST: (1) reject paths containing '..', null bytes, or paths outside the host-configured storage root (same rules as _fs_write_bytes); (2) return an empty buffer (length 0) when the file does not exist — do not distinguish 'missing' from 'empty' at the return value (callers use _fs_exists to disambiguate); (3) return an empty buffer on any read failure. Bridge implementations ship in clean-server (Rust std::fs::read) and clean-node-server (Node fs.readFileSync). Public surface exported by frame.storage plugin (aliased as storage.read)."
+description = "Read the bytes of the file at path under the host storage root as a length-prefixed buffer ([4-byte LE length][bytes]). Same path rules as _fs_write_bytes. On failure the buffer is empty and _fs_last_error names the case: notFound for a missing file or a folder, invalidPath, permissionDenied, unavailable, io. frame.storage's storage.read helper raises it (decision STO-02)."
 
 [[functions]]
 name        = "_fs_exists"
@@ -1113,7 +1113,7 @@ params      = ["string"]
 returns     = "boolean"
 aliases     = ["fs.exists", "storage.exists"]
 hosts       = ["server"]
-description = "Return true if the file at path (relative to the host storage root) exists and is a regular file. Directories and symlinks resolving outside the storage root return false. Host implementations MUST apply the same path-safety checks as _fs_write_bytes (reject '..', null bytes, allowlist violations). Result is a point-in-time observation — a concurrent delete may invalidate it before the next call; callers using this for optimistic dedup on content-addressed writes are safe because identical bytes written to the same hashed path are idempotent. Bridge implementations ship in clean-server (Rust std::fs::metadata + is_file) and clean-node-server (Node fs.statSync + isFile). Public surface exported by frame.storage plugin (aliased as storage.exists)."
+description = "True if a regular file is at path under the host storage root; a missing file or a folder is false and not a failure. Same path rules as _fs_write_bytes; a refused path, a missing root or a metadata error is false with the case in _fs_last_error, which frame.storage's storage.exists helper raises. The answer is a point-in-time observation: a concurrent delete may change it."
 
 [[functions]]
 name        = "_fs_delete"
@@ -1124,7 +1124,18 @@ params      = ["string"]
 returns     = "boolean"
 aliases     = ["fs.delete", "storage.delete"]
 hosts       = ["server"]
-description = "Delete the file at path (relative to the host storage root). Returns true on successful removal, false when the file did not exist or removal failed for any reason (permission, I/O). The two failure modes are collapsed at the boolean return — hosts SHOULD log the underlying reason so operators can distinguish 'already gone' from 'permission denied'. Host implementations MUST apply the same path-safety checks as _fs_write_bytes. Bridge implementations ship in clean-server (Rust std::fs::remove_file) and clean-node-server (Node fs.unlinkSync). Public surface exported by frame.storage plugin (aliased as storage.delete)."
+description = "Delete the file at path under the host storage root. True when it was removed, false when there was no file (not a failure). Same path rules as _fs_write_bytes; any other failure is false with the case in _fs_last_error (invalidPath, permissionDenied, unavailable, io), which frame.storage's storage.delete helper raises."
+
+[[functions]]
+name        = "_fs_last_error"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = []
+returns     = "string"
+aliases     = []
+hosts       = ["server"]
+description = "The failure of the last _fs_write_bytes / _fs_read_bytes / _fs_exists / _fs_delete call on this thread, as '<case>: <detail>', or \"\" when that call succeeded. Cases: invalidPath (empty, absolute, a '..' segment or a NUL byte — logged SRV009; resolves outside the root — logged SRV010), notFound (read of a missing file), tooLarge (write over the cap — logged SRV011), notADirectory (a parent is a file), permissionDenied, noSpace, unavailable (no storage root configured), io (any other failure; the detail is the system message). exists/delete of a missing file is not a failure. frame.storage's helpers read it right after each call and raise the failure (decision STO-02)."
 
 # ============================================================
 # LAYER 2 - HTTP CLIENT (22 functions, all canonical)
@@ -2190,7 +2201,7 @@ hosts       = ["server"]
 description = "Take a connection out of a named room: id, room. Returns 1 it was in the room (removed), 0 it was not, -1 unknown id (gap SRV-33)."
 
 # ============================================================
-# LAYER 3 - JOBS (14 functions — background queue + cron scheduler)
+# LAYER 3 - JOBS (15 functions — background queue + cron scheduler)
 # Implemented in clean-server commits 9983913 + ea36dab (2026-06-15).
 # ============================================================
 
@@ -2201,7 +2212,7 @@ category    = "jobs"
 module      = "env"
 params      = ["string", "string", "integer", "string", "integer", "integer", "string"]
 returns     = "void"
-aliases     = ["job.register"]
+aliases     = []
 hosts       = ["server"]
 description = "Register a job handler: name, handler function, maxAttempts, backoff strategy, delaySeconds, timeoutSeconds, queue name"
 
@@ -2212,7 +2223,7 @@ category    = "jobs"
 module      = "env"
 params      = ["string", "string"]
 returns     = "ptr"
-aliases     = ["job.enqueue", "queue.enqueue"]
+aliases     = ["queue.enqueue"]
 hosts       = ["server"]
 description = "Enqueue a job for immediate execution: jobName, argsJson. Returns generated job ID."
 
@@ -2223,7 +2234,7 @@ category    = "jobs"
 module      = "env"
 params      = ["string", "string", "number"]
 returns     = "ptr"
-aliases     = ["job.enqueueAt", "queue.enqueueAt"]
+aliases     = ["queue.enqueueAt"]
 hosts       = ["server"]
 description = "Schedule a job for a specific Unix epoch timestamp (seconds, f64): jobName, argsJson, runAtUnixSeconds. Returns generated job ID."
 
@@ -2234,7 +2245,7 @@ category    = "jobs"
 module      = "env"
 params      = ["string"]
 returns     = "boolean"
-aliases     = ["job.cancel"]
+aliases     = ["queue.cancel"]
 hosts       = ["server"]
 description = "Cancel a pending job by ID; returns true when this call cancelled it, false when the job is unknown or no longer pending (running, finished or already cancelled). The cancelled job's status reads cancelled"
 
@@ -2245,7 +2256,7 @@ category    = "jobs"
 module      = "env"
 params      = ["string"]
 returns     = "ptr"
-aliases     = ["job.status"]
+aliases     = ["queue.status"]
 hosts       = ["server"]
 description = "Get current job status by ID: 'pending', 'running', 'succeeded', 'failed', or 'cancelled'"
 
@@ -2256,7 +2267,7 @@ category    = "jobs"
 module      = "env"
 params      = ["string"]
 returns     = "ptr"
-aliases     = ["job.result"]
+aliases     = []
 hosts       = ["server"]
 description = "Get job result by ID: JSON result string if succeeded, error message if failed, empty string if pending/running"
 
@@ -2267,7 +2278,7 @@ category    = "jobs"
 module      = "env"
 params      = []
 returns     = "ptr"
-aliases     = ["job.currentId"]
+aliases     = []
 hosts       = ["server"]
 description = "Get the current job ID from the request context (only valid inside a job handler)"
 
@@ -2278,7 +2289,7 @@ category    = "jobs"
 module      = "env"
 params      = []
 returns     = "ptr"
-aliases     = ["job.currentArgs"]
+aliases     = []
 hosts       = ["server"]
 description = "Get the current job's args JSON from the request context (only valid inside a job handler)"
 
@@ -2289,9 +2300,20 @@ category    = "jobs"
 module      = "env"
 params      = []
 returns     = "integer"
-aliases     = ["job.currentAttempt"]
+aliases     = []
 hosts       = ["server"]
 description = "Get the current job's attempt number (1-based); only valid inside a job handler"
+
+[[functions]]
+name        = "_job_scheduled_at"
+layer       = 3
+category    = "jobs"
+module      = "env"
+params      = []
+returns     = "integer"
+aliases     = []
+hosts       = ["server"]
+description = "Inside a job handler, the Unix time in seconds the job was scheduled for (the enqueue time, or the time given to queue.enqueueAt; the same on every retry); inside a schedule body, the firing minute; 0 elsewhere (gap JOB-07)"
 
 [[functions]]
 name        = "_job_retry_after"
@@ -2302,7 +2324,7 @@ params      = ["integer"]
 returns     = "void"
 aliases     = ["job.retryAfter"]
 hosts       = ["server"]
-description = "Inside a job handler, request retry after a specific delay in seconds; overrides default backoff for this attempt"
+description = "Inside a job handler: end the attempt at once and retry the job after the given number of seconds instead of the backoff; on the last attempt the job fails (decision JOB-09). Outside a job it does nothing."
 
 [[functions]]
 name        = "_job_fail"
@@ -2313,7 +2335,7 @@ params      = ["string"]
 returns     = "void"
 aliases     = ["job.fail"]
 hosts       = ["server"]
-description = "Inside a job handler, mark the current attempt as failed with an error message"
+description = "Inside a job handler: end the job at once as failed with the given reason; no more retries (decision JOB-08). Outside a job it does nothing."
 
 [[functions]]
 name        = "_job_succeed"
@@ -2324,7 +2346,7 @@ params      = ["string"]
 returns     = "void"
 aliases     = ["job.succeed"]
 hosts       = ["server"]
-description = "Inside a job handler, mark the current attempt as succeeded with a JSON result string"
+description = "Inside a job handler: end the job at once as succeeded, storing the given result text (decision JOB-08). Outside a job it does nothing."
 
 [[functions]]
 name        = "_schedule_cron"
@@ -2333,7 +2355,7 @@ category    = "jobs"
 module      = "env"
 params      = ["string", "string", "string"]
 returns     = "ptr"
-aliases     = ["schedule.cron"]
+aliases     = []
 hosts       = ["server"]
 description = "Register a cron-scheduled handler: scheduleName, cronExpr (5-field), handlerName. Returns a registration ID or empty string on error."
 
@@ -2344,9 +2366,9 @@ category    = "jobs"
 module      = "env"
 params      = ["string"]
 returns     = "boolean"
-aliases     = ["schedule.cancel"]
+aliases     = []
 hosts       = ["server"]
-description = "Cancel a cron schedule by name or by the registration ID returned from _schedule_cron; returns true if cancelled, false if not found"
+description = "Deactivate a cron schedule by name or by the registration ID returned from _schedule_cron; returns true if cancelled, false if not found. No language name reaches it: schedules are declared in jobs: blocks (decision JOB-13)."
 
 # ============================================================
 # LAYER 2 - I18N / LOCALE (9 functions — translations, formatting, locale: setup)

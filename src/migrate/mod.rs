@@ -13,6 +13,7 @@
 pub mod auth;
 pub mod collector;
 pub mod engine;
+pub mod jobs;
 pub mod rules;
 pub mod scan;
 pub mod server;

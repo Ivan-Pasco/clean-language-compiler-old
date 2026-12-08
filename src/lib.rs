@@ -2951,34 +2951,19 @@ fn run_multi_file_frontend(
     // Stage 3b: HIR semantic validation (ordering rules, contract placement, etc.)
     use crate::hir::validation::HirValidator;
     let handler_bridges = handler_bridges_from_slice(&bridge_functions);
-    // Functions that report a failure through their result (`fails_by_status`
-    // bridges, by bridge name and by every language name mapped to them).
-    let status_functions: std::collections::HashSet<String> = {
-        let bridges: std::collections::HashSet<&str> = bridge_functions
-            .iter()
-            .filter(|bf| bf.fails_by_status)
-            .map(|bf| bf.name.as_str())
-            .collect();
-        bridges
-            .iter()
-            .map(|name| name.to_string())
-            .chain(
-                lang_to_bridge
-                    .iter()
-                    .filter(|(_, bridge)| bridges.contains(bridge.as_str()))
-                    .map(|(lang, _)| lang.clone()),
-            )
-            .collect()
-    };
     let literal_rules = registry
         .as_ref()
         .map(|r| r.registered_literal_rules())
         .unwrap_or_default();
+    let removed_namespaces = registry
+        .as_ref()
+        .map(|r| r.removed_language_namespaces())
+        .unwrap_or_default();
     let validation_warnings = HirValidator::validate_with_plugin_rules(
         &merged_hir,
         &handler_bridges,
-        &status_functions,
         &literal_rules,
+        &removed_namespaces,
     )?;
     tracing::debug!("Stage 3b complete: HIR validation passed");
 

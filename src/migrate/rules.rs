@@ -325,6 +325,16 @@ pub const RULES: &[Rule] = &[
         decision: "AUT-04, AUT-20 to AUT-47",
         summary: "`crypto.hashPassword` → `auth.hashPassword`, `auth.csrf.generate()` → `auth.csrf.rotate(req)`, `auth.tenant.require()` → `(auth.tenant.getId(req) default \"\")`, `auth.session.destroy()` → `auth.logout(req)`, ...; calls whose result type or failure changed and the `login:` block are to-dos",
     },
+    Rule {
+        id: "storage-calls",
+        decision: "STO-02, STO-04",
+        summary: "`storage.write` used as a value (it returns nothing and raises on failure) and an absolute storage path are to-dos",
+    },
+    Rule {
+        id: "jobs-calls",
+        decision: "JOB-01, JOB-08, JOB-09, JOB-13, JOB-15",
+        summary: "`job.args()` / `job.id()` / `job.attempt()` → `job.args` / `job.id` / `job.attempt`; the `error(...)` after `job.retryAfter(n)` and the `return` after `job.fail(r)` deleted; `schedule.cron` / `schedule.cancel` and a `queue.result` not read as `string?` are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -393,6 +403,8 @@ pub const ENFORCED: &[&str] = &[
     "validator-block",
     "auth-config",
     "auth-calls",
+    "storage-calls",
+    "jobs-calls",
 ];
 
 /// Whether the compiler rejects this rule's old form.

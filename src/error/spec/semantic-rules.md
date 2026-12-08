@@ -425,7 +425,6 @@ The registry first described SEM007 as a generic-type error (bad type arguments,
 - `ns.name` where `ns` is not imported as a module — `"'{ns}' is not imported as a module, so '{ns}.{name}' is not in scope"`
 - No leaking (MOD-09): a file sees only what it imports. `utils.add()` in a file that does not import `utils` itself, when only a file it imports does, is `"'utils' is not imported in this file, so 'utils.add' is not in scope"`, with the help to add the path to the file's `import:` section
 - `req`, `res` or `session` used as a bare variable outside a frame.server endpoint handler — `"Undefined variable '{name}' — '{name}' is provided by the frame.server plugin and is only available inside endpoint handler bodies …"`. (A call such as `req.param(...)` outside a handler is CONC002.)
-- `onError` after a call to a function that reports a failure through its result and never raises (a plugin bridge declared `fails_by_status`, such as `storage.write`) — `"'{name}' reports a failure through its result and never raises an error, so this onError handler can never run"` (issue #125)
 - Any other validation error raised without its own code (for example `import:` inside a function, `break` or `continue` outside a loop, `base()` outside a class constructor)
 
 **Example (fails — SEM007):**

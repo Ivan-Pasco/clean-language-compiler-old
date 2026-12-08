@@ -1946,6 +1946,27 @@ impl MirCodeGenerator<'_> {
                     }
                     for block in f.blocks.values() {
                         for instr in deep_instructions(&block.instructions) {
+                            // A kept helper that compares text (frame.jobs'
+                            // `__jobs_enqueue` reached only from a job
+                            // handler) needs `string_compare` like any
+                            // BFS-reachable function.
+                            if let MirOperation::BinaryOp {
+                                op:
+                                    MirBinaryOp::Eq
+                                    | MirBinaryOp::Ne
+                                    | MirBinaryOp::Lt
+                                    | MirBinaryOp::Le
+                                    | MirBinaryOp::Gt
+                                    | MirBinaryOp::Ge,
+                                left,
+                                right,
+                            } = &instr.operation
+                            {
+                                if is_string_operand(f, left) || is_string_operand(f, right) {
+                                    names.insert("string_compare".to_string());
+                                    names.insert("string.compare".to_string());
+                                }
+                            }
                             buf.clear();
                             called_names_in_instr(instr, &mut buf);
                             for name in buf.drain(..) {

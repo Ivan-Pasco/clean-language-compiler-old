@@ -1,0 +1,15 @@
+// Test: bugfixes/jobs_args_is_a_value
+// Semantic: FUNC001 — `job.args` is read like a field (decision JOB-01);
+//   the old call form names the form to write.
+// cln migrate: keep (checks that job.args() is rejected)
+// Fixed in: compiler 0.33.220
+// Expected output:
+// Expected error:
+//   error[FUNC001]: `job.args` is read like a field: write `job.args` without brackets
+
+libraries: jobs, server
+
+jobs:
+	work:
+		string a = job.args()
+		print(a)

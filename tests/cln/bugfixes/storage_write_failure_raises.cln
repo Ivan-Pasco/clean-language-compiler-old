@@ -1,0 +1,22 @@
+// Test: bugfixes/storage_write_failure_raises
+// Semantic: a storage failure raises an error that `onError` handles
+//   (decision STO-02, gaps STO-03, STO-09).
+// Updated: convergence decision lib-storage STO-02 — this file pinned the
+//   interim rule of issue #125 (onError after storage.write was SEM007
+//   because the call only returned a status code). storage.write now returns
+//   nothing and raises, so onError after it compiles and handles the failure.
+// Fixed in: compiler 0.33.220
+// Expected output:
+// Expected compile: success
+
+libraries: server, storage
+
+endpoints:
+	POST "/a":
+		string body = req.body
+		storage.write("f", body) onError:
+			return server.json({error: "storage failed: {error}"}, 500)
+		string text = "none"
+		text = storage.read("f") onError:
+			return server.json({error: "storage failed: {error}"}, 404)
+		return server.json({ok: true, size: text.length()})

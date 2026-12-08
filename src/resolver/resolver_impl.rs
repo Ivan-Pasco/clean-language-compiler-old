@@ -3489,6 +3489,17 @@ impl NameResolver {
                 });
             }
         }
+        // A plugin name removed with its whole namespace (frame.jobs'
+        // `schedule.cron`, decision JOB-13): no `schedule` is declared, so
+        // name the form to write instead of an undefined variable.
+        if let HirExpression::Variable { name, .. } = receiver {
+            if self.symbol_table.lookup_symbol(name).is_none() {
+                let qualified = format!("{name}.{method}");
+                if let Some(err) = self.plugin_call_form_error(&qualified, location) {
+                    return err;
+                }
+            }
+        }
         if let (HirExpression::Variable { name, .. }, Some(class_id)) =
             (receiver, self.current_class)
         {

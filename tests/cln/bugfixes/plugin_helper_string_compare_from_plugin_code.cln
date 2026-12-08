@@ -1,0 +1,17 @@
+// Test: bugfixes/plugin_helper_string_compare_from_plugin_code
+// Semantic: a plugin helper that compares text (frame.jobs __jobs_enqueue)
+//   reached only from plugin-generated code (a schedule body) keeps the
+//   string_compare import (issue #152: codegen failed with "string equality
+//   comparison requires the string_compare import").
+// Fixed in: compiler 0.33.220
+// Expected output:
+// Expected compile: success
+
+libraries: server, jobs
+
+jobs:
+	schedule dailyDigest "0 8 * * *":
+		string id = queue.enqueue("sendDigest", "all")
+
+	sendDigest:
+		print(job.args)

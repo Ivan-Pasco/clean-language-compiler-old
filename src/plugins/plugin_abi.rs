@@ -407,11 +407,6 @@ pub struct BridgeFunction {
     /// Fixes ARCH-CONC002-HARDCODES-HTTP-ROUTE (dashboard fp 12ce9f522815).
     #[serde(default)]
     pub registers_handler_at_arg: Option<usize>,
-    /// The function reports a failure through its result (a status code,
-    /// `false`) and never raises an error, so `onError` after a call to it
-    /// could never run: HIR validation rejects that (issue #125).
-    #[serde(default)]
-    pub fails_by_status: bool,
 }
 
 fn default_bridge_module() -> String {
@@ -430,7 +425,6 @@ impl Default for BridgeFunction {
             hosts: None,
             callback: None,
             registers_handler_at_arg: None,
-            fails_by_status: false,
         }
     }
 }

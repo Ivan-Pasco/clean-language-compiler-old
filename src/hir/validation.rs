@@ -70,11 +70,6 @@ pub struct ValidationContext {
     /// [`HirValidator::validate_with_handler_bridges`].
     pub handler_bridges: Vec<(String, usize)>,
 
-    /// Functions that report a failure through their result and never raise
-    /// (`fails_by_status` bridges and the language names mapped to them):
-    /// `onError` after a call to one is SEM007 (issue #125).
-    pub status_functions: HashSet<String>,
-
     /// `registered_literal` rules of the loaded plugins: the names a rule
     /// checks (language name and helper) with the rule (issue #135).
     pub literal_rules: Vec<(Vec<String>, crate::plugins::RegisteredLiteralRule)>,
@@ -108,7 +103,6 @@ impl ValidationContext {
             inside_request_handler: false,
             plugin_registered_handlers: HashSet::new(),
             handler_bridges: Vec::new(),
-            status_functions: HashSet::new(),
             literal_rules: Vec::new(),
             registered_literals: HashMap::new(),
             literal_uses: Vec::new(),
@@ -261,30 +255,24 @@ impl HirValidator {
         hir: &HirProgram,
         extra_handler_bridges: &[(String, usize)],
     ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
-        Self::validate_with_bridges(hir, extra_handler_bridges, &HashSet::new())
+        Self::validate_with_plugin_rules(hir, extra_handler_bridges, &[], &HashSet::new())
     }
 
-    /// Same as [`validate_with_handler_bridges`], also given the functions
-    /// that report a failure through their result (`fails_by_status`).
-    pub fn validate_with_bridges(
-        hir: &HirProgram,
-        extra_handler_bridges: &[(String, usize)],
-        status_functions: &HashSet<String>,
-    ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
-        Self::validate_with_plugin_rules(hir, extra_handler_bridges, status_functions, &[])
-    }
-
-    /// Same as [`validate_with_bridges`], also given the plugins'
-    /// `registered_literal` rules.
+    /// Same as [`validate_with_handler_bridges`], also given the plugins'
+    /// `registered_literal` rules and the namespaces of the language names
+    /// the plugins removed (`schedule` of `schedule.cron`): a call there is
+    /// left to the resolver, which names the form to write.
     pub fn validate_with_plugin_rules(
         hir: &HirProgram,
         extra_handler_bridges: &[(String, usize)],
-        status_functions: &HashSet<String>,
         literal_rules: &[(Vec<String>, crate::plugins::RegisteredLiteralRule)],
+        removed_namespaces: &HashSet<String>,
     ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
         let mut context = ValidationContext::new();
         context.handler_bridges = extra_handler_bridges.to_vec();
-        context.status_functions = status_functions.clone();
+        context
+            .plugin_namespaces
+            .extend(removed_namespaces.iter().cloned());
         context.literal_rules = literal_rules.to_vec();
 
         // Derive plugin-registered namespace prefixes from externals whose names
@@ -841,70 +829,6 @@ impl HirValidator {
         }
     }
 
-    /// SEM007: `onError` after a call to a function that reports a failure
-    /// through its result (`fails_by_status`) could never run (issue #125).
-    /// An `onError` handler is lowered to an error region around the
-    /// statement: `__err_region_begin()`, the statement,
-    /// `__err_region_end()`.
-    fn check_on_error_status_calls(context: &mut ValidationContext, statements: &[HirStatement]) {
-        if context.status_functions.is_empty() {
-            return;
-        }
-        let is_runtime_call = |statement: &HirStatement, name: &str| {
-            matches!(statement, HirStatement::Expression {
-                expression: HirExpression::Call { function, .. }, ..
-            } if function == name)
-        };
-        for window in statements.windows(3) {
-            if !is_runtime_call(&window[0], "__err_region_begin")
-                || !is_runtime_call(&window[2], "__err_region_end")
-            {
-                continue;
-            }
-            let (value, location) = match &window[1] {
-                HirStatement::Expression {
-                    expression,
-                    location,
-                } => (expression, location),
-                HirStatement::Assignment {
-                    value, location, ..
-                } => (value, location),
-                HirStatement::VariableDeclaration {
-                    initializer: Some(value),
-                    location,
-                    ..
-                } => (value, location),
-                _ => continue,
-            };
-            Self::report_status_call(context, value, location);
-        }
-    }
-
-    fn report_status_call(
-        context: &mut ValidationContext,
-        call: &HirExpression,
-        location: &SourceLocation,
-    ) {
-        let Some(name) = Self::called_name(call) else {
-            return;
-        };
-        if !context.status_functions.contains(&name) {
-            return;
-        }
-        let message = format!(
-            "'{name}' reports a failure through its result and never raises an error, \
-             so this onError handler can never run"
-        );
-        context.errors.push(CompilerError::semantic_error_with_code(
-            message,
-            Some(format!(
-                "Check the result of {name} instead (0 or true means it worked)"
-            )),
-            Some(location.clone()),
-            "SEM007",
-        ));
-    }
-
     /// Validate a function
     fn validate_function(context: &mut ValidationContext, function: &HirFunction) {
         // Set return type context
@@ -1212,7 +1136,6 @@ impl HirValidator {
             }
         }
 
-        Self::check_on_error_status_calls(context, &block.statements);
         for statement in &block.statements {
             Self::validate_statement(context, statement);
         }
@@ -1721,9 +1644,8 @@ impl HirValidator {
             HirExpression::OnError {
                 expression,
                 fallback,
-                location,
+                ..
             } => {
-                Self::report_status_call(context, expression, location);
                 Self::validate_expression(context, expression);
                 Self::validate_expression(context, fallback);
             }
