@@ -834,9 +834,44 @@ impl BridgeFunction {
     /// signature stays `integer` (i32).
     pub fn parse_type(type_str: &str) -> crate::builtins::registry::BuiltinType {
         use crate::builtins::registry::BuiltinType;
+        // `list<T>` and `pairs<K, V>` (a language function's parameters,
+        // e.g. frame.client's `headers` and frame.auth's `roles` / `claims`):
+        // the real collection type, so a call site passes the collection
+        // itself, as the helper behind the name takes it.
+        let trimmed = type_str.trim();
+        if let Some(inner) = trimmed
+            .strip_prefix("list<")
+            .and_then(|rest| rest.strip_suffix('>'))
+        {
+            return BuiltinType::List(Box::new(Self::parse_type(inner)));
+        }
+        if let Some(inner) = trimmed
+            .strip_prefix("pairs<")
+            .and_then(|rest| rest.strip_suffix('>'))
+        {
+            let mut depth = 0usize;
+            let mut split = None;
+            for (i, c) in inner.char_indices() {
+                match c {
+                    '<' => depth += 1,
+                    '>' => depth = depth.saturating_sub(1),
+                    ',' if depth == 0 => {
+                        split = Some(i);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(i) = split {
+                return BuiltinType::Pairs(
+                    Box::new(Self::parse_type(&inner[..i])),
+                    Box::new(Self::parse_type(&inner[i + 1..])),
+                );
+            }
+        }
         // Strip tagged suffix ("integer:i64" → "integer") so language-level
         // typing is unaffected by the raw WASM width tag.
-        let base = type_str.split(':').next().unwrap_or(type_str);
+        let base = trimmed.split(':').next().unwrap_or(trimmed);
         match base.to_lowercase().as_str() {
             "string" => BuiltinType::String,
             "bytes" => BuiltinType::Bytes,
@@ -1235,6 +1270,36 @@ fn default_callback_fallback() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collection_param_types_keep_their_element_types() {
+        use crate::builtins::registry::BuiltinType;
+        // frame.client's headers and frame.locale's params are pairs; a
+        // call site passes the pairs itself, not an `any` box of it.
+        assert_eq!(
+            BridgeFunction::parse_type("pairs<string, string>"),
+            BuiltinType::Pairs(Box::new(BuiltinType::String), Box::new(BuiltinType::String))
+        );
+        assert_eq!(
+            BridgeFunction::parse_type("pairs<string, any>"),
+            BuiltinType::Pairs(Box::new(BuiltinType::String), Box::new(BuiltinType::Any))
+        );
+        assert_eq!(
+            BridgeFunction::parse_type("list<string>"),
+            BuiltinType::List(Box::new(BuiltinType::String))
+        );
+        assert_eq!(
+            BridgeFunction::parse_type("pairs<string, list<integer>>"),
+            BuiltinType::Pairs(
+                Box::new(BuiltinType::String),
+                Box::new(BuiltinType::List(Box::new(BuiltinType::Integer)))
+            )
+        );
+        assert_eq!(
+            BridgeFunction::parse_type("integer:i64"),
+            BuiltinType::Integer
+        );
+    }
 
     #[test]
     fn test_manifest_deserialization() {

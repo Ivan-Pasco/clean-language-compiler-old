@@ -1,17 +1,16 @@
 // Test: canaries/api
 // Namespace: api (Layer 2 browser, frame.client)
-// Registry entries covered: _api_get, _api_ok, _api_status, _api_json, _api_body
+// Registry entries covered: _api_request, _api_ok, _api_status, _api_text,
+//   _api_error, _api_responseHeader
 // Grammar: 5.3 function calls, plugins block, later assignment
 // Semantic: FUNC-001 bridge function resolution, SEM-LATER-002 result.*
 //   properties resolve to bridge calls after CPS transform
 // Notes: The api.* namespace is exposed by frame.client. The `later` CPS
-//   transform is what causes r.ok / r.json / r.body / r.status to lower to
-//   the corresponding bridge calls. Runtime execution requires a browser
-//   host. This canary intentionally covers a subset (get + response-side
-//   accessors) — expanding to post/put/patch/delete + configuration
-//   accessors (auth, clearAuth, header, timeout, responseHeader) trips a
-//   COM001 codegen bug (fingerprint 73029c051f3a02b7) in the CPS lowering.
-//   Once fixed, extend this canary to cover the full api namespace.
+//   transform is what causes r.ok / r.text / r.error / r.status /
+//   r.header(name) to lower to the corresponding bridge calls. Runtime
+//   execution requires a browser host.
+// Updated: convergence decision lib-client CLI-03, CLI-07 — every verb with
+//   its headers argument; the body is `r.text`, JSON is read with `r.data()`.
 // Expected output:
 //   ok
 
@@ -21,11 +20,20 @@ start:
 	print("ok")
 
 functions:
-	any probe()
+	void probe()
 		later ApiResponse r = start api.get("/x")
 		if r.ok
-			print(r.json("name"))
-			print(r.body)
+			print(r.data().name.asString() onError "")
+			print(r.text + r.header("X-Id"))
 		else
 			integer s = r.status
-			print(s.toString())
+			print(s.toString() + r.error)
+
+	void probeVerbs(string token)
+		pairs<string, string> headers = {Authorization: "Bearer " + token}
+		later ApiResponse a = start api.post("/x", "\{}", headers)
+		later ApiResponse b = start api.put("/x", "\{}")
+		later ApiResponse c = start api.patch("/x", "\{}", headers)
+		later ApiResponse d = start api.delete("/x", headers)
+		later ApiResponse e = start api.upload("/x", "#file", "avatar", headers)
+		print(a.text + b.text + c.text + d.text + e.text)

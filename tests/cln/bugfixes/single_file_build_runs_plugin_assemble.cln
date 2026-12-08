@@ -1,14 +1,15 @@
 // Test: bugfixes/single_file_build_runs_plugin_assemble
 // Semantic: plugin assemble hooks run for a build that starts from a single source file, with the entry file and its imports as source_files (assemble.md section 3); frame.client's whole-program check FRAME-CLIENT-E204 therefore fires (compiler-old #141)
+// Updated: convergence decision lib-client CLI-17 — connections are live.client.* keyed by URL; the handler is registered with live.client.onMessage.
 // Fixed in: compiler 0.33.207
 // Expected output:
 // Expected error:
 //   FRAME-CLIENT-E204
-//   live.open handler "nosuch" is not a function of this program
-//   single_file_build_runs_plugin_assemble.cln:14: live.open
+//   live.client.onMessage handler "nosuch" is not a function of this program
+//   single_file_build_runs_plugin_assemble.cln:15: live.client.onMessage
 
 libraries: ui, client
 
 functions:
 	void go()
-		integer c = live.open("/ws/chat", "nosuch", "x", "y")
+		live.client.onMessage("/ws/chat", "nosuch")

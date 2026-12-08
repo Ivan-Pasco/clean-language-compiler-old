@@ -21,11 +21,20 @@
 //!   so each iteration waits for its response. `break` / `continue` in the
 //!   loop call the code after the loop / the next iteration.
 //! - Each response is read as its own value (issue #129): `r.ok`,
-//!   `r.status` and `r.body` are read once when the response arrives; the
-//!   reads that need the live response (`r.json(path)`, `r.header(name)`)
-//!   are allowed until the next `later` and are a compile error after it.
+//!   `r.status`, `r.text` and `r.error` are read once when the response
+//!   arrives; `r.data()` parses `r.text` as JSON (`any`, read with
+//!   `.asX()`, gap CLI-03); `r.header(name)` reads the live response and is
+//!   allowed until the next `later` and a compile error after it.
+//! - Any HTTP status is a response (`ok` is false for a non-2xx one and
+//!   `error` holds the message the server sent); no response at all
+//!   (network, timeout, CORS) is a failure (gap CLI-05). An `onError:` block
+//!   on the `later` line handles it and the lines after the `later` do not
+//!   run; without one, the first read of the response raises it.
 //! - A member a response does not have is SEM002 naming the member
 //!   (issue #130).
+//! - An `api.*` request is only the started value of a `later` line
+//!   (gap CLI-08): the browser answers it later, so a plain call is an
+//!   error.
 //! - A function that waits with `later` returns before the response
 //!   arrives, so it cannot return a value (issue #127): `return <value>` in
 //!   such a function is a clear error.
@@ -42,12 +51,46 @@ const PENDING_TOKEN: &str = "__later_pending_token";
 /// Exported function the frame.client runtime calls when a request starts,
 /// to learn the token it passes to the response handler.
 const TOKEN_EXPORT: &str = "__later_token";
+/// Hidden state holding the name of the response handler of the next
+/// request, and the export the runtime reads it from when the request
+/// starts.
+const PENDING_ENTRY: &str = "__later_pending_entry";
+const ENTRY_EXPORT: &str = "__later_entry";
 
-/// Members of a response read once when it arrives, with their types.
-const SNAPSHOT_MEMBERS: [(&str, &str); 3] = [("ok", "ok"), ("status", "status"), ("body", "body")];
+/// Members of a response read once when it arrives: name, the frame.client
+/// bridge that reads it, and its type.
+const SNAPSHOT_MEMBERS: [(&str, &str); 4] = [
+    ("ok", "_api_ok"),
+    ("status", "_api_status"),
+    ("text", "_api_text"),
+    ("error", "_api_error"),
+];
+
+/// The request functions of the `api` namespace (frame.client).
+const API_VERBS: [&str; 6] = ["get", "post", "put", "patch", "delete", "upload"];
+
+/// Generated readers: a read of a response that never arrived raises the
+/// failure (status 0 marks "no response"; `why` is the runtime's message).
+const READERS: &str = "functions:
+	boolean __later_read_boolean(integer status, string why, boolean value)
+		if status == 0
+			error(why)
+		return value
+	integer __later_read_integer(integer status, string why, integer value)
+		if status == 0
+			error(why)
+		return value
+	string __later_read_string(integer status, string why, string value)
+		if status == 0
+			error(why)
+		return value
+	void __later_raise(string why)
+		error(why)
+";
 
 /// Split every function that contains `later r = api.*(...)`.
 pub fn transform_program(program: &mut Program) -> Result<(), CompilerError> {
+    reject_plain_api_calls(program)?;
     if !program_has_api_later(program) {
         return Ok(());
     }
@@ -112,6 +155,31 @@ pub fn transform_program(program: &mut Program) -> Result<(), CompilerError> {
     token_fn.visibility = Visibility::Public;
     program.functions.push(token_fn);
 
+    // `string __later_entry()`: the response handler of the request being
+    // started (the runtime calls it by this name when the answer comes).
+    out.state.push(StateDeclaration::new(
+        PENDING_ENTRY.to_string(),
+        Type::String,
+        Expression::Literal(Value::String(String::new())),
+        None,
+    ));
+    let mut entry_fn = Function::new(
+        ENTRY_EXPORT.to_string(),
+        Vec::new(),
+        Type::String,
+        vec![Statement::Return {
+            value: Some(Expression::Variable(PENDING_ENTRY.to_string())),
+            location: None,
+        }],
+        None,
+    );
+    entry_fn.visibility = Visibility::Public;
+    program.functions.push(entry_fn);
+
+    // The readers that raise a failed request at its first read.
+    let readers = crate::hir::validator_gen::parse_generated(READERS)?;
+    program.functions.extend(readers.functions);
+
     if !out.state.is_empty() {
         let block = program
             .state
@@ -119,6 +187,97 @@ pub fn transform_program(program: &mut Program) -> Result<(), CompilerError> {
         block.declarations.append(&mut out.state);
     }
     Ok(())
+}
+
+/// An `api.*` request written outside the value of a `later` line
+/// (gap CLI-08): the answer comes later, so the call has nowhere to go.
+fn reject_plain_api_calls(program: &mut Program) -> Result<(), CompilerError> {
+    for function in program.functions.iter_mut() {
+        check_plain_api_calls(&mut function.body)?;
+    }
+    if let Some(start) = program.start_function.as_mut() {
+        check_plain_api_calls(&mut start.body)?;
+    }
+    for class in program.classes.iter_mut() {
+        for method in class.methods.iter_mut() {
+            check_plain_api_calls(&mut method.body)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_plain_api_calls(stmts: &mut [Statement]) -> Result<(), CompilerError> {
+    for statement in stmts.iter_mut() {
+        match statement {
+            Statement::LaterAssignment { expression, .. } if api_request(expression).is_some() => {
+                let (_, mut arguments, _) =
+                    api_request(expression).expect("api_request checked above");
+                for argument in arguments.iter_mut() {
+                    walk_expression(argument, &mut plain_api_call_error)?;
+                }
+            }
+            Statement::If {
+                condition,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                walk_expression(condition, &mut plain_api_call_error)?;
+                check_plain_api_calls(then_branch)?;
+                if let Some(else_branch) = else_branch {
+                    check_plain_api_calls(else_branch)?;
+                }
+            }
+            Statement::While {
+                condition, body, ..
+            } => {
+                walk_expression(condition, &mut plain_api_call_error)?;
+                check_plain_api_calls(body)?;
+            }
+            Statement::Iterate {
+                collection, body, ..
+            } => {
+                walk_expression(collection, &mut plain_api_call_error)?;
+                check_plain_api_calls(body)?;
+            }
+            Statement::RangeIterate { body, .. }
+            | Statement::Test { body, .. }
+            | Statement::StandaloneErrorHandler { body, .. } => check_plain_api_calls(body)?,
+            Statement::OnErrorBlock {
+                expression,
+                error_block,
+                ..
+            } => {
+                walk_expression(expression, &mut plain_api_call_error)?;
+                check_plain_api_calls(error_block)?;
+            }
+            other => walk_statement(other, &mut plain_api_call_error)?,
+        }
+    }
+    Ok(())
+}
+
+fn plain_api_call_error(expression: &mut Expression) -> Result<(), CompilerError> {
+    let Some((verb, _)) = api_call(expression) else {
+        return Ok(());
+    };
+    if !API_VERBS.contains(&verb.as_str()) {
+        return Ok(());
+    }
+    let location = match expression {
+        Expression::NamespaceCall { location, .. }
+        | Expression::MethodCall { location, .. }
+        | Expression::StaticMethodCall { location, .. } => Some(location.clone()),
+        _ => None,
+    };
+    Err(CompilerError::semantic_error_with_code(
+        format!("`api.{verb}` is a request the browser answers later: start it on a `later` line"),
+        Some(format!(
+            "Write `later ApiResponse result = start api.{verb}(...)` and read `result` on the lines after it"
+        )),
+        location,
+        "SEM001",
+    ))
 }
 
 fn class_ref(class: &Class) -> String {
@@ -261,8 +420,20 @@ fn cps(
                 location,
             } => {
                 check_api_later_type(variable, declared_type.as_ref(), location.as_ref())?;
-                let (method, mut arguments) =
-                    api_call(expression).expect("contains_api_later checked the api call");
+                let (method, mut arguments, failure) =
+                    api_request(expression).expect("contains_api_later checked the api call");
+                if matches!(failure, Failure::OneLine) {
+                    return Err(CompilerError::semantic_error_with_code(
+                        "An api request has no fallback value: handle a request that gets no \
+                         response with an `onError:` block on the `later` line"
+                            .to_string(),
+                        Some(format!(
+                            "later ApiResponse {variable} = start api.{method}(...) onError:\n\t<lines that run when no response arrives>"
+                        )),
+                        location.clone(),
+                        "SYN002",
+                    ));
+                }
                 for argument in arguments.iter_mut() {
                     rewrite_expression(argument, responses)?;
                 }
@@ -285,18 +456,59 @@ fn cps(
                 let mut body = Vec::new();
                 for (member, bridge) in SNAPSHOT_MEMBERS {
                     let name = snapshot_name(variable, member);
-                    let type_ = match member {
-                        "ok" => Type::Boolean,
-                        "status" => Type::Integer,
-                        _ => Type::String,
+                    let type_ = member_type(member);
+                    let read = Expression::Call(bridge.to_string(), vec![]);
+                    let initializer = if member == "ok" {
+                        Expression::Binary(
+                            Box::new(read),
+                            BinaryOperator::Equal,
+                            Box::new(Expression::Literal(Value::Integer(1))),
+                            crate::ast::OpLocation::none(),
+                        )
+                    } else {
+                        read
                     };
                     body.push(Statement::VariableDecl {
                         name: name.clone(),
                         type_: type_.clone(),
-                        initializer: Some(api_expr(bridge, vec![], location)),
+                        initializer: Some(initializer),
                         location: location.clone(),
                     });
                     body_env.push((name, type_));
+                }
+                // No response at all: the `onError:` block runs instead of
+                // the lines after the `later` (gap CLI-05), with `error`
+                // holding the runtime's message.
+                if let Failure::Block(mut handler) = failure {
+                    let stale_responses = stale(responses);
+                    for statement in handler.iter_mut() {
+                        rewrite_responses(statement, &stale_responses)?;
+                    }
+                    let raise = Statement::OnErrorBlock {
+                        expression: Expression::Call(
+                            "__later_raise".to_string(),
+                            vec![Expression::Variable(snapshot_name(variable, "error"))],
+                        ),
+                        error_block: handler,
+                        location: location.clone(),
+                    };
+                    body.push(Statement::If {
+                        condition: Expression::Binary(
+                            Box::new(Expression::Variable(snapshot_name(variable, "status"))),
+                            BinaryOperator::Equal,
+                            Box::new(Expression::Literal(Value::Integer(0))),
+                            crate::ast::OpLocation::none(),
+                        ),
+                        then_branch: vec![
+                            raise,
+                            Statement::Return {
+                                value: None,
+                                location: location.clone(),
+                            },
+                        ],
+                        else_branch: None,
+                        location: location.clone(),
+                    });
                 }
                 body.extend(cps(ctx, rest, after, &body_env, &body_responses)?);
                 add_function(ctx, &body_name, &env, body);
@@ -566,14 +778,15 @@ fn add_entry(
 /// __later_N_v_x.add(x)            // each variable in scope
 /// __later_N_this.add(this)        // in a method
 /// __later_pending_token = __later_N_token
-/// api.get(url, "__later_N_fn")
+/// __later_pending_entry = "__later_N_fn"
+/// api.get(url)
 /// ```
 fn store_and_request(
     ctx: &mut FnCtx,
     site: &str,
     env: &Env,
     method: &str,
-    mut arguments: Vec<Expression>,
+    arguments: Vec<Expression>,
     entry: &str,
     location: &Option<SourceLocation>,
 ) -> Result<Vec<Statement>, CompilerError> {
@@ -655,7 +868,11 @@ fn store_and_request(
         value: Expression::Variable(token_name),
         location: location.clone(),
     });
-    arguments.push(Expression::Literal(Value::String(entry.to_string())));
+    out.push(Statement::Assignment {
+        target: AssignmentTarget::Variable(PENDING_ENTRY.to_string()),
+        value: Expression::Literal(Value::String(entry.to_string())),
+        location: location.clone(),
+    });
     out.push(Statement::Expression {
         expr: api_expr(method, arguments, location),
         location: location.clone(),
@@ -669,10 +886,9 @@ fn api_expr(
     arguments: Vec<Expression>,
     location: &Option<SourceLocation>,
 ) -> Expression {
-    Expression::StaticMethodCall {
-        namespace: vec![],
-        class_name: "api".to_string(),
-        method: method.to_string(),
+    Expression::NamespaceCall {
+        namespace: "api".to_string(),
+        function: method.to_string(),
         arguments,
         location: loc(location),
     }
@@ -819,8 +1035,45 @@ fn api_call(expression: &Expression) -> Option<(String, Vec<Expression>)> {
     }
 }
 
+/// What handles a request that gets no response.
+enum Failure {
+    /// Nothing: the first read of the response raises the failure.
+    None,
+    /// `onError:` block on the `later` line.
+    Block(Vec<Statement>),
+    /// A one-line `onError <value>`: not possible for a response.
+    OneLine,
+}
+
+/// The value of a `later` line that starts an `api.*` request: the verb,
+/// its arguments and the failure handling written with it.
+fn api_request(expression: &Expression) -> Option<(String, Vec<Expression>, Failure)> {
+    match expression {
+        Expression::OnErrorBlock {
+            expression,
+            error_handler,
+            ..
+        } => {
+            let (method, arguments, _) = api_request(expression)?;
+            Some((method, arguments, Failure::Block(error_handler.clone())))
+        }
+        Expression::StartExpression { expression, .. } => match expression.as_ref() {
+            Expression::OnError { expression, .. } => {
+                api_call(expression).map(|(m, a)| (m, a, Failure::OneLine))
+            }
+            Expression::OnErrorBlock {
+                expression,
+                error_handler,
+                ..
+            } => api_call(expression).map(|(m, a)| (m, a, Failure::Block(error_handler.clone()))),
+            other => api_call(other).map(|(m, a)| (m, a, Failure::None)),
+        },
+        other => api_call(other).map(|(m, a)| (m, a, Failure::None)),
+    }
+}
+
 fn is_api_later(statement: &Statement) -> bool {
-    matches!(statement, Statement::LaterAssignment { expression, .. } if api_call(expression).is_some())
+    matches!(statement, Statement::LaterAssignment { expression, .. } if api_request(expression).is_some())
 }
 
 /// True when the statements contain `later r = api.*(...)` at any depth.
@@ -941,14 +1194,48 @@ fn rewrite_expression(
 }
 
 fn unknown_member(variable: &str, member: &str, location: &SourceLocation) -> CompilerError {
+    let message = match member {
+        "body" => format!("`{variable}.body` was renamed: write `{variable}.text`"),
+        "json" => format!(
+            "`{variable}.json(path)` was removed: read the body with `{variable}.data()` and `.asX()`, e.g. `{variable}.data().name.asString()`"
+        ),
+        _ => format!("'{member}' is not a member of the api response '{variable}'"),
+    };
     CompilerError::semantic_error_with_code(
-        format!("'{member}' is not a member of the api response '{variable}'"),
+        message,
         Some(format!(
-            "A response has {variable}.ok, {variable}.status, {variable}.body, \
-             {variable}.json(path) and {variable}.header(name)"
+            "A response has {variable}.ok, {variable}.status, {variable}.text, \
+             {variable}.error, {variable}.data() and {variable}.header(name)"
         )),
         Some(location.clone()),
         "SEM002",
+    )
+}
+
+/// The type of a response member read once when it arrives.
+fn member_type(member: &str) -> Type {
+    match member {
+        "ok" => Type::Boolean,
+        "status" => Type::Integer,
+        _ => Type::String,
+    }
+}
+
+/// `value` read from response `variable`: raises the failure when no
+/// response arrived.
+fn checked_read(variable: &str, type_: &Type, value: Expression) -> Expression {
+    let reader = match type_ {
+        Type::Boolean => "__later_read_boolean",
+        Type::Integer => "__later_read_integer",
+        _ => "__later_read_string",
+    };
+    Expression::Call(
+        reader.to_string(),
+        vec![
+            Expression::Variable(snapshot_name(variable, "status")),
+            Expression::Variable(snapshot_name(variable, "error")),
+            value,
+        ],
     )
 }
 
@@ -966,9 +1253,26 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
                 return Ok(());
             }
             if !SNAPSHOT_MEMBERS.iter().any(|(m, _)| m == property) {
-                return Err(unknown_member(variable, property, location));
+                if property == "body" && crate::migrate::collector::active() {
+                    crate::migrate::collector::record(
+                        "client-calls",
+                        location.clone(),
+                        crate::migrate::collector::SiteKind::Replace {
+                            old: format!("{variable}.body"),
+                            new: format!("{variable}.text"),
+                        },
+                    );
+                    *property = "text".to_string();
+                } else {
+                    return Err(unknown_member(variable, property, location));
+                }
             }
-            Expression::Variable(snapshot_name(variable, property))
+            let variable = variable.clone();
+            checked_read(
+                &variable,
+                &member_type(property),
+                Expression::Variable(snapshot_name(&variable, property)),
+            )
         }
         Expression::MethodCall {
             object,
@@ -982,29 +1286,57 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
             let Some(response) = responses.iter().find(|r| r.name == *variable) else {
                 return Ok(());
             };
-            let bridge = match method.as_str() {
-                "json" => "json",
-                "header" => "responseHeader",
-                _ => return Err(unknown_member(variable, method, location)),
-            };
-            if !response.current {
-                return Err(CompilerError::semantic_error_with_code(
-                    format!(
-                        "{variable}.{method}(...) reads the response only until the next `later`"
-                    ),
-                    Some(format!(
-                        "Read {variable}.{method}(...) into a variable before the next `later` line"
-                    )),
-                    Some(location.clone()),
-                    "SEM001",
-                ));
-            }
-            Expression::StaticMethodCall {
-                namespace: vec![],
-                class_name: "api".to_string(),
-                method: bridge.to_string(),
-                arguments: std::mem::take(arguments),
-                location: location.clone(),
+            let variable = variable.clone();
+            match method.as_str() {
+                // `r.data()`: the body as JSON, read with `.asX()` (CLI-03).
+                "data" if arguments.is_empty() => Expression::NamespaceCall {
+                    namespace: "json".to_string(),
+                    function: "textToData".to_string(),
+                    arguments: vec![checked_read(
+                        &variable,
+                        &Type::String,
+                        Expression::Variable(snapshot_name(&variable, "text")),
+                    )],
+                    location: location.clone(),
+                },
+                "header" => {
+                    if !response.current {
+                        return Err(CompilerError::semantic_error_with_code(
+                            format!(
+                                "{variable}.{method}(...) reads the response only until the next `later`"
+                            ),
+                            Some(format!(
+                                "Read {variable}.{method}(...) into a variable before the next `later` line"
+                            )),
+                            Some(location.clone()),
+                            "SEM001",
+                        ));
+                    }
+                    let read = Expression::Call(
+                        "_api_responseHeader".to_string(),
+                        std::mem::take(arguments),
+                    );
+                    checked_read(&variable, &Type::String, read)
+                }
+                "json" if crate::migrate::collector::active() => {
+                    crate::migrate::collector::record(
+                        "client-calls",
+                        location.clone(),
+                        crate::migrate::collector::SiteKind::Todo {
+                            message: format!(
+                                "`{variable}.json(path)` was removed: read the body with `{variable}.data()` and `.asX()` (`{variable}.data().name.asString()`); a missing value now raises instead of giving \"\""
+                            ),
+                        },
+                    );
+                    // Carry on with a text value so the rest of the file
+                    // is still checked.
+                    checked_read(
+                        &variable,
+                        &Type::String,
+                        Expression::Variable(snapshot_name(&variable, "text")),
+                    )
+                }
+                _ => return Err(unknown_member(&variable, method, location)),
             }
         }
         _ => return Ok(()),

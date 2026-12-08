@@ -1115,9 +1115,24 @@ impl TokenParser {
             self.bump(); // 'start'
             self.skip_whitespace();
             let expression = self.parse_expression()?;
-            Expression::StartExpression {
+            let started = Expression::StartExpression {
                 expression: Box::new(expression),
-                location: value_location,
+                location: value_location.clone(),
+            };
+            // `later ApiResponse r = start api.get(url) onError:` + block:
+            // the block runs when the request gets no response (gap
+            // CLI-05, grammar.ebnf later_assignment).
+            if self.check(&TokenKind::OnError) {
+                match self.try_parse_on_error_handler()? {
+                    Some((error_handler, _)) => Expression::OnErrorBlock {
+                        expression: Box::new(started),
+                        error_handler,
+                        location: value_location,
+                    },
+                    None => started,
+                }
+            } else {
+                started
             }
         } else {
             self.check_later_start(&var_name, &var_token.location, &value_location);

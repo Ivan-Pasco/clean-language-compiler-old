@@ -1,13 +1,15 @@
 // Test: bugfixes/later_stale_response_json_rejected
 // Grammar: grammar.ebnf §4.9 later_assignment
-// Semantic: SEM001 — `r.json(path)` and `r.header(name)` read the live
-//   response, so after the next `later` they would read the next response
-//   (issue #129); reading them there is an error. `r.ok`, `r.status` and
-//   `r.body` stay readable (each response keeps its own).
+// Semantic: SEM001 — `r.header(name)` reads the live response, so after the
+//   next `later` it would read the next response (issue #129); reading it
+//   there is an error. `r.ok`, `r.status`, `r.text`, `r.error` and
+//   `r.data()` stay readable (each response keeps its own).
+// Updated: convergence decision lib-client CLI-03 — `r.json(path)` was
+//   removed, so the pin reads `r.header(name)`; the body is `r.text`.
 // Fixed in: compiler 0.33.200
 // Expected output:
 // Expected error:
-//   error[SEM001]: r.json(...) reads the response only until the next `later`
+//   error[SEM001]: r.header(...) reads the response only until the next `later`
 
 libraries: ui, client
 
@@ -15,5 +17,5 @@ functions:
 	void f()
 		later ApiResponse r = start api.get("/api/a")
 		later ApiResponse r2 = start api.get("/api/b")
-		print(r.body + r2.body)
-		print(r.json("name"))
+		print(r.text + r2.text)
+		print(r.header("X-Id"))

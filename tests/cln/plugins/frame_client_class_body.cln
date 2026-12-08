@@ -6,6 +6,9 @@
 //   StaticMethodCall; the StaticMethodCall branch in mir_builder/expressions.rs had no class→string
 //   coercion. Fixed by adding serializer emit in the StaticMethodCall argument loop.
 //
+// Updated: convergence decision lib-client (class A, CLI-07) — a request body
+//   is text: a class instance is sent as `json.dataToText(alice)`, which the
+//   api.post helper passes on as written.
 // Note: this file requires frame.client plugin — it is a compilation-only test.
 // The expected WASM should contain a call to __serialize_Person before the _api_post bridge call.
 // Expected output: (compilation succeeds — runtime execution requires a running server)
@@ -14,7 +17,7 @@ libraries: client
 
 start:
 	Person alice = Person("Alice", 30)
-	later ApiResponse result = start api.post("/api/users", alice)
+	later ApiResponse result = start api.post("/api/users", json.dataToText(alice))
 
 class Person
 	string name

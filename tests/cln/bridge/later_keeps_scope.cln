@@ -5,7 +5,8 @@
 //   stay in scope; `later` inside if / else and inside a while loop waits
 //   on each iteration; each response variable reads its own response.
 // Compile-only (no browser runtime here); the browser behavior is tested by
-// frame.client runtime/tests/client-runtime.test.mjs ("later: ...").
+// frame.client runtime/tests/client-runtime.test.mjs.
+// Updated: convergence decision lib-client CLI-03 — the body is `r.text`.
 
 libraries: ui, client
 
@@ -19,8 +20,8 @@ functions:
 		while i < times
 			later ApiResponse r = start api.get("/api/" + who)
 			if r.ok
-				later ApiResponse r2 = start api.post("/api/x", r.body)
-				msg = msg + mark + r.body + r2.body
+				later ApiResponse r2 = start api.post("/api/x", r.text)
+				msg = msg + mark + r.text + r2.text
 			else
 				msg = msg + mark + "failed " + r.status.toString()
 			i = i + 1
@@ -37,7 +38,7 @@ component PostsPage:
 			string prefix = "posts: "
 			later ApiResponse r = start api.get("/api/posts")
 			if r.ok
-				text = prefix + r.body
+				text = prefix + r.text
 
 	html:
 		<div>{text}</div>

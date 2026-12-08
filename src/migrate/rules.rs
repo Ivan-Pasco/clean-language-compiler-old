@@ -345,6 +345,16 @@ pub const RULES: &[Rule] = &[
         decision: "TYP-02, SRV-09, STO-01",
         summary: "`req.body` read as text → `req.body.toText()`, `req.body_bytes()` → `req.body` (`integer h = ...` → `bytes h = req.body`), `storage.write(p, text)` → `storage.write(p, text.toBytes())`, `storage.read(p)` → `storage.read(p).toText()`",
     },
+    Rule {
+        id: "client-calls",
+        decision: "CLI-03, CLI-06, CLI-07, CLI-09, CLI-12, CLI-15, CLI-17, CLI-19",
+        summary: "`r.body` → `r.text` on an api response; `r.json(path)`, `api.header` / `api.timeout` / `api.auth` / `api.clearAuth` / `api.submit`, `live.open` / `live.send` / ... / `feed.*` and a top-level `load:` / `form:` / `send:` block are to-dos naming the new form",
+    },
+    Rule {
+        id: "locale-calls",
+        decision: "LOC-07, LOC-10, LOC-11, LOC-14, LOC-16, LOC-17, LOC-20",
+        summary: "`i18n.*` → `t` / `tc` / `locale.*`; JSON-text params and options → pairs literals; `locale.formatNumber(v, tag, options)` → `(v, options, tag)`; a `\"\"` or `locale.current()` tag left out; a seconds literal in `formatDate` → milliseconds; `detection = \"header\"` deleted; `cookie` / `query` detection, a `path` line and an `app/i18n` folder are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -417,6 +427,8 @@ pub const ENFORCED: &[&str] = &[
     "jobs-calls",
     "mcp-calls",
     "bytes-body",
+    "client-calls",
+    "locale-calls",
 ];
 
 /// Whether the compiler rejects this rule's old form.

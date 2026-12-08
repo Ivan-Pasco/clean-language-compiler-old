@@ -4198,6 +4198,15 @@ impl NameResolver {
             if default_str.is_empty() {
                 break;
             }
+            // `{}`: an empty pairs (frame.locale's `t(key)`, frame.client's
+            // headers).
+            if default_str.trim() == "{}" {
+                resolved_arguments.push(ResolvedHirExpression::ObjectLiteral {
+                    fields: Vec::new(),
+                    location: location.clone(),
+                });
+                continue;
+            }
             let value = if let Ok(n) = default_str.parse::<i64>() {
                 crate::ast::Value::Integer(n)
             } else if default_str.len() >= 2

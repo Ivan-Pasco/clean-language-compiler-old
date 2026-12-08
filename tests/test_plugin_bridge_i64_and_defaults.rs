@@ -111,7 +111,9 @@ fn i18n_t_count_count_is_i64() {
         eprintln!("skipping: frame.locale not installed");
         return;
     }
-    let source = "libraries: locale\n\nstart:\n\tinteger n = 3\n\tprint(tc(\"items.count\", n, \"\\{\\}\"))\n";
+    // Updated: convergence decision lib-locale LOC-10 — tc takes its
+    // placeholder values as pairs, left out here (was the JSON text "{}").
+    let source = "libraries: locale\n\nstart:\n\tinteger n = 3\n\tprint(tc(\"items.count\", n))\n";
     let wasm = compile(source).unwrap_or_else(|e| panic!("{e}"));
     let params = import_params(&wasm, "_i18n_t_count").expect("module imports _i18n_t_count");
     assert_eq!(

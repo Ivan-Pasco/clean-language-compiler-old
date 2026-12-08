@@ -2472,9 +2472,9 @@ category    = "locale"
 module      = "env"
 params      = ["string", "string"]
 returns     = "ptr"
-aliases     = ["i18n.t", "t"]
+aliases     = []
 hosts       = ["all"]
-description = "Translate a key using the active locale: key, JSON args object. Returns the translated string with {placeholders} substituted, or the key verbatim if no translation."
+description = "Translate a key using the active locale: key, params as a JSON object (frame.locale passes the pairs argument of t). Returns the translation with {placeholders} filled, or the key itself when no catalog has it."
 
 [[functions]]
 name        = "_i18n_t_count"
@@ -2483,7 +2483,7 @@ category    = "locale"
 module      = "env"
 params      = ["string", "i64", "string"]
 returns     = "ptr"
-aliases     = ["i18n.tc", "tc"]
+aliases     = []
 hosts       = ["all"]
 description = "Pluralized translation: key, count, JSON args object. Picks <key>.zero / <key>.one / <key>.other based on the count and active locale's CLDR plural rules."
 
@@ -2494,7 +2494,7 @@ category    = "locale"
 module      = "env"
 params      = []
 returns     = "ptr"
-aliases     = ["i18n.locale", "locale.current", "locale.get"]
+aliases     = ["locale.current"]
 hosts       = ["all"]
 description = "Get the currently active locale code (e.g. 'en', 'fr-CA', 'ar')"
 
@@ -2504,10 +2504,10 @@ layer       = 2
 category    = "locale"
 module      = "env"
 params      = ["string"]
-returns     = "void"
-aliases     = ["i18n.setLocale", "locale.set"]
+returns     = "integer"
+aliases     = []
 hosts       = ["all"]
-description = "Set the active locale for the current request/document; updates document.documentElement.dir on the browser for RTL locales"
+description = "Set the active locale for the current request (server) or the page (browser, which also sets lang/dir on the document root and fires cl-locale-change); 0 = done, 1 = no translations are loaded for the tag (nothing changes)"
 
 [[functions]]
 name        = "_i18n_format_number"
@@ -2516,7 +2516,7 @@ category    = "locale"
 module      = "env"
 params      = ["number", "string", "string"]
 returns     = "ptr"
-aliases     = ["i18n.formatNumber", "locale.formatNumber"]
+aliases     = []
 hosts       = ["all"]
 description = "Format a number for a locale: value (f64), locale tag (\"\" = the active locale), options JSON object ({ style: decimal|percent, minimumFractionDigits, maximumFractionDigits (0-20), useGrouping }). An unknown locale, an unknown option or a bad option value is a failure: the host returns the null pointer 0 (see HOST_BRIDGE.md, Host function failures)"
 
@@ -2527,7 +2527,7 @@ category    = "locale"
 module      = "env"
 params      = ["number", "string", "string"]
 returns     = "ptr"
-aliases     = ["i18n.formatCurrency", "locale.formatCurrency"]
+aliases     = []
 hosts       = ["all"]
 description = "Format a currency value for a locale: amount (f64), ISO 4217 currency code, locale tag (\"\" = the active locale); the sign is placed per CLDR (1.299,00 € in de-DE). An unknown currency code or locale is a failure: the host returns the null pointer 0"
 
@@ -2536,11 +2536,11 @@ name        = "_i18n_format_date"
 layer       = 2
 category    = "locale"
 module      = "env"
-params      = ["number", "string", "string"]
+params      = ["i64", "string", "string"]
 returns     = "ptr"
-aliases     = ["i18n.formatDate", "locale.formatDate"]
+aliases     = []
 hosts       = ["all"]
-description = "Format a date for a locale: Unix timestamp seconds (f64), format ('short' | 'medium' | 'long' | 'full' | CLDR pattern), locale code"
+description = "Format a date for a locale: Unix timestamp in milliseconds (i64, UTC), style (short | medium | long | full), BCP 47 tag; an unknown style or tag, or an empty tag, is a failure"
 
 [[functions]]
 name        = "_i18n_load"
@@ -7121,85 +7121,32 @@ hosts       = ["browser", "server"]
 description = "Validate value against rule: value, rule type - returns error or empty"
 
 # ============================================================
-# LAYER 2 - FRAME.CLIENT (31 functions)
+# LAYER 2 - FRAME.CLIENT (19 functions)
+# Declared for the browser and the server: components are rendered on the
+# server, so their code links there (stubs answer 0, 'no browser runtime').
 # ============================================================
 
 [[functions]]
-name        = "_api_auth"
+name        = "_api_request"
 layer       = 2
 category    = "api"
 module      = "env"
-params      = ["string", "string"]
+params      = ["string", "string", "string", "string"]
 returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "Set auth for all requests: scheme (bearer/basic), credential"
+hosts       = ["browser", "server"]
+description = "HTTP request: method (GET, POST, PUT, PATCH, DELETE), url, body (\"\" for GET and DELETE), headers as a JSON object"
 
 [[functions]]
-name        = "_api_body"
+name        = "_api_send_files"
 layer       = 2
 category    = "api"
 module      = "env"
-params      = []
-returns     = "string"
-aliases     = []
-hosts       = ["browser"]
-description = "Response body as string"
-
-[[functions]]
-name        = "_api_clearAuth"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = []
+params      = ["string", "string", "string", "string"]
 returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "Clear stored auth credentials"
-
-[[functions]]
-name        = "_api_delete"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string", "string"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "DELETE request: url, response handler name"
-
-[[functions]]
-name        = "_api_get"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string", "string"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "GET request: url, response handler name (exported function)"
-
-[[functions]]
-name        = "_api_header"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string", "string"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Set header for next request: name, value"
-
-[[functions]]
-name        = "_api_json"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string"]
-returns     = "string"
-aliases     = []
-hosts       = ["browser"]
-description = "Extract value from JSON response via dot-notation path"
+hosts       = ["browser", "server"]
+description = "Multipart upload: url, selector of a file input or form, field name (\"\" = the input's name / every field), headers as a JSON object"
 
 [[functions]]
 name        = "_api_ok"
@@ -7209,52 +7156,8 @@ module      = "env"
 params      = []
 returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "1 if status 200-299, 0 otherwise"
-
-[[functions]]
-name        = "_api_patch"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string", "string", "string"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "PATCH request: url, body, response handler name"
-
-[[functions]]
-name        = "_api_post"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string", "string", "string"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "POST request: url, body, response handler name"
-
-[[functions]]
-name        = "_api_put"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string", "string", "string"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "PUT request: url, body, response handler name"
-
-[[functions]]
-name        = "_api_responseHeader"
-layer       = 2
-category    = "api"
-module      = "env"
-params      = ["string"]
-returns     = "string"
-aliases     = []
-hosts       = ["browser"]
-description = "Get response header value"
+hosts       = ["browser", "server"]
+description = "1 when the status is 2xx"
 
 [[functions]]
 name        = "_api_status"
@@ -7264,206 +7167,173 @@ module      = "env"
 params      = []
 returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "HTTP status code (0 = network error)"
+hosts       = ["browser", "server"]
+description = "HTTP status code; 0 when no response arrived"
 
 [[functions]]
-name        = "_api_submit"
+name        = "_api_text"
 layer       = 2
 category    = "api"
 module      = "env"
-params      = ["string", "string", "string", "string"]
-returns     = "integer"
+params      = []
+returns     = "string"
 aliases     = []
-hosts       = ["browser"]
-description = "Collect form JSON + send: form selector, url, method, response handler name"
+hosts       = ["browser", "server"]
+description = "Response body as text"
 
 [[functions]]
-name        = "_api_timeout"
+name        = "_api_error"
 layer       = 2
 category    = "api"
 module      = "env"
-params      = ["integer"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Set timeout in ms for next request"
-
-[[functions]]
-name        = "_feed_close"
-layer       = 2
-category    = "feed"
-module      = "env"
-params      = ["integer"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Close feed: connId"
-
-[[functions]]
-name        = "_feed_connId"
-layer       = 2
-category    = "feed"
-module      = "env"
-params      = []
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Connection ID that triggered this handler"
-
-[[functions]]
-name        = "_feed_data"
-layer       = 2
-category    = "feed"
-module      = "env"
 params      = []
 returns     = "string"
 aliases     = []
-hosts       = ["browser"]
-description = "Event data"
+hosts       = ["browser", "server"]
+description = "The error message: \"\" for a 2xx response, the message the server sent for another status, why no response arrived when there was none"
 
 [[functions]]
-name        = "_feed_eventType"
+name        = "_api_responseHeader"
 layer       = 2
-category    = "feed"
+category    = "api"
 module      = "env"
-params      = []
+params      = ["string"]
 returns     = "string"
 aliases     = []
-hosts       = ["browser"]
-description = "Event type name"
+hosts       = ["browser", "server"]
+description = "A response header (case-insensitive name), \"\" when absent"
 
 [[functions]]
-name        = "_feed_lastId"
+name        = "_live_connect"
 layer       = 2
-category    = "feed"
+category    = "live"
 module      = "env"
-params      = []
-returns     = "string"
-aliases     = []
-hosts       = ["browser"]
-description = "Last event ID"
-
-[[functions]]
-name        = "_feed_on"
-layer       = 2
-category    = "feed"
-module      = "env"
-params      = ["integer", "string", "string"]
+params      = ["string"]
 returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "Listen for named event: connId, event name, handler name"
+hosts       = ["browser", "server"]
+description = "Open the WebSocket connection of url"
 
 [[functions]]
-name        = "_feed_open"
+name        = "_live_disconnect"
 layer       = 2
-category    = "feed"
+category    = "live"
 module      = "env"
-params      = ["string", "string", "string"]
+params      = ["string"]
 returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "Open SSE feed: url, onMessage handler name, onError handler name. Returns connection ID."
-
-[[functions]]
-name        = "_live_close"
-layer       = 2
-category    = "live"
-module      = "env"
-params      = ["integer"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Close connection: connId"
-
-[[functions]]
-name        = "_live_closeCode"
-layer       = 2
-category    = "live"
-module      = "env"
-params      = []
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Close code (in onClose handler)"
-
-[[functions]]
-name        = "_live_closeReason"
-layer       = 2
-category    = "live"
-module      = "env"
-params      = []
-returns     = "string"
-aliases     = []
-hosts       = ["browser"]
-description = "Close reason (in onClose handler)"
-
-[[functions]]
-name        = "_live_connId"
-layer       = 2
-category    = "live"
-module      = "env"
-params      = []
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Connection ID that triggered this handler"
-
-[[functions]]
-name        = "_live_error"
-layer       = 2
-category    = "live"
-module      = "env"
-params      = []
-returns     = "string"
-aliases     = []
-hosts       = ["browser"]
-description = "Error description (in onError handler)"
-
-[[functions]]
-name        = "_live_message"
-layer       = 2
-category    = "live"
-module      = "env"
-params      = []
-returns     = "string"
-aliases     = []
-hosts       = ["browser"]
-description = "Message data (in onMessage handler)"
-
-[[functions]]
-name        = "_live_open"
-layer       = 2
-category    = "live"
-module      = "env"
-params      = ["string", "string", "string", "string"]
-returns     = "integer"
-aliases     = []
-hosts       = ["browser"]
-description = "Open WebSocket: url, onMessage handler name, onClose handler name, onError handler name. Returns connection ID."
+hosts       = ["browser", "server"]
+description = "Close the connection of url"
 
 [[functions]]
 name        = "_live_send"
 layer       = 2
 category    = "live"
 module      = "env"
-params      = ["integer", "string"]
+params      = ["string", "string"]
 returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "Send message: connId, message"
+hosts       = ["browser", "server"]
+description = "Send a text message: url, message (2 = not open)"
 
 [[functions]]
-name        = "_live_state"
+name        = "_live_on_message"
 layer       = 2
 category    = "live"
 module      = "env"
-params      = ["integer"]
-returns     = "string"
+params      = ["string", "string"]
+returns     = "integer"
 aliases     = []
-hosts       = ["browser"]
-description = "Connection state: connecting, open, closing, closed"
+hosts       = ["browser", "server"]
+description = "Handler (exported function taking the message text) for url's messages"
+
+[[functions]]
+name        = "_live_on_close"
+layer       = 2
+category    = "live"
+module      = "env"
+params      = ["string", "string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "Handler (exported function taking the close code and reason) for url's close"
+
+[[functions]]
+name        = "_live_is_connected"
+layer       = 2
+category    = "live"
+module      = "env"
+params      = ["string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "1 when url's connection is open"
+
+[[functions]]
+name        = "_live_reconnect"
+layer       = 2
+category    = "live"
+module      = "env"
+params      = ["string", "integer"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "Connect url again after delay milliseconds"
+
+[[functions]]
+name        = "_stream_open"
+layer       = 2
+category    = "stream"
+module      = "env"
+params      = ["string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "Open the event stream of url"
+
+[[functions]]
+name        = "_stream_close"
+layer       = 2
+category    = "stream"
+module      = "env"
+params      = ["string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "Close the event stream of url"
+
+[[functions]]
+name        = "_stream_on_message"
+layer       = 2
+category    = "stream"
+module      = "env"
+params      = ["string", "string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "Handler (exported function taking the event data) for url's unnamed events"
+
+[[functions]]
+name        = "_stream_on"
+layer       = 2
+category    = "stream"
+module      = "env"
+params      = ["string", "string", "string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "Handler for url's events named event: url, event name, handler"
+
+[[functions]]
+name        = "_stream_is_open"
+layer       = 2
+category    = "stream"
+module      = "env"
+params      = ["string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser", "server"]
+description = "1 when url's event stream is open"
 
 # ============================================================
 # BROWSER-HOST BACKFILL — diagnostic, logging, memory, time, parse

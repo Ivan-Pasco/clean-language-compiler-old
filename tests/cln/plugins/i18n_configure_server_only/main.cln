@@ -3,7 +3,9 @@
 // <tag>.json files are all loaded. It reads the disk, so function-registry.toml
 // declares it hosts = ["server"]; locale.current is the grammar's name for
 // _i18n_locale (frame-locale.ebnf §3).
+// Updated: convergence decision lib-locale LOC-07, LOC-11 — the detection
+// values are auto / manual and the translations folder is app/locale.
 
 start:
-	_i18n_configure("en", "fr", "header", "app/i18n")
+	_i18n_configure("en", "fr", "auto", "app/locale")
 	print(locale.current())

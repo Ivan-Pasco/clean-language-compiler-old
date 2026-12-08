@@ -12,9 +12,11 @@
 
 pub mod auth;
 pub mod bytes;
+pub mod client;
 pub mod collector;
 pub mod engine;
 pub mod jobs;
+pub mod locale;
 pub mod mcp;
 pub mod rules;
 pub mod scan;

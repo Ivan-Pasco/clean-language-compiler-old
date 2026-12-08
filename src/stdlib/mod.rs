@@ -70,8 +70,9 @@ pub fn host_failure_message(name: &str) -> Option<&'static str> {
         snake
     } else {
         match name {
-            "locale.formatNumber" | "i18n.formatNumber" => "_i18n_format_number".to_string(),
-            "locale.formatCurrency" | "i18n.formatCurrency" => "_i18n_format_currency".to_string(),
+            "locale.formatNumber" => "_i18n_format_number".to_string(),
+            "locale.formatCurrency" => "_i18n_format_currency".to_string(),
+            "locale.formatDate" => "_i18n_format_date".to_string(),
             other => other.to_string(),
         }
     };
@@ -94,6 +95,8 @@ pub fn host_failure_message(name: &str) -> Option<&'static str> {
         | "http_delete_with_headers" => Some("HTTP request failed: no response"),
         "_i18n_format_number" => Some("Number formatting failed"),
         "_i18n_format_currency" => Some("Currency formatting failed"),
+        // An unknown style or tag, or an empty tag (decisions LOC-16, LOC-17).
+        "_i18n_format_date" => Some("Date formatting failed"),
         _ => None,
     }
 }

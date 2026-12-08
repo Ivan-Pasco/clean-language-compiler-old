@@ -1,10 +1,14 @@
 // Test: bridge/later_api_cps
 // Grammar: grammar.ebnf §4.9 later_assignment
 // Verifies that `later result = api.get(url)` is CPS-lowered:
-//   - the current function emits _api_get(url, "__later_N_fnName")
+//   - the current function sets the handler name (exported __later_entry())
+//     and starts the request through the api.get helper
 //   - a generated continuation __later_N_fnName is exported
-//   - result.ok / result.json / result.status inside the continuation
-//     map to _api_ok() / _api_json() / _api_status() bridge calls
+//   - result.ok / result.data() / result.status inside the continuation
+//     read the response the runtime hands over (_api_ok / _api_text /
+//     _api_status)
+// Updated: convergence decision lib-client CLI-03 — `result.json(path)` was
+//   removed; the body is read with `result.data()` and `.asX()`.
 // This test is compile-only (no browser runtime available); success is WASM generation.
 // Updated: issue #127 — a function that waits with `later` ends when the
 //   request starts, so it is `void` (a result type is SEM001).
@@ -15,6 +19,6 @@ functions:
 	void loadUser(string userId)
 		later ApiResponse result = start api.get("/api/users/" + userId)
 		if result.ok
-			print(result.json("name"))
+			print(result.data().name.asString() onError "?")
 		else
 			print("Error: " + result.status.toString())

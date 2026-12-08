@@ -1,18 +1,27 @@
 // Test: bridge/later_api_response_props
 // Grammar: grammar.ebnf §4.9 later_assignment
-// Semantic: SEM-LATER-002 — result.* properties resolve to bridge calls after CPS transform
-// Verifies that result.ok / result.json / result.body / result.status inside a
-// `start:` continuation are correctly lowered to _api_ok / _api_json / _api_body / _api_status.
-// Compile-only (no browser runtime available); success means WASM generation without
-// "Function 'api.ok' not found in function map".
+// Semantic: SEM-LATER-002 — result.* members resolve after the CPS transform
+// Verifies that result.ok / result.status / result.text / result.error /
+// result.data() / result.header(name) inside a `start:` continuation lower
+// to reads of the response (_api_ok / _api_status / _api_text / _api_error /
+// _api_responseHeader), and that an `onError:` block on the `later` line
+// handles a request that gets no response (gap CLI-05).
+// Compile-only (no browser runtime available); the browser behavior is
+// tested by frame.client runtime/tests/client-runtime.test.mjs.
+// Updated: convergence decision lib-client CLI-03, CLI-04, CLI-05 — the
+//   members are ok, status, text, error, data() and header(name).
 
 libraries: client
 
 start:
-	later ApiResponse result = start api.get("/api/users")
+	later ApiResponse result = start api.get("/api/users", {Accept: "application/json"}) onError:
+		print("no response: " + error)
+		return
 	if result.ok
-		print(result.json("name"))
-		print(result.body)
+		any users = result.data()
+		print(users.name.asString() onError "?")
+		print(result.text)
+		print(result.header("Content-Type"))
 	else
 		string statusStr = result.status.toString()
-		print("Error: " + statusStr)
+		print("Error " + statusStr + ": " + result.error)

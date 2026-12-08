@@ -131,6 +131,14 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
                 .unwrap_or(line),
         )
     };
+    let mcp_to_original = |line: usize| {
+        jobs_to_original(
+            mcp.origin
+                .get(line.wrapping_sub(1))
+                .copied()
+                .unwrap_or(line),
+        )
+    };
     // The `bytes` type (decision TYP-02): the body and stored content are
     // bytes now; on the text the mcp rules left. One line in, one line out,
     // so the lines keep their origin.
@@ -146,9 +154,26 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
             changes: Vec::new(),
         }
     };
-    let mut current = bytes.source;
+    // The client and locale libraries' forms (`super::client`,
+    // `super::locale`), on the text the bytes rule left.
+    let client = super::client::rewrite(&bytes.source, path, only);
+    let locale = super::locale::rewrite(&client.source, path, only);
+    let client_to_original = |line: usize| {
+        mcp_to_original(
+            client
+                .origin
+                .get(line.wrapping_sub(1))
+                .copied()
+                .unwrap_or(line),
+        )
+    };
+    let mut current = locale.source;
     // Original line of each current line.
-    let mut origin: Vec<usize> = mcp.origin.iter().map(|l| jobs_to_original(*l)).collect();
+    let mut origin: Vec<usize> = locale
+        .origin
+        .iter()
+        .map(|l| client_to_original(*l))
+        .collect();
     let mut changes = validator.changes;
     changes.extend(server.changes.into_iter().map(|mut c| {
         c.line = to_original(c.line);
@@ -167,12 +192,15 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         c
     }));
     changes.extend(bytes.changes.into_iter().map(|mut c| {
-        c.line = jobs_to_original(
-            mcp.origin
-                .get(c.line.wrapping_sub(1))
-                .copied()
-                .unwrap_or(c.line),
-        );
+        c.line = mcp_to_original(c.line);
+        c
+    }));
+    changes.extend(client.changes.into_iter().map(|mut c| {
+        c.line = mcp_to_original(c.line);
+        c
+    }));
+    changes.extend(locale.changes.into_iter().map(|mut c| {
+        c.line = client_to_original(c.line);
         c
     }));
     let mut auth_todos: Vec<Todo> = auth
@@ -189,6 +217,14 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     }));
     auth_todos.extend(mcp.todos.into_iter().map(|mut t| {
         t.line = jobs_to_original(t.line);
+        t
+    }));
+    auth_todos.extend(client.todos.into_iter().map(|mut t| {
+        t.line = mcp_to_original(t.line);
+        t
+    }));
+    auth_todos.extend(locale.todos.into_iter().map(|mut t| {
+        t.line = client_to_original(t.line);
         t
     }));
     let mut outcome = Outcome {

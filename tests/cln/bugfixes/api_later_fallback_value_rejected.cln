@@ -1,0 +1,16 @@
+// Test: bugfixes/api_later_fallback_value_rejected
+// Grammar: grammar.ebnf §4.9 later_assignment
+// Semantic: SYN002 — a request that gets no response is handled by an
+//   `onError:` block on the `later` line (gap CLI-05); a response has no
+//   fallback value, so the one-line `onError <value>` form is an error.
+// Fixed in: compiler 0.33.223
+// Expected output:
+// Expected error:
+//   error[SYN002]: An api request has no fallback value
+
+libraries: ui, client
+
+functions:
+	void f(ApiResponse cached)
+		later ApiResponse r = start api.get("/api/users") onError cached
+		print(r.text)

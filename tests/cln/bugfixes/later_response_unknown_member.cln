@@ -2,14 +2,16 @@
 // Grammar: grammar.ebnf §4.9 later_assignment
 // Semantic: SEM002 — a member an api response does not have is reported by
 //   name (issue #130, was "Undefined variable 'result'").
+// Updated: convergence decision lib-client CLI-03 — `text` is now a member
+//   (the body); the pin uses a name a response does not have.
 // Fixed in: compiler 0.33.200
 // Expected output:
 // Expected error:
-//   error[SEM002]: 'text' is not a member of the api response 'result'
+//   error[SEM002]: 'size' is not a member of the api response 'result'
 
 libraries: ui, client
 
 functions:
 	void f()
 		later ApiResponse result = start api.get("/api/users")
-		string t = result.text
+		integer t = result.size

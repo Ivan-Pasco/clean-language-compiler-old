@@ -1,0 +1,16 @@
+// Test: bugfixes/api_plain_call_rejected
+// Grammar: grammar.ebnf §4.9 later_assignment
+// Semantic: SEM001 — an api request is only the started value of a `later`
+//   line (gap CLI-08): the browser answers it later, so a plain call has
+//   nowhere to put the answer. It used to type-check when a handler name
+//   was passed as an extra text argument.
+// Fixed in: compiler 0.33.223
+// Expected output:
+// Expected error:
+//   error[SEM001]: `api.get` is a request the browser answers later: start it on a `later` line
+
+libraries: ui, client
+
+functions:
+	void f()
+		api.get("/api/users")

@@ -382,9 +382,34 @@ impl HirBuilder {
     }
 
     /// A plugin default (`LanguageHelperCall::param_defaults`) as an
-    /// expression; `None` for a required parameter.
+    /// expression; `None` for a required parameter. Besides literals, a
+    /// default may be a call with no arguments, `name()` or `ns.name()`,
+    /// made where the argument is left out (frame.locale: the tag defaults
+    /// to `locale.current()`, gap LOC-17).
     fn plugin_default_expression(text: &str) -> Option<Expression> {
         let text = text.trim();
+        if let Some(callee) = text.strip_suffix("()") {
+            let parts: Vec<&str> = callee.split('.').collect();
+            let is_name = |p: &str| {
+                !p.is_empty()
+                    && p.chars()
+                        .next()
+                        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+                    && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            };
+            if parts.iter().all(|p| is_name(p)) {
+                return Some(match parts.as_slice() {
+                    [name] => Expression::Call(name.to_string(), Vec::new()),
+                    [namespace, function] => Expression::NamespaceCall {
+                        namespace: namespace.to_string(),
+                        function: function.to_string(),
+                        arguments: Vec::new(),
+                        location: SourceLocation::default(),
+                    },
+                    _ => Expression::Literal(Value::String(text.to_string())),
+                });
+            }
+        }
         Some(match text {
             "" => return None,
             "[]" => Expression::Literal(Value::List(Vec::new())),
@@ -2940,6 +2965,18 @@ impl HirBuilder {
                 expression,
                 location,
             } => {
+                // The `onError:` block form on a `later` line handles an api
+                // request that gets no response (gap CLI-05, lowered by
+                // later_cps); for another started call only the one-line
+                // fallback value exists (gap ASY-05).
+                if let Expression::OnErrorBlock { location: at, .. } = expression {
+                    return Err(CompilerError::semantic_error_with_code(
+                        "The `onError:` block form on a `later` line is only for api requests: give a started call a one-line fallback value, `later integer n = start f() onError 0`".to_string(),
+                        None,
+                        Some(at.clone()),
+                        "SYN001",
+                    ));
+                }
                 let hir_expr = self.build_expression(expression)?;
                 let declared_type = match declared_type {
                     Some(t) => Some(self.build_type(t)?),
@@ -8888,6 +8925,37 @@ enum FieldsSet<'f> {
 mod tests {
     use super::*;
     use crate::ast::{FrameworkAttribute, Program};
+
+    #[test]
+    fn plugin_defaults_may_be_calls_without_arguments() {
+        // frame.locale: a left-out tag is the active locale (gap LOC-17).
+        match HirBuilder::plugin_default_expression("locale.current()") {
+            Some(Expression::NamespaceCall {
+                namespace,
+                function,
+                arguments,
+                ..
+            }) => {
+                assert_eq!(namespace, "locale");
+                assert_eq!(function, "current");
+                assert!(arguments.is_empty());
+            }
+            other => panic!("expected a namespace call, got {other:?}"),
+        }
+        assert!(matches!(
+            HirBuilder::plugin_default_expression("now()"),
+            Some(Expression::Call(name, args)) if name == "now" && args.is_empty()
+        ));
+        assert!(matches!(
+            HirBuilder::plugin_default_expression("{}"),
+            Some(Expression::ObjectLiteral { fields, .. }) if fields.is_empty()
+        ));
+        assert!(matches!(
+            HirBuilder::plugin_default_expression("\"x()\""),
+            Some(Expression::Literal(Value::String(s))) if s == "x()"
+        ));
+        assert!(HirBuilder::plugin_default_expression("").is_none());
+    }
 
     fn empty_program_with(stmt: Statement) -> Program {
         Program {
