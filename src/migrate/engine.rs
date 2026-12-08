@@ -120,9 +120,20 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
                 .unwrap_or(line),
         )
     };
-    let mut current = jobs.source;
+    // The mcp library's forms (`super::mcp`), on the text the storage and
+    // jobs rules left.
+    let mcp = super::mcp::rewrite(&jobs.source, path, only);
+    let jobs_to_original = |line: usize| {
+        auth_to_original(
+            jobs.origin
+                .get(line.wrapping_sub(1))
+                .copied()
+                .unwrap_or(line),
+        )
+    };
+    let mut current = mcp.source;
     // Original line of each current line.
-    let mut origin: Vec<usize> = jobs.origin.iter().map(|l| auth_to_original(*l)).collect();
+    let mut origin: Vec<usize> = mcp.origin.iter().map(|l| jobs_to_original(*l)).collect();
     let mut changes = validator.changes;
     changes.extend(server.changes.into_iter().map(|mut c| {
         c.line = to_original(c.line);
@@ -136,6 +147,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         c.line = auth_to_original(c.line);
         c
     }));
+    changes.extend(mcp.changes.into_iter().map(|mut c| {
+        c.line = jobs_to_original(c.line);
+        c
+    }));
     let mut auth_todos: Vec<Todo> = auth
         .todos
         .into_iter()
@@ -146,6 +161,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         .collect();
     auth_todos.extend(jobs.todos.into_iter().map(|mut t| {
         t.line = auth_to_original(t.line);
+        t
+    }));
+    auth_todos.extend(mcp.todos.into_iter().map(|mut t| {
+        t.line = jobs_to_original(t.line);
         t
     }));
     let mut outcome = Outcome {

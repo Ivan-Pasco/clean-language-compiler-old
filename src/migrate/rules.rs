@@ -335,6 +335,11 @@ pub const RULES: &[Rule] = &[
         decision: "JOB-01, JOB-08, JOB-09, JOB-13, JOB-15",
         summary: "`job.args()` / `job.id()` / `job.attempt()` → `job.args` / `job.id` / `job.attempt`; the `error(...)` after `job.retryAfter(n)` and the `return` after `job.fail(r)` deleted; `schedule.cron` / `schedule.cancel` and a `queue.result` not read as `string?` are to-dos",
     },
+    Rule {
+        id: "mcp-calls",
+        decision: "4.1, MCP-03, MCP-05, MCP-14",
+        summary: "`mcpJson(` / `mcpText(` / `mcpError(` → `mcp.json(` / `mcp.text(` / `mcp.error(`; `{{ expr }}` in a prompt's text → `{expr}`; an `mcp` block without `transport:` gets `transport: stdio`; an `mcp.log` level outside trace/debug/info/warn/error is a to-do",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -405,6 +410,7 @@ pub const ENFORCED: &[&str] = &[
     "auth-calls",
     "storage-calls",
     "jobs-calls",
+    "mcp-calls",
 ];
 
 /// Whether the compiler rejects this rule's old form.

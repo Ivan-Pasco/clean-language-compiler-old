@@ -3206,7 +3206,7 @@ params      = ["string", "string"]
 returns     = "i32"
 aliases     = ["mcp.log"]
 hosts       = ["server"]
-description = "Write [frame.mcp] {level}: {msg} to stderr only. Never writes to stdout. level is debug|info|warn|error. Returns 1 always."
+description = "Write [frame.mcp] {level}: {msg} to stderr only. Never writes to stdout. level is trace|debug|info|warn|error. Returns 1 always."
 
 [[functions]]
 name        = "_test_http_request"
