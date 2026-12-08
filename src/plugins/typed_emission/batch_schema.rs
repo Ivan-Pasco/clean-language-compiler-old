@@ -872,6 +872,7 @@ pub fn resolve_type(name: &str) -> Result<Type, BatchSchemaError> {
     let name = name.trim();
     match name {
         "string" => Ok(Type::String),
+        "bytes" => Ok(Type::Bytes),
         "integer" => Ok(Type::Integer),
         "number" => Ok(Type::Number),
         "boolean" => Ok(Type::Boolean),

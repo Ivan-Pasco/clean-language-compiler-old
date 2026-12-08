@@ -1,0 +1,15 @@
+// Test: bugfixes/bytes_index_out_of_range
+// Grammar: postfix index on a `bytes` value
+// Semantic: type-system.md "The bytes type" — an index outside
+//   0 .. length() - 1 is the trap RUN022, which onError never sees
+//   (decision TYP-02).
+// Fixed in: compiler 0.33.222
+// Expected output:
+//   1
+//   index 5 is outside bytes of length 2
+
+start:
+	bytes data = bytes.fromList([1, 2])
+	print(data[0])
+	integer bad = data[5] onError 9
+	print(bad)

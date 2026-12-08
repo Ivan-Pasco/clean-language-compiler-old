@@ -19,6 +19,9 @@ pub enum BuiltinType {
     Integer,
     Number,
     String,
+    /// Binary data (decision TYP-02): one i32 pointer to a length-prefixed
+    /// buffer, never expanded into a (ptr, len) pair.
+    Bytes,
     Boolean,
     Void,
     List(Box<BuiltinType>),

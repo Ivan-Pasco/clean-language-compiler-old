@@ -1350,6 +1350,9 @@ impl HirValidator {
                     // and foundation/spec/plugins/frame-server.ebnf
                     // `fs_expression`.
                     "fs",
+                    // The constructor of the `bytes` type, bytes.fromList
+                    // (decision TYP-02).
+                    "bytes",
                     // Layer 3 server namespaces (registered in symbol_table.rs builtins).
                     // These are server-only but still declared as builtins so the resolver
                     // can validate them; the host enforces server-context restrictions at runtime.

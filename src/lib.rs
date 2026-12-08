@@ -2218,6 +2218,7 @@ fn run_multi_file_frontend(
                         "input",
                         "file",
                         "fs",
+                        "bytes",
                         "http",
                         "crypto",
                         "jwt",

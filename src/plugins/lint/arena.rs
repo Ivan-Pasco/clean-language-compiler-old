@@ -61,6 +61,7 @@ fn json_escape(s: &str) -> String {
 fn type_to_display(t: &Type) -> String {
     match t {
         Type::String => "string".to_string(),
+        Type::Bytes => "bytes".to_string(),
         Type::Integer => "integer".to_string(),
         Type::Number => "number".to_string(),
         Type::Boolean => "boolean".to_string(),

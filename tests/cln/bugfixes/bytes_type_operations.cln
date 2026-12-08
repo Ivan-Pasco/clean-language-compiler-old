@@ -1,0 +1,50 @@
+// Test: bugfixes/bytes_type_operations
+// Grammar: type (grammar.ebnf: `bytes` is a core type)
+// Semantic: type-system.md "The bytes type" — bytes.fromList, text.toBytes(),
+//   length(), data[i], slice(start, end), toList(), toText(), == and !=
+//   (decision TYP-02).
+// Fixed in: compiler 0.33.222
+// Expected output:
+//   72
+//   2
+//   Hi
+//   true
+//   false
+//   [0,255,7]
+//   el
+//   6
+//   café
+//   0
+//   invalid
+//   4
+//   0
+//   bytes.fromList: element 1 is 300, outside 0 to 255
+
+start:
+	bytes data = "Hi".toBytes()
+	integer first = data[0]
+	print(first)
+	print(data.length())
+	string back = data.toText() onError ""
+	print(back)
+	bytes made = bytes.fromList([72, 105])
+	print(made == data)
+	print(made != data)
+	list<integer> octets = bytes.fromList([0, 255, 7]).toList()
+	print(octets)
+	bytes part = "Hello".toBytes().slice(1, 3)
+	string partText = part.toText() onError ""
+	print(partText)
+	print("héllo".toBytes().length())
+	string accented = "café".toBytes().toText() onError ""
+	print(accented)
+	bytes bad = bytes.fromList([1, 300]) onError bytes.fromList([])
+	print(bad.length())
+	string text = bytes.fromList([255]).toText() onError "invalid"
+	print(text)
+	print(bytes.fromList([0, 1, 2, 3]).slice(-5, 99).length())
+	print("".toBytes().length())
+	string message = "none"
+	bytes failed = bytes.fromList([5, 300]) onError:
+		message = error
+	print(message)

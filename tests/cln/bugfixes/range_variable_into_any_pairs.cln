@@ -2,7 +2,7 @@
 // Grammar: iterate_statement, assignment_target (grammar.ebnf)
 // Semantic: a range loop variable is a plain `integer` (64-bit, decision 2.9);
 //   stored into a `pairs<string, any>` it is boxed as an integer (issue #149).
-// Fixed in: compiler 0.33.221
+// Fixed in: compiler 0.33.222
 // Expected output:
 //   {"x":3}
 //   {"a":1,"b":2}

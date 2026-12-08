@@ -131,7 +131,22 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
                 .unwrap_or(line),
         )
     };
-    let mut current = mcp.source;
+    // The `bytes` type (decision TYP-02): the body and stored content are
+    // bytes now; on the text the mcp rules left. One line in, one line out,
+    // so the lines keep their origin.
+    let bytes = if only.is_none_or(|r| r == super::bytes::BYTES) {
+        super::bytes::rewrite(
+            &mcp.source,
+            super::server::uses_server(&mcp.source, path),
+            super::jobs::uses_storage(&mcp.source),
+        )
+    } else {
+        super::bytes::Rewrite {
+            source: mcp.source.clone(),
+            changes: Vec::new(),
+        }
+    };
+    let mut current = bytes.source;
     // Original line of each current line.
     let mut origin: Vec<usize> = mcp.origin.iter().map(|l| jobs_to_original(*l)).collect();
     let mut changes = validator.changes;
@@ -149,6 +164,15 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     }));
     changes.extend(mcp.changes.into_iter().map(|mut c| {
         c.line = jobs_to_original(c.line);
+        c
+    }));
+    changes.extend(bytes.changes.into_iter().map(|mut c| {
+        c.line = jobs_to_original(
+            mcp.origin
+                .get(c.line.wrapping_sub(1))
+                .copied()
+                .unwrap_or(c.line),
+        );
         c
     }));
     let mut auth_todos: Vec<Todo> = auth

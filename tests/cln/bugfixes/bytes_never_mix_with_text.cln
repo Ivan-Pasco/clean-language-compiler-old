@@ -1,0 +1,21 @@
+// Test: bugfixes/bytes_never_mix_with_text
+// Semantic: SEM001 / SEM004 / FUNC001 — strings and bytes never mix
+//   implicitly, bytes have no operators but == and !=, no text form, no
+//   mutating operation and only the methods of type-system.md "The bytes
+//   type" (decision TYP-02).
+// Fixed in: compiler 0.33.222
+// Expected output:
+// Expected error:
+//   A value of type string cannot be used as bytes
+//   This operator is not defined for bytes
+//
+// (tests/test_bytes_type.rs checks each rejected form on its own.)
+
+start:
+	bytes data = "a".toBytes()
+	takesBytes("text")
+	bytes joined = data + data
+
+functions:
+	void takesBytes(bytes value)
+		print(value.length())

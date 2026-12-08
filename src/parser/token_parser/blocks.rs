@@ -211,6 +211,7 @@ impl TokenParser {
                     "integer" => Type::Integer,
                     "number" => Type::Number,
                     "string" => Type::String,
+                    "bytes" => Type::Bytes,
                     "boolean" => Type::Boolean,
                     other => Type::Object(other.to_string()),
                 };
@@ -2838,6 +2839,7 @@ impl TokenParser {
                 "integer" => crate::ast::Type::Integer,
                 "number" => crate::ast::Type::Number,
                 "string" => crate::ast::Type::String,
+                "bytes" => crate::ast::Type::Bytes,
                 "boolean" => crate::ast::Type::Boolean,
                 other => crate::ast::Type::Object(other.to_string()),
             };

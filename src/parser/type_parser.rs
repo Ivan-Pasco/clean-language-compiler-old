@@ -26,6 +26,7 @@ pub fn parse_type(pair: Pair<Rule>) -> Result<Type, CompilerError> {
                 "integer" => Ok(Type::Integer),
                 "number" => Ok(Type::Number),
                 "string" => Ok(Type::String),
+                "bytes" => Ok(Type::Bytes),
                 "void" => Ok(Type::Void),
                 "any" => Ok(Type::Any),
                 _ => Err(CompilerError::parse_error(
@@ -168,6 +169,7 @@ fn parse_sized_type(pair: Pair<Rule>) -> Result<Type, CompilerError> {
         "number" => Type::Number,
         "float" => Type::Number,
         "string" => Type::String,
+        "bytes" => Type::Bytes,
         "void" => Type::Void,
         "any" => Type::Any,
         _ => {

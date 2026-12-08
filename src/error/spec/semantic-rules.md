@@ -225,6 +225,7 @@ The type of an expression does not match what the context requires.
 - The two sides of `==`, `!=` or `is` have unrelated types — the same check as for `<`, `>`, `<=`, `>=`. Compatible pairs are: the same type; types with an implicit conversion between them (`integer` and `number`, a child class and its parent, a class and a capability it claims); `T?` and `T`; and `T?` and `none`. `true == 1`, `"5" == 5` and `[1] == 1` are SEM001 ("Cannot unify types: boolean and integer"). An `any` operand is SEM023, not SEM001
 - The condition of `if`, `else if` or `while` is not `boolean` — `"A condition must be true or false; this `if` condition is {type}"` (`while` for a `while` condition) (decision 02 Group 1, CF-08). An `any` condition is SEM023
 - A range bound or step is not an integer — `"The start of a range must be an integer, not number"` (CF-07)
+- A `string` where `bytes` is expected, or `bytes` where `string` is expected — `"A value of type string cannot be used as bytes"`, with the help `text.toBytes()` (or `data.toText()` the other way) (decision TYP-02, type-system.md §9b)
 - A list stored in a variable or field declared with another list behavior (`.line`, `.pile`, `.unique`, or none) — `"A `list<T>.line` cannot be stored in a `list<T>.pile`: the behavior is part of the type"` (TYP-22, type-system.md §List Behavior Modes)
 
 **Example (passes):**
@@ -292,6 +293,8 @@ Also SEM004: a type test (`value is T`, `value isnt T`) on a value that is not `
 Also SEM004: an operator other than `==`, `!=`, `is` and `default` with a `T?` operand — `"operator `{op}` does not apply to `{T}?`: `{T}?` does not support this operation"` (decision 1.10, gap TYP-11). Test the value with `isnt none`, write `value!`, or give a fallback with `default`.
 
 Also SEM004: `iterate` over a source that is not a list or a string — `"Cannot iterate over a value of type {type}"` (CF-09); an `any` source is SEM023.
+
+Also SEM004 (decision TYP-02, type-system.md §9b): an operator other than `==` / `!=` with a `bytes` side — `"This operator is not defined for bytes"`; `bytes` compared with `string` — `"A bytes value is compared only with bytes, not with string"`; `print(data)`, `"{data}"` or `data.toString()` on a `bytes` value — `"A bytes value has no text form"`; an element assignment `data[0] = 1` — `"`bytes` cannot be changed: it has no element assignment"`.
 
 Also SEM004: a range whose `step` is the literal `0` (or `-0`) — `"A range step cannot be 0: the loop would never reach its end"` (CF-05). A step that is 0 at run time stops the program with `"range step is 0"`.
 
@@ -767,6 +770,8 @@ A call `ns.f(...)` on a namespace (`time.`, `auth.`, `ui.`, `api.`, `ease.`, ...
 
 It also covers the names the language dropped so every operation has one name (convergence Phase 4A), each with a message that names the one form: the `string.` copies of the text methods (`` "`string.length(text, ...)` was removed: call the method, `text.length(...)`" ``), `string.concat` / `list.concat` (`a + b`), `string.join` / `list.join` (`words.join(sep)`), `math.pow` (`a ^ b`), `math.log` (`math.ln`), `json.encode` / `json.decode` (`json.dataToText` / `json.textToData`), and the methods `.size()` / `.len()` (`length()`), `.push()` (`add()`), `.pop()` (`removeLast()`), `.replaceAll()` (`replace()`), `.concat()` (`+`), `.get(i)` / `.set(i, x)` on lists and pairs (`items[i]`, `items[i] = x`), `.isNotEmpty()` (`not x.isEmpty()`), `.repeat(n)`, a start position on `indexOf` / `lastIndexOf`, and `.cols()` (`columns()`) (decisions MTH-01..06, TYP-07, STD-04, STD-09, STD-20, STD-39, 3.6). `math.pi()` / `math.e()` / `math.tau()` are SYN002: the constants are values (STD-01).
 
+On a `bytes` value, a method other than `length()`, `slice()`, `toList()` and `toText()` is FUNC001 — `"`bytes` has no method 'x'"` (decision TYP-02). `req.body_bytes()` was removed: FUNC001 naming `req.body`, which is `bytes`.
+
 ### FUNC002 — Argument Count Must Match Parameter Count
 The number of arguments in a function call must match the number of parameters in the function signature.
 
@@ -1069,7 +1074,7 @@ class Point
 ## Index Access Rules
 
 ### IDX001 — Array Index Must Be Integer
-Array/list bracket access requires an integer index.
+Array/list bracket access requires an integer index. The same holds for a `bytes` value: `data[i]` needs an integer `i`.
 
 ### IDX002 — Matrix Index Must Be Integer
 Matrix bracket access requires an integer index.
@@ -1462,7 +1467,7 @@ A contract was false at runtime: a `before:` line when the function was called, 
 Was the catchable list index error; since compiler 0.33.204 an index out of range is the trap RUN022. The number is left for the new project's JSON codes.
 
 ### RUN021 — `any` Conversion Failed
-A conversion out of `any` found a type tag it does not accept: `asInteger()`, `asNumber()`, `asString()`, `asBoolean()`, `asList()`, `asPairs()`, or `ClassName.fromData(value)` (type-system.md §9 "Conversions out of `any`"). It is an ordinary catchable error: `onError` handles it.
+A conversion out of `any` found a type tag it does not accept: `asInteger()`, `asNumber()`, `asString()`, `asBoolean()`, `asBytes()`, `asList()`, `asPairs()`, or `ClassName.fromData(value)` (type-system.md §9 "Conversions out of `any`"). It is an ordinary catchable error: `onError` handles it.
 
 **Message:** `"expected {type}, got {tag}"`; from `fromData`, prefixed with the path of the failing field (`"tags[2]: expected string, got integer"`), or `"{path}: missing"` for a required field that is absent or none.
 
@@ -1477,6 +1482,7 @@ A position is outside its list or text (convergence decision 2.1, gaps ERR-02, T
 
 - A list read, written or shrunk at an index outside `0` to `length() - 1`: `items[i]`, `items[i] = v`, `items.get(i)`, `items.set(i, v)`, `items.remove(i)` — `"index {i} is outside a list of length {n}"`.
 - A text position outside the text: `charAt(i)` and `charCodeAt(i)` need `0 <= i < length()`, `substring(start, end)` needs `0 <= start <= end <= length()` (positions count characters, stdlib-reference.md §String) — `"index {i} is outside a text of length {n}"`, or `"substring end {e} is before its start {s}"`. Nothing is clamped.
+- A `bytes` read `data[i]` at an index outside `0` to `length() - 1` — `"index {i} is outside bytes of length {n}"` (decision TYP-02). `data.slice(start, end)` clamps and never traps.
 
 Was RUN006 (catchable) before compiler 0.33.204.
 

@@ -24,6 +24,7 @@ impl MirBuilder {
             ConcreteType::IntegerSized { bits: 64, .. } => AnyTypeTag::Number,
             ConcreteType::Boolean => AnyTypeTag::Boolean,
             ConcreteType::String => AnyTypeTag::String,
+            ConcreteType::Bytes => AnyTypeTag::Bytes,
             ConcreteType::Array(_) | ConcreteType::Matrix(_) => AnyTypeTag::List,
             // A pairs value is boxed as the JSON-tree object
             // `__json_from_cln_pairs` builds (BOXED_ANY_ABI §3.3).
@@ -297,10 +298,19 @@ impl MirBuilder {
                 } else {
                     "_json_encode_v2"
                 };
-                Ok(Some(self.emit_named_call(
+                let text_id = self.emit_named_call(
                     context,
                     bridge,
                     vec![MirOperand::Value(boxed_id)],
+                    text_type.clone(),
+                    location,
+                );
+                // A value holding `bytes` has no JSON form: the host returns
+                // 0 and this raises (decision TYP-02).
+                Ok(Some(self.emit_named_call(
+                    context,
+                    crate::stdlib::json_class::JSON_ENCODE_OR_RAISE,
+                    vec![MirOperand::Value(text_id)],
                     text_type,
                     location,
                 )))

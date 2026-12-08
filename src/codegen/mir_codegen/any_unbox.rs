@@ -217,6 +217,8 @@ impl MirCodeGenerator<'_> {
                     // the payload is the pointer.
                     (AnyTypeTag::List, i32_payload(ptr)),
                     (AnyTypeTag::Object, i32_payload(ptr)),
+                    // A `bytes` value (TYP-02): the payload is its pointer.
+                    (AnyTypeTag::Bytes, i32_payload(ptr)),
                 ]
             }
             AnyUnboxTarget::I64 => {
@@ -317,6 +319,9 @@ impl MirCodeGenerator<'_> {
         // is registered whenever an `AnyToString` is reachable (see
         // `collect_used_function_names_from_mir`).
         let json_encode = self.any_runtime_function("_json_encode_v2")?;
+        // The host returns 0 for a value holding `bytes` (TYP-02).
+        let encode_check =
+            self.any_runtime_function(crate::stdlib::json_class::JSON_ENCODE_OR_RAISE)?;
 
         let ptr = self.alloc_temp_local(ValType::I32);
         self.current_instructions.push(Instruction::LocalSet(ptr));
@@ -352,10 +357,20 @@ impl MirCodeGenerator<'_> {
                 then(f64_payload(ptr), &[Instruction::Call(float_to_string)]),
             ),
             (AnyTypeTag::String, i32_payload(ptr)),
+            // A `bytes` value has no text form (TYP-02): the check raises
+            // on the 0 result, as for bytes inside a list.
+            (
+                AnyTypeTag::Bytes,
+                vec![Instruction::I32Const(0), Instruction::Call(encode_check)],
+            ),
         ];
         // Lists and objects: canonical JSON text (the host raises on an
         // invalid tag, BOXED_ANY_ABI §2).
-        let default = vec![Instruction::LocalGet(ptr), Instruction::Call(json_encode)];
+        let default = vec![
+            Instruction::LocalGet(ptr),
+            Instruction::Call(json_encode),
+            Instruction::Call(encode_check),
+        ];
         self.emit_any_tag_switch(ptr, ValType::I32, arms, default);
         Ok(())
     }

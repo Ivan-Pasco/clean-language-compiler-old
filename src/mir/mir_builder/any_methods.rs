@@ -14,8 +14,9 @@
 
 use super::*;
 use crate::stdlib::json_class::{
-    ANY_EXPECT, ANY_IS, ANY_KIND, ANY_KIND_BOOLEAN, ANY_KIND_INSTANCE, ANY_KIND_INTEGER,
-    ANY_KIND_LIST, ANY_KIND_NONE, ANY_KIND_NUMBER, ANY_KIND_PAIRS, ANY_KIND_STRING,
+    ANY_EXPECT, ANY_IS, ANY_KIND, ANY_KIND_BOOLEAN, ANY_KIND_BYTES, ANY_KIND_INSTANCE,
+    ANY_KIND_INTEGER, ANY_KIND_LIST, ANY_KIND_NONE, ANY_KIND_NUMBER, ANY_KIND_PAIRS,
+    ANY_KIND_STRING,
 };
 
 /// The `__any_kind` code of a core type name.
@@ -24,6 +25,7 @@ fn core_kind(type_name: &str) -> Option<i32> {
         "integer" => ANY_KIND_INTEGER,
         "number" => ANY_KIND_NUMBER,
         "string" => ANY_KIND_STRING,
+        "bytes" => ANY_KIND_BYTES,
         "boolean" => ANY_KIND_BOOLEAN,
         "list" => ANY_KIND_LIST,
         "pairs" => ANY_KIND_PAIRS,
@@ -62,6 +64,7 @@ impl MirBuilder {
             "asInteger" => ("integer", ConcreteType::INTEGER),
             "asNumber" => ("number", ConcreteType::Number),
             "asString" => ("string", ConcreteType::String),
+            "asBytes" => ("bytes", ConcreteType::Bytes),
             "asBoolean" => ("boolean", ConcreteType::Boolean),
             "asList" => ("list", ConcreteType::Array(Box::new(ConcreteType::Any))),
             "asPairs" => (
@@ -191,6 +194,7 @@ impl MirBuilder {
             (ANY_KIND_BOOLEAN, "boolean".to_string()),
             (ANY_KIND_NUMBER, "number".to_string()),
             (ANY_KIND_STRING, "string".to_string()),
+            (ANY_KIND_BYTES, "bytes".to_string()),
             (ANY_KIND_LIST, "list".to_string()),
             (ANY_KIND_PAIRS, "pairs".to_string()),
         ];

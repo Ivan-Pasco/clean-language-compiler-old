@@ -839,6 +839,7 @@ impl BridgeFunction {
         let base = type_str.split(':').next().unwrap_or(type_str);
         match base.to_lowercase().as_str() {
             "string" => BuiltinType::String,
+            "bytes" => BuiltinType::Bytes,
             "integer" | "int" | "i32" | "i64" | "long" => BuiltinType::Integer,
             "number" | "float" | "f64" => BuiltinType::Number,
             "boolean" | "bool" => BuiltinType::Boolean,

@@ -1014,6 +1014,7 @@ fn parse_type_from_str(type_str: &str) -> Result<crate::ast::Type, CompilerError
         "integer" => Ok(Type::Integer),
         "number" => Ok(Type::Number),
         "string" => Ok(Type::String),
+        "bytes" => Ok(Type::Bytes),
         "boolean" => Ok(Type::Boolean),
         "any" => Ok(Type::Any),
         "void" => Ok(Type::Void),

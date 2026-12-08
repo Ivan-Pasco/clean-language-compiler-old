@@ -2258,6 +2258,7 @@ impl MirCodeGenerator<'_> {
                 BuiltinType::Boolean => MirType::I32,
                 BuiltinType::Number => MirType::F64,
                 BuiltinType::String => MirType::Ptr(Box::new(MirType::I8)),
+                BuiltinType::Bytes => MirType::Ptr(Box::new(MirType::U8)),
                 // Bridge returns Any → runtime type is a boxed pointer.
                 // Recording `MirType::Any` rather than a bare `I32` lets
                 // downstream call-site typing (see `MirCodeGenerator::function_return_types`)
@@ -2695,6 +2696,7 @@ impl MirCodeGenerator<'_> {
             BuiltinType::Integer => WasmType::I64,
             BuiltinType::Number => WasmType::F64,
             BuiltinType::String => WasmType::I32,
+            BuiltinType::Bytes => WasmType::I32,
             BuiltinType::Boolean => WasmType::I32,
             BuiltinType::Void => WasmType::I32,
             BuiltinType::List(_) => WasmType::I32,

@@ -1,15 +1,17 @@
 // Test: bugfixes/storage_write_content_type_checked
-// Semantic: SEM001 — the content argument of storage.write is text; an
+// Semantic: SEM001 — the content argument of storage.write is bytes; an
 //   integer or a boolean is not content (issue #124, was written as an
 //   empty file).
 // Updated: convergence decision lib-storage STO-02 — storage.write returns
 //   nothing now (it raises on failure), so the calls are statements, and the
 //   content parameter of its helper is `string`.
+// Updated: convergence decision 02 TYP-02 (gap STO-01) — the content is
+//   `bytes` now, so the errors name bytes.
 // Fixed in: compiler 0.33.200
 // Expected output:
 // Expected error:
-//   error[SEM001]: A value of type integer cannot be used as string
-//   error[SEM001]: A value of type boolean cannot be used as string
+//   error[SEM001]: A value of type integer cannot be used as bytes
+//   error[SEM001]: A value of type boolean cannot be used as bytes
 
 libraries: storage
 

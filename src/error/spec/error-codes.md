@@ -68,10 +68,10 @@ Emitted during HIR validation, name resolution, and type checking.
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| SEM001 | `TypeMismatch` | Expression type does not match the required type (assignment, declaration initializer, return, argument, ...); a condition that is not `boolean` ("A condition must be true or false; this `if` condition is <type>"); a range bound that is not an integer | Error | semantic-rules.md §SEM001 |
+| SEM001 | `TypeMismatch` | Expression type does not match the required type (assignment, declaration initializer, return, argument, ...); a condition that is not `boolean` ("A condition must be true or false; this `if` condition is <type>"); a range bound that is not an integer; `string` where `bytes` is expected or the reverse ("A value of type string cannot be used as bytes") | Error | semantic-rules.md §SEM001 |
 | SEM002 | `UndefinedSymbol` | Variable, function or class referenced but not declared | Error | semantic-rules.md §SEM002 |
 | SEM003 | `SymbolRedefinition` | Function, class, state, computed state or `external:` name declared twice, or a function named like the start function (files of one namespace count as one scope; modules imported by name do not). A variable redeclared in one scope is SCOPE002 | Error | semantic-rules.md §SEM003 |
-| SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type (including an operator on a `T?`); a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0` | Error | semantic-rules.md §SEM004 |
+| SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type (including an operator on a `T?`); a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0`; on `bytes`: an operator other than `==` / `!=`, a comparison with `string`, a text form (`print`, `"{data}"`, `toString()`), an element assignment | Error | semantic-rules.md §SEM004 |
 | SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
 | SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` | Error | semantic-rules.md §SEM006 |
 | SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; another validation error with no specific code | Error | semantic-rules.md §SEM007 |
@@ -109,7 +109,7 @@ Emitted during HIR validation of function definitions and call sites.
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| FUNC001 | `FunctionNotDefined` | Function called before it is defined, or a namespace function (`time.bogusThing`, `auth.hasPermission`) no built-in and no loaded plugin declares | Error | semantic-rules.md §FUNC001 |
+| FUNC001 | `FunctionNotDefined` | Function called before it is defined, or a namespace function (`time.bogusThing`, `auth.hasPermission`) no built-in and no loaded plugin declares; a method `bytes` does not have ("`bytes` has no method 'x'"); a removed name such as `req.body_bytes()` | Error | semantic-rules.md §FUNC001 |
 | FUNC002 | `ArgumentCountMismatch` | Argument count does not match parameter count | Error | semantic-rules.md §FUNC002 |
 | FUNC003 | `CallOnNonFunction` | Parenthesis-invocation of a non-function symbol | Error | semantic-rules.md §FUNC003 |
 | FUNC004 | `MissingReturn` | Non-void function has no return on some execution path, or ends with a value instead of `return` (automatic return was removed, decision 2.5 of batch 2) | Error | semantic-rules.md §FUNC004 |
@@ -147,7 +147,7 @@ Emitted by the type checker when bracket access is used.
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| IDX001 | `ArrayIndexNotInteger` | List bracket access uses a non-integer index | Error | semantic-rules.md §IDX001 |
+| IDX001 | `ArrayIndexNotInteger` | List or `bytes` bracket access uses a non-integer index | Error | semantic-rules.md §IDX001 |
 | IDX002 | `MatrixIndexNotInteger` | Matrix bracket access uses a non-integer index | Error | semantic-rules.md §IDX002 |
 | IDX003 | `PairsKeyNotString` | Pairs bracket access uses a non-string key | Error | semantic-rules.md §IDX003 |
 | IDX004 | `IndexOnNonIndexable` | Bracket access on a type that is not `list`, `matrix`, `pairs`, or `any` | Error | semantic-rules.md §IDX004 |
@@ -263,8 +263,8 @@ Not emitted by the compiler. Raised during WASM execution by the host runtime.
 | RUN003 | `ArithmeticError` | Integer `/` or `%` by zero, or integer `^` with base 0 and a negative exponent ("division by zero"), and integer overflow ("integer overflow") stop the program and are not catchable (decision 2.1); a value that does not fit its integer type ("<v> does not fit in <type>") is a catchable failure; number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
 | RUN004 | `ReferenceError` | None or invalid reference accessed at runtime (raised by `expr!` on none) | Runtime | semantic-rules.md §RUN004 |
 | RUN005 | `AssertionFailure` | A contract was false at runtime: `before:` / `require`, `after:` / `ensure`, a class's or a state's `always:` (not catchable) | Runtime | semantic-rules.md §RUN005 |
-| RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable | Runtime | semantic-rules.md §RUN021 |
-| RUN022 | `IndexOutOfRange` | A list index outside `0` to `length() - 1` ("index <i> is outside a list of length <n>") or a text position outside the text for `charAt`, `charCodeAt`, `substring` ("index <i> is outside a text of length <n>", "substring end <e> is before its start <s>") — stops the program, not catchable (was RUN006) | Runtime | semantic-rules.md §RUN022 |
+| RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, including `asBytes()`, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable | Runtime | semantic-rules.md §RUN021 |
+| RUN022 | `IndexOutOfRange` | A list index outside `0` to `length() - 1` ("index <i> is outside a list of length <n>"), a `bytes` index outside `0` to `length() - 1` ("index <i> is outside bytes of length <n>") or a text position outside the text for `charAt`, `charCodeAt`, `substring` ("index <i> is outside a text of length <n>", "substring end <e> is before its start <s>") — stops the program, not catchable (was RUN006) | Runtime | semantic-rules.md §RUN022 |
 | RUN023 | `MatrixSizeMismatch` | Matrix sizes that do not fit ("matrix sizes do not match", "matrix is not square", "matrix rows differ in length") — stops the program, not catchable; a singular matrix stays a catchable failure | Runtime | semantic-rules.md §RUN023 |
 
 ---

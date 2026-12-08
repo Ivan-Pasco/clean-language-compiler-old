@@ -1166,6 +1166,34 @@ impl MirBuilder {
                     }
                 }
 
+                // The operations of the `bytes` type (decision TYP-02): the
+                // type checker turned each into a call to its runtime
+                // function (`src/stdlib/bytes_class.rs`). Positions and
+                // lengths are plain (64-bit) integers.
+                if let Some(name) = function_name_opt
+                    .as_deref()
+                    .filter(|name| crate::typechecker::tast::is_bytes_function(name))
+                {
+                    let mut operands = Vec::with_capacity(arguments.len());
+                    for argument in arguments {
+                        let id = self.build_expression(context, argument)?;
+                        let id = if argument.expr_type.is_signed_integer() {
+                            self.widen_to_i64(context, id, &argument.location)
+                        } else {
+                            id
+                        };
+                        operands.push(MirOperand::Value(id));
+                    }
+                    let result_type = self.convert_concrete_type(&expression.expr_type);
+                    return Ok(self.emit_named_call(
+                        context,
+                        name,
+                        operands,
+                        result_type,
+                        &expression.location,
+                    ));
+                }
+
                 // `.toInteger()` of text stored into `integer:32u` /
                 // `integer:64u`: the type checker calls the unsigned parser.
                 if let Some(converter) = function_name_opt.as_deref().filter(|name| {

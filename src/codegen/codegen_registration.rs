@@ -972,6 +972,13 @@ impl super::CodeGenerator {
         crate::stdlib::matrix_class::register_functions(self)
     }
 
+    /// Register the functions of the `bytes` type (`bytes.*`,
+    /// `src/stdlib/bytes_class.rs`). Needs `__malloc`, `__string_concat`,
+    /// `__int64_to_string`, `__err_raise` and `__err_fatal`.
+    pub(crate) fn register_bytes_operations(&mut self) -> Result<(), CompilerError> {
+        crate::stdlib::bytes_class::register_functions(self)
+    }
+
     /// Register HTTP operation functions using HttpClass
     pub(crate) fn register_http_operations(&mut self) -> Result<(), CompilerError> {
         use crate::stdlib::http_class::HttpClass;

@@ -1,5 +1,6 @@
 //! Standard library functions compiled to native WASM and registered with the
 //! code generator (see `codegen_registration.rs`).
+pub mod bytes_class;
 pub mod file_class;
 pub mod http_class;
 pub mod json_class;

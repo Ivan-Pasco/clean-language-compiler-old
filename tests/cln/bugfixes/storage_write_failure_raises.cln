@@ -13,10 +13,10 @@ libraries: server, storage
 
 endpoints:
 	POST "/a":
-		string body = req.body
-		storage.write("f", body) onError:
+		string body = req.body.toText()
+		storage.write("f", body.toBytes()) onError:
 			return server.json({error: "storage failed: {error}"}, 500)
 		string text = "none"
-		text = storage.read("f") onError:
+		text = storage.read("f").toText() onError:
 			return server.json({error: "storage failed: {error}"}, 404)
 		return server.json({ok: true, size: text.length()})

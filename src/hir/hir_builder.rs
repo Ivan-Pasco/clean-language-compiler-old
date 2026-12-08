@@ -519,6 +519,7 @@ impl HirBuilder {
             Type::Integer => "integer".to_string(),
             Type::Number => "number".to_string(),
             Type::String => "string".to_string(),
+            Type::Bytes => "bytes".to_string(),
             Type::Boolean => "boolean".to_string(),
             _ => return None,
         };
@@ -2063,6 +2064,7 @@ impl HirBuilder {
             Type::Integer => Ok(HirType::Integer),
             Type::Number => Ok(HirType::Number),
             Type::String => Ok(HirType::String),
+            Type::Bytes => Ok(HirType::Bytes),
             Type::Void => Ok(HirType::Void),
             Type::IntegerSized { bits, unsigned } => match (bits, unsigned) {
                 (8, false) => Ok(HirType::Integer8),
@@ -2108,6 +2110,9 @@ impl HirBuilder {
                     Box::new(value_hir_type),
                 ))
             }
+            // The built-in `bytes` type named by a plugin
+            // (`_type_class_ref(ctx, "bytes")`, decision TYP-02).
+            Type::Object(name) if name == "bytes" => Ok(HirType::Bytes),
             Type::Object(name) | Type::Class { name, .. } => Ok(HirType::Named {
                 name: name.clone(),
                 location: SourceLocation::default(),

@@ -94,6 +94,7 @@ impl DebugUtils {
             Type::Number => "number".to_string(),
             Type::Boolean => "boolean".to_string(),
             Type::String => "string".to_string(),
+            Type::Bytes => "bytes".to_string(),
             Type::Void => "void".to_string(),
             Type::List(inner, _behavior) => format!("list<{}>", Self::type_to_string(inner)),
             Type::Object(name) => name.clone(),

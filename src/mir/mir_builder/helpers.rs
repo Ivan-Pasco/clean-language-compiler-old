@@ -12,6 +12,40 @@ pub(super) enum FatalReport<'a> {
 }
 
 impl MirBuilder {
+    /// `value_id` as an i64: a narrower integer local is widened (signed),
+    /// an i64 (or unsigned 64-bit) one is returned as it is.
+    pub(super) fn widen_to_i64(
+        &mut self,
+        context: &mut FunctionBuildContext,
+        value_id: ValueId,
+        location: &SourceLocation,
+    ) -> ValueId {
+        let narrow = context.function.locals.get(&value_id).is_some_and(|l| {
+            matches!(
+                l.local_type,
+                MirType::I32 | MirType::I16 | MirType::I8 | MirType::U8 | MirType::U16
+            )
+        });
+        if !narrow {
+            return value_id;
+        }
+        let widened = ValueId(context.function.next_value_id);
+        context.function.next_value_id += 1;
+        self.register_temp_local(context, widened, MirType::I64, location.clone());
+        self.add_instruction(
+            context,
+            MirInstruction {
+                dest: Some(widened),
+                operation: MirOperation::Cast {
+                    value: MirOperand::Value(value_id),
+                    target_type: MirType::I64,
+                },
+                location: location.clone(),
+            },
+        );
+        widened
+    }
+
     /// Add instruction to current basic block
     pub(super) fn add_instruction(
         &mut self,
@@ -57,6 +91,10 @@ impl MirBuilder {
                         | crate::typechecker::tast::STRING_TO_U32
                         | crate::typechecker::tast::STRING_TO_U64
                         | crate::typechecker::tast::STRING_TO_I64
+                        // an element outside 0..255, invalid UTF-8 (TYP-02)
+                        | crate::typechecker::tast::BYTES_FROM_LIST
+                        | crate::typechecker::tast::BYTES_TO_TEXT
+                        | crate::stdlib::json_class::JSON_ENCODE_OR_RAISE
                         | "__json_decode_v2_or_raise"
                         // a `later` whose task failed (ASY-06)
                         | "__async_later_check"
@@ -709,6 +747,7 @@ impl MirBuilder {
             ConcreteType::NumberSized { .. } => 8, // fallback
             ConcreteType::Boolean => 4,            // Stored as i32
             ConcreteType::String => 4,             // Pointer (i32)
+            ConcreteType::Bytes => 4,              // Pointer (i32)
             ConcreteType::Null => 4,               // Stored as i32
             ConcreteType::Undefined => 4,          // Stored as i32
             ConcreteType::Array(_) => 4,           // Pointer

@@ -230,7 +230,9 @@ pub(crate) fn normalize_return(t: &str) -> &'static str {
     // `register_plugin_bridge_imports` emits. `"i32"` is the raw 32-bit form
     // (a status, a count, a handle), as `"boolean"` is.
     match strip_tag(t) {
-        "string" | "ptr" => "i32_ptr",
+        // `bytes` (decision TYP-02) is one pointer to a length-prefixed
+        // buffer, the shape of "ptr".
+        "string" | "ptr" | "bytes" => "i32_ptr",
         // "any" is a pointer to a 12-byte boxed struct
         // (`[tag@0:i32][value1@4:i32][value2@8:i32]`, foundation/spec/type-system.md).
         // At the WASM level it's a single i32 that shares its shape with
@@ -269,7 +271,8 @@ pub(crate) fn params_to_wasm_shape(params: &[String], expand_strings: bool) -> V
                 shape.push("i32"); // ptr
                 shape.push("i32"); // len
             }
-            "string" | "ptr" => shape.push("i32"), // single lp-ptr
+            // a `bytes` value is never expanded (decision TYP-02)
+            "string" | "ptr" | "bytes" => shape.push("i32"), // single lp-ptr
             // "any" is a single i32 pointing at a 12-byte boxed struct
             // `[tag@0:i32][value1@4:i32][value2@8:i32]`. The wrapper is a
             // pass-through: the host reads the tag and dispatches, and

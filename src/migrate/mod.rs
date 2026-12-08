@@ -11,6 +11,7 @@
 //! block that is not a whole program is checked inside a `start:` section.
 
 pub mod auth;
+pub mod bytes;
 pub mod collector;
 pub mod engine;
 pub mod jobs;

@@ -340,6 +340,11 @@ pub const RULES: &[Rule] = &[
         decision: "4.1, MCP-03, MCP-05, MCP-14",
         summary: "`mcpJson(` / `mcpText(` / `mcpError(` → `mcp.json(` / `mcp.text(` / `mcp.error(`; `{{ expr }}` in a prompt's text → `{expr}`; an `mcp` block without `transport:` gets `transport: stdio`; an `mcp.log` level outside trace/debug/info/warn/error is a to-do",
     },
+    Rule {
+        id: "bytes-body",
+        decision: "TYP-02, SRV-09, STO-01",
+        summary: "`req.body` read as text → `req.body.toText()`, `req.body_bytes()` → `req.body` (`integer h = ...` → `bytes h = req.body`), `storage.write(p, text)` → `storage.write(p, text.toBytes())`, `storage.read(p)` → `storage.read(p).toText()`",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -411,6 +416,7 @@ pub const ENFORCED: &[&str] = &[
     "storage-calls",
     "jobs-calls",
     "mcp-calls",
+    "bytes-body",
 ];
 
 /// Whether the compiler rejects this rule's old form.

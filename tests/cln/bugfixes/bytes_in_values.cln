@@ -1,0 +1,56 @@
+// Test: bugfixes/bytes_in_values
+// Grammar: type (grammar.ebnf: `bytes` in declarations, fields, parameters,
+//   `T?`, list and pairs elements)
+// Semantic: type-system.md "The bytes type" and "The any type" — bytes is a
+//   value like any other; an `any` holding bytes has the tag `bytes`
+//   (`typeName()`, `is bytes`, `asBytes()`), and bytes have no JSON or text
+//   form (decision TYP-02).
+// Fixed in: compiler 0.33.222
+// Expected output:
+//   bytes
+//   true
+//   2
+//   not text
+//   3
+//   true
+//   1
+//   2
+//   3
+//   5
+//   no json
+
+start:
+	any a = "Hi".toBytes()
+	print(a.typeName())
+	print(a is bytes)
+	bytes back = a.asBytes() onError "".toBytes()
+	print(back.length())
+	string s = a.asString() onError "not text"
+	print(s)
+	Holder h = Holder()
+	h.data = "abc".toBytes()
+	print(h.data.length())
+	bytes? maybe = none
+	print(maybe is none)
+	maybe = "x".toBytes()
+	if maybe isnt none
+		print(maybe.length())
+	list<bytes> all = ["a".toBytes(), "bc".toBytes()]
+	print(all[1].length())
+	pairs<string, bytes> named = {k: "xyz".toBytes()}
+	print(named["k"].length())
+	print(sizeOf("hello".toBytes()))
+	list<any> wrapped = [a]
+	string encoded = json.dataToText(wrapped) onError "no json"
+	print(encoded)
+
+class Holder
+	public:
+		bytes data
+
+	constructor()
+		data = "".toBytes()
+
+functions:
+	integer sizeOf(bytes data)
+		return data.length()

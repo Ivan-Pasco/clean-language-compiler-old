@@ -702,7 +702,23 @@ impl<'a> ConstraintSolver<'a> {
                 self.check_subtype(&inner, &to, location)
             }
 
-            // Two different scalar types (string, boolean, a number).
+            // Text and bytes never mix implicitly (decision TYP-02): the
+            // conversion is written out.
+            (ConcreteType::String, ConcreteType::Bytes)
+            | (ConcreteType::Bytes, ConcreteType::String) => Err(CompilerError::type_error(
+                format!("A value of type {} cannot be used as {}", from, to),
+                Some(
+                    if matches!(from, ConcreteType::String) {
+                        "Convert it explicitly: text.toBytes() gives its UTF-8 bytes"
+                    } else {
+                        "Convert it explicitly: data.toText() decodes UTF-8 (and raises on invalid data)"
+                    }
+                    .to_string(),
+                ),
+                Some(location.clone()),
+            )),
+
+            // Two different scalar types (string, bytes, boolean, a number).
             (a, b) if Self::is_scalar(a) && Self::is_scalar(b) => Err(mismatch(&from, &to)),
 
             // Everything else (functions, capabilities, unions, pairs)
@@ -741,9 +757,12 @@ impl<'a> ConstraintSolver<'a> {
         )
     }
 
-    /// A string, boolean, or number of any width.
+    /// A string, bytes, boolean, or number of any width.
     fn is_scalar(t: &ConcreteType) -> bool {
-        matches!(t, ConcreteType::String | ConcreteType::Boolean) || Self::is_plain_numeric(t)
+        matches!(
+            t,
+            ConcreteType::String | ConcreteType::Bytes | ConcreteType::Boolean
+        ) || Self::is_plain_numeric(t)
     }
 
     /// `integer` / `number` of any width (not a nullable `T?`).

@@ -952,6 +952,14 @@ impl MirCodeGenerator<'_> {
                     .map_err(|e| vec![e])?;
             }
 
+            // The functions of the `bytes` type (TYP-02): only when the
+            // program calls one.
+            if self.wasm_generator.has_reachable_prefix("bytes.") {
+                self.wasm_generator
+                    .register_bytes_operations()
+                    .map_err(|e| vec![e])?;
+            }
+
             debug_mir!("DEBUG MIR: Registering native pairs operations");
             self.wasm_generator
                 .register_pairs_operations()

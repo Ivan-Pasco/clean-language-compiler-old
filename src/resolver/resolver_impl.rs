@@ -5997,6 +5997,7 @@ impl NameResolver {
             BuiltinType::Integer => HirType::Integer,
             BuiltinType::Number => HirType::Number,
             BuiltinType::String => HirType::String,
+            BuiltinType::Bytes => HirType::Bytes,
             BuiltinType::Boolean => HirType::Boolean,
             BuiltinType::Void => HirType::Void,
             BuiltinType::List(inner) => {
@@ -6018,6 +6019,7 @@ impl NameResolver {
     fn parse_bridge_hir_type(s: &str) -> HirType {
         match s.to_lowercase().as_str() {
             "string" => HirType::String,
+            "bytes" => HirType::Bytes,
             "integer" | "int" | "i32" | "i64" => HirType::Integer,
             "number" | "float" | "f64" | "f32" => HirType::Number,
             "boolean" | "bool" => HirType::Boolean,
@@ -6076,6 +6078,7 @@ fn hir_type_text(hir_type: &crate::hir::HirType) -> String {
         HirType::Integer => "integer".to_string(),
         HirType::Number => "number".to_string(),
         HirType::String => "string".to_string(),
+        HirType::Bytes => "bytes".to_string(),
         HirType::Boolean => "boolean".to_string(),
         HirType::Void => "void".to_string(),
         HirType::Integer8 => "integer:8".to_string(),

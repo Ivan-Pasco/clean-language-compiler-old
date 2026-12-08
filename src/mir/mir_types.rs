@@ -655,6 +655,8 @@ pub enum AnyTypeTag {
     String = 4,
     List = 5,
     Object = 6,
+    /// A `bytes` value (decision TYP-02): the payload is its pointer.
+    Bytes = 7,
 }
 
 impl AnyTypeTag {
@@ -744,6 +746,8 @@ impl MirType {
         match concrete_type {
             ConcreteType::Integer => MirType::I32,
             ConcreteType::Number => MirType::F64,
+            // `bytes` is a pointer to a length-prefixed buffer (TYP-02).
+            ConcreteType::Bytes => MirType::Ptr(Box::new(MirType::U8)),
             // Precision integer types → appropriate WASM integer sizes
             ConcreteType::IntegerSized {
                 bits: 8,

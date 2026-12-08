@@ -26,7 +26,7 @@ pub fn string_match_pattern_error(name: &str) -> String {
 
 /// The method a type test `value is T` is resolved to (expressions.md,
 /// decision 1.3): a call on `value` whose one argument is the type name as a
-/// string literal (`integer`, `number`, `string`, `boolean`, `list`,
+/// string literal (`integer`, `number`, `string`, `bytes`, `boolean`, `list`,
 /// `pairs`, or a class name). Not a valid identifier, so no source call can
 /// name it.
 pub const TYPE_TEST_METHOD: &str = "<is>";
@@ -38,8 +38,9 @@ pub const NARROW_METHOD: &str = "<as>";
 
 /// The core type names a type test may name (expressions.md "Comparison
 /// Operators"; type-system.md "Testing: `is`").
-pub const TYPE_TEST_CORE_TYPES: [&str; 6] =
-    ["integer", "number", "string", "boolean", "list", "pairs"];
+pub const TYPE_TEST_CORE_TYPES: [&str; 7] = [
+    "integer", "number", "string", "bytes", "boolean", "list", "pairs",
+];
 
 /// The native runtime function that copies a `list<integer>` into a new
 /// `list<number>` (`src/stdlib/list_class.rs`). The type checker wraps a
@@ -78,6 +79,37 @@ pub const OPTIONAL_BOX: &str = "__optional_box";
 /// of this name rounds it to 32-bit precision and raises "<value> does not
 /// fit in number:32" when it is beyond the 32-bit range.
 pub const NUMBER_FIT_32: &str = "__number_fit_32";
+
+/// The runtime functions of the `bytes` type (decision TYP-02,
+/// type-system.md "The bytes type"). The type checker turns each `bytes`
+/// operation into a call to one of them; the MIR builder lowers the call by
+/// name (`src/stdlib/bytes_class.rs`).
+pub const BYTES_FROM_LIST: &str = "bytes.fromList";
+/// `text.toBytes()`: the UTF-8 encoding of a string.
+pub const BYTES_OF_TEXT: &str = "bytes.ofText";
+pub const BYTES_LENGTH: &str = "bytes.length";
+/// `data[i]`.
+pub const BYTES_AT: &str = "bytes.at";
+pub const BYTES_SLICE: &str = "bytes.slice";
+pub const BYTES_TO_LIST: &str = "bytes.toList";
+pub const BYTES_TO_TEXT: &str = "bytes.toText";
+/// `a == b` on two `bytes` values.
+pub const BYTES_EQUAL: &str = "bytes.equal";
+
+/// Whether `name` is one of the runtime functions of the `bytes` type.
+pub fn is_bytes_function(name: &str) -> bool {
+    matches!(
+        name,
+        BYTES_FROM_LIST
+            | BYTES_OF_TEXT
+            | BYTES_LENGTH
+            | BYTES_AT
+            | BYTES_SLICE
+            | BYTES_TO_LIST
+            | BYTES_TO_TEXT
+            | BYTES_EQUAL
+    )
+}
 
 /// The name prefix of the checks the type checker wraps around a value
 /// stored into a sized integer whose range does not contain every value of
@@ -487,6 +519,9 @@ pub enum ConcreteType {
     Integer,
     Number,
     String,
+    /// Binary data (decision TYP-02): an i32 pointer to a length-prefixed
+    /// buffer, the layout of a string without the UTF-8 rule.
+    Bytes,
     Boolean,
     Null,
     Undefined,
@@ -988,6 +1023,7 @@ impl std::fmt::Display for ConcreteType {
             }
             ConcreteType::NumberSized { bits } => write!(f, "number:{}", bits),
             ConcreteType::String => write!(f, "string"),
+            ConcreteType::Bytes => write!(f, "bytes"),
             ConcreteType::Boolean => write!(f, "boolean"),
             ConcreteType::Null => write!(f, "none"),
             ConcreteType::Undefined => write!(f, "undefined"),

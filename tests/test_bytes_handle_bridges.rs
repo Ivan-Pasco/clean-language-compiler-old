@@ -2,13 +2,15 @@
 //!
 //! Guards the compiler surface for `req.body_bytes()` and `fs.write_bytes()`
 //! introduced to unblock the errors dashboard's tarball-upload endpoint.
-//! Both bridges use the opaque-handle convention documented in
-//! `foundation/spec/type-system.md` §9b — until a `bytes` primitive lands,
-//! the handle is typed as `integer` at the language level and holds a
-//! pointer to a `[4-byte LE length][bytes]` buffer.
+//!
+//! Updated: convergence decision 02 TYP-02 — the opaque integer handle of
+//! `foundation/spec/type-system.md` §9b was replaced by the checked `bytes`
+//! type: `fs.write_bytes(path, data)` takes `bytes` (one pointer to a
+//! `[4-byte LE length][bytes]` buffer, never expanded) and `req.body_bytes()`
+//! gives `bytes` (the server library writes it `req.body`).
 //!
 //! The tests here verify:
-//!   1. `fs.write_bytes(path, handle)` type-checks with `(string, integer)
+//!   1. `fs.write_bytes(path, data)` type-checks with `(string, bytes)
 //!      -> integer` and compiles to the canonical `env._fs_write_bytes`
 //!      WASM import.
 //!   2. The compiler recognizes both dot-notation aliases (`fs.write_bytes`,
@@ -48,7 +50,7 @@ fn fs_write_bytes_compiles_and_emits_canonical_import() {
     // inside a handler; the round-trip fixture in
     // tests/cln/plugins/frame-server/ covers that flow.
     let source = r#"start:
-	integer h = 0
+	bytes h = bytes.fromList([0])
 	integer rc = fs.write_bytes("/tmp/x.bin", h)
 	print(rc.toString())
 "#;
@@ -57,7 +59,7 @@ fn fs_write_bytes_compiles_and_emits_canonical_import() {
         Ok(w) => w,
         Err(errors) => {
             panic!(
-                "fs.write_bytes must compile with (string, integer) -> integer \
+                "fs.write_bytes must compile with (string, bytes) -> integer \
                  signature. Errors: {:?}",
                 errors
             );
@@ -87,7 +89,7 @@ fn fs_write_bytes_returns_integer_error_code() {
     // `fs_write_bytes` (0 = success, non-zero error code) — must
     // type-check against `== 0`.
     let source = r#"start:
-	integer h = 0
+	bytes h = "x".toBytes()
 	integer rc = fs.write_bytes("/tmp/x.bin", h)
 	if rc == 0
 		print("ok")
@@ -110,7 +112,7 @@ fn fs_namespace_is_registered() {
     // during development because the namespace was missing from the
     // hardcoded builtin list in `symbol_table.rs`.
     let source = r#"start:
-	integer rc = fs.write_bytes("/tmp/x", 0)
+	integer rc = fs.write_bytes("/tmp/x", "x".toBytes())
 	print(rc.toString())
 "#;
 
@@ -135,11 +137,10 @@ fn fs_namespace_is_registered() {
 fn fs_write_bytes_wrapper_body_matches_raw_import_shape() {
     // CODEGEN-FS-WRITE-BYTES-STACK-LEAK regression.
     //
-    // `_fs_write_bytes` declares `params = ["string", "ptr"]` at the plugin/
-    // registry level. `parse_type("ptr")` returns `BuiltinType::String` so
-    // language-level typing keeps working (Clean callers pass an integer
-    // handle). But the `expand_strings=true` wrapper previously treated the
-    // ptr param as if it were a Clean string, emitting the +4/i32.load
+    // `_fs_write_bytes` declares `params = ["string", "bytes"]` at the
+    // plugin/registry level (`"ptr"` before decision TYP-02). The
+    // `expand_strings=true` wrapper previously treated the byte param as if
+    // it were a Clean string, emitting the +4/i32.load
     // unpack. That pushed 4 values (path_ptr+4, path_len, handle+4,
     // load_at_handle) onto the stack, then called a raw import declared with
     // only 3 params — leaving one value stranded, which wasmparser rejects
@@ -147,12 +148,12 @@ fn fs_write_bytes_wrapper_body_matches_raw_import_shape() {
     //
     // With the raw_ptr_param_indices carve-out in the wrapper body:
     //   - path (String) expands to 2 slots
-    //   - handle (ptr → String) does NOT expand — 1 slot
+    //   - data (bytes) does NOT expand — 1 slot
     //   - Call raw import with exactly 3 args → valid WASM.
     //
     // Minimal reproduction of the compile that failed on cln 0.33.66.
     let source = r#"start:
-	integer h = 12345
+	bytes h = bytes.fromList([1, 2, 3])
 	integer rc = fs.write_bytes("/tmp/upload.bin", h)
 	print(rc.toString())
 "#;
@@ -160,8 +161,7 @@ fn fs_write_bytes_wrapper_body_matches_raw_import_shape() {
     let wasm = clean_language_compiler::compile(source).expect(
         "fs.write_bytes wrapper must produce valid WASM — see \
          CODEGEN-FS-WRITE-BYTES-STACK-LEAK / #368283b7. The wrapper generator \
-         must NOT expand `ptr`-designator params as (ptr, len) even though \
-         parse_type maps them to BuiltinType::String.",
+         must NOT expand `bytes` params as (ptr, len).",
     );
 
     // Sanity: the module must import the canonical bridge name.
@@ -184,8 +184,8 @@ fn req_body_bytes_conc002_matches_req_body_behavior() {
     // (tests/cln/plugins/frame-server/bytes_handle_round_trip.cln), the
     // in-handler case is covered.
     let source = r#"start:
-	integer h = req.body_bytes()
-	print(h.toString())
+	bytes h = req.body_bytes()
+	print(h.length())
 "#;
 
     let result = clean_language_compiler::compile(source);

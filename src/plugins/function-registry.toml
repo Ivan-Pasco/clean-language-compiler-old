@@ -1087,7 +1087,7 @@ name        = "_fs_write_bytes"
 layer       = 2
 category    = "file_io"
 module      = "env"
-params      = ["string", "ptr"]
+params      = ["string", "bytes"]
 returns     = "i32"
 aliases     = ["fs.write_bytes", "storage.write"]
 hosts       = ["server"]
@@ -1099,7 +1099,7 @@ layer       = 2
 category    = "file_io"
 module      = "env"
 params      = ["string"]
-returns     = "ptr"
+returns     = "bytes"
 aliases     = ["fs.read_bytes", "storage.read"]
 hosts       = ["server"]
 description = "Read the bytes of the file at path under the host storage root as a length-prefixed buffer ([4-byte LE length][bytes]). Same path rules as _fs_write_bytes. On failure the buffer is empty and _fs_last_error names the case: notFound for a missing file or a folder, invalidPath, permissionDenied, unavailable, io. frame.storage's storage.read helper raises it (decision STO-02)."
@@ -1491,11 +1491,11 @@ name        = "_crypto_sha256_bytes"
 layer       = 2
 category    = "crypto"
 module      = "env"
-params      = ["ptr"]
+params      = ["bytes"]
 returns     = "ptr"
 aliases     = ["crypto.sha256_bytes"]
 hosts       = ["all"]
-description = "SHA-256 of the length-prefixed byte buffer at handle. Handle layout is [4-byte LE length][bytes] (identical to _req_body_bytes output). Returns a length-prefixed lowercase hex string (64 chars). Companion consumer to _req_body_bytes producer; forms the triad _req_body_bytes → _crypto_sha256_bytes → _fs_write_bytes for binary uploads that must not be UTF-8 decoded. Motivation: the errors dashboard's POST /api/v1/reports/tarball-upload endpoint recomputes SHA-256 on the raw body bytes and rejects the request on mismatch against X-Tarball-SHA256; the string-input _crypto_hash_sha256 cannot handle octet-stream bodies."
+description = "Lowercase hex SHA-256 (64 chars) of a bytes value (decision TYP-02): the param is one pointer to a length-prefixed buffer ([4-byte LE length][bytes]); the result is a length-prefixed string."
 
 [[functions]]
 name        = "_crypto_hash_sha512"
@@ -1905,7 +1905,7 @@ hosts       = ["server"]
 description = "Register the WASM export name (ptr+len) invoked when a route handler errors. The server forwards the error message in the X-Clean-Error request header before dispatching. Returns 0 on success, -1 on empty handler name."
 
 # ============================================================
-# LAYER 3 - REQUEST CONTEXT (11 functions)
+# LAYER 3 - REQUEST CONTEXT (23 functions)
 # ============================================================
 
 [[functions]]
@@ -1958,10 +1958,10 @@ layer       = 3
 category    = "request"
 module      = "env"
 params      = []
-returns     = "ptr"
+returns     = "bytes"
 aliases     = ["req.body_bytes"]
 hosts       = ["server"]
-description = "Get the raw request body as an opaque byte sequence — no UTF-8 decoding, no normalization, no encoding assumption. Returns a length-prefixed buffer laid out identically to a length-prefixed string ([4-byte LE length][bytes]); Clean code holds the pointer and passes it verbatim to any bridge that consumes bytes (SHA-256 hashers, _fs_write_bytes, HTTP forwarders). When Content-Length is set on the request, the returned length equals it. Additive to _req_body — the string surface stays untouched. Motivation: application/octet-stream request bodies (e.g. .tar.gz uploads for the errors dashboard's tarball-upload endpoint) cannot survive a UTF-8 decode; the receiver needs the exact wire bytes to verify integrity."
+description = "The raw request body as bytes (decision TYP-02): one pointer to a length-prefixed buffer ([4-byte LE length][bytes]), the exact bytes received, with no UTF-8 decoding. frame.server reads it as req.body; req.body.toText() decodes it. Outside a request (jobs, cron) the buffer is empty."
 
 [[functions]]
 name        = "_req_body_sha256_hex"
@@ -2106,8 +2106,63 @@ aliases     = ["req.has_query"]
 hosts       = ["server"]
 description = "Whether the current request's query string has the named parameter: 1 present (even when empty), 0 absent or no request active."
 
+[[functions]]
+name        = "_req_file_count"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = []
+returns     = "integer"
+aliases     = ["req.file_count"]
+hosts       = ["server"]
+description = "Number of uploaded files in the current multipart/form-data request body: the parts whose Content-Disposition has a filename parameter, in body order (indexes 0..count-1 for the other _req_file_* calls). Returns 0 when the body is not multipart/form-data or has no file parts, and -1 when the Content-Type says multipart/form-data but the body cannot be parsed (missing boundary, no closing delimiter, malformed part headers, more than 1000 parts). The body is parsed once per request. frame.server's upload helpers use it."
+
+[[functions]]
+name        = "_req_file_field"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = ["integer"]
+returns     = "string"
+aliases     = ["req.file_field"]
+hosts       = ["server"]
+description = "Form field name (the Content-Disposition name parameter) of uploaded file index (0-based, see _req_file_count); returns a length-prefixed string, empty when the index is out of range or there are no files. frame.server's upload helpers use it."
+
+[[functions]]
+name        = "_req_file_name"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = ["integer"]
+returns     = "string"
+aliases     = ["req.file_name"]
+hosts       = ["server"]
+description = "Client file name of uploaded file index (0-based) with any directory part removed (everything up to the last / or \\); an RFC 5987 filename*=UTF-8''... parameter wins over filename. Returns a length-prefixed string, empty when out of range. The name is client-supplied: never use it as a storage path. frame.server's upload helpers use it."
+
+[[functions]]
+name        = "_req_file_type"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = ["integer"]
+returns     = "string"
+aliases     = ["req.file_type"]
+hosts       = ["server"]
+description = "Declared Content-Type of uploaded file index (0-based) as the client sent it; returns a length-prefixed string, empty when the part has no Content-Type or the index is out of range. frame.server's upload helpers use it."
+
+[[functions]]
+name        = "_req_file_content"
+layer       = 3
+category    = "request"
+module      = "env"
+params      = ["integer"]
+returns     = "bytes"
+aliases     = ["req.file_content"]
+hosts       = ["server"]
+description = "Exact content of uploaded file index (0-based): the part bytes byte-for-byte (no UTF-8 decoding; the CRLF before the next delimiter is not included). Returns a bytes value (one i32 pointer to a [4-byte LE length][bytes] buffer); an empty buffer when the index is out of range. frame.server's upload helpers use it."
+
 # ============================================================
-# LAYER 3 - WEBSOCKET (8 functions — server-only, LIVE endpoints)
+# LAYER 3 - WEBSOCKET (11 functions — server-only, LIVE endpoints)
 # Connection ids are UUIDv4 text (gaps SRV-31..33, clean-server 1.9.139).
 # Implemented in clean-server commit 9a1eedcb (2026-06-15).
 # ============================================================
@@ -2177,6 +2232,39 @@ returns     = "ptr"
 aliases     = ["ws.message"]
 hosts       = ["server"]
 description = "Get the current incoming WebSocket message payload from the request context (inside an onMessage handler)"
+
+[[functions]]
+name        = "_ws_message_is_text"
+layer       = 3
+category    = "websocket"
+module      = "env"
+params      = []
+returns     = "boolean"
+aliases     = ["ws.message_is_text"]
+hosts       = ["server"]
+description = "Whether the current WebSocket message is a text frame: 1 text, 0 binary; 1 outside an onMessage handler. For a binary message _ws_message returns an empty string and _ws_message_bytes returns the payload. frame.server's WebSocket helpers use it."
+
+[[functions]]
+name        = "_ws_message_bytes"
+layer       = 3
+category    = "websocket"
+module      = "env"
+params      = []
+returns     = "bytes"
+aliases     = ["ws.message_bytes"]
+hosts       = ["server"]
+description = "The current WebSocket message as bytes: the payload of a binary frame, or the UTF-8 bytes of a text frame. Returns a bytes value (one i32 pointer to a [4-byte LE length][bytes] buffer); empty outside an onMessage handler. frame.server's WebSocket helpers use it."
+
+[[functions]]
+name        = "_ws_send_bytes_to"
+layer       = 3
+category    = "websocket"
+module      = "env"
+params      = ["string", "bytes"]
+returns     = "i32"
+aliases     = ["ws.send_bytes_to"]
+hosts       = ["server"]
+description = "Send a binary frame to one connection: id (ptr+len, from _ws_conn_id), data (bytes: one i32 pointer to a [4-byte LE length][bytes] buffer). Returns 0 sent, -1 unknown or closed connection (same as _ws_send_to) or an unreadable buffer. frame.server's WebSocket helpers use it."
 
 [[functions]]
 name        = "_ws_room_add"
@@ -2760,7 +2848,7 @@ hosts       = ["server"]
 description = "Get all permissions for a role (ptr+len) as a JSON array string; returns '[]' if role not found"
 
 # ============================================================
-# LAYER 3 - RESPONSE (10 functions)
+# LAYER 3 - RESPONSE (12 functions)
 # ============================================================
 
 [[functions]]
@@ -2773,6 +2861,17 @@ returns     = "ptr"
 aliases     = ["http.respond"]
 hosts       = ["server"]
 description = "Set response status, Content-Type header (ptr+len), and body (ptr+len) in one call; returns body pointer"
+
+[[functions]]
+name        = "_http_respond_bytes"
+layer       = 3
+category    = "response"
+module      = "env"
+params      = ["integer", "string", "bytes"]
+returns     = "i32"
+aliases     = ["http.respond_bytes"]
+hosts       = ["server"]
+description = "Send a binary response: status (i64), Content-Type (ptr+len), body (bytes: one i32 pointer to a [4-byte LE length][bytes] buffer). The body is sent byte-for-byte with a matching Content-Length, never UTF-8 decoded, and the Content-Type exactly as given (no charset is added; application/octet-stream when empty). The binary body wins over the handler's returned value, so the handler returns an empty string. Returns 0; -1 when the body buffer lies outside linear memory (nothing is set). frame.server's res.binary helper uses it."
 
 [[functions]]
 name        = "_http_redirect"

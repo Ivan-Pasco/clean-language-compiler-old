@@ -140,6 +140,8 @@ pub enum Type {
     Integer, // Default integer
     Number,  // Default number (floating point)
     String,
+    /// Binary data (decision TYP-02): a fixed sequence of octets.
+    Bytes,
     Void,
     // null-support - None type for representing absence of value
     None,
@@ -1750,6 +1752,7 @@ impl fmt::Display for Type {
             Type::Integer => f.write_str("integer"),
             Type::Number => f.write_str("number"),
             Type::String => f.write_str("string"),
+            Type::Bytes => f.write_str("bytes"),
             Type::Void => f.write_str("void"),
             // null-support - Display none type
             Type::None => f.write_str("none"),

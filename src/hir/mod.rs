@@ -112,6 +112,8 @@ pub enum HirType {
     Integer,
     Number,
     String,
+    /// Binary data (decision TYP-02).
+    Bytes,
     Boolean,
     Void,
 

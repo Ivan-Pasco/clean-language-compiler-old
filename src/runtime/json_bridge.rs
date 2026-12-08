@@ -34,6 +34,11 @@ const TAG_NUMBER: i32 = 3;
 const TAG_STRING: i32 = 4;
 const TAG_ARRAY: i32 = 5;
 const TAG_OBJECT: i32 = 6;
+/// A `bytes` value (decision TYP-02): it has no JSON form.
+const TAG_BYTES: i32 = 7;
+/// The error of [`read_boxed_any`] for a `bytes` value; the encoders return
+/// the failure result 0 for it, which the compiled code raises.
+const BYTES_HAVE_NO_JSON: &str = "a bytes value has no JSON form";
 
 /// Register `_json_encode_v2`, `_json_encode_pretty_v2` and
 /// `_json_decode_v2` on `linker`, allocating results with `alloc`.
@@ -45,8 +50,11 @@ pub fn register_json_bridges<T: 'static>(
         "env",
         "_json_encode_v2",
         move |mut caller: Caller<'_, T>, boxed: i32| -> wasmtime::Result<i32> {
-            let value = read_boxed_any(&mut caller, boxed)
-                .map_err(|e| wasmtime::format_err!("_json_encode_v2: {e}"))?;
+            let value = match read_boxed_any(&mut caller, boxed) {
+                Ok(value) => value,
+                Err(e) if e == BYTES_HAVE_NO_JSON => return Ok(0),
+                Err(e) => return Err(wasmtime::format_err!("_json_encode_v2: {e}")),
+            };
             let text = serde_json::to_string(&value)?;
             alloc_lp_string(&mut caller, alloc, &text)
                 .map_err(|e| wasmtime::format_err!("_json_encode_v2: {e}"))
@@ -56,8 +64,11 @@ pub fn register_json_bridges<T: 'static>(
         "env",
         "_json_encode_pretty_v2",
         move |mut caller: Caller<'_, T>, boxed: i32| -> wasmtime::Result<i32> {
-            let value = read_boxed_any(&mut caller, boxed)
-                .map_err(|e| wasmtime::format_err!("_json_encode_pretty_v2: {e}"))?;
+            let value = match read_boxed_any(&mut caller, boxed) {
+                Ok(value) => value,
+                Err(e) if e == BYTES_HAVE_NO_JSON => return Ok(0),
+                Err(e) => return Err(wasmtime::format_err!("_json_encode_pretty_v2: {e}")),
+            };
             let text = serde_json::to_string_pretty(&value)?;
             alloc_lp_string(&mut caller, alloc, &text)
                 .map_err(|e| wasmtime::format_err!("_json_encode_pretty_v2: {e}"))
@@ -200,6 +211,7 @@ pub fn read_boxed_any<T>(caller: &mut Caller<'_, T>, ptr: i32) -> Result<Value, 
             }
             Ok(Value::Object(map))
         }
+        TAG_BYTES => Err(BYTES_HAVE_NO_JSON.to_string()),
         other => Err(format!("invalid boxed-Any tag {other} at {ptr}")),
     }
 }

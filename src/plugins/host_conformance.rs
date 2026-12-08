@@ -425,7 +425,7 @@ fn check_return_type(reg: &Registration, entry: &RegistryFunction, issues: &mut 
     let registry_ret = match entry.returns.as_str() {
         // `any` = boxed-Any pointer per BOXED_ANY_ABI.md — carried as an i32
         // at the WASM level.
-        "i32" | "boolean" | "ptr" | "string" | "handler" | "any" => "i32",
+        "i32" | "boolean" | "ptr" | "bytes" | "string" | "handler" | "any" => "i32",
         "i64" | "integer" => "i64",
         "f64" | "number" => "f64",
         "void" | "" => "void",
@@ -540,7 +540,7 @@ fn registry_type_to_wasm(t: &str, expand_strings: bool) -> Vec<&'static str> {
         "string" if expand_strings => vec!["i32", "i32"],
         // `any` = boxed-Any pointer per BOXED_ANY_ABI.md — carried as an i32
         // at the WASM level.
-        "string" | "ptr" | "boolean" | "i32" | "u32" | "handler" | "any" => vec!["i32"],
+        "string" | "ptr" | "bytes" | "boolean" | "i32" | "u32" | "handler" | "any" => vec!["i32"],
         "integer" | "i64" => vec!["i64"],
         "number" | "f64" => vec!["f64"],
         "void" | "" => vec![],

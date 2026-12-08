@@ -31,7 +31,7 @@ endpoints:
 			string id = req.params.id
 			integer n = req.params.id.toInteger() onError 0
 			string q = req.query.q default ""
-			string body = req.body
+			string body = req.body.toText()
 			string field = req.form["email"] default ""
 			string h = req.header("Content-Type")
 			pairs<string, string> all = req.headers

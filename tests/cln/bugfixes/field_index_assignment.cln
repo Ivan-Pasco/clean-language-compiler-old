@@ -3,7 +3,7 @@
 // Semantic: an element of a list or pairs field is written with
 //   `obj.items[i] = x` (type-system.md "an element is written with items[i] = x",
 //   issue #151).
-// Fixed in: compiler 0.33.221
+// Fixed in: compiler 0.33.222
 // Expected output:
 //   5
 //   v

@@ -2,7 +2,7 @@
 // Grammar: list_literal, pairs_literal (grammar.ebnf)
 // Semantic: a pairs literal stored as an element of a `list<pairs<...>>` is
 //   built as that pairs type, not as an untyped `any` object (issue #150).
-// Fixed in: compiler 0.33.221
+// Fixed in: compiler 0.33.222
 // Expected output:
 //   1
 //   {"a":1}

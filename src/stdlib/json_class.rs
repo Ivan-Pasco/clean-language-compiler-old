@@ -57,6 +57,12 @@ pub const ANY_LENGTH: &str = "__any_length";
 const NO_LENGTH_MESSAGE: &str = "value has no length";
 /// The error `__json_decode_v2_or_raise` raises (stdlib-reference.md §8, D5).
 const JSON_PARSE_FAILURE_MESSAGE: &str = "JSON parse failure";
+/// The check after `_json_encode_v2` / `_json_encode_pretty_v2`: the host
+/// returns 0 when the value holds `bytes`, which have no JSON form
+/// (BOXED_ANY_ABI §2 tag 7); the check raises [`JSON_ENCODE_BYTES_MESSAGE`].
+pub const JSON_ENCODE_OR_RAISE: &str = "__json_encode_v2_or_raise";
+pub const JSON_ENCODE_BYTES_MESSAGE: &str =
+    "the value holds bytes, which have no JSON or text form: convert them with toText() or toList()";
 
 /// The helper giving the kind of value an `any` holds:
 /// `__any_kind(any_ptr) -> kind`, one of the `ANY_KIND_*` codes, or
@@ -90,6 +96,8 @@ pub const ANY_KIND_NUMBER: i32 = 3;
 pub const ANY_KIND_STRING: i32 = 4;
 pub const ANY_KIND_LIST: i32 = 5;
 pub const ANY_KIND_PAIRS: i32 = 6;
+/// A `bytes` value: the box tag 7 (decision TYP-02).
+pub const ANY_KIND_BYTES: i32 = 7;
 pub const ANY_KIND_INSTANCE: i32 = 0x10000;
 
 /// The helper comparing two boxed values by content:
@@ -616,6 +624,18 @@ impl JsonClass {
                 err_raise_index,
                 parse_failure_message,
             ),
+        )?;
+
+        // __json_encode_v2_or_raise(text: i32) -> i32: the same check after
+        // an encode, whose only failure is a `bytes` value (TYP-02).
+        let bytes_message = codegen.get_or_create_string_offset(JSON_ENCODE_BYTES_MESSAGE)?;
+        register_stdlib_function_with_locals(
+            codegen,
+            JSON_ENCODE_OR_RAISE,
+            &[WasmType::I32],
+            Some(WasmType::I32),
+            &[],
+            Self::generate_json_decode_v2_or_raise_instructions(err_raise_index, bytes_message),
         )?;
 
         Ok(())

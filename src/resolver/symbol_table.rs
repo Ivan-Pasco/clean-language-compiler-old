@@ -354,6 +354,8 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
         ],
     ),
     ("fs", &["fs.write_bytes"]),
+    // The constructor of the `bytes` type (decision TYP-02).
+    ("bytes", &["bytes.fromList"]),
     (
         "json",
         &[
@@ -1317,30 +1319,26 @@ impl GlobalSymbolTable {
                 vec![HirType::String],
                 HirType::List(Box::new(HirType::String)),
             ),
-            // fs.write_bytes(path, handle) — opaque-handle bytes writer.
-            // Handle is an integer per spec/type-system.md §9b (pointer to
-            // a [4-byte LE length][bytes] buffer). Returns integer error
-            // code (0 = success; see spec/plugins/frame-server.ebnf).
+            // fs.write_bytes(path, data) — writes `bytes` (decision TYP-02)
+            // under the storage root. Returns the integer error code
+            // (0 = success).
             (
                 "fs.write_bytes",
-                vec![HirType::String, HirType::Integer],
+                vec![HirType::String, HirType::Bytes],
                 HirType::Integer,
             ),
-            // req.body_bytes() — opaque byte handle for the raw request body.
-            // Additive to req.body (UTF-8 string). Handle typed as integer
-            // until a bytes primitive lands.
-            ("req.body_bytes", vec![], HirType::Integer),
-            // crypto.sha256_bytes(handle) — SHA-256 of the length-prefixed byte
-            // buffer at the opaque handle. Handle is an integer per
-            // spec/type-system.md §9b (pointer to a [4-byte LE length][bytes]
-            // buffer, same layout as req.body_bytes output). Returns a
-            // lowercase hex string (64 chars). Third bridge in the
-            // opaque-handle triad (req.body_bytes → crypto.sha256_bytes →
-            // fs.write_bytes).
+            // req.body_bytes() — the raw request body as `bytes`; the server
+            // library writes it `req.body` (gap SRV-09).
+            ("req.body_bytes", vec![], HirType::Bytes),
+            // crypto.sha256_bytes(data) — lowercase hex SHA-256 (64 chars)
+            // of a `bytes` value.
+            ("crypto.sha256_bytes", vec![HirType::Bytes], HirType::String),
+            // bytes.fromList(values) — one octet per element; an element
+            // outside 0..255 raises (decision TYP-02).
             (
-                "crypto.sha256_bytes",
-                vec![HirType::Integer],
-                HirType::String,
+                "bytes.fromList",
+                vec![HirType::List(Box::new(HirType::Integer))],
+                HirType::Bytes,
             ),
             // JSON namespace functions  // BOOK: json-module
             // JSON parse functions return Any type (dynamic data structures)
@@ -1454,29 +1452,26 @@ impl GlobalSymbolTable {
             ("_req_param", vec![HirType::String], HirType::String),
             ("_req_query", vec![HirType::String], HirType::String),
             ("_req_body", vec![], HirType::String),
-            // _req_body_bytes returns an opaque byte handle typed as Integer
-            // (pointer to a length-prefixed byte buffer). See
-            // foundation/spec/type-system.md §9b "Opaque Handle Convention".
-            ("_req_body_bytes", vec![], HirType::Integer),
-            // _crypto_sha256_bytes(handle) -> hex string. Bridge-level entry
-            // for the language-surface crypto.sha256_bytes above. Handle is an
-            // Integer per §9b. Registered so files that call the raw bridge
-            // name (e.g. generated framework code) resolve without needing an
-            // explicit plugin declaration.
+            // _req_body_bytes returns the raw body as `bytes` (one pointer to
+            // a length-prefixed buffer, decision TYP-02).
+            ("_req_body_bytes", vec![], HirType::Bytes),
+            // _crypto_sha256_bytes(data) -> hex string. Bridge-level entry
+            // for the language-surface crypto.sha256_bytes above, registered
+            // so generated framework code that calls the raw bridge name
+            // resolves without a plugin declaration.
             (
                 "_crypto_sha256_bytes",
-                vec![HirType::Integer],
+                vec![HirType::Bytes],
                 HirType::String,
             ),
             ("_req_header", vec![HirType::String], HirType::String),
             ("_req_method", vec![], HirType::String),
             ("_req_path", vec![], HirType::String),
             ("_req_cookie", vec![HirType::String], HirType::String),
-            // _fs_write_bytes(path, handle) -> integer error code.
-            // path is String; handle is an opaque Integer per §9b.
+            // _fs_write_bytes(path, data) -> integer error code.
             (
                 "_fs_write_bytes",
-                vec![HirType::String, HirType::Integer],
+                vec![HirType::String, HirType::Bytes],
                 HirType::Integer,
             ),
             // auth.* / session.* / server.sleep removed in 0.30.296 — provided by:

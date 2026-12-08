@@ -592,6 +592,7 @@ fn parse_type_apply_block_statement(
                 "number" => crate::ast::Type::Number,
                 "boolean" => crate::ast::Type::Boolean,
                 "string" => crate::ast::Type::String,
+                "bytes" => crate::ast::Type::Bytes,
                 "void" => crate::ast::Type::Void,
                 _ => return Err(CompilerError::parse_error(
                     format!("Unknown core type: {type_str}"),

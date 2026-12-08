@@ -1605,6 +1605,178 @@ impl<'a> TypeInference<'a> {
         }
     }
 
+    /// A call to the runtime function `name` of the `bytes` type
+    /// (`tast::BYTES_*`), which the MIR builder lowers by name.
+    fn bytes_call(
+        name: &str,
+        arguments: Vec<TastExpression>,
+        result: ConcreteType,
+        location: &SourceLocation,
+    ) -> (TastExpressionKind, ConcreteType, SourceLocation) {
+        (
+            TastExpressionKind::FunctionCall {
+                function: Box::new(TastExpression {
+                    kind: TastExpressionKind::Variable {
+                        symbol_id: SymbolId(0),
+                        name: name.to_string(),
+                    },
+                    expr_type: ConcreteType::Unknown,
+                    location: location.clone(),
+                }),
+                arguments,
+                type_args: Vec::new(),
+            },
+            result,
+            location.clone(),
+        )
+    }
+
+    /// FUNC002 unless `arguments` has `count` values (`what` names the call).
+    fn expect_bytes_arguments(
+        &self,
+        what: &str,
+        arguments: &[TastExpression],
+        count: usize,
+        location: &SourceLocation,
+    ) -> Result<(), CompilerError> {
+        if arguments.len() == count {
+            return Ok(());
+        }
+        Err(CompilerError::type_error_with_code(
+            format!(
+                "`{}` takes {} argument{}, found {}",
+                what,
+                count,
+                if count == 1 { "" } else { "s" },
+                arguments.len()
+            ),
+            None,
+            Some(self.located(location)),
+            "FUNC002",
+        ))
+    }
+
+    /// An operator with a `bytes` side: `a == b` and `a != b` compare two
+    /// bytes values octet by octet (decision TYP-02); every other operator,
+    /// and a comparison with another type, is SEM004.
+    fn infer_bytes_operator(
+        &mut self,
+        op: &HirBinaryOp,
+        left: TastExpression,
+        right: TastExpression,
+        location: &SourceLocation,
+    ) -> Result<Option<(TastExpressionKind, ConcreteType, SourceLocation)>, CompilerError> {
+        let both = left.expr_type == ConcreteType::Bytes && right.expr_type == ConcreteType::Bytes;
+        if both && matches!(op, HirBinaryOp::Equal | HirBinaryOp::NotEqual) {
+            let (kind, _, at) = Self::bytes_call(
+                super::tast::BYTES_EQUAL,
+                vec![left, right],
+                ConcreteType::Boolean,
+                location,
+            );
+            if matches!(op, HirBinaryOp::Equal) {
+                return Ok(Some((kind, ConcreteType::Boolean, at)));
+            }
+            let equal = TastExpression {
+                kind,
+                expr_type: ConcreteType::Boolean,
+                location: location.clone(),
+            };
+            return Ok(Some((
+                TastExpressionKind::UnaryOperation {
+                    operator: UnaryOperator::Not,
+                    operand: Box::new(equal),
+                },
+                ConcreteType::Boolean,
+                location.clone(),
+            )));
+        }
+        let (message, help) = if matches!(op, HirBinaryOp::Equal | HirBinaryOp::NotEqual) {
+            (
+                format!(
+                    "A bytes value is compared only with bytes, not with {}",
+                    if left.expr_type == ConcreteType::Bytes {
+                        &right.expr_type
+                    } else {
+                        &left.expr_type
+                    }
+                ),
+                "Convert explicitly: text.toBytes() gives bytes, data.toText() gives text",
+            )
+        } else {
+            (
+                "This operator is not defined for bytes".to_string(),
+                "bytes has == and !=, data[i], length(), slice(start, end), toList() and toText(); \
+                 build new data with bytes.fromList(list)",
+            )
+        };
+        Err(CompilerError::type_error_with_code(
+            message,
+            Some(help.to_string()),
+            Some(self.located(location)),
+            "SEM004",
+        ))
+    }
+
+    /// SEM004: a `bytes` value printed or put in a text placeholder. Binary
+    /// data has no text form of its own; the conversion is written out.
+    fn bytes_have_no_text(&self, location: &SourceLocation) -> CompilerError {
+        CompilerError::type_error_with_code(
+            "A bytes value has no text form".to_string(),
+            Some(
+                "Convert it explicitly: data.toText() for its UTF-8 text, data.toList() for its \
+                 octets, data.length() for its size"
+                    .to_string(),
+            ),
+            Some(self.located(location)),
+            "SEM004",
+        )
+    }
+
+    /// A method of a `bytes` value (type-system.md "The bytes type"):
+    /// `length()`, `slice(start, end)`, `toList()` and `toText()`. Any other
+    /// method is FUNC001.
+    fn infer_bytes_method(
+        &mut self,
+        receiver: TastExpression,
+        method: &str,
+        mut arguments: Vec<TastExpression>,
+        location: &SourceLocation,
+    ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
+        use super::tast::{BYTES_LENGTH, BYTES_SLICE, BYTES_TO_LIST, BYTES_TO_TEXT};
+        let (name, count, result) = match method {
+            "toString" => return Err(self.bytes_have_no_text(location)),
+            "length" => (BYTES_LENGTH, 0, ConcreteType::INTEGER),
+            "slice" => (BYTES_SLICE, 2, ConcreteType::Bytes),
+            "toList" => (
+                BYTES_TO_LIST,
+                0,
+                ConcreteType::Array(Box::new(ConcreteType::INTEGER)),
+            ),
+            "toText" => (BYTES_TO_TEXT, 0, ConcreteType::String),
+            _ => {
+                return Err(CompilerError::type_error_with_code(
+                    format!("`bytes` has no method '{}'", method),
+                    Some(
+                        "A bytes value has length(), slice(start, end), toList() and toText(), \
+                         `data[i]` reads one octet and `==` compares two values"
+                            .to_string(),
+                    ),
+                    Some(self.located(location)),
+                    "FUNC001",
+                ));
+            }
+        };
+        self.expect_bytes_arguments(&format!("{}()", method), &arguments, count, location)?;
+        for argument in arguments.iter_mut() {
+            let at = argument.location.clone();
+            self.require_assignable(argument, &ConcreteType::INTEGER, &at);
+        }
+        let mut call_arguments = vec![receiver];
+        call_arguments.extend(arguments);
+        Ok(Self::bytes_call(name, call_arguments, result, location))
+    }
+
     /// The parameter names of the function or method `callee`, when known.
     fn parameter_names(&self, callee: SymbolId) -> Vec<String> {
         self.param_names.get(&callee).cloned().unwrap_or_default()
@@ -4060,6 +4232,9 @@ impl<'a> TypeInference<'a> {
                 location,
             } => {
                 let tast_expression = self.infer_expression(expression)?;
+                if tast_expression.expr_type == ConcreteType::Bytes {
+                    return Err(self.bytes_have_no_text(location));
+                }
 
                 // Print statements should work with any type
                 Ok(TastStatement::Print {
@@ -4413,6 +4588,20 @@ impl<'a> TypeInference<'a> {
                         // assignable to the element type.
                         let tast_array = self.infer_expression(array)?;
                         let tast_index = self.infer_expression(index)?;
+                        // `bytes` has no mutating operation (decision TYP-02).
+                        if tast_array.expr_type == ConcreteType::Bytes {
+                            return Err(CompilerError::type_error_with_code(
+                                "`bytes` cannot be changed: it has no element assignment"
+                                    .to_string(),
+                                Some(
+                                    "Build new data instead: data.slice(start, end), or \
+                                     bytes.fromList(list) from a changed data.toList()"
+                                        .to_string(),
+                                ),
+                                Some(self.located(index_location)),
+                                "SEM004",
+                            ));
+                        }
                         let element_type = self.index_element_type(
                             &tast_array.expr_type,
                             &tast_index.expr_type,
@@ -5099,6 +5288,7 @@ impl<'a> TypeInference<'a> {
             "integer" => ConcreteType::INTEGER,
             "number" => ConcreteType::Number,
             "string" => ConcreteType::String,
+            "bytes" => ConcreteType::Bytes,
             "boolean" => ConcreteType::Boolean,
             "list" => ConcreteType::Array(Box::new(ConcreteType::Any)),
             "pairs" => {
@@ -5293,6 +5483,14 @@ impl<'a> TypeInference<'a> {
 
         let resolved_left_type = tast_left.expr_type.clone();
         let resolved_right_type = tast_right.expr_type.clone();
+        if (resolved_left_type == ConcreteType::Bytes || resolved_right_type == ConcreteType::Bytes)
+            && !matches!(op, HirBinaryOp::NullCoalesce)
+        {
+            if let Some(result) = self.infer_bytes_operator(op, tast_left, tast_right, location)? {
+                return Ok(result);
+            }
+            unreachable!("infer_bytes_operator returns a result or an error");
+        }
         if matches!(op, HirBinaryOp::Add) {
             self.check_text_join(&resolved_left_type, &resolved_right_type, location);
         }
@@ -5476,6 +5674,33 @@ impl<'a> TypeInference<'a> {
                 )),
                 Some(self.located(location)),
                 "IDX005",
+            ));
+        }
+
+        // `data[i]` on bytes: the octet at `i` (0 to 255), an `integer`; an
+        // index outside the data is the trap RUN022 (decision TYP-02).
+        if tast_array.expr_type == ConcreteType::Bytes {
+            let mut tast_index = tast_index;
+            let at = tast_index.location.clone();
+            if !tast_index.expr_type.is_signed_integer() {
+                self.report_index_diagnostic(
+                    Self::is_definite_index_type(&tast_index.expr_type),
+                    "IDX001",
+                    format!(
+                        "A bytes index must be integer, found {}",
+                        tast_index.expr_type
+                    ),
+                    "Use an integer expression to read an octet: data[0]",
+                    location,
+                );
+            } else {
+                self.require_assignable(&mut tast_index, &ConcreteType::INTEGER, &at);
+            }
+            return Ok(Self::bytes_call(
+                super::tast::BYTES_AT,
+                vec![tast_array, tast_index],
+                ConcreteType::INTEGER,
+                location,
             ));
         }
 
@@ -5908,6 +6133,22 @@ impl<'a> TypeInference<'a> {
         let mut tast_arguments = Vec::new();
         for arg in arguments {
             tast_arguments.push(self.infer_expression(arg)?);
+        }
+
+        // The `bytes` type has exactly the operations of type-system.md
+        // "The bytes type" (decision TYP-02), and a string becomes bytes
+        // only through `toBytes()`.
+        if tast_receiver.expr_type == ConcreteType::Bytes {
+            return self.infer_bytes_method(tast_receiver, method, tast_arguments, location);
+        }
+        if tast_receiver.expr_type == ConcreteType::String && method == "toBytes" {
+            self.expect_bytes_arguments("toBytes()", &tast_arguments, 0, location)?;
+            return Ok(Self::bytes_call(
+                super::tast::BYTES_OF_TEXT,
+                vec![tast_receiver],
+                ConcreteType::Bytes,
+                location,
+            ));
         }
 
         // SEM010: string.matches() argument must be a known pattern name literal
@@ -8260,11 +8501,12 @@ impl<'a> TypeInference<'a> {
     /// The methods an `any` value has, with their argument count. Each one
     /// dispatches on the type the value holds at run time; any other method
     /// has no meaning for an unknown value (FUNC001).
-    const ANY_METHODS: [(&'static str, usize); 17] = [
+    const ANY_METHODS: [(&'static str, usize); 18] = [
         ("typeName", 0),
         ("asInteger", 0),
         ("asNumber", 0),
         ("asString", 0),
+        ("asBytes", 0),
         ("asBoolean", 0),
         ("asList", 0),
         ("asPairs", 0),
@@ -8516,6 +8758,7 @@ impl<'a> TypeInference<'a> {
             (ConcreteType::Any, "asInteger") => Ok(ConcreteType::INTEGER),
             (ConcreteType::Any, "asNumber") => Ok(ConcreteType::Number),
             (ConcreteType::Any, "asString") => Ok(ConcreteType::String),
+            (ConcreteType::Any, "asBytes") => Ok(ConcreteType::Bytes),
             (ConcreteType::Any, "asBoolean") => Ok(ConcreteType::Boolean),
             (ConcreteType::Any, "asList") => Ok(ConcreteType::Array(Box::new(ConcreteType::Any))),
             (ConcreteType::Any, "asPairs") => Ok(ConcreteType::Pairs(
@@ -9305,6 +9548,7 @@ impl<'a> TypeInference<'a> {
             HirType::Integer => ConcreteType::INTEGER,
             HirType::Number => ConcreteType::Number,
             HirType::String => ConcreteType::String,
+            HirType::Bytes => ConcreteType::Bytes,
             HirType::Boolean => ConcreteType::Boolean,
             HirType::Void => ConcreteType::Null,
             HirType::Handler => ConcreteType::Handler,
@@ -9394,6 +9638,7 @@ impl<'a> TypeInference<'a> {
                         "integer" => ConcreteType::Integer,
                         "number" => ConcreteType::Number,
                         "string" => ConcreteType::String,
+                        "bytes" => ConcreteType::Bytes,
                         "boolean" => ConcreteType::Boolean,
                         "void" => ConcreteType::Undefined,
                         _ => {

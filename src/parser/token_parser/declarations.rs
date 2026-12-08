@@ -395,6 +395,7 @@ impl TokenParser {
                         "integer" => Type::Integer,
                         "number" => Type::Number,
                         "string" => Type::String,
+                        "bytes" => Type::Bytes,
                         "boolean" => Type::Boolean,
                         _ => Type::Object(first_name.clone()),
                     };
@@ -2076,6 +2077,7 @@ impl TokenParser {
             "integer" => Type::Integer,
             "number" => Type::Number,
             "string" => Type::String,
+            "bytes" => Type::Bytes,
             "boolean" => Type::Boolean,
             "void" => Type::Void,
             "any" => Type::Any,
