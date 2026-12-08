@@ -101,7 +101,13 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     // server rules left.
     let auth = super::auth::rewrite(&server.source, path, only);
     let server_to_original = |line: usize| {
-        to_original(server.origin.get(line.wrapping_sub(1)).copied().unwrap_or(line))
+        to_original(
+            server
+                .origin
+                .get(line.wrapping_sub(1))
+                .copied()
+                .unwrap_or(line),
+        )
     };
     let mut current = auth.source;
     // Original line of each current line.
