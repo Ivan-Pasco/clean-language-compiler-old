@@ -4401,6 +4401,50 @@ hosts       = ["browser"]
 description = "Draw ellipse outline"
 
 [[functions]]
+name        = "_canvas_rect_stroke"
+layer       = 2
+category    = "canvas"
+module      = "env"
+params      = ["integer", "number", "number", "number", "number", "number", "number", "string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser"]
+description = "Outline a rectangle: canvas_id, x, y, width, height, cornerRadius, lineWidth, color"
+
+[[functions]]
+name        = "_canvas_circle_stroke"
+layer       = 2
+category    = "canvas"
+module      = "env"
+params      = ["integer", "number", "number", "number", "number", "string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser"]
+description = "Outline a circle: canvas_id, x, y, radius, lineWidth, color"
+
+[[functions]]
+name        = "_canvas_ellipse_stroke"
+layer       = 2
+category    = "canvas"
+module      = "env"
+params      = ["integer", "number", "number", "number", "number", "number", "string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser"]
+description = "Outline an ellipse: canvas_id, x, y, rx, ry, lineWidth, color"
+
+[[functions]]
+name        = "_canvas_triangle_stroke"
+layer       = 2
+category    = "canvas"
+module      = "env"
+params      = ["integer", "number", "number", "number", "number", "number", "number", "number", "string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser"]
+description = "Outline a triangle: canvas_id, x1, y1, x2, y2, x3, y3, lineWidth, color"
+
+[[functions]]
 name        = "_canvas_event_key"
 layer       = 2
 category    = "canvas"
@@ -5974,6 +6018,17 @@ hosts       = ["browser"]
 description = "Draw sprite by animState current frame: canvas_id, spriteName, fsmName, x, y"
 
 [[functions]]
+name        = "_sprite_draw_state_ex"
+layer       = 2
+category    = "sprite"
+module      = "env"
+params      = ["integer", "string", "string", "number", "number", "integer", "integer", "string", "number"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser"]
+description = "Draw the animState's current frame with options: canvas_id, spriteName, fsmName, x, y, flipX (0/1), flipY (0/1), tint (empty for none), tintStrength"
+
+[[functions]]
 name        = "_sprite_draw_tint"
 layer       = 2
 category    = "sprite"
@@ -6082,6 +6137,17 @@ returns     = "integer"
 aliases     = []
 hosts       = ["browser"]
 description = "Seek timeline to time position in seconds: name, position"
+
+[[functions]]
+name        = "_timeline_resume"
+layer       = 2
+category    = "timeline"
+module      = "env"
+params      = ["string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["browser"]
+description = "Resume a paused timeline"
 
 [[functions]]
 name        = "_timeline_stop"

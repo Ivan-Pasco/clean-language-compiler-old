@@ -20,8 +20,8 @@
 use serde::Deserialize;
 
 use crate::ast::{
-    AssignmentTarget, BinaryOperator, Class, Expression, Field, Function, Parameter, Statement,
-    Type, UnaryOperator, Value, Visibility,
+    AssignmentTarget, BinaryOperator, Class, Constructor, Expression, Field, Function, Parameter,
+    Statement, Type, UnaryOperator, Value, Visibility,
 };
 
 /// Hard limit per Amendment 3 §3.12: at most 100 functions per batch call.
@@ -573,6 +573,7 @@ pub fn expand_from_spec(
         }
 
         out.push(BatchMethod {
+            visibility: None,
             name,
             params,
             return_type,
@@ -699,6 +700,12 @@ pub struct BatchMethod {
     pub body: Option<Vec<BatchStatement>>,
     #[serde(default)]
     pub body_handle: Option<i32>,
+    /// Optional method visibility: `"public"` or `"private"`. Absent → the
+    /// class-wide `exported` flag of `_emit_class_full` decides (bit 0 set:
+    /// public). A plugin that re-emits a class the user wrote (frame.canvas
+    /// actors) keeps the user's `public:` sections with it.
+    #[serde(default)]
+    pub visibility: Option<String>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1289,9 +1296,27 @@ pub fn class_to_ast(
         for p in m.params {
             params.push(Parameter::new(p.name, resolve_type(&p.ty)?));
         }
+        // A method entry named `constructor` is the class's written
+        // constructor (`constructor` is a keyword, so no method has that
+        // name). Its return type is ignored.
+        if m.name == "constructor" {
+            if class.constructor.is_some() {
+                return Err(BatchSchemaError::Json {
+                    message: "class spec has two `constructor` entries".to_string(),
+                    byte_offset: None,
+                });
+            }
+            class.constructor = Some(Constructor::new(params, body, None));
+            continue;
+        }
         let return_type = resolve_type(&m.return_type)?;
         let mut func = Function::new(m.name, params, return_type, body, None);
-        if exported {
+        let public = match m.visibility.as_deref() {
+            Some(v) if v.eq_ignore_ascii_case("public") => true,
+            Some(v) if v.eq_ignore_ascii_case("private") => false,
+            _ => exported,
+        };
+        if public {
             func.visibility = Visibility::Public;
         }
         class.methods.push(func);
@@ -2057,6 +2082,51 @@ mod tests {
         ).unwrap();
         let class = class_to_ast(spec, Vec::new(), false).unwrap();
         assert!(matches!(class.fields[0].visibility, Visibility::Private));
+    }
+
+    // frame.canvas actor classes (convergence decision 4.4): a re-emitted
+    // user class keeps its written constructor and each method's own
+    // `public:` / private place.
+    #[test]
+    fn class_spec_method_named_constructor_is_the_written_constructor() {
+        let spec = parse_class_spec(
+            r#"{"name":"Pair","fields":[{"name":"n","type":"integer"}],"methods":[
+                {"name":"constructor","params":[],"return_type":"void","body":[]},
+                {"name":"draw","params":[],"return_type":"void","body":[]}]}"#,
+        )
+        .unwrap();
+        let bodies = vec![Vec::new(), Vec::new()];
+        let class = class_to_ast(spec, bodies, true).unwrap();
+        assert!(class.constructor.is_some());
+        assert!(class.constructor.as_ref().unwrap().parameters.is_empty());
+        assert_eq!(class.methods.len(), 1);
+        assert_eq!(class.methods[0].name, "draw");
+    }
+
+    #[test]
+    fn class_spec_two_constructors_are_rejected() {
+        let spec = parse_class_spec(
+            r#"{"name":"X","fields":[],"methods":[
+                {"name":"constructor","params":[],"return_type":"void","body":[]},
+                {"name":"constructor","params":[],"return_type":"void","body":[]}]}"#,
+        )
+        .unwrap();
+        assert!(class_to_ast(spec, vec![Vec::new(), Vec::new()], false).is_err());
+    }
+
+    #[test]
+    fn class_spec_method_visibility_overrides_the_exported_flag() {
+        let spec = parse_class_spec(
+            r#"{"name":"A","fields":[],"methods":[
+                {"name":"helper","params":[],"return_type":"void","body":[],"visibility":"private"},
+                {"name":"draw","params":[],"return_type":"void","body":[],"visibility":"public"},
+                {"name":"plain","params":[],"return_type":"void","body":[]}]}"#,
+        )
+        .unwrap();
+        let class = class_to_ast(spec, vec![Vec::new(), Vec::new(), Vec::new()], false).unwrap();
+        assert!(matches!(class.methods[0].visibility, Visibility::Private));
+        assert!(matches!(class.methods[1].visibility, Visibility::Public));
+        assert!(matches!(class.methods[2].visibility, Visibility::Private));
     }
 
     // Prompt 17d864a6 — batch.methodCall bridges. Regression test that both

@@ -1356,6 +1356,7 @@ fn register_func_class_builders(linker: &mut Linker<PluginState>) -> Result<()> 
             };
 
             let method = BatchMethod {
+                visibility: None,
                 name: name.clone(),
                 params,
                 return_type,
@@ -1853,6 +1854,7 @@ mod tests {
             return_type: "void".to_string(),
             body: Some(vec![BatchStatement::Return { expr: None }]),
             body_handle: None,
+            visibility: None,
         };
         let h = a.alloc_batch(BatchNode::Method(method));
         let m = a.take_batch_method(h).unwrap();
@@ -1872,6 +1874,7 @@ mod tests {
             return_type: "void".to_string(),
             body: None,
             body_handle: Some(99), // AST stmt handle (no BATCH_TAG)
+            visibility: None,
         };
         let h = a.alloc_batch(BatchNode::Method(method));
         let m = a.take_batch_method(h).unwrap();
