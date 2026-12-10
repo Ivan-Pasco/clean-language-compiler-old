@@ -3,19 +3,21 @@
 // Semantic: SEM002 undefined symbol (was SEM007 before 0.33.195) inside a component
 //   event handler names the handler line in this file, not a plugin fragment
 // Fixed in: compiler 0.33.174
+// Updated: convergence decisions lib-ui UI-07, UI-20, UI-23 (one header form,
+//   handlers in functions:); two comment lines moved the handler line to 22.
 // Expected output:
 // Expected error:
 //   error[SEM002]: Function 'missingEventHelper' not found
-//   plugin_component_event_error_names_user_line.cln:20:
+//   plugin_component_event_error_names_user_line.cln:22:
 //   integer n = missingEventHelper(1)
 
 libraries: ui, server
 
-component: tag="demo-box"
+component DemoBox:
 	state:
 		integer count = 0
 
-	events:
+	functions:
 		void bump()
 			integer n = missingEventHelper(1)
 			state.count = n

@@ -13,12 +13,14 @@
 //   toggle() calls ui.toggleClass so the canary imports a ui bridge itself
 //   (it used to rely on an unused _ui_render_page import kept by a
 //   method/function name clash, fixed in 0.33.186).
+// Updated: convergence decisions lib-ui UI-07, UI-20, UI-23 (one header form,
+//   handlers in functions:) and UI-42 (an event attribute names the handler).
 // Expected output:
 //   ok
 
 libraries: ui
 
-component: tag="canary-widget"
+component CanaryWidget:
 	inputs:
 		string label = "Canary"
 
@@ -26,7 +28,7 @@ component: tag="canary-widget"
 		boolean expanded = false
 		integer count = 0
 
-	events:
+	functions:
 		void toggle()
 			// Fixed: was using !, grammar.ebnf unary_op requires not
 			state.expanded = not state.expanded
@@ -35,7 +37,7 @@ component: tag="canary-widget"
 
 	html:
 		<div class="canary" data-count="{state.count}">
-			<button onclick="toggle()">{label}: {state.count}</button>
+			<button onclick="toggle">{label}: {state.count}</button>
 		</div>
 
 	style:

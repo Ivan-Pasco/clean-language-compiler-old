@@ -18,11 +18,11 @@ libraries: ui
 
 start:
 	storage.local.set("canary", "value")
-	string lv = storage.local.get("canary")
+	string lv = storage.local.get("canary") default ""
 	storage.local.remove("canary")
 	storage.local.clear()
 	storage.session.set("canary", "value")
-	string sv = storage.session.get("canary")
+	string sv = storage.session.get("canary") default ""
 	storage.session.remove("canary")
 	storage.session.clear()
 	// Consume the values so they don't get DCE'd; length is deterministic

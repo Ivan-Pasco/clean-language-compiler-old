@@ -221,6 +221,8 @@ fn type_error_on_model_query_in_class_method_names_the_statement_line() {
 }
 
 #[test]
+// Updated: convergence decisions lib-ui UI-07, UI-20, UI-23 — one component
+// header form and handlers in `functions:` (the line numbers are unchanged).
 fn unknown_function_in_component_event_names_the_event_line() {
     if !plugins_installed(&["frame.ui", "frame.server"]) {
         eprintln!("skipping: frame.ui / frame.server not installed");
@@ -234,11 +236,11 @@ fn unknown_function_in_component_event_names_the_event_line() {
         concat!(
             "libraries: ui, server\n",                         // 1
             "\n",                                              // 2
-            "component: tag=\"demo-box\"\n",                   // 3
+            "component DemoBox:\n",                            // 3
             "\tstate:\n",                                      // 4
             "\t\tinteger count = 0\n",                         // 5
             "\n",                                              // 6
-            "\tevents:\n",                                     // 7
+            "\tfunctions:\n",                                  // 7
             "\t\tvoid bump()\n",                               // 8
             "\t\t\tinteger n = missingEventHelper(1)\n",       // 9
             "\t\t\tstate.count = n\n",                         // 10

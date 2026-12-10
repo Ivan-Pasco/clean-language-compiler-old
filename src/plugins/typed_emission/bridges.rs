@@ -1418,6 +1418,10 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
             if flags & 1 != 0 {
                 func.visibility = Visibility::Public;
             }
+            // bit 3 (8) = browser only: left out of server builds (gap UI-12).
+            if flags & 8 != 0 {
+                func.modifier = crate::ast::FunctionModifier::BrowserOnly;
+            }
             // bit 1 = async/background root — not directly mapped; ignored for now.
             // bit 2 = inline — FunctionModifier::Inline if we ever add it.
 
@@ -1534,6 +1538,10 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
             let mut func = Function::new(name, params, return_type, body, None);
             if flags & 1 != 0 {
                 func.visibility = Visibility::Public;
+            }
+            // bit 3 (8) = browser only: left out of server builds (gap UI-12).
+            if flags & 8 != 0 {
+                func.modifier = crate::ast::FunctionModifier::BrowserOnly;
             }
 
             // Allocate as PendingFunction and return its handle.
@@ -2500,6 +2508,11 @@ fn register_batch_emitters(linker: &mut Linker<PluginState>) -> Result<()> {
                         return 1;
                     }
                 };
+                let mut func = func;
+                // bit 3 (8) = browser only, as for `_emit_function` (gap UI-12).
+                if flags & 8 != 0 {
+                    func.modifier = crate::ast::FunctionModifier::BrowserOnly;
+                }
                 a.expansion.functions.push(func);
             }
 

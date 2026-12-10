@@ -1373,6 +1373,16 @@ impl<'a> PluginExpander<'a> {
             StartPlacement::Program => self.pending_after_start.extend(after_start),
         }
 
+        // Functions a plugin emitted for the browser build only (event
+        // handler and hydration exports) are not part of a server build: the
+        // browser functions they call then never reach the server module
+        // (gap UI-12). A build that is neither (a plain type check) keeps them.
+        let browser_target = crate::target_host_class_override().is_some_and(|h| h == "browser");
+        if self.is_server_build && !self.is_client_build && !browser_target {
+            expansion
+                .functions
+                .retain(|f| f.modifier != crate::ast::FunctionModifier::BrowserOnly);
+        }
         self.pending_functions.extend(expansion.functions);
         self.pending_classes.extend(expansion.classes);
         self.pending_capabilities.extend(expansion.capabilities);

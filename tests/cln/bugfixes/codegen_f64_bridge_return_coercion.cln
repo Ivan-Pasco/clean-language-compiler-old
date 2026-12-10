@@ -25,9 +25,11 @@
 // into a `number` (f64) local. Without the fix this emits invalid WASM with
 // "type mismatch: expected f64, found i32" at local.set. With the fix the
 // codegen emits F64ConvertI32S after the call.
+// Updated: convergence decision lib-ui UI-67 — `_ui_observe_visible` was
+// removed; `_ui_patch` is another bridge with an `i32` result.
 
 libraries: ui
 
 start:
-	number observerId = _ui_observe_visible(".target", "visible")
-	print(observerId.toString())
+	number patched = _ui_patch(".target", "<p>x</p>")
+	print(patched.toString())

@@ -1,0 +1,29 @@
+// Test: bugfixes/component_handler_browser_call_builds_for_server
+// Semantic: bridge host classes — only code a build reaches is checked
+// Fixed in: compiler 0.33.227
+// Convergence decision lib-ui UI-12: a component handler calls browser
+// functions (one through a library helper, one bridge directly); the server
+// build renders the component but never runs the handler, so it builds and
+// imports no browser function. Class methods and bridge alias wrappers are
+// not walk roots; only the browser build exports the handlers.
+// Expected output:
+// Expected compile: success
+
+libraries: ui, server
+
+component ToggleBox:
+	client = "on"
+	state:
+		integer n = 0
+	functions:
+		void flip()
+			n = n + 1
+			ui.addClass(".box", "on")
+			ui.clipboardWrite("copied", "", "")
+	html:
+		<div class="box" onclick="flip">{n}</div>
+
+endpoints:
+	GET "/":
+		ToggleBox b = ToggleBox()
+		return server.html(b.render())

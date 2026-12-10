@@ -1,0 +1,17 @@
+// Test: bugfixes/browser_function_in_server_code_rejected
+// Semantic: bridge host classes — a browser-only bridge reached from server code
+// Fixed in: compiler 0.33.227
+// Convergence decision lib-ui UI-12: a call to a browser function from server
+// code is a compile error. ui.addClass is declared `hosts = ["browser"]`; the
+// endpoint runs on the server.
+// Expected output:
+// Expected error:
+//   error[BRIDGE-HOST-MISMATCH]
+//   bridge function `_ui_add_class` is declared for hosts ["browser"]
+
+libraries: ui, server
+
+endpoints:
+	GET "/":
+		ui.addClass(".box", "on")
+		return server.html("<p>x</p>")

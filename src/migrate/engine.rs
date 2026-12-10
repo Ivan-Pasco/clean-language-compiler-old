@@ -188,13 +188,21 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
                 .unwrap_or(line),
         )
     };
-    let mut current = locale.source;
+    // The ui library's forms (`super::ui`), on the text the locale rules
+    // left.
+    let ui = super::ui::rewrite(&locale.source, path, only);
+    let locale_to_original = |line: usize| {
+        client_to_original(
+            locale
+                .origin
+                .get(line.wrapping_sub(1))
+                .copied()
+                .unwrap_or(line),
+        )
+    };
+    let mut current = ui.source;
     // Original line of each current line.
-    let mut origin: Vec<usize> = locale
-        .origin
-        .iter()
-        .map(|l| client_to_original(*l))
-        .collect();
+    let mut origin: Vec<usize> = ui.origin.iter().map(|l| locale_to_original(*l)).collect();
     let mut changes = validator.changes;
     changes.extend(server.changes.into_iter().map(|mut c| {
         c.line = to_original(c.line);
@@ -228,6 +236,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         c.line = client_to_original(c.line);
         c
     }));
+    changes.extend(ui.changes.into_iter().map(|mut c| {
+        c.line = locale_to_original(c.line);
+        c
+    }));
     let mut auth_todos: Vec<Todo> = auth
         .todos
         .into_iter()
@@ -254,6 +266,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     }));
     auth_todos.extend(locale.todos.into_iter().map(|mut t| {
         t.line = client_to_original(t.line);
+        t
+    }));
+    auth_todos.extend(ui.todos.into_iter().map(|mut t| {
+        t.line = locale_to_original(t.line);
         t
     }));
     let mut outcome = Outcome {

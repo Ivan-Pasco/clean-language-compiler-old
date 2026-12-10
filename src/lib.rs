@@ -1916,6 +1916,7 @@ fn compile_multi_file_impl(
     }
 
     // Plugin Contracts v2 — derive host class from (in priority order):
+    //   0. client_mode — the nested `frontend.wasm` build is always "browser".
     //   1. CLI-supplied override via `set_target_host_class_override` (thread-local),
     //      typically set by `handle_compile` from `--target browser|node|server`.
     //   2. client_mode flag — the nested `frontend.wasm` build forces "browser".
@@ -1931,15 +1932,21 @@ fn compile_multi_file_impl(
     // Strict mode (warnings → errors) is opt-in via either:
     //   - CLI flag `--strict-hosts` (sets the thread-local override), or
     //   - CLEAN_STRICT_HOSTS=1 environment variable (compat).
-    let host_class = target_host_class_override().unwrap_or_else(|| {
-        if client_mode {
-            "browser".to_string()
-        } else if let Some(inferred) = mir_codegen.infer_host_class_from_mir(&mir_result.program) {
-            inferred
-        } else {
-            "server".to_string()
-        }
-    });
+    // The nested client build is the browser build whatever the package
+    // `target:` of the build that started it set (a `target: server`
+    // manifest must not turn frontend.wasm into a server build, whose
+    // browser-only bridges would become no-op stubs, gap UI-12).
+    let host_class = if client_mode {
+        "browser".to_string()
+    } else {
+        target_host_class_override().unwrap_or_else(|| {
+            if let Some(inferred) = mir_codegen.infer_host_class_from_mir(&mir_result.program) {
+                inferred
+            } else {
+                "server".to_string()
+            }
+        })
+    };
     mir_codegen.set_host_class(Some(host_class));
     mir_codegen.set_strict_hosts(strict_hosts_enabled());
     mir_codegen.set_client_mode(client_mode);

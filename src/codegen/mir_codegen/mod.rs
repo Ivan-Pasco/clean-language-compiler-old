@@ -635,7 +635,8 @@ impl MirCodeGenerator<'_> {
             // Phase D: PLUGIN007 is unconditionally an error (was previously
             // a warning promoted with --strict-hosts). All shipped v3 plugins
             // declare `hosts` correctly, so any mismatch surfaces a bug.
-            let host_diagnostics = self.check_bridge_host_classes(&reachable);
+            let host_diagnostics = self
+                .check_bridge_host_classes(&self.collect_reachable_names_from_mir(&mir_program));
             if !host_diagnostics.is_empty() {
                 return Err(host_diagnostics);
             }

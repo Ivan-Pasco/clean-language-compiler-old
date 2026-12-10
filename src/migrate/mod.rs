@@ -22,6 +22,7 @@ pub mod mcp;
 pub mod rules;
 pub mod scan;
 pub mod server;
+pub mod ui;
 pub mod validator;
 
 pub use engine::{Change, Outcome, Todo};
@@ -83,7 +84,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
             if !SKIPPED_DIRS.contains(&name) {
                 walk(&path, out);
             }
-        } else if name.ends_with(".cln") || name.ends_with(".md") {
+        } else if name.ends_with(".cln") || name.ends_with(".md") || name.ends_with(".html") {
             out.push(path);
         }
     }
@@ -106,6 +107,22 @@ pub fn migrate_file_text(path: &Path, text: &str, rule: Option<&str>) -> Outcome
     }
     if path.extension().is_some_and(|e| e == "md") {
         migrate_markdown(path, text, rule)
+    } else if path.extension().is_some_and(|e| e == "html") {
+        // A page or layout of the ui library: only its template forms. Other
+        // `.html` files (content, static files) are not templates.
+        if !ui::is_ui_html(&path.to_string_lossy()) {
+            return Outcome {
+                source: text.to_string(),
+                ..Outcome::default()
+            };
+        }
+        let out = ui::rewrite_html(text, rule);
+        Outcome {
+            source: out.source,
+            changes: out.changes,
+            todos: out.todos,
+            ..Outcome::default()
+        }
     } else {
         engine::migrate_source(text, &path.to_string_lossy(), rule)
     }
@@ -364,7 +381,7 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
             if text
                 .lines()
                 .any(|l| l.trim_start().starts_with(KEEP_MARKER))
-                || path.extension().is_some_and(|e| e == "md")
+                || path.extension().is_some_and(|e| e == "md" || e == "html")
             {
                 continue;
             }

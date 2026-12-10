@@ -1481,6 +1481,11 @@ pub struct RulesBlock {
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub enum FunctionModifier {
     None,
+    /// A function a plugin emitted for the browser build only (typed-emission
+    /// `_emit_function` flag bit 8): the expander leaves it out of server
+    /// builds, so code that only the browser calls (event handler and
+    /// hydration exports) never reaches the server module (gap UI-12).
+    BrowserOnly,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]

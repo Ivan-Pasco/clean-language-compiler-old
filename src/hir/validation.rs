@@ -568,7 +568,7 @@ impl HirValidator {
         };
         for index in 0..context.literal_rules.len() {
             let (names, rule) = &context.literal_rules[index];
-            if name == rule.registered_by {
+            if !rule.registered_by.is_empty() && name == rule.registered_by {
                 if let Some(value) = arguments
                     .get(rule.registered_arg)
                     .and_then(Self::string_literal)
@@ -600,10 +600,24 @@ impl HirValidator {
         let uses = std::mem::take(&mut context.literal_uses);
         for (index, value, location) in uses {
             let rule = &context.literal_rules[index].1;
-            let registered = context
-                .registered_literals
-                .get(&rule.registered_by)
-                .is_some_and(|values| values.contains(&value));
+            let registered = if value.is_empty() && rule.names_function {
+                // `""` is "no handler" where a function takes one
+                // (`ui.clipboardWrite(text, "", "")`).
+                true
+            } else if let Some(prefix) = &rule.prefix {
+                value.starts_with(prefix.as_str())
+            } else if rule.names_function {
+                context.functions.contains_key(&value)
+                    || context
+                        .classes
+                        .values()
+                        .any(|c| c.methods.iter().any(|m| m.name == value))
+            } else {
+                context
+                    .registered_literals
+                    .get(&rule.registered_by)
+                    .is_some_and(|values| values.contains(&value))
+            };
             if !registered {
                 let message = rule.message.replace("{value}", &value);
                 context.errors.push(CompilerError::semantic_error_with_code(
@@ -3018,5 +3032,136 @@ mod concurrency_tests {
                 errors
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod literal_rule_tests {
+    use super::*;
+    use crate::plugins::RegisteredLiteralRule;
+
+    fn loc() -> SourceLocation {
+        SourceLocation {
+            file: "test.cln".to_string(),
+            line: 1,
+            column: 1,
+            byte_start: None,
+            byte_end: None,
+        }
+    }
+
+    fn text(s: &str) -> HirExpression {
+        HirExpression::Literal {
+            value: crate::ast::Value::String(s.to_string()),
+            location: loc(),
+        }
+    }
+
+    fn call(function: &str, arguments: Vec<HirExpression>) -> HirStatement {
+        HirStatement::Expression {
+            expression: HirExpression::Call {
+                function: function.to_string(),
+                arguments,
+                location: loc(),
+            },
+            location: loc(),
+        }
+    }
+
+    fn function(name: &str, statements: Vec<HirStatement>, is_start: bool) -> HirFunction {
+        HirFunction {
+            name: name.to_string(),
+            parameters: vec![],
+            return_type: Some(HirType::Void),
+            body: HirBlock {
+                statements,
+                location: loc(),
+            },
+            is_start,
+            is_private: false,
+            owner_screen: None,
+            location: loc(),
+        }
+    }
+
+    fn program(statements: Vec<HirStatement>) -> HirProgram {
+        HirProgram {
+            strip_checks: false,
+            functions: vec![function("tick", vec![], false)],
+            classes: vec![],
+            start_function: Some(function("__start", statements, true)),
+            imports: vec![],
+            tests: vec![],
+            state: None,
+            watch_blocks: vec![],
+            externals: vec![],
+            capabilities: vec![],
+            screen_blocks: vec![],
+            location: loc(),
+        }
+    }
+
+    fn rules() -> Vec<(Vec<String>, RegisteredLiteralRule)> {
+        vec![
+            (
+                vec!["setVar".to_string()],
+                RegisteredLiteralRule {
+                    arg: 0,
+                    registered_by: String::new(),
+                    registered_arg: 0,
+                    prefix: Some("--".to_string()),
+                    names_function: false,
+                    message: "\"{value}\" is not a CSS custom property".to_string(),
+                },
+            ),
+            (
+                vec!["later".to_string()],
+                RegisteredLiteralRule {
+                    arg: 0,
+                    registered_by: String::new(),
+                    registered_arg: 0,
+                    prefix: None,
+                    names_function: true,
+                    message: "no function \"{value}\"".to_string(),
+                },
+            ),
+        ]
+    }
+
+    fn errors(statements: Vec<HirStatement>) -> Vec<String> {
+        match HirValidator::validate_with_plugin_rules(
+            &program(statements),
+            &[],
+            &rules(),
+            &HashSet::new(),
+        ) {
+            Ok(_) => vec![],
+            Err(errors) => errors.iter().map(|e| e.to_string()).collect(),
+        }
+    }
+
+    /// Gap UI-54: a CSS custom property name literal must start with `--`.
+    #[test]
+    fn prefix_rule_checks_the_literal() {
+        assert!(errors(vec![call("setVar", vec![text("--brand")])]).is_empty());
+        let found = errors(vec![call("setVar", vec![text("brand")])]);
+        assert!(
+            found
+                .iter()
+                .any(|e| e.contains("\"brand\" is not a CSS custom property")),
+            "{found:?}"
+        );
+    }
+
+    /// Gaps UI-42, UI-60: a handler name literal must name a function.
+    #[test]
+    fn names_function_rule_checks_the_literal() {
+        assert!(errors(vec![call("later", vec![text("tick")])]).is_empty());
+        assert!(errors(vec![call("later", vec![text("")])]).is_empty());
+        let found = errors(vec![call("later", vec![text("tock")])]);
+        assert!(
+            found.iter().any(|e| e.contains("no function \"tock\"")),
+            "{found:?}"
+        );
     }
 }

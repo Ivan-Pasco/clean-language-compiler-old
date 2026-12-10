@@ -360,6 +360,11 @@ pub const RULES: &[Rule] = &[
         decision: "4.3, DAT-01..DAT-03, DAT-13, DAT-14, DAT-17, DAT-18, DAT-20, DAT-22, DAT-26, DAT-27, DAT-31, DAT-36, DAT-38",
         summary: "`data M:` → `class M` (app/entities/M.cln) + `data MData:` (app/data/MData.cln); `M.migrate()` → a `migrate \"000_create_<table>\":` block; `x.save()` / `x.delete()` → `Database.save(x)` / `Database.delete(x)`; `M.query(...)` → `M.data.query(...)`; key reads → `x.id!` / `is none`; one-line list clauses → blocks, `paginate:` / `cursor:` sub-blocks flattened; `db.execute(sql, params)` → `db.execute:`; join:/group:/having:, db.query(...), db.begin/commit/rollback and used `Database.*` results are to-dos",
     },
+    Rule {
+        id: "ui-calls",
+        decision: "4.5, 4.6, UI-03, UI-07, UI-14, UI-20, UI-23, UI-24, UI-32, UI-38, UI-40, UI-48, UI-59, UI-63, UI-65, UI-66, UI-67",
+        summary: "`component: tag=\"t\" client=\"c\"` → `component Name:` with `tag = ...` / `client = ...` body settings; component sections in the fixed order (`events:` joins `functions:`, `computed:` moves into `state:`); `integer s = ui.addClass(...)` → `ui.addClass(...)`; `ui.updateAttr` → `ui.setAttr`; `ui.clipboardWriteRaw(t)` → `ui.clipboardWrite(t, \"\", \"\")`; `ui.checked(s) == 1` → `ui.checked(s)`; `storage.local.get(k)` → `... default \"\"`; `cl-external` → `data-reload`; `cl-if={e}` → `cl-if=\"e\"`; `/public/` asset URLs → `/`; event readers, removed functions, directives and tags, and placeholders that are not a name or field path are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -435,6 +440,7 @@ pub const ENFORCED: &[&str] = &[
     "client-calls",
     "locale-calls",
     "data-model",
+    "ui-calls",
 ];
 
 /// Whether the compiler rejects this rule's old form.

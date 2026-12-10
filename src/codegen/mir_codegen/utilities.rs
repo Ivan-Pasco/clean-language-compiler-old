@@ -1410,6 +1410,7 @@ impl MirCodeGenerator<'_> {
             if allowed {
                 continue;
             }
+
             let message = format!(
                 "BRIDGE-HOST-MISMATCH: bridge function `{}` is declared for hosts {:?}, \
                  but this build targets host class `{}`. \
@@ -1495,6 +1496,25 @@ impl MirCodeGenerator<'_> {
     pub(super) fn collect_all_called_names_from_mir(
         &self,
         mir_program: &MirProgram,
+    ) -> HashSet<String> {
+        self.collect_called_names(mir_program, true)
+    }
+
+    /// The names the walk from the roots reaches, without the plugin helpers
+    /// kept only because an unreached function calls them. The bridge-host
+    /// check uses it: a browser handler method of a component is compiled
+    /// into the server module, but nothing there calls it (gap UI-12).
+    pub(super) fn collect_reachable_names_from_mir(
+        &self,
+        mir_program: &MirProgram,
+    ) -> HashSet<String> {
+        self.collect_called_names(mir_program, false)
+    }
+
+    fn collect_called_names(
+        &self,
+        mir_program: &MirProgram,
+        keep_called_helpers: bool,
     ) -> HashSet<String> {
         use crate::mir::mir_types::{MirBinaryOp, MirOperand, MirOperation, MirType};
 
@@ -1647,7 +1667,21 @@ impl MirCodeGenerator<'_> {
                 // roots; everything else is found by BFS reachability from those roots.
                 // This prevents server-only functions (e.g. find_user calling _db_query)
                 // from leaking into frontend.wasm (CLIENT_MODULE_LEAK).
+                // Class methods and constructors are not handlers the host
+                // calls: they run when code reaches them, so they are found
+                // by the walk. A component's browser handlers are methods
+                // only the browser build calls, so a server build does not
+                // reach their browser-only bridges (gap UI-12).
+                let is_class_member = f
+                    .name
+                    .contains(crate::mir::mir_types::CLASS_MEMBER_SEPARATOR);
+                // A bridge alias wrapper (`ui.clipboardWrite` → its bridge) is
+                // not a function of the program either: it is reached when
+                // code calls the alias.
+                let is_bridge_alias = self.language_to_bridge_map.contains_key(f.name.as_str());
                 let is_user_defined = !self.client_mode
+                    && !is_class_member
+                    && !is_bridge_alias
                     && !f.location.file.is_empty()
                     && f.location.file != crate::ast::PLUGIN_OUTPUT_MARKER;
                 if is_exported_by_attr || is_external_call_target || is_user_defined {
@@ -1677,6 +1711,7 @@ impl MirCodeGenerator<'_> {
                     continue;
                 }
             };
+
             if uses_any_to_string(current_func) {
                 names.insert(ANY_TO_STRING_BRIDGE.to_string());
             }
@@ -1797,7 +1832,14 @@ impl MirCodeGenerator<'_> {
         // Layer 3 server imports (_http_*, _req_*, etc.) are NOT affected here
         // because those are never emitted as synthetic SymbolId calls; they come
         // from NamedFunction operands and are correctly gated by the BFS above.
-        for function in mir_program.functions.values() {
+        // The host check (gap UI-12) counts only what the walk reaches: a
+        // browser handler method compiled into a server module is dead code
+        // there.
+        for function in mir_program
+            .functions
+            .values()
+            .filter(|_| keep_called_helpers)
+        {
             if function.location.file == "<plugin-output>" {
                 continue; // dead-code eliminated when unreachable; don't register their imports
             }
@@ -1896,7 +1938,7 @@ impl MirCodeGenerator<'_> {
             .map(|f| f.name.clone())
             .collect();
 
-        if !preamble_names_in_mir.is_empty() {
+        if keep_called_helpers && !preamble_names_in_mir.is_empty() {
             // Resolve any MIR operation form that can reference a callee to
             // the name we'd find in `preamble_names_in_mir`. The fixpoint
             // walked only `MirOperation::Call` initially, but ORM blocks like

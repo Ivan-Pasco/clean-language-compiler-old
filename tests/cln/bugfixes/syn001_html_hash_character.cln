@@ -8,8 +8,10 @@
 //       numbered labels like "#123", and immediately before interpolation
 //       sites like "<td>#{id}</td>"). The lexer now emits it as a pass-through
 //       Identifier token alongside '&' and '\''.
+// Updated: convergence decision lib-ui UI-05 — the template keeps the
+// attribute quotes as written.
 // Expected output:
-//   <a href='#top'>Row #42 #section</a>
+//   <a href="#top">Row #42 #section</a>
 
 libraries: ui
 

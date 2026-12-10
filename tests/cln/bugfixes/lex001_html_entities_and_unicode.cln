@@ -7,8 +7,10 @@
 //       before frame.ui's expand_block could see the raw bytes. The
 //       lexer now emits these as pass-through Identifier tokens so the
 //       parser's byte-range raw extractor captures them intact.
+// Updated: convergence decision lib-ui UI-05 — the template keeps the
+// attribute quotes as written.
 // Expected output:
-//   <a href='/x'>Continue &rarr; &middot; &copy; → © · ®</a>
+//   <a href="/x">Continue &rarr; &middot; &copy; → © · ®</a>
 
 libraries: ui
 

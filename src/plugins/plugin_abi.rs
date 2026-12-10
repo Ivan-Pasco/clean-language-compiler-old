@@ -797,10 +797,21 @@ pub struct PluginFunctionDef {
 pub struct RegisteredLiteralRule {
     /// Zero-based position of the checked argument.
     pub arg: usize,
-    /// The bridge whose calls register the names.
+    /// The bridge whose calls register the names. Empty when the rule
+    /// checks the literal another way (`prefix`, `names_function`).
+    #[serde(default)]
     pub registered_by: String,
     /// Zero-based position of the name in the registering call.
+    #[serde(default)]
     pub registered_arg: usize,
+    /// The literal must start with this text (gap UI-54: a CSS custom
+    /// property name starts with `--`).
+    #[serde(default)]
+    pub prefix: Option<String>,
+    /// The literal must name a function of the program or a method of one
+    /// of its classes (gaps UI-42, UI-60: a handler name given as text).
+    #[serde(default)]
+    pub names_function: bool,
     /// Message of the compile error (SEM002); `{value}` is the literal.
     pub message: String,
 }

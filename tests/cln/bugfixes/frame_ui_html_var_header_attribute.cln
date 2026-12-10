@@ -9,6 +9,9 @@
 // the variable holds the rendered HTML, in start:, functions, class
 // methods and component methods (plugin-emitted class methods now have
 // their own blocks expanded).
+// Updated: convergence decisions lib-ui UI-07, UI-20 (one component header
+// form) and UI-32 (a placeholder holds a name: the method's HTML is read
+// through a computed value).
 // Expected output:
 //   <p>hi</p>
 //   <b>card</b>
@@ -18,9 +21,14 @@
 
 libraries: ui
 
-component: tag="ui-badge"
+component UiBadge:
 	inputs:
 		string label
+
+	state:
+		computed:
+			string badgeHtml
+				return badge()
 
 	functions:
 		string badge()
@@ -29,7 +37,7 @@ component: tag="ui-badge"
 			return b
 
 	html:
-		<div>{!badge()}</div>
+		<div>{!badgeHtml}</div>
 
 start:
 	html var="out":
