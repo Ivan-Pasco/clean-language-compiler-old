@@ -365,6 +365,11 @@ pub const RULES: &[Rule] = &[
         decision: "4.5, 4.6, UI-03, UI-07, UI-14, UI-20, UI-23, UI-24, UI-32, UI-38, UI-40, UI-48, UI-59, UI-63, UI-65, UI-66, UI-67",
         summary: "`component: tag=\"t\" client=\"c\"` → `component Name:` with `tag = ...` / `client = ...` body settings; component sections in the fixed order (`events:` joins `functions:`, `computed:` moves into `state:`); `integer s = ui.addClass(...)` → `ui.addClass(...)`; `ui.updateAttr` → `ui.setAttr`; `ui.clipboardWriteRaw(t)` → `ui.clipboardWrite(t, \"\", \"\")`; `ui.checked(s) == 1` → `ui.checked(s)`; `storage.local.get(k)` → `... default \"\"`; `cl-external` → `data-reload`; `cl-if={e}` → `cl-if=\"e\"`; `/public/` asset URLs → `/`; event readers, removed functions, directives and tags, and placeholders that are not a name or field path are to-dos",
     },
+    Rule {
+        id: "canvas-scene",
+        decision: "4.4, CNV-01, CNV-04, CNV-06, CNV-07, CNV-11, CNV-17..CNV-26, CNV-32, CNV-34..CNV-37, CNV-40, CNV-43, CNV-45, CNV-46, CNV-49",
+        summary: "a `canvasScene:` with a scene-wide `draw:` / `onFrame:` / handlers → an actor class `Stage` (`can CanvasDraw`) with those methods, `on layer` blocks of `draw:` → one actor per layer, placed by a `scene:` block, `state:` first; `background=` → the colour of the bare `canvas.clear`; `canvas.image src=` / `opacity=` → first value / `alpha=`, `canvas.scale x= y=` → `scaleX= scaleY=`, `r=` / `radiusX=` / `radiusY=` → `radius=` / `rx=` / `ry=`, `filled=false` → `stroke=1 strokeColor=`, `canvas.blendMode` → `canvas.blend`, `canvas.clip` with its shape word, old size / text / tint defaults written out; old easing names → family-first; `audio.masterVolume value=` → `audio.setMasterVolume volume=`; `fade` / `instant` transitions → `fadeOut` / `none`; camera.shake defaults and follow `smoothing` (1 - old); path `curveTo cx= cy=` → `quadTo cpX= cpY=`, `closePath` → `closed = true`, `arcTo` radians → degrees; `orient = true` → the angle variable; `tween \"t\"` steps → `play tween \"t\"`; `->` transitions and ramps → `to`; input polling, `time()`, `fps()`, `camera.setPosition` / `setZoom`, the immediate path API, one-line effects and `crossfade` are to-dos",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -441,6 +446,7 @@ pub const ENFORCED: &[&str] = &[
     "locale-calls",
     "data-model",
     "ui-calls",
+    "canvas-scene",
 ];
 
 /// Whether the compiler rejects this rule's old form.

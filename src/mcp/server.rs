@@ -3417,16 +3417,15 @@ fn tool_get_stack_recommendation(
         "game" => (
             vec!["frame.canvas"],
             json!({
-                "app/game/main.cln": "Game entry point with scene setup",
-                "app/game/scenes/": "Game scenes (menu, gameplay, etc.)",
+                "app/canvas/scenes/": "One canvasScene: per file (menu, gameplay, ...): actor classes that can CanvasDraw, placed by scene:",
                 "public/assets/sprites/": "Sprite sheets and images",
                 "public/assets/audio/": "Sound effects and music"
             }),
             vec![
-                "JavaScript Canvas API — use frame.canvas drawing primitives",
+                "JavaScript Canvas API — use actor classes that can CanvasDraw and their draw() primitives",
                 "JS game libraries (Phaser, PixiJS) — use frame.canvas",
-                "JavaScript for input handling — use frame.canvas input functions",
-                "JavaScript for animation — use frame.canvas onFrame and easing",
+                "JavaScript for input handling — use the actor hooks onPointerDown / onKeyDown",
+                "JavaScript for animation — use onFrame(number dt), tweens and easing",
             ],
             "Canvas-based game or interactive graphics application — all in Clean Language",
             None::<Vec<&str>>,

@@ -12,6 +12,7 @@
 
 pub mod auth;
 pub mod bytes;
+pub mod canvas;
 pub mod client;
 pub mod collector;
 pub mod data;

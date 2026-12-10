@@ -7,20 +7,31 @@
 //
 // Updated: convergence decision 01-core-syntax 2.6 — user code cannot
 // declare `_` names; the frame.canvas scene generates the callbacks.
+// Updated: convergence decision 4.4 — the handlers are the hooks of an
+// actor class placed by scene:; background= became its canvas.clear.
 
 libraries: canvas
 
 start:
 	print("canvas")
 
-canvasScene: id="main" width=800 height=600 fps=60 background="#000000"
+canvasScene: id="main" width=800 height=600 fps=60
 
 	state:
 		number clicked = 0.0
 		number mx = 0.0
 
-	onPointerDown: param="px,py"
-		clicked = 1.0
+	class Stage can CanvasDraw
+		functions:
+			public:
+				void draw()
+					canvas.clear color="#000000"
 
-	onPointerMove: param="px,py"
-		mx = px
+				void onPointerDown(number px, number py)
+					clicked = 1.0
+
+				void onPointerMove(number px, number py)
+					mx = px
+
+	scene:
+		Stage

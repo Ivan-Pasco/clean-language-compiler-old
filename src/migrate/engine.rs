@@ -200,9 +200,18 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
                 .unwrap_or(line),
         )
     };
-    let mut current = ui.source;
+    // The canvas library's actor scenes (`super::canvas`), on the text the
+    // ui rules left.
+    let canvas = super::canvas::rewrite(&ui.source, path, only);
+    let ui_to_original = |line: usize| {
+        if line == 0 {
+            return 0;
+        }
+        locale_to_original(ui.origin.get(line.wrapping_sub(1)).copied().unwrap_or(line))
+    };
+    let mut current = canvas.source;
     // Original line of each current line.
-    let mut origin: Vec<usize> = ui.origin.iter().map(|l| locale_to_original(*l)).collect();
+    let mut origin: Vec<usize> = canvas.origin.iter().map(|l| ui_to_original(*l)).collect();
     let mut changes = validator.changes;
     changes.extend(server.changes.into_iter().map(|mut c| {
         c.line = to_original(c.line);
@@ -240,6 +249,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         c.line = locale_to_original(c.line);
         c
     }));
+    changes.extend(canvas.changes.into_iter().map(|mut c| {
+        c.line = ui_to_original(c.line);
+        c
+    }));
     let mut auth_todos: Vec<Todo> = auth
         .todos
         .into_iter()
@@ -270,6 +283,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     }));
     auth_todos.extend(ui.todos.into_iter().map(|mut t| {
         t.line = locale_to_original(t.line);
+        t
+    }));
+    auth_todos.extend(canvas.todos.into_iter().map(|mut t| {
+        t.line = ui_to_original(t.line);
         t
     }));
     let mut outcome = Outcome {
