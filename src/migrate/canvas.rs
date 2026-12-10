@@ -742,6 +742,24 @@ fn convert_scene(
     let has_new = secs
         .iter()
         .any(|s| s.head.text.trim() == "scene:" || s.head.text.trim().starts_with("class "));
+    // A scene already in the actor form is left as written: its values
+    // (follow `smoothing`, `arcTo` angles, text and tint defaults) already
+    // have the new meaning, so converting them again would change it, and
+    // its `scene:` block places actors (`on layer` there is not drawing).
+    if has_new && !has_old {
+        if attr(&head.text, "background").is_some() {
+            todos.push(Todo {
+                line: head.at,
+                rule: CANVAS.to_string(),
+                message:
+                    "`background=` was removed: a Background actor draws canvas.clear color=..."
+                        .to_string(),
+            });
+        }
+        return std::iter::once(head.clone())
+            .chain(body.iter().cloned())
+            .collect();
+    }
 
     // background= → the colour of the bare canvas.clear lines.
     let mut header = head.text.clone();
@@ -939,19 +957,8 @@ fn convert_scene(
     }
 
     if !has_old {
-        if has_new {
-            if let Some(b) = &bg {
-                let _ = b;
-                todos.push(Todo {
-                    line: head.at,
-                    rule: CANVAS.to_string(),
-                    message:
-                        "`background=` was removed: a Background actor draws canvas.clear color=..."
-                            .to_string(),
-                });
-                header = head.text.clone();
-            }
-        }
+        // A scene with neither old blocks nor the actor form (declarations
+        // only): its line-level forms are rewritten in place.
         let mut out = vec![Line {
             text: header,
             at: head.at,
@@ -1509,6 +1516,32 @@ mod tests {
             out.source.contains("canvas.clear color=bg\n"),
             "{}",
             out.source
+        );
+    }
+
+    #[test]
+    fn a_scene_in_the_actor_form_is_untouched() {
+        // Already migrated: values have their new meaning, so a second run
+        // must change nothing (follow smoothing, arcTo degrees, text
+        // defaults, `on layer` placement in scene:).
+        let src = "libraries: canvas\n\ncanvasScene: width=10 height=10\n\n\tstate:\n\t\tnumber heroX = 0.0\n\n\tpath \"loop\":\n\t\tmoveTo x=0 y=0\n\t\tarcTo x=0 y=50 radius=50 startAngle=90 endAngle=270\n\t\tclosed = true\n\n\tcamera:\n\t\tfollowX = heroX\n\t\tsmoothing = 0.9\n\n\tscene:\n\t\tStage\n\t\ton layer \"hud\":\n\t\t\tHudLayer\n\nclass Stage\n\tcan CanvasDraw\n\n\tfunctions:\n\t\tvoid draw()\n\t\t\tcanvas.text value=\"hi\" x=0 y=0\n";
+        let out = rewrite(src, "main.cln", None);
+        assert_eq!(out.source, src);
+        assert!(
+            out.changes.is_empty(),
+            "{:?}",
+            out.changes
+                .iter()
+                .map(|c| c.after.clone())
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            out.todos.is_empty(),
+            "{:?}",
+            out.todos
+                .iter()
+                .map(|t| t.message.clone())
+                .collect::<Vec<_>>()
         );
     }
 

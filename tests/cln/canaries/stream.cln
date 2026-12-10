@@ -1,0 +1,34 @@
+// Test: canaries/stream
+// Namespace: stream (Layer 2 browser, frame.client)
+// Registry entries covered: _stream_open, _stream_close, _stream_on_message,
+//   _stream_on, _stream_is_open
+// Grammar: 5.3 function calls, libraries line
+// Semantic: FUNC-001 bridge function resolution
+// Notes: stream.client.* is the browser side of a STREAM endpoint
+//   (foundation/docs/libraries/client.md §3.6). Each call lowers to a
+//   frame.client helper that imports the matching _stream_* bridge. Runtime
+//   execution needs a browser host; the local runner only prints "ok".
+// Expected output:
+//   ok
+
+libraries: client
+
+start:
+	print("ok")
+
+functions:
+	void follow(string url)
+		stream.client.onMessage(url, "onLog")
+		stream.client.on(url, "task-complete", "onTask")
+		stream.client.open(url)
+		if stream.client.isOpen(url)
+			print("open")
+
+	void stop(string url)
+		stream.client.close(url)
+
+	void onLog(string data)
+		print(data)
+
+	void onTask(string data)
+		print("task " + data)

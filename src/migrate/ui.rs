@@ -548,7 +548,18 @@ fn rewrite_code(line: &str) -> String {
                 let tail = out[end..].trim();
                 let whole_value =
                     before.ends_with('=') && (tail.is_empty() || tail.starts_with("//"));
-                if whole_value && !out[end..].trim_start().starts_with("default") {
+                // `string? x = storage.local.get(k)` already takes the
+                // optional value: no default.
+                let optional_target = before
+                    .trim_end_matches('=')
+                    .split_whitespace()
+                    .next()
+                    .is_some_and(|ty| ty.ends_with('?'))
+                    && before.trim_end_matches('=').split_whitespace().count() >= 2;
+                if whole_value
+                    && !optional_target
+                    && !out[end..].trim_start().starts_with("default")
+                {
                     out.insert_str(end, " default \"\"");
                 }
             }
@@ -698,7 +709,11 @@ fn is_name_path(text: &str) -> bool {
 }
 
 /// To-dos for the markup of one line.
-fn markup_todos(line: &str, at: usize, todos: &mut Vec<Todo>) {
+///
+/// `in_raw` carries, from line to line, whether the text is inside a
+/// `<style>` or `<script>` element: its text is copied as written, so braces
+/// there are no placeholders.
+fn markup_todos(line: &str, at: usize, in_raw: &mut bool, todos: &mut Vec<Todo>) {
     let checks: &[(&str, &str)] = &[
         ("cl-client", "`cl-client`: set hydration with the `client` attribute of a component tag (UI-37)"),
         ("cl-slot", "`cl-slot`: use a `<slot>` element (UI-37)"),
@@ -728,8 +743,21 @@ fn markup_todos(line: &str, at: usize, todos: &mut Vec<Todo>) {
     }
     // Placeholders that are not a name or field path (UI-32).
     let bytes = line.as_bytes();
+    let lower = line.to_ascii_lowercase();
     let mut i = 0;
     while i < bytes.len() {
+        if bytes[i] == b'<' {
+            let rest = &lower[i..];
+            if !*in_raw && (rest.starts_with("<style") || rest.starts_with("<script")) {
+                *in_raw = true;
+            } else if *in_raw && (rest.starts_with("</style") || rest.starts_with("</script")) {
+                *in_raw = false;
+            }
+        }
+        if *in_raw {
+            i += 1;
+            continue;
+        }
         if bytes[i] == b'{' {
             if bytes.get(i + 1) == Some(&b'{') {
                 i += 2;
@@ -864,6 +892,7 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
     // Pass 2: line rewrites. `in_html` tracks markup lines (nested under an
     // `html:` / `html var=...:` / `fallback:` header).
     let mut html_indent: Option<usize> = None;
+    let mut in_raw = false;
     let mut kept: Vec<String> = Vec::with_capacity(staged.len());
     let mut origin: Vec<usize> = Vec::with_capacity(staged.len());
     // Pending action variables per function: (var, indices in kept).
@@ -928,7 +957,7 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
         let mut new = line.clone();
         if html_indent.is_some() {
             new = rewrite_markup(&line);
-            markup_todos(&line, at, &mut out.todos);
+            markup_todos(&line, at, &mut in_raw, &mut out.todos);
         } else if !t.starts_with("//") {
             new = rewrite_code(&line);
             code_todos(&line, at, &own, &mut out.todos);
@@ -1001,9 +1030,10 @@ pub fn rewrite_html(source: &str, only: Option<&str>) -> Rewrite {
         return out;
     }
     let mut kept = Vec::new();
+    let mut in_raw = false;
     for (i, line) in source.split('\n').enumerate() {
         let new = rewrite_markup(line);
-        markup_todos(line, i + 1, &mut out.todos);
+        markup_todos(line, i + 1, &mut in_raw, &mut out.todos);
         if new != line {
             out.changes.push(Change {
                 line: i + 1,
@@ -1068,6 +1098,21 @@ mod tests {
         // `r` is read later: a to-do, the line stays.
         assert!(out.source.contains("integer r = ui.toggleClass"));
         assert!(out.todos.iter().any(|t| t.message.contains("`r`")));
+    }
+
+    #[test]
+    fn already_migrated_forms_are_left_alone() {
+        // An optional target takes storage's string? as it is.
+        let optional = "libraries: ui\n\nfunctions:\n\tvoid f()\n\t\tstring? theme = storage.local.get(\"theme\")\n";
+        let out = rewrite(optional, "main.cln", None);
+        assert_eq!(out.source, optional);
+        assert!(out.changes.is_empty());
+        // Braces in <style> / <script> text are CSS, not placeholders.
+        let styled = "libraries: ui\n\nfunctions:\n\tstring page()\n\t\thtml:\n\t\t\t<style>p > a { color: red }</style>\n\t\t\t<style>\n\t\t\t\tb { margin: 0 }\n\t\t\t</style>\n\t\t\t<p>{title + 1}</p>\n";
+        let out = rewrite(styled, "main.cln", None);
+        let messages: Vec<String> = out.todos.iter().map(|t| t.message.clone()).collect();
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        assert!(messages[0].contains("{title + 1}"), "{messages:?}");
     }
 
     #[test]

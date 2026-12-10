@@ -118,19 +118,25 @@ fn setup_workspace() -> PathBuf {
             "start:\n\tprint(\"hello\")\n",
         )
         .expect("write index.cln");
-        // events: methods follow `foundation/spec/plugins/frame-ui.ebnf
-        // §event_handler_function` — spec form `identifier(params):` with
-        // no return type and a trailing colon, not the typed `void name()`
-        // form. This is what frame.ui v2.12.4+ emits from
-        // expand_component once normalize_handlers is a pass-through.
+        // Updated: convergence decision 04-libraries UI-07, UI-20, UI-23 (one
+        // header form `component Name:` with `tag` / `client` body lines;
+        // handlers are methods in `functions:`, no `events:` section) and
+        // UI-14 (ui actions return nothing).
         fs::write(
             root.join("app/ui/web/components/MyToolbar.cln"),
-            r##"component: tag="my-toolbar" client="on"
-	events:
-		onMount():
-			integer r = _ui_on_event("#btn", "click", "do_thing")
-		do_thing():
-			integer r = _ui_add_class("#target", "active")
+            r##"libraries: ui
+
+component MyToolbar:
+	tag = "my-toolbar"
+	client = "on"
+
+	functions:
+		void onMount()
+			ui.onEvent("#btn", "click", "do_thing")
+
+		void do_thing()
+			ui.addClass("#target", "active")
+
 	html:
 		<button id="btn">Click</button>
 "##,
@@ -331,7 +337,7 @@ fn client_build_carries_per_element_hydration_exports() {
 ///
 /// loader.js dispatches click events to component handlers via
 /// `instance.exports[handlerName]()`. For that lookup to succeed, every method
-/// declared in a component's `events:` block must appear in the WASM export
+/// a component names as a handler must appear in the WASM export
 /// table under its *bare* name — `onMount`, `do_thing`, etc. — not the
 /// qualified `mytoolbar.do_thing` form.
 ///
