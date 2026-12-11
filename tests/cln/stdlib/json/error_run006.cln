@@ -1,0 +1,14 @@
+// Test: stdlib/json/error_run006
+// Semantic: decisions STD-42, STD-52 — json.textToData raises RUN006
+//   (JsonParseError) with its message in error.message and the code in error.code.
+// Expected output:
+//   RUN006
+//   JSON parse error: malformed JSON
+
+start:
+	any data = json.textToData("tru") onError:
+		string code = error.code default "none"
+		print(code)
+		print(error.message)
+		return
+	print("parsed")

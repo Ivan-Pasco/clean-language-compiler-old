@@ -68,6 +68,9 @@ pub(in crate::mir) struct AsyncTaskSpec {
     pub(super) call: TastExpression,
     /// The type the result cell holds, `None` when the result is discarded.
     pub(super) result: Option<(ConcreteType, MirType)>,
+    /// The `onError` handler of a `background` call (ERR-18, ASY-04): run
+    /// in the task instead of logging the failure.
+    pub(super) handler: Option<TastBlock>,
     pub(super) location: SourceLocation,
 }
 
@@ -110,9 +113,28 @@ impl MirBuilder {
         keep_result: bool,
         location: &SourceLocation,
     ) -> Result<(ValueId, LaterBinding), Vec<CompilerError>> {
+        self.emit_async_task_with_handler(context, expression, keep_result, None, location)
+    }
+
+    /// [`Self::emit_async_task`] with the `onError` handler of a
+    /// `background` call; the local variables the handler reads are
+    /// captured with the call's operands.
+    pub(super) fn emit_async_task_with_handler(
+        &mut self,
+        context: &mut FunctionBuildContext,
+        expression: &TastExpression,
+        keep_result: bool,
+        handler: Option<&TastBlock>,
+        location: &SourceLocation,
+    ) -> Result<(ValueId, LaterBinding), Vec<CompilerError>> {
         let mut call = expression.clone();
         let mut captured: Vec<(String, ValueId, MirType)> = Vec::new();
         self.capture_call_operands(context, &mut call, &mut captured)?;
+        if let Some(handler) = handler {
+            let mut names = Vec::new();
+            Self::collect_statement_variable_names(&handler.statements, &mut names);
+            self.capture_named_locals(context, names, &mut captured)?;
+        }
 
         let result = if keep_result {
             match &expression.expr_type {
@@ -174,6 +196,7 @@ impl MirBuilder {
                 .collect(),
             call,
             result,
+            handler: handler.cloned(),
             location: location.clone(),
         });
 
@@ -405,6 +428,17 @@ impl MirBuilder {
     ) -> Result<(), Vec<CompilerError>> {
         let mut names = Vec::new();
         Self::collect_variable_names(expression, &mut names);
+        self.capture_named_locals(context, names, captured)
+    }
+
+    /// Capture, under their own names, those of `names` that are local
+    /// variables of the function being built.
+    fn capture_named_locals(
+        &mut self,
+        context: &mut FunctionBuildContext,
+        names: Vec<(String, TastExpression)>,
+        captured: &mut Vec<(String, ValueId, MirType)>,
+    ) -> Result<(), Vec<CompilerError>> {
         for (name, variable) in names {
             if !Self::is_local(context, &name) || captured.iter().any(|(n, _, _)| *n == name) {
                 continue;
@@ -415,6 +449,74 @@ impl MirBuilder {
             captured.push((name, value, mir_type));
         }
         Ok(())
+    }
+
+    /// The variables `statements` read or set, for
+    /// [`Self::capture_named_locals`].
+    fn collect_statement_variable_names(
+        statements: &[TastStatement],
+        out: &mut Vec<(String, TastExpression)>,
+    ) {
+        for statement in statements {
+            match statement {
+                TastStatement::Expression { expression, .. }
+                | TastStatement::Print { expression, .. }
+                | TastStatement::LaterAssignment { expression, .. } => {
+                    Self::collect_variable_names(expression, out)
+                }
+                TastStatement::Background {
+                    expression,
+                    handler,
+                    ..
+                } => {
+                    Self::collect_variable_names(expression, out);
+                    if let Some(handler) = handler {
+                        Self::collect_statement_variable_names(&handler.statements, out);
+                    }
+                }
+                TastStatement::VariableDeclaration { initializer, .. } => {
+                    if let Some(value) = initializer {
+                        Self::collect_variable_names(value, out);
+                    }
+                }
+                TastStatement::Assignment { target, value, .. } => {
+                    Self::collect_variable_names(target, out);
+                    Self::collect_variable_names(value, out);
+                }
+                TastStatement::Return { value, .. } => {
+                    if let Some(value) = value {
+                        Self::collect_variable_names(value, out);
+                    }
+                }
+                TastStatement::If {
+                    condition,
+                    then_block,
+                    else_block,
+                    ..
+                } => {
+                    Self::collect_variable_names(condition, out);
+                    Self::collect_statement_variable_names(&then_block.statements, out);
+                    if let Some(block) = else_block {
+                        Self::collect_statement_variable_names(&block.statements, out);
+                    }
+                }
+                TastStatement::For { iterable, body, .. } => {
+                    Self::collect_variable_names(iterable, out);
+                    Self::collect_statement_variable_names(&body.statements, out);
+                }
+                TastStatement::While {
+                    condition, body, ..
+                } => {
+                    Self::collect_variable_names(condition, out);
+                    Self::collect_statement_variable_names(&body.statements, out);
+                }
+                TastStatement::Require { condition, .. }
+                | TastStatement::Ensure { condition, .. } => {
+                    Self::collect_variable_names(condition, out)
+                }
+                TastStatement::Break { .. } | TastStatement::Continue { .. } => {}
+            }
+        }
     }
 
     fn collect_variable_names(
@@ -690,6 +792,7 @@ impl MirBuilder {
             error_regions: Vec::new(),
             return_type: ConcreteType::Integer,
             later_bindings: HashMap::new(),
+            task_handler_exit: None,
         };
 
         let env = ValueId(0);
@@ -829,6 +932,28 @@ impl MirBuilder {
             },
         );
         self.current_block = Some(report);
+        if let Some(handler) = &spec.handler {
+            // The handler handles the failure: it runs here, in the task,
+            // and `return` in it ends the task (ERR-18, ASY-04).
+            context.task_handler_exit = Some(finish);
+            context.scope_stack.push(HashMap::new());
+            self.build_statement_list(&mut context, &handler.statements)?;
+            context.scope_stack.pop();
+            context.task_handler_exit = None;
+            if self.current_block.is_some() {
+                self.set_block_terminator(&mut context, MirTerminator::Jump { target: finish });
+            }
+            self.current_block = Some(finish);
+            let cell = self.emit_env_address(&mut context, env, ENV_RESULT_OFFSET, &location);
+            self.set_block_terminator(
+                &mut context,
+                MirTerminator::Return {
+                    value: Some(MirOperand::Value(cell)),
+                },
+            );
+            self.current_block = None;
+            return Ok(context.function);
+        }
         let message = self.new_async_temp(&mut context, MirType::I32, &location);
         self.emit_error_runtime_call(&mut context, "__err_message", Some(message), &location);
         let task_name = self.new_async_temp(&mut context, MirType::I32, &location);

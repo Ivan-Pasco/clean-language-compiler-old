@@ -1,0 +1,67 @@
+// Test: bugfixes/error_value_fields
+// Semantic: ERR-04, ERR-05 — inside an `onError` handler `error` is the
+//   failure, a value with `error.message` (string) and `error.code`
+//   (string?). A failure raised by `error(...)` has no code; a failed
+//   conversion out of `any` has the code RUN021 (decision 1.10). A failure
+//   handled inside a handler does not change the outer handler's `error`.
+// Fixed in: compiler 0.33.233
+// Expected output:
+//   message: boom 1
+//   code: none
+//   fallback: boom 2
+//   any: expected integer, got string
+//   any code: RUN021
+//   inner: boom 5
+//   outer: boom 4
+//   rethrown: cannot load: boom 3
+
+start:
+	first()
+	fallback()
+	conversion()
+	nested()
+	rethrow()
+
+functions:
+	void first()
+		integer a = boom(1) onError:
+			print("message: " + error.message)
+			string code = error.code default "none"
+			print("code: " + code)
+			return
+		print(a.toString())
+
+	integer boom(integer n)
+		if n > 0
+			error("boom " + n.toString())
+		return n
+
+	void fallback()
+		string text = boom(2).toString() onError error.message
+		print("fallback: " + text)
+
+	void conversion()
+		any data = json.textToData("\{\"age\": \"old\"\}")
+		integer age = data.age.asInteger() onError:
+			print("any: " + error.message)
+			string code = error.code default "none"
+			print("any code: " + code)
+			return
+		print(age.toString())
+
+	void nested()
+		boom(4) onError:
+			boom(5) onError:
+				print("inner: " + error.message)
+			print("outer: " + error.message)
+
+	integer load()
+		integer value = boom(3) onError:
+			error("cannot load: " + error.message)
+		return value
+
+	void rethrow()
+		integer v = load() onError:
+			print("rethrown: " + error.message)
+			return
+		print(v.toString())

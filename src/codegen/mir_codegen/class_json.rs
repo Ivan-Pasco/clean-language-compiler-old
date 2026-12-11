@@ -113,7 +113,12 @@ impl MirCodeGenerator<'_> {
         }
         let malloc = self.runtime_function_index("__malloc")?;
         let memcpy = self.runtime_function_index("__memcpy")?;
-        let err_raise = self.runtime_function_index("__err_raise")?;
+        // A conversion out of `any` that fails is RUN021 (decision 1.10).
+        let err_raise = self.runtime_function_index("__err_raise_code")?;
+        let run021 = self
+            .wasm_generator
+            .get_or_create_string_offset(crate::stdlib::json_class::ANY_CONVERSION_CODE)?
+            as i32;
         let not_an_instance = self
             .wasm_generator
             .get_or_create_string_offset(NOT_AN_INSTANCE_MESSAGE)?;
@@ -157,7 +162,7 @@ impl MirCodeGenerator<'_> {
             (
                 ANY_TO_INSTANCE.to_string(),
                 vec![WasmType::I32],
-                Self::any_to_instance_body(err_raise, not_an_instance),
+                Self::any_to_instance_body(err_raise, run021, not_an_instance),
             ),
             (
                 INSTANCE_TEXT_BOX.to_string(),
@@ -182,7 +187,13 @@ impl MirCodeGenerator<'_> {
             bodies.push((
                 name,
                 vec![WasmType::I32],
-                Self::instance_conversion_body(any_to_instance, err_raise, message, &headers),
+                Self::instance_conversion_body(
+                    any_to_instance,
+                    err_raise,
+                    run021,
+                    message,
+                    &headers,
+                ),
             ));
         }
         for (offset, (name, locals, body)) in bodies.into_iter().enumerate() {
@@ -437,6 +448,7 @@ impl MirCodeGenerator<'_> {
     fn instance_conversion_body(
         any_to_instance: u32,
         err_raise: u32,
+        failure_code: i32,
         message: u32,
         headers: &[i32],
     ) -> Vec<Instruction<'static>> {
@@ -464,6 +476,7 @@ impl MirCodeGenerator<'_> {
         }
         code.extend([
             I32Const(message as i32),
+            I32Const(failure_code),
             Call(err_raise),
             I32Const(0),
             Return,
@@ -474,10 +487,15 @@ impl MirCodeGenerator<'_> {
     }
 
     /// `__any_to_instance(box)`. Locals: 0 box, 1 payload.
-    fn any_to_instance_body(err_raise: u32, not_an_instance: u32) -> Vec<Instruction<'static>> {
+    fn any_to_instance_body(
+        err_raise: u32,
+        code: i32,
+        not_an_instance: u32,
+    ) -> Vec<Instruction<'static>> {
         use Instruction::*;
         let raise = [
             I32Const(not_an_instance as i32),
+            I32Const(code),
             Call(err_raise),
             I32Const(0),
             Return,

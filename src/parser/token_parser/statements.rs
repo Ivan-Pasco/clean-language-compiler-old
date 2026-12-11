@@ -1181,6 +1181,22 @@ impl TokenParser {
         let expression = self.parse_expression()?;
         self.check_started_call(&expression, "background", &expression_location);
 
+        // `background f() onError <statement>` / `onError:` + block
+        // (ERR-18, ASY-04): the handler runs in the task when the call
+        // fails, where the task is started.
+        let expression = if self.check(&TokenKind::OnError) {
+            match self.try_parse_on_error_handler()? {
+                Some((error_handler, _)) => Expression::OnErrorBlock {
+                    expression: Box::new(expression),
+                    error_handler,
+                    location: expression_location,
+                },
+                None => expression,
+            }
+        } else {
+            expression
+        };
+
         Ok(Statement::Background {
             expression,
             location: Some(location),

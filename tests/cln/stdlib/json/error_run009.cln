@@ -1,0 +1,14 @@
+// Test: stdlib/json/error_run009
+// Semantic: decisions STD-42, STD-52 — json.textToData raises RUN009
+//   (JsonInvalidStructure) with its message in error.message and the code in error.code.
+// Expected output:
+//   RUN009
+//   JSON parse error: invalid structure
+
+start:
+	any data = json.textToData("\{\"a\" 1\}") onError:
+		string code = error.code default "none"
+		print(code)
+		print(error.message)
+		return
+	print("parsed")

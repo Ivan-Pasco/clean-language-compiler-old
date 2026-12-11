@@ -717,6 +717,15 @@ impl TokenParser {
                     .to_string(),
                 "later result = start fetch()\nprint(result)",
             )),
+            // `error` as a value: the failure in an `onError` handler (its
+            // location lets `cln migrate` rewrite `error` → `error.message`).
+            // (`error(...)` is the raise call, parsed with the names below.)
+            TokenKind::Error if !matches!(self.peek_kind(), Some(TokenKind::LeftParen)) => {
+                let token = self.bump();
+                Ok(Expression::ErrorVariable {
+                    location: token.location,
+                })
+            }
             // Contextual keywords used as names (variables, class/type names).
             kind if Self::is_contextual_name(kind) => {
                 let token = self.bump();

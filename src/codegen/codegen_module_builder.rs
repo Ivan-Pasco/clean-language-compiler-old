@@ -596,21 +596,6 @@ impl super::CodeGenerator {
             self.function_count += 1;
         }
 
-        // http_build_query(paramsPtr: i32, paramsLen: i32) -> i32 (returns query string pointer)
-        let build_query_type =
-            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-        if self.emit_import(
-            "env",
-            "http_build_query",
-            wasm_encoder::EntityType::Function(build_query_type),
-        ) {
-            self.http_import_indices
-                .insert("http_build_query".to_string(), self.function_count);
-            self.function_map
-                .insert("http.buildQuery".to_string(), self.function_count);
-            self.function_count += 1;
-        }
-
         // =========================================
         // HTTP Server functions (for Frame runtime)
         // Only include if explicitly requested (e.g., when using web framework plugins)

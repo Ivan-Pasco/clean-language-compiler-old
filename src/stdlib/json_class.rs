@@ -55,8 +55,24 @@ pub const ANY_ITERABLE: &str = "__any_iterable";
 pub const ANY_LENGTH: &str = "__any_length";
 /// The error `__any_length` raises for a value that has no length.
 const NO_LENGTH_MESSAGE: &str = "value has no length";
-/// The error `__json_decode_v2_or_raise` raises (stdlib-reference.md §8, D5).
-const JSON_PARSE_FAILURE_MESSAGE: &str = "JSON parse failure";
+/// The code of a failed conversion out of `any` (`asInteger()` and its
+/// siblings, `ClassName.fromData`, a typed list or pairs taken from `any`):
+/// `error.code` (decision 1.10, error-codes.md RUN021).
+pub const ANY_CONVERSION_CODE: &str = "RUN021";
+/// The failures of `json.textToData` (decisions STD-42, STD-43, 1.10): the
+/// code `_json_decode_v2` returns negated (`-6` ... `-10`; `0`, from a host
+/// that gives no code, is RUN006), its `error.code` and its message.
+pub const JSON_PARSE_FAILURES: [(i32, &str, &str); 5] = [
+    (6, "RUN006", "JSON parse error: malformed JSON"),
+    (7, "RUN007", "JSON parse error: invalid number"),
+    (8, "RUN008", "JSON parse error: invalid string"),
+    (9, "RUN009", "JSON parse error: invalid structure"),
+    (
+        10,
+        "RUN010",
+        "JSON parse error: nesting deeper than 1000 levels",
+    ),
+];
 /// The check after `_json_encode_v2` / `_json_encode_pretty_v2`: the host
 /// returns 0 when the value holds `bytes`, which have no JSON form
 /// (BOXED_ANY_ABI §2 tag 7); the check raises [`JSON_ENCODE_BYTES_MESSAGE`].
@@ -314,6 +330,10 @@ impl JsonClass {
             .get_function_index("__err_raise")
             .expect("__err_raise must be registered before the JSON helpers");
         let not_a_list_message = codegen.get_or_create_string_offset(NOT_A_LIST_MESSAGE)?;
+        let run021 = codegen.get_or_create_string_offset(ANY_CONVERSION_CODE)?;
+        let err_raise_code_index = codegen
+            .get_function_index("__err_raise_code")
+            .expect("__err_raise_code must be registered before the JSON helpers");
         register_stdlib_function_with_locals(
             codegen,
             JSON_TO_CLN_LIST,
@@ -327,7 +347,8 @@ impl JsonClass {
             ],
             Self::generate_json_to_cln_list_instructions(
                 list_allocate_index,
-                err_raise_index,
+                err_raise_code_index,
+                run021,
                 not_a_list_message,
             ),
         )?;
@@ -426,6 +447,7 @@ impl JsonClass {
         let got_infix = codegen.get_or_create_string_offset(", got ")?;
         let colon = codegen.get_or_create_string_offset(": ")?;
         let missing = codegen.get_or_create_string_offset(": missing")?;
+
         let dot = codegen.get_or_create_string_offset(".")?;
         let open_bracket = codegen.get_or_create_string_offset("[")?;
         let close_bracket = codegen.get_or_create_string_offset("]")?;
@@ -469,7 +491,8 @@ impl JsonClass {
                 Instruction::LocalSet(4),
                 Instruction::End,
                 Instruction::LocalGet(4),
-                Instruction::Call(err_raise_index),
+                Instruction::I32Const(run021 as i32),
+                Instruction::Call(err_raise_code_index),
                 Instruction::I32Const(0),
             ],
         )?;
@@ -488,7 +511,8 @@ impl JsonClass {
                 Instruction::LocalGet(1),
                 Instruction::I32Const(missing as i32),
                 Instruction::Call(string_concat_index),
-                Instruction::Call(err_raise_index),
+                Instruction::I32Const(run021 as i32),
+                Instruction::Call(err_raise_code_index),
                 Instruction::I32Const(0),
             ],
         )?;
@@ -574,7 +598,8 @@ impl JsonClass {
             list_allocate: list_allocate_index,
             pairs_new: pairs_new_index,
             pairs_set: pairs_set_index,
-            err_raise: err_raise_index,
+            err_raise_code: err_raise_code_index,
+            run021,
             empty_string: codegen.get_or_create_string_offset("")?,
             messages,
         };
@@ -608,22 +633,26 @@ impl JsonClass {
 
         // __json_decode_v2_or_raise(raw: i32) -> i32
         // Post-check wrapper around a `_json_decode_v2` bridge return value.
-        // Per D5 raises the error "JSON parse failure" when the bridge
-        // returned the 0 sentinel; otherwise returns the pointer unchanged.
+        // A result <= 0 is a failure: -6..-10 raise RUN006..RUN010 with
+        // their messages (decisions STD-42, STD-43); 0 or an unknown value
+        // raises RUN006. Otherwise returns the pointer unchanged.
         // Emitted by mir_builder/types.rs for `json.textToData` /
         // `json.decode`.
-        let parse_failure_message =
-            codegen.get_or_create_string_offset(JSON_PARSE_FAILURE_MESSAGE)?;
+        let mut parse_failures = Vec::new();
+        for (number, code, message) in JSON_PARSE_FAILURES {
+            parse_failures.push((
+                number,
+                codegen.get_or_create_string_offset(code)?,
+                codegen.get_or_create_string_offset(message)?,
+            ));
+        }
         register_stdlib_function_with_locals(
             codegen,
             "__json_decode_v2_or_raise",
-            &[WasmType::I32],    // raw bridge result (0 on parse failure)
+            &[WasmType::I32],    // raw bridge result (<= 0 on a parse failure)
             Some(WasmType::I32), // returns non-zero boxed-Any pointer
             &[],
-            Self::generate_json_decode_v2_or_raise_instructions(
-                err_raise_index,
-                parse_failure_message,
-            ),
+            Self::generate_json_decode_or_raise_instructions(err_raise_code_index, &parse_failures),
         )?;
 
         // __json_encode_v2_or_raise(text: i32) -> i32: the same check after
@@ -1525,7 +1554,8 @@ impl JsonClass {
     /// Locals: 0 any_ptr (param), 1 raw_array_ptr, 2 count, 3 list_ptr, 4 i.
     fn generate_json_to_cln_list_instructions(
         list_allocate_idx: u32,
-        err_raise_idx: u32,
+        err_raise_code_idx: u32,
+        run021: u32,
         not_a_list_message: u32,
     ) -> Vec<Instruction<'static>> {
         use wasm_encoder::BlockType;
@@ -1556,7 +1586,8 @@ impl JsonClass {
             Instruction::I32Ne,
             Instruction::If(BlockType::Empty),
             Instruction::I32Const(not_a_list_message as i32),
-            Instruction::Call(err_raise_idx),
+            Instruction::I32Const(run021 as i32),
+            Instruction::Call(err_raise_code_idx),
             Instruction::I32Const(0),
             Instruction::Return,
             Instruction::End,
@@ -2147,12 +2178,58 @@ impl JsonClass {
 
     /// Generate WASM body for `__json_decode_v2_or_raise(raw: i32) -> i32`.
     ///
+    /// A result > 0 is the decoded value. Otherwise the host returned the
+    /// failure's code negated (`-6` ... `-10`, BOXED_ANY_ABI §6), or `0`
+    /// from a host that gives no code: raise the failure with its
+    /// `error.code` (RUN006 ... RUN010; 0 and unknown values are RUN006).
+    fn generate_json_decode_or_raise_instructions(
+        err_raise_code_idx: u32,
+        failures: &[(i32, u32, u32)],
+    ) -> Vec<Instruction<'static>> {
+        use wasm_encoder::BlockType;
+        let mut code = vec![
+            Instruction::LocalGet(0),
+            Instruction::I32Const(0),
+            Instruction::I32GtS,
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(0),
+            Instruction::Return,
+            Instruction::End,
+        ];
+        for (number, code_text, message) in failures {
+            code.extend([
+                Instruction::I32Const(0),
+                Instruction::LocalGet(0),
+                Instruction::I32Sub,
+                Instruction::I32Const(*number),
+                Instruction::I32Eq,
+                Instruction::If(BlockType::Empty),
+                Instruction::I32Const(*message as i32),
+                Instruction::I32Const(*code_text as i32),
+                Instruction::Call(err_raise_code_idx),
+                Instruction::I32Const(0),
+                Instruction::Return,
+                Instruction::End,
+            ]);
+        }
+        let (_, generic_code, generic_message) = failures[0];
+        code.extend([
+            Instruction::I32Const(generic_message as i32),
+            Instruction::I32Const(generic_code as i32),
+            Instruction::Call(err_raise_code_idx),
+            Instruction::I32Const(0),
+        ]);
+        code
+    }
+
+    /// The check after `_json_encode_v2` / `_json_encode_pretty_v2`.
+    ///
     /// Layout:
     ///   local 0: raw (param)
     ///
-    /// Semantics (Delivery 2 §D5): if raw != 0, return raw; else raise the
-    /// error "JSON parse failure" (`__err_raise`), which an `onError`
-    /// handler catches; outside every handler it stops the program.
+    /// If raw != 0, return raw; else raise `message` (`__err_raise`, no
+    /// code), which an `onError` handler catches; outside every handler it
+    /// stops the program.
     fn generate_json_decode_v2_or_raise_instructions(
         err_raise_idx: u32,
         parse_failure_message: u32,
@@ -2570,7 +2647,9 @@ struct AnyConvertRuntime {
     list_allocate: u32,
     pairs_new: u32,
     pairs_set: u32,
-    err_raise: u32,
+    /// `__err_raise_code`, with the code RUN021 (`run021`).
+    err_raise_code: u32,
+    run021: u32,
     empty_string: u32,
     /// The error message of each descriptor code.
     messages: Vec<(u8, u32)>,
@@ -2618,7 +2697,8 @@ impl AnyConvertRuntime {
             .expect("every descriptor code has a message");
         vec![
             Instruction::I32Const(message as i32),
-            Instruction::Call(self.err_raise),
+            Instruction::I32Const(self.run021 as i32),
+            Instruction::Call(self.err_raise_code),
             Instruction::I32Const(0),
             Instruction::Return,
         ]

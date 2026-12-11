@@ -10,7 +10,7 @@ start:
 functions:
 	void report()
 		integer total = loadTotal() onError:
-			print("caught: {error}")
+			print("caught: {error.message}")
 			return
 		print("total {total}")
 

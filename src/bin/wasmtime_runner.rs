@@ -622,9 +622,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             allocate_string_in_memory(&memory, &mut caller, &decoded)
         },
     )?;
-    linker.func_wrap("env", "http_build_query", |_: i32, _: i32| -> Result<i32> {
-        Err(unavailable("http_build_query"))
-    })?;
 
     linker.func_wrap(
         "env",

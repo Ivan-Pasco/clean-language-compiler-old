@@ -37,7 +37,7 @@ start:
 	string text = "yes"
 	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
 	text.toBoolean() onError:
-		print("caught: " + error)
+		print("caught: " + error.message)
 	any data = json.textToData("{\"on\": \"true\", \"word\": \"maybe\"}")
 	print(data.on.asString().toBoolean())
 	boolean e = data.word.asString().toBoolean() onError false

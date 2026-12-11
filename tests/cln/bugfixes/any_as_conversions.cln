@@ -47,8 +47,8 @@ start:
 	print(data.whole.asInteger())
 	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler that falls through may only guard a value that is not used
 	data.name.asInteger() onError:
-		print(error)
+		print(error.message)
 	data.rate.asInteger() onError:
-		print(error)
+		print(error.message)
 	integer c = data.name.asInteger() onError -1
 	print(c)

@@ -291,8 +291,17 @@ impl<'a> Walker<'a> {
                 self.lvalue(target);
             }
             HirStatement::Expression { expression, .. }
-            | HirStatement::Background { expression, .. }
             | HirStatement::Print { expression, .. } => self.expression(expression),
+            HirStatement::Background {
+                expression,
+                handler,
+                ..
+            } => {
+                self.expression(expression);
+                if let Some(handler) = handler {
+                    self.block(handler);
+                }
+            }
             HirStatement::Return { value, .. } => {
                 if let Some(value) = value {
                     self.expression(value);

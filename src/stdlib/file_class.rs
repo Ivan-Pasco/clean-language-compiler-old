@@ -111,12 +111,14 @@ impl FileClass {
         // registered. Generating the `file.delete` wrapper in that case would
         // reference a missing import (E007, mirrors HttpClass fix in 0.30.71).
         if codegen.get_file_import_index("file_read").is_some() {
-            register_stdlib_function(
+            let body = self.generate_read(codegen)?;
+            register_stdlib_function_with_locals(
                 codegen,
                 "file.read",
                 &[WasmType::I32],
                 Some(WasmType::I32),
-                self.generate_read(codegen)?,
+                &[WasmType::I32], // 1: the host's result
+                body,
             )?;
         }
 
@@ -139,33 +141,30 @@ impl FileClass {
         }
 
         if codegen.get_file_import_index("file_write").is_some() {
+            let body = self.generate_write(codegen)?;
             register_stdlib_function(
                 codegen,
                 "file.write",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
-                self.generate_write(codegen)?,
+                None,
+                body,
             )?;
         }
 
         if codegen.get_file_import_index("file_append").is_some() {
+            let body = self.generate_append(codegen)?;
             register_stdlib_function(
                 codegen,
                 "file.append",
                 &[WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
-                self.generate_append(codegen)?,
+                None,
+                body,
             )?;
         }
 
         if codegen.get_file_import_index("file_delete").is_some() {
-            register_stdlib_function(
-                codegen,
-                "file.delete",
-                &[WasmType::I32],
-                Some(WasmType::I32),
-                self.generate_delete(codegen)?,
-            )?;
+            let body = self.generate_delete(codegen)?;
+            register_stdlib_function(codegen, "file.delete", &[WasmType::I32], None, body)?;
         }
 
         Ok(())
@@ -188,7 +187,8 @@ impl FileClass {
     /// `file.lines(path)`: the file's text split on `\n` into a
     /// `list<string>`. A `\r` before a `\n` is dropped, and so is the empty
     /// piece after the last `\n`, so `"a\nb\n"` is `["a", "b"]` and an empty
-    /// or unreadable file is an empty list.
+    /// file is an empty list. A file that cannot be read is a failure, as for
+    /// `file.read`.
     fn generate_lines(
         &self,
         codegen: &mut CodeGenerator,
@@ -227,9 +227,17 @@ impl FileClass {
         };
 
         let mut code = vec![
-            // list = string.split(file.read(path), "\n")
+            // list = string.split(file.read(path), "\n"); a file that
+            // cannot be read raised its failure: pass it on.
             Instruction::LocalGet(0),
             Instruction::Call(read),
+            Instruction::LocalTee(1),
+            Instruction::I32Eqz,
+            Instruction::If(BlockType::Empty),
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(1),
             Instruction::I32Const(newline as i32),
             Instruction::Call(split),
             Instruction::LocalSet(1),
@@ -313,7 +321,10 @@ impl FileClass {
         Ok(code)
     }
 
-    fn generate_read(&self, codegen: &CodeGenerator) -> Result<Vec<Instruction>, CompilerError> {
+    fn generate_read(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
         let import_index = codegen.get_file_import_index("file_read").ok_or_else(|| {
             CompilerError::codegen_error(
                 "File import function 'file_read' not found",
@@ -334,10 +345,71 @@ impl FileClass {
             }),
             Instruction::I32Const(8192),
             Instruction::Call(import_index),
+            Instruction::LocalTee(1),
+            // The host returns 0 when the file cannot be read (missing,
+            // unreadable, not UTF-8): a failure, never an empty text
+            // (decisions ERR-13, STD-25).
+            Instruction::I32Eqz,
+            Instruction::If(BlockType::Empty),
+        ]
+        .into_iter()
+        .chain(Self::raise_with_path(codegen, "cannot read the file ", 0)?)
+        .chain([
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(1),
+        ])
+        .collect())
+    }
+
+    /// Raise the failure `<prefix><path>` (the path in local `path`), the
+    /// message of a file operation the host could not do (decisions ERR-13,
+    /// STD-24). The failure has no registered code.
+    fn raise_with_path(
+        codegen: &mut CodeGenerator,
+        prefix: &str,
+        path: u32,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let missing = |name: &str| {
+            CompilerError::codegen_error(
+                format!("Function '{name}' must be registered before the file operations"),
+                None,
+                None,
+            )
+        };
+        let concat = codegen
+            .get_function_index("__string_concat")
+            .ok_or_else(|| missing("__string_concat"))?;
+        let raise = codegen
+            .get_function_index("__err_raise")
+            .ok_or_else(|| missing("__err_raise"))?;
+        let prefix = codegen.get_or_create_string_offset(prefix)?;
+        Ok(vec![
+            Instruction::I32Const(prefix as i32),
+            Instruction::LocalGet(path),
+            Instruction::Call(concat),
+            Instruction::Call(raise),
         ])
     }
 
-    fn generate_write(&self, codegen: &CodeGenerator) -> Result<Vec<Instruction>, CompilerError> {
+    /// The end of `file.write` / `file.append` / `file.delete`: the host's
+    /// result 0 is a failure, raised with `<prefix><path>`; the operation
+    /// itself gives no value (decision STD-24).
+    fn raise_unless_done(
+        codegen: &mut CodeGenerator,
+        prefix: &str,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let mut code = vec![Instruction::I32Eqz, Instruction::If(BlockType::Empty)];
+        code.extend(Self::raise_with_path(codegen, prefix, 0)?);
+        code.push(Instruction::End);
+        Ok(code)
+    }
+
+    fn generate_write(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
         let import_index = codegen.get_file_import_index("file_write").ok_or_else(|| {
             CompilerError::codegen_error(
                 "File import function 'file_write' not found",
@@ -346,7 +418,7 @@ impl FileClass {
             )
         })?;
 
-        Ok(vec![
+        let mut code = vec![
             Instruction::LocalGet(0),
             Instruction::I32Const(4),
             Instruction::I32Add,
@@ -366,10 +438,15 @@ impl FileClass {
                 memory_index: 0,
             }),
             Instruction::Call(import_index),
-        ])
+        ];
+        code.extend(Self::raise_unless_done(codegen, "cannot write the file ")?);
+        Ok(code)
     }
 
-    fn generate_append(&self, codegen: &CodeGenerator) -> Result<Vec<Instruction>, CompilerError> {
+    fn generate_append(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
         let import_index = codegen
             .get_file_import_index("file_append")
             .ok_or_else(|| {
@@ -380,7 +457,7 @@ impl FileClass {
                 )
             })?;
 
-        Ok(vec![
+        let mut code = vec![
             Instruction::LocalGet(0),
             Instruction::I32Const(4),
             Instruction::I32Add,
@@ -400,10 +477,18 @@ impl FileClass {
                 memory_index: 0,
             }),
             Instruction::Call(import_index),
-        ])
+        ];
+        code.extend(Self::raise_unless_done(
+            codegen,
+            "cannot append to the file ",
+        )?);
+        Ok(code)
     }
 
-    fn generate_delete(&self, codegen: &CodeGenerator) -> Result<Vec<Instruction>, CompilerError> {
+    fn generate_delete(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
         let import_index = codegen
             .get_file_import_index("file_delete")
             .ok_or_else(|| {
@@ -414,7 +499,7 @@ impl FileClass {
                 )
             })?;
 
-        Ok(vec![
+        let mut code = vec![
             Instruction::LocalGet(0),
             Instruction::I32Const(4),
             Instruction::I32Add,
@@ -425,7 +510,9 @@ impl FileClass {
                 memory_index: 0,
             }),
             Instruction::Call(import_index),
-        ])
+        ];
+        code.extend(Self::raise_unless_done(codegen, "cannot delete the file ")?);
+        Ok(code)
     }
 
     fn generate_exists(&self, codegen: &CodeGenerator) -> Result<Vec<Instruction>, CompilerError> {

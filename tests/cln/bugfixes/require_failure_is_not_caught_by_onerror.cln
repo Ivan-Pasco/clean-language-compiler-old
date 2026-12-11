@@ -13,7 +13,7 @@
 
 start:
 	checkAge(200) onError:
-		print("caught: " + error)
+		print("caught: " + error.message)
 	print("not reached")
 
 functions:

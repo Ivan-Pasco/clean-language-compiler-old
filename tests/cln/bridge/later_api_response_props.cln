@@ -15,7 +15,7 @@ libraries: client
 
 start:
 	later ApiResponse result = start api.get("/api/users", {Accept: "application/json"}) onError:
-		print("no response: " + error)
+		print("no response: " + error.message)
 		return
 	if result.ok
 		any users = result.data()

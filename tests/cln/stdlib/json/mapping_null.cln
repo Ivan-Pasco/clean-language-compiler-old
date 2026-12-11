@@ -1,0 +1,13 @@
+// Test: stdlib/json/mapping_null
+// Semantic: decision STD-52 — one test per row of the JSON type mapping
+//   (stdlib core.md "JSON Type Mapping"): JSON null is none.
+// Expected output:
+//   none
+//   true
+//   null
+
+start:
+	any data = json.textToData("null")
+	print(data.typeName())
+	print(data is none)
+	print(json.dataToText(data))

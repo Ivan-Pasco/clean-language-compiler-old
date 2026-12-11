@@ -2135,7 +2135,6 @@ impl MirCodeGenerator<'_> {
             ("http.postForm", "http_post_form"),
             ("http.encodeUrl", "http_encode_url"),
             ("http.decodeUrl", "http_decode_url"),
-            ("http.buildQuery", "http_build_query"),
             // camelCase http.getResponseHeaders + client-config setters:
             // dot→underscore expansion produces the wrong snake_case import
             // name (e.g. "http_getResponseHeaders" vs. actual

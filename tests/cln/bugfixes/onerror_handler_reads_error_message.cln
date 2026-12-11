@@ -30,19 +30,19 @@
 // an ordinary name.
 
 start:
-	string a = failsValue("one") onError error
+	string a = failsValue("one") onError error.message
 	print("fallback=" + a)
-	string b = failsValue("two") onError "got " + error
+	string b = failsValue("two") onError "got " + error.message
 	print(b)
 	failsValue("three") onError:
-		print("block=" + error)
+		print("block=" + error.message)
 	standalone()
-	string r = tx() onError "outer=" + error
+	string r = tx() onError "outer=" + error.message
 	print(r)
 	nested()
-	string empty = failsValue("") onError "[" + error + "]"
+	string empty = failsValue("") onError "[" + error.message + "]"
 	print("empty=" + empty)
-	string ok = good() onError "unused " + error
+	string ok = good() onError "unused " + error.message
 	print("ok=" + ok)
 	string errorValue = "not the message"
 	print("local=" + errorValue)
@@ -57,19 +57,19 @@ functions:
 
 	void standalone()
 		string v = failsValue("four") onError:
-			print("standalone=" + error)
+			print("standalone=" + error.message)
 			return
 		print("unreachable " + v)
 
 	string tx()
 		print("begin")
 		string v = failsValue("step failed") onError:
-			print("rollback after " + error)
+			print("rollback after " + error.message)
 			error("transaction failed")
 		return v
 
 	void nested()
 		failsValue("outer") onError:
 			failsValue("inner") onError:
-				print("inner=" + error)
-			print("outer=" + error)
+				print("inner=" + error.message)
+			print("outer=" + error.message)

@@ -70,6 +70,7 @@ impl MirBuilder {
             error_regions: Vec::new(),
             return_type: tast_function.return_type.clone(),
             later_bindings: HashMap::new(),
+            task_handler_exit: None,
         };
 
         // For class methods and constructors, add implicit 'this' parameter as the first parameter

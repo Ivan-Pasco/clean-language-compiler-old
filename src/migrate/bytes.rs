@@ -16,6 +16,8 @@
 //! A line that already has the new form is left alone, so a second run
 //! changes nothing.
 
+use std::collections::HashSet;
+
 use super::engine::Change;
 use super::server::{code_mask, find_calls};
 
@@ -40,6 +42,7 @@ pub fn rewrite(source: &str, uses_server: bool, uses_storage: bool) -> Rewrite {
         return out;
     }
     let mut lines: Vec<String> = source.split('\n').map(str::to_string).collect();
+    let bytes_names = bytes_variables(&lines);
     for (i, line) in lines.iter_mut().enumerate() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with("//") {
@@ -47,7 +50,7 @@ pub fn rewrite(source: &str, uses_server: bool, uses_storage: bool) -> Rewrite {
         }
         let mut new = line.clone();
         if uses_storage {
-            new = storage_content(&new);
+            new = storage_content(&new, &bytes_names);
         }
         if uses_server {
             new = body_handle(&new);
@@ -65,6 +68,29 @@ pub fn rewrite(source: &str, uses_server: bool, uses_storage: bool) -> Rewrite {
     }
     out.source = lines.join("\n");
     out
+}
+
+/// Names the text declares `bytes` (variables and parameters): a value that
+/// is already `bytes` needs no conversion (compiler-old #159).
+fn bytes_variables(lines: &[String]) -> HashSet<String> {
+    let mut names = HashSet::new();
+    for line in lines {
+        let code = match super::server::comment_start(line) {
+            Some(end) => &line[..end],
+            None => line.as_str(),
+        };
+        let tokens: Vec<&str> = code
+            .split(|c: char| c.is_whitespace() || c == '(' || c == ',' || c == ')')
+            .filter(|s| !s.is_empty())
+            .collect();
+        for w in tokens.windows(2) {
+            let is_name = w[1].chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            if w[0] == "bytes" && is_name {
+                names.insert(w[1].to_string());
+            }
+        }
+    }
+    names
 }
 
 /// Whether `text` is one value the conversion can be appended to without
@@ -93,7 +119,7 @@ fn convert(value: &str, method: &str) -> String {
 
 /// `storage.write(p, text)` → `storage.write(p, text.toBytes())`;
 /// `storage.read(p)` → `storage.read(p).toText()`.
-fn storage_content(line: &str) -> String {
+fn storage_content(line: &str, bytes_names: &HashSet<String>) -> String {
     let mut text = line.to_string();
     for call in find_calls(&text, "storage.write").into_iter().rev() {
         let [path, content] = call.args.as_slice() else {
@@ -110,6 +136,7 @@ fn storage_content(line: &str) -> String {
             || content == "req.body.toText()"
             || content.ends_with(".toBytes()")
             || content.ends_with(".content")
+            || bytes_names.contains(content)
         {
             // Already bytes (the body, an upload, converted text).
             content
@@ -252,6 +279,18 @@ mod tests {
 
     fn run(src: &str, server: bool, storage: bool) -> String {
         rewrite(src, server, storage).source
+    }
+
+    #[test]
+    fn a_value_declared_bytes_is_not_converted() {
+        // compiler-old #159: `body` is already `bytes`.
+        let src = "endpoints:\n\tPOST \"/save\":\n\t\tbytes body = req.body\n\t\tstorage.write(\"a.bin\", body) onError:\n\t\t\treturn 1\n";
+        assert_eq!(rewrite(src, true, true).changes.len(), 0);
+        let param = "functions:\n\tvoid keep(bytes data)\n\t\tstorage.write(\"a.bin\", data)\n";
+        assert_eq!(rewrite(param, false, true).changes.len(), 0);
+        // A text value still gets its conversion.
+        let text = "start:\n\tstring body = \"x\"\n\tstorage.write(\"a.txt\", body)\n";
+        assert_eq!(rewrite(text, false, true).changes.len(), 1);
     }
 
     #[test]

@@ -30,13 +30,13 @@ start:
 	matrix<integer> big = [[2000000000, 0], [0, 2000000000]]
 	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow
 	sing.inverse() onError:
-		print(error)
+		print(error.message)
 	matrix<integer> doubled = big + big onError:
-		print(error)
+		print(error.message)
 		return
 	print(doubled)
 	print("after")
 	matrix<integer> sum = a + b onError:
-		print(error)
+		print(error.message)
 		return
 	print("not reached")

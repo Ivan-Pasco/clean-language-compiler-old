@@ -1,0 +1,40 @@
+// Test: bugfixes/json_error_codes
+// Semantic: STD-42, STD-43, ERR-15 — `json.textToData` raises one of five
+//   codes (decision 1.10): RUN006 malformed, RUN007 number, RUN008 string,
+//   RUN009 structure, RUN010 nesting deeper than 1000 levels. 1000 levels
+//   parse.
+// Fixed in: compiler 0.33.233
+// Expected output:
+//   RUN006 JSON parse error: malformed JSON
+//   RUN007 JSON parse error: invalid number
+//   RUN008 JSON parse error: invalid string
+//   RUN009 JSON parse error: invalid structure
+//   RUN010 JSON parse error: nesting deeper than 1000 levels
+//   1000 levels: ok
+
+start:
+	show("tru")
+	show("[01]")
+	show("[\"a\\x\"]")
+	show("[1,]")
+	show(nested(1001))
+	any deep = json.textToData(nested(1000)) onError:
+		print("1000 levels: " + error.message)
+		return
+	print("1000 levels: ok")
+
+functions:
+	void show(string text)
+		any value = json.textToData(text) onError:
+			string code = error.code default "none"
+			print(code + " " + error.message)
+			return
+		print("parsed: " + text)
+
+	string nested(integer depth)
+		string open = ""
+		string close = ""
+		iterate i in 1 to depth
+			open = open + "["
+			close = close + "]"
+		return open + close

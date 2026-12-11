@@ -1311,18 +1311,20 @@ impl GlobalSymbolTable {
             // bridge ABI). Per BUILTIN-NAMESPACE-OVERREACH Sub-A finalize.
             // File namespace functions
             ("file.read", vec![HirType::String], HirType::String),
+            // write / append / delete give no value: a failure raises
+            // (decisions ERR-13, STD-24).
             (
                 "file.write",
                 vec![HirType::String, HirType::String],
-                HirType::Boolean,
+                HirType::Void,
             ),
             (
                 "file.append",
                 vec![HirType::String, HirType::String],
-                HirType::Boolean,
+                HirType::Void,
             ),
             ("file.exists", vec![HirType::String], HirType::Boolean),
-            ("file.delete", vec![HirType::String], HirType::Boolean),
+            ("file.delete", vec![HirType::String], HirType::Void),
             (
                 "file.lines",
                 vec![HirType::String],

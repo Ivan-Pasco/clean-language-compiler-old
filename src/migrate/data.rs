@@ -1087,12 +1087,7 @@ fn saved_flag(line: &str) -> Option<(String, String)> {
 
 /// Whether the `name...)` call on `line` is the whole statement.
 fn is_statement_call(line: &str, name: &str) -> bool {
-    let mask = code_mask(line);
-    let code_end = (0..line.len())
-        .find(|&i| {
-            line.as_bytes()[i] == b'/' && line.as_bytes().get(i + 1) == Some(&b'/') && mask[i]
-        })
-        .unwrap_or(line.len());
+    let code_end = super::server::comment_start(line).unwrap_or(line.len());
     let t = line[..code_end].trim();
     t.starts_with(name) && (t.ends_with(')') || t.ends_with("onError:") || t.contains(") onError"))
 }
@@ -1559,6 +1554,15 @@ mod tests {
         let r = run(src);
         assert_eq!(r.todos.len(), 1, "{:?}", r.todos);
         assert_eq!(r.todos[0].line, 4);
+    }
+
+    #[test]
+    fn a_delete_statement_with_a_comment_is_left_alone() {
+        // compiler-old #159.
+        let src = "libraries: data\n\nstart:\n\tDatabase.delete(user)         // lenient \u{2014} no-op if row missing\n\tDatabase.deleteOrFail(user)   // strict \u{2014} raises an error if row missing\n";
+        let r = run(src);
+        assert!(r.todos.is_empty(), "{:?}", r.todos);
+        assert_eq!(r.source, src);
     }
 
     #[test]

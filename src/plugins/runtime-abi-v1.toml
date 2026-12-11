@@ -845,14 +845,6 @@ host_class = "all"
 semantics  = "stub"
 source     = "wasm_adapter.rs:2543"
 
-[[bridge]]
-name       = "http_build_query"
-module     = "env"
-params     = ["i32", "i32"]
-returns    = "i32"
-host_class = "all"
-semantics  = "stub"
-source     = "wasm_adapter.rs:2550"
 
 # =============================================================================
 # Group: http_server
@@ -1511,13 +1503,12 @@ source     = "wasm_adapter.rs:3070"
 #     (serde_json::to_string; JS JSON.stringify(v)). Two named entrypoints —
 #     no boolean flag.
 #   - _json_decode_v2 input is a raw string as (ptr, len). Output is a
-#     boxed-Any pointer, OR 0 (the null pointer) as a sentinel indicating
-#     JSON parse failure. Because a successfully parsed JSON `null` produces
-#     a valid non-zero boxed-Any pointer (tag=0 allocated in linear memory),
-#     the value 0 is unambiguously a failure sentinel. The compiler emits a
-#     post-call null-check: json.textToData raises the runtime error() with
-#     message "JSON parse failure"; json.tryTextToData substitutes the
-#     singleton null_boxed_any pointer. See stdlib-reference.md §8.
+#     boxed-Any pointer (> 0), or a negative failure code: -6 malformed
+#     (RUN006), -7 number (RUN007), -8 string or not UTF-8 (RUN008),
+#     -9 structure (RUN009), -10 nesting deeper than 1000 levels (RUN010).
+#     A parsed JSON `null` is a non-zero box. The compiler emits a
+#     post-call check: json.textToData raises the failure with its code.
+#     See stdlib-reference.md §8.
 [[bridge]]
 name       = "_json_encode_v2"
 module     = "env"
@@ -1540,7 +1531,7 @@ source     = "clean-server/src/bridges/json.rs, clean-framework runtime browser 
 name       = "_json_decode_v2"
 module     = "env"
 params     = ["i32", "i32"]     # raw string (ptr, len)
-returns    = "i32"              # boxed-Any pointer, or 0 (null ptr) on parse failure
+returns    = "i32"              # boxed-Any pointer, or -6..-10 on parse failure
 host_class = "all"
 semantics  = "wired"
 source     = "clean-server/src/bridges/json.rs, clean-framework runtime browser JS"

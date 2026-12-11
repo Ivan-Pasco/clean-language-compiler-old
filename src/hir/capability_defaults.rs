@@ -108,7 +108,11 @@ fn collect_bare_names_in_block(block: &HirBlock, out: &mut Vec<(String, SourceLo
             HirStatement::Expression { expression, .. }
             | HirStatement::Print { expression, .. }
             | HirStatement::LaterAssignment { expression, .. }
-            | HirStatement::Background { expression, .. }
+            | HirStatement::Background {
+                expression,
+                handler: None,
+                ..
+            }
             | HirStatement::Require {
                 condition: expression,
                 ..
@@ -137,6 +141,14 @@ fn collect_bare_names_in_block(block: &HirBlock, out: &mut Vec<(String, SourceLo
             HirStatement::For { iterable, body, .. } => {
                 collect_bare_names(iterable, out);
                 collect_bare_names_in_block(body, out);
+            }
+            HirStatement::Background {
+                expression,
+                handler: Some(handler),
+                ..
+            } => {
+                collect_bare_names(expression, out);
+                collect_bare_names_in_block(handler, out);
             }
             HirStatement::While {
                 condition, body, ..

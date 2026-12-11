@@ -36,7 +36,7 @@ start:
 	integer v = putIn(counts, below) onError -6
 	print(v)
 	small.add(big.toInteger()) onError:
-		print("caught: " + error)
+		print("caught: " + error.message)
 	small.add(ok.toInteger())
 	print(small.length())
 	print(small[3])

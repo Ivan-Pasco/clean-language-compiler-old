@@ -1,0 +1,14 @@
+// Test: stdlib/json/error_run007
+// Semantic: decisions STD-42, STD-52 — json.textToData raises RUN007
+//   (JsonInvalidNumber) with its message in error.message and the code in error.code.
+// Expected output:
+//   RUN007
+//   JSON parse error: invalid number
+
+start:
+	any data = json.textToData("[01]") onError:
+		string code = error.code default "none"
+		print(code)
+		print(error.message)
+		return
+	print("parsed")

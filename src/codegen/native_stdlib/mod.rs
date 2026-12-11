@@ -100,8 +100,13 @@ pub const ERROR_STATE_GLOBAL: u32 = 6;
 /// made inside a watch asked for (0 until first used).
 pub const WATCH_ACTIVE_GLOBAL: u32 = 7;
 pub const WATCH_QUEUE_GLOBAL: u32 = 8;
+/// 9: the code of the last raised failure (`error.code`, decisions ERR-04,
+/// ERR-05): the address of its text (`"RUN006"`), or 0 (none) for a
+/// failure raised by `error(...)` or one without a registered code.
+pub const ERROR_CODE_GLOBAL: u32 = 9;
 
 /// Number of reserved compiler-owned globals (heap ptr + transient arena +
-/// carryover pool bases + error state + watch queue). User-level state
-/// globals are assigned indices starting at `RESERVED_GLOBAL_COUNT`.
-pub const RESERVED_GLOBAL_COUNT: u32 = 9;
+/// carryover pool bases + error state + watch queue + error code).
+/// User-level state globals are assigned indices starting at
+/// `RESERVED_GLOBAL_COUNT`.
+pub const RESERVED_GLOBAL_COUNT: u32 = 10;

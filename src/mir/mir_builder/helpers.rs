@@ -96,6 +96,13 @@ impl MirBuilder {
                         | crate::typechecker::tast::BYTES_TO_TEXT
                         | crate::stdlib::json_class::JSON_ENCODE_OR_RAISE
                         | "__json_decode_v2_or_raise"
+                        // a file the host could not read, write or delete
+                        // (decisions ERR-13, STD-24)
+                        | "file.read"
+                        | "file.lines"
+                        | "file.write"
+                        | "file.append"
+                        | "file.delete"
                         // a `later` whose task failed (ASY-06)
                         | "__async_later_check"
                         // a watch handler that raised (STA-11)
@@ -1331,8 +1338,17 @@ impl MirBuilder {
         statements.iter().any(|statement| match statement {
             TastStatement::Expression { expression, .. }
             | TastStatement::Print { expression, .. }
-            | TastStatement::Background { expression, .. }
             | TastStatement::LaterAssignment { expression, .. } => Self::expr_any(expression, pred),
+            TastStatement::Background {
+                expression,
+                handler,
+                ..
+            } => {
+                Self::expr_any(expression, pred)
+                    || handler
+                        .as_ref()
+                        .is_some_and(|h| Self::statements_expr_any(&h.statements, pred))
+            }
             TastStatement::VariableDeclaration { initializer, .. } => initializer
                 .as_ref()
                 .is_some_and(|e| Self::expr_any(e, pred)),

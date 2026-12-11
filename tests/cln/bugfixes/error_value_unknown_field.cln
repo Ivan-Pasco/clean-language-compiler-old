@@ -1,0 +1,13 @@
+// Test: bugfixes/error_value_unknown_field
+// Semantic: decisions ERR-04, ERR-05 — `error` has only `message` and
+//   `code`; any other field is SEM004.
+// Fixed in: compiler 0.33.233
+// Expected output:
+// Expected error:
+//   SEM004
+
+start:
+	integer n = "x".toInteger() onError:
+		print(error.text)
+		return
+	print(n)

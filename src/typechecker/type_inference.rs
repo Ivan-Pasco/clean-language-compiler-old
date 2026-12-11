@@ -4760,11 +4760,26 @@ impl<'a> TypeInference<'a> {
 
             ResolvedHirStatement::Background {
                 expression,
+                handler,
                 location,
             } => {
                 let tast_expression = self.infer_expression(expression)?;
+                // The handler runs in the task, a function of its own that
+                // gives no value: `return` there ends the handler.
+                let handler = match handler {
+                    Some(block) => {
+                        let outer = self.current_return_type.replace(ConcreteType::Null);
+                        let outer_hir = self.current_return_hir_type.take();
+                        let inferred = self.infer_block(block);
+                        self.current_return_type = outer;
+                        self.current_return_hir_type = outer_hir;
+                        Some(inferred?)
+                    }
+                    None => None,
+                };
                 Ok(TastStatement::Background {
                     expression: tast_expression,
+                    handler,
                     location: location.clone(),
                 })
             }

@@ -1,0 +1,15 @@
+// Test: stdlib/json/mapping_number
+// Semantic: decision STD-52 — one test per row of the JSON type mapping
+//   (stdlib core.md "JSON Type Mapping"): a JSON number with a fraction or exponent, or too big for 64 bits, is number.
+// Expected output:
+//   number
+//   2.5
+//   number
+//   number
+
+start:
+	any data = json.textToData("2.5")
+	print(data.typeName())
+	print(data.asNumber())
+	print(json.textToData("1e3").typeName())
+	print(json.textToData("100000000000000000000").typeName())

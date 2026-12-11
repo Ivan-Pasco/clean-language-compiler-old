@@ -27,7 +27,7 @@ These are the codes this file defines a rule for, by category. `error-codes.md` 
 | BLD001 | Build configuration (`build:` block) | HIR validation |
 | VAL001–VAL009 | Validator (`validator` block) | Parser, HIR builder |
 | BLD-LAYOUT, BLD-MANIFEST | Build (multi-file) | Project layout discovery |
-| RUN001–RUN005, RUN021–RUN023 | Runtime (execution) | WASM execution |
+| RUN001–RUN010, RUN021–RUN023 | Runtime (execution) | WASM execution |
 
 ---
 
@@ -218,6 +218,7 @@ A `spec` path is absolute. A spec path is relative to the project root, so the p
 
 **Example (fails — SYN102):**
 ```clean
+// cln migrate: keep (this example shows the rejected form)
 functions:
 	integer pay()
 		spec "/Users/ana/project/specs/payment.md"
@@ -256,6 +257,8 @@ The type of an expression does not match what the context requires.
 - The condition of `if`, `else if` or `while` is not `boolean` — `"A condition must be true or false; this `if` condition is {type}"` (`while` for a `while` condition) (decision 02 Group 1, CF-08). An `any` condition is SEM023
 - A range bound or step is not an integer — `"The start of a range must be an integer, not number"` (CF-07)
 - A `string` where `bytes` is expected, or `bytes` where `string` is expected — `"A value of type string cannot be used as bytes"`, with the help `text.toBytes()` (or `data.toText()` the other way) (decision TYP-02, type-system.md §9b)
+- `error` used as a value inside an `onError` handler (decisions ERR-04, ERR-05): `error` is the failure, a value with the fields `message` (`string`) and `code` (`string?`) — ``"`error` is the failure, a value with the fields `message` and `code`: read its text with `error.message`"``. Any other field (`error.text`) is SEM004. `cln migrate` rule `error-fields` rewrites it to `error.message`
+- The result of `file.write`, `file.append` or `file.delete` kept in a variable (decision STD-24): they give no value and raise on failure — ``"`file.write` gives no value: a failure raises, so there is no boolean to keep"``. `cln migrate` rule `file-result` lists it as a to-do
 - A list stored in a variable or field declared with another list behavior (`.line`, `.pile`, `.unique`, or none) — `"A `list<T>.line` cannot be stored in a `list<T>.pile`: the behavior is part of the type"` (TYP-22, type-system.md §List Behavior Modes)
 
 **Example (passes):**
@@ -652,7 +655,7 @@ integer ok = data.age.asInteger() onError 0 // fine
 
 ### SEM024 — `onError` Block Falls Through
 
-An `onError` handler guards a value that is used — assigned, declared or returned — and can reach its end. After a failure there is no value to use, so the handler ends every path with `return`, `break`, `continue` or `error(...)` (decisions ERR-06, ERR-07, ERR-09 of batch 2). The one-line form `x onError <statement>` follows the same rule: `integer a = f() onError return -1` is fine, `integer a = f() onError print(error)` is SEM024. A fallback value (`x onError 0`) gives the value instead.
+An `onError` handler guards a value that is used — assigned, declared or returned — and can reach its end. After a failure there is no value to use, so the handler ends every path with `return`, `break`, `continue` or `error(...)` (decisions ERR-06, ERR-07, ERR-09 of batch 2). The one-line form `x onError <statement>` follows the same rule: `integer a = f() onError return -1` is fine, `integer a = f() onError print(error.message)` is SEM024. A fallback value (`x onError 0`) gives the value instead.
 
 **Message:** ``"this `onError` block can reach its end, but the value it guards is used"``
 
@@ -660,7 +663,7 @@ An `onError` handler guards a value that is used — assigned, declared or retur
 ```clean
 start:
 	integer n = text.toInteger() onError:
-		print(error)            // the block ends here, and n has no value
+		print(error.message)            // the block ends here, and n has no value
 ```
 
 **Example (passes):**
@@ -668,7 +671,7 @@ start:
 functions:
 	integer parse(string text)
 		return text.toInteger() onError:
-			print(error)
+			print(error.message)
 			return -1
 ```
 
@@ -1534,11 +1537,27 @@ A contract was false at runtime: a `before:` line when the function was called, 
 
 **Messages:** `"Contract violation: before failed at {function}:{line}"` / `"after failed at {function}:{line}"` (the file line of the condition), `"always failed in {Class} before|after {method}"` (`after constructor`), `"always failed in state after {name} changed"`; then `"  Expression: {condition}"`.
 
-### RUN006 — Retired
-Was the catchable list index error; since compiler 0.33.204 an index out of range is the trap RUN022. The number is left for the new project's JSON codes.
+### RUN006–RUN010 — JSON Parse Failures
+`json.textToData(text)` on text that is not one JSON value raises a catchable failure whose `error.code` is one of five codes and whose `error.message` says which (decisions STD-42, STD-43, 1.10):
+
+| Code | Cause | Message |
+|------|-------|---------|
+| RUN006 | malformed JSON no other code covers (`tru`, empty text, a byte order mark) | `"JSON parse error: malformed JSON"` |
+| RUN007 | an invalid number (`01`, `1e`, `.5`) or one out of the 64-bit float range | `"JSON parse error: invalid number"` |
+| RUN008 | an invalid string (bad escape, control character, lone surrogate) or text that is not UTF-8 | `"JSON parse error: invalid string"` |
+| RUN009 | a misplaced or missing `,` `:` `]` `}`, a key that is not a string, text after the value | `"JSON parse error: invalid structure"` |
+| RUN010 | combined array/object nesting deeper than 1000 levels (1000 parse, on every host) | `"JSON parse error: nesting deeper than 1000 levels"` |
+
+The implementation-defined JSONTestSuite inputs are decided in `clean-language-compiler/tests/cln/stdlib/json/implementation-defined.md`. Before compiler 0.33.204 RUN006 was the catchable list index error (now RUN022).
+
+```clean
+any data = json.textToData("[1,]") onError:
+	print(error.code default "none")      // RUN009
+	return
+```
 
 ### RUN021 — `any` Conversion Failed
-A conversion out of `any` found a type tag it does not accept: `asInteger()`, `asNumber()`, `asString()`, `asBoolean()`, `asBytes()`, `asList()`, `asPairs()`, or `ClassName.fromData(value)` (type-system.md §9 "Conversions out of `any`"). It is an ordinary catchable error: `onError` handles it.
+A conversion out of `any` found a type tag it does not accept: `asInteger()`, `asNumber()`, `asString()`, `asBoolean()`, `asBytes()`, `asList()`, `asPairs()`, or `ClassName.fromData(value)` (type-system.md §9 "Conversions out of `any`"). It is an ordinary catchable error: `onError` handles it, and `error.code` is `"RUN021"`.
 
 **Message:** `"expected {type}, got {tag}"`; from `fromData`, prefixed with the path of the failing field (`"tags[2]: expected string, got integer"`), or `"{path}: missing"` for a required field that is absent or none.
 

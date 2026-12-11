@@ -398,17 +398,6 @@ impl HttpClass {
             )?;
         }
 
-        // http.buildQuery(array<string> params) -> string
-        if codegen.get_http_import_index("http_build_query").is_some() {
-            register_request(
-                codegen,
-                "http.buildQuery",
-                &[WasmType::I32],
-                self.generate_get_with_host_call(codegen, "http_build_query")?,
-                "http_build_query",
-            )?;
-        }
-
         Ok(())
     }
 

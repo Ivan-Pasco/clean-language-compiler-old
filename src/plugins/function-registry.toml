@@ -1036,7 +1036,7 @@ params      = ["string", "i32"]
 returns     = "ptr"
 aliases     = []
 hosts       = ["server"]
-description = "Read file at given path (ptr+len) with mode flag; returns contents as length-prefixed string"
+description = "Read file at given path (ptr+len) with mode flag; returns contents as length-prefixed string, or the null pointer 0 on any failure (missing, unreadable, path not readable, not UTF-8; decision ERR-13), which the compiler raises. An existing empty file returns a valid empty string."
 
 [[functions]]
 name        = "file_write"
@@ -1069,7 +1069,7 @@ params      = ["string"]
 returns     = "boolean"
 aliases     = []
 hosts       = ["server"]
-description = "Delete file; path as (ptr+len); returns 1 on success, 0 on failure"
+description = "Delete file; path as (ptr+len); returns 1 on success and when no file exists at the path (it does nothing then; decisions STD-24, ERR-13), 0 on any other failure"
 
 [[functions]]
 name        = "file_append"
@@ -1138,7 +1138,7 @@ hosts       = ["server"]
 description = "The failure of the last _fs_write_bytes / _fs_read_bytes / _fs_exists / _fs_delete call on this thread, as '<case>: <detail>', or \"\" when that call succeeded. Cases: invalidPath (empty, absolute, a '..' segment or a NUL byte — logged SRV009; resolves outside the root — logged SRV010), notFound (read of a missing file), tooLarge (write over the cap — logged SRV011), notADirectory (a parent is a file), permissionDenied, noSpace, unavailable (no storage root configured), io (any other failure; the detail is the system message). exists/delete of a missing file is not a failure. frame.storage's helpers read it right after each call and raise the failure (decision STO-02)."
 
 # ============================================================
-# LAYER 2 - HTTP CLIENT (22 functions, all canonical)
+# LAYER 2 - HTTP CLIENT (21 functions, all canonical)
 # ============================================================
 
 [[functions]]
@@ -1415,17 +1415,6 @@ returns     = "ptr"
 aliases     = []
 hosts       = ["all"]
 description = "Decode a percent-encoded URL string"
-
-[[functions]]
-name        = "http_build_query"
-layer       = 2
-category    = "http_client"
-module      = "env"
-params      = ["string"]
-returns     = "ptr"
-aliases     = []
-hosts       = ["all"]
-description = "Build a URL query string from a JSON object of key-value pairs"
 
 # ============================================================
 # LAYER 2 - CRYPTO (7 functions, all canonical)
@@ -3080,7 +3069,7 @@ params      = ["string"]
 returns     = "any"
 aliases     = ["json.decode"]
 hosts       = ["all"]
-description = "Parse a JSON string per RFC 8259 and return a boxed-Any pointer, OR return the null pointer (0) as a sentinel on parse failure. Because a successfully parsed JSON `null` produces a non-zero boxed-Any pointer (tag=0 allocated in linear memory), 0 is unambiguously a failure sentinel. The compiler emits a post-call null-check: json.textToData raises the runtime error() with message 'JSON parse failure'; json.tryTextToData substitutes the singleton null_boxed_any pointer. Numbers use IEEE-754 double precision (D1). Duplicate object keys are resolved last-wins silently (D2). See stdlib-reference.md §8."
+description = "Parse a JSON string per RFC 8259 and return a boxed-Any pointer (> 0), OR a negative failure code: -6 malformed JSON (RUN006 JsonParseError), -7 invalid number (RUN007), -8 invalid string, including text that is not valid UTF-8 (RUN008), -9 invalid structure (RUN009), -10 nesting deeper than 1000 levels of combined array/object nesting (RUN010; decision STD-43, the same limit on every host). A successfully parsed JSON `null` produces a positive boxed-Any pointer (tag=0 allocated in linear memory). The compiler checks the result: json.textToData raises the failure with its code (`json.textToData(text) onError none` gives none). An allocation failure traps. Numbers use IEEE-754 double precision (D1). Duplicate object keys are resolved last-wins silently (D2). See stdlib-reference.md §8."
 
 # Legacy pre-Delivery-2 shape. Do not remove until [P5] post-soak cleanup.
 # See foundation/docs/governance/JSON_MIGRATION_DELIVERY2.md §"Legacy bridges".

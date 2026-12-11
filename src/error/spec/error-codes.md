@@ -270,7 +270,12 @@ Not emitted by the compiler. Raised during WASM execution by the host runtime.
 | RUN003 | `ArithmeticError` | Integer `/` or `%` by zero, or integer `^` with base 0 and a negative exponent ("division by zero"), and integer overflow ("integer overflow") stop the program and are not catchable (decision 2.1); a value that does not fit its integer type ("<v> does not fit in <type>") is a catchable failure; number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
 | RUN004 | `ReferenceError` | None or invalid reference accessed at runtime (raised by `expr!` on none) | Runtime | semantic-rules.md §RUN004 |
 | RUN005 | `AssertionFailure` | A contract was false at runtime: `before:` / `require`, `after:` / `ensure`, a class's or a state's `always:` (not catchable) | Runtime | semantic-rules.md §RUN005 |
-| RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, including `asBytes()`, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable | Runtime | semantic-rules.md §RUN021 |
+| RUN006 | `JsonParseError` | `json.textToData` on malformed JSON no other code covers ("JSON parse error: malformed JSON") — catchable, `error.code` is `"RUN006"` | Runtime | semantic-rules.md §RUN006 |
+| RUN007 | `JsonInvalidNumber` | `json.textToData`: an invalid number, or one out of the 64-bit float range ("JSON parse error: invalid number") — catchable | Runtime | semantic-rules.md §RUN006 |
+| RUN008 | `JsonInvalidString` | `json.textToData`: an invalid string (bad escape, control character, lone surrogate) or text that is not UTF-8 ("JSON parse error: invalid string") — catchable | Runtime | semantic-rules.md §RUN006 |
+| RUN009 | `JsonInvalidStructure` | `json.textToData`: a misplaced or missing `,` `:` `]` `}`, or text after the value ("JSON parse error: invalid structure") — catchable | Runtime | semantic-rules.md §RUN006 |
+| RUN010 | `JsonDepthExceeded` | `json.textToData`: nesting deeper than 1000 levels ("JSON parse error: nesting deeper than 1000 levels") — catchable | Runtime | semantic-rules.md §RUN006 |
+| RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, including `asBytes()`, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable, `error.code` is `"RUN021"` | Runtime | semantic-rules.md §RUN021 |
 | RUN022 | `IndexOutOfRange` | A list index outside `0` to `length() - 1` ("index <i> is outside a list of length <n>"), a `bytes` index outside `0` to `length() - 1` ("index <i> is outside bytes of length <n>") or a text position outside the text for `charAt`, `charCodeAt`, `substring` ("index <i> is outside a text of length <n>", "substring end <e> is before its start <s>") — stops the program, not catchable (was RUN006) | Runtime | semantic-rules.md §RUN022 |
 | RUN023 | `MatrixSizeMismatch` | Matrix sizes that do not fit ("matrix sizes do not match", "matrix is not square", "matrix rows differ in length") — stops the program, not catchable; a singular matrix stays a catchable failure | Runtime | semantic-rules.md §RUN023 |
 
@@ -347,5 +352,4 @@ The following code numbers are reserved for future use. Do not assign them witho
 | CONC003–CONC099 | Reserved |
 | BLD002–BLD099 | Reserved |
 | COM007–COM099 | Reserved |
-| RUN006 | Retired (was the catchable list index error, now RUN022); left for the new project's JSON codes |
-| RUN007–RUN020, RUN024–RUN099 | Reserved (RUN021–RUN023 take the new project's numbers) |
+| RUN011–RUN020, RUN024–RUN099 | Reserved (RUN006–RUN010 and RUN021–RUN023 take the new project's numbers; RUN006 was the catchable list index error before compiler 0.33.204) |

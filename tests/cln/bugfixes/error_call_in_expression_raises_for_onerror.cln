@@ -22,7 +22,7 @@ start:
 functions:
 	void blockCatch()
 		string f = error("boom") onError:
-			print("block: " + error)
+			print("block: " + error.message)
 			return
 		print(f)
 

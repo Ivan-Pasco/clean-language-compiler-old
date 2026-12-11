@@ -1,0 +1,19 @@
+// Test: bugfixes/file_operations_raise
+// Semantic: decisions ERR-13, STD-24, STD-25 — `file.read` of a missing file
+//   raises; `file.write`, `file.append` and `file.delete` return nothing and
+//   raise on failure. The test runner has no file system, so this checks
+//   the program compiles with the new signatures.
+// Fixed in: compiler 0.33.233
+// Expected output:
+// Expected compile: success
+
+start:
+	file.write("/tmp/clean-l3.txt", "a") onError:
+		print("cannot write: " + error.message)
+		return
+	file.append("/tmp/clean-l3.txt", "b") onError print(error.message)
+	string text = file.read("/tmp/clean-l3.txt") onError ""
+	print(text)
+	file.delete("/tmp/clean-l3.txt") onError print(error.message)
+	string missing = file.read("/tmp/no-such-file") onError "missing"
+	print(missing)

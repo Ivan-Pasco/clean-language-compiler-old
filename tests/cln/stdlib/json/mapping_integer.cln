@@ -1,0 +1,13 @@
+// Test: stdlib/json/mapping_integer
+// Semantic: decision STD-52 — one test per row of the JSON type mapping
+//   (stdlib core.md "JSON Type Mapping"): a JSON number with no fraction that fits 64 bits is integer.
+// Expected output:
+//   integer
+//   9007199254740993
+//   integer
+
+start:
+	any data = json.textToData("9007199254740993")
+	print(data.typeName())
+	print(data.asInteger())
+	print(json.textToData("-7").typeName())

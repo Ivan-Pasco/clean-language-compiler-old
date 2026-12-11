@@ -8,7 +8,7 @@
 // Expected output:
 //   fallback=true
 //   decode=true
-//   caught=JSON parse failure
+//   caught=JSON parse error: malformed JSON
 //   inner=caught in caller
 //   valid=1
 //
@@ -21,6 +21,10 @@
 // `any` are SEM023: absence is tested with `is none`, the field is taken out
 // with `asInteger()`, and the parsed value is turned into text with
 // `json.encode`.
+
+// Updated: convergence decision 02-types-functions-modules ERR-04 — the
+// failure is a value (`error.message`), and its text names the JSON code's
+// cause (RUN006: "JSON parse error: malformed JSON").
 
 start:
 	any data = json.textToData("not json") onError none
@@ -40,7 +44,7 @@ functions:
 	string messageOf(string text)
 		string message = "none"
 		any value = json.textToData(text) onError:
-			message = error
+			message = error.message
 			return message
 		return message
 

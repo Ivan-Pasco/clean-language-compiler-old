@@ -1,0 +1,2 @@
+JSONTestSuite test_parsing corpus by Nicolas Seriot (MIT, see LICENSE).
+Pinned to commit 1ef36fa01286573e846ac449e8683f8833c5b26a, the same commit clean-server uses.

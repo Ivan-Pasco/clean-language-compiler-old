@@ -1,0 +1,41 @@
+// Migrate: error-fields (ERR-04, ERR-05)
+// Expected output:
+//   caught: 'x' is not a valid integer
+//   line: 'y' is not a valid integer
+//   in text: 'z' is not a valid integer
+//   kept: 'w' is not a valid integer
+//   -1
+
+start:
+	check("x")
+	print(oneLine("y"))
+	inText("z")
+	print(keep("w"))
+	print(fallback("v"))
+
+functions:
+	void check(string text)
+		integer n = text.toInteger() onError:
+			print("caught: " + error)
+			return
+		print(n)
+
+	string oneLine(string text)
+		integer n = text.toInteger() onError return "line: " + error
+		return n.toString()
+
+	void inText(string text)
+		integer n = text.toInteger() onError:
+			print("in text: {error}")
+			return
+		print(n)
+
+	string keep(string text)
+		string message = "none"
+		integer n = text.toInteger() onError:
+			message = error
+			return "kept: " + message
+		return message
+
+	integer fallback(string text)
+		return text.toInteger() onError -1

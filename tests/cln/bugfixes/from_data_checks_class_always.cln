@@ -27,6 +27,6 @@ class Account
 functions:
 	void load(string text)
 		Account a = Account.fromData(json.textToData(text)) onError:
-			print(error)
+			print(error.message)
 			return
 		print("{a.owner} {a.balance}")

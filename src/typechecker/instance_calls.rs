@@ -182,7 +182,19 @@ pub(crate) fn walk_stmt(statement: &TastStatement, f: &mut dyn FnMut(&TastExpres
         TastStatement::Expression { expression, .. }
         | TastStatement::Print { expression, .. }
         | TastStatement::LaterAssignment { expression, .. }
-        | TastStatement::Background { expression, .. } => walk_expr(expression, f),
+        | TastStatement::Background {
+            expression,
+            handler: None,
+            ..
+        } => walk_expr(expression, f),
+        TastStatement::Background {
+            expression,
+            handler: Some(handler),
+            ..
+        } => {
+            walk_expr(expression, f);
+            walk_block(handler, f);
+        }
         TastStatement::VariableDeclaration { initializer, .. } => {
             if let Some(value) = initializer {
                 walk_expr(value, f);

@@ -1,0 +1,11 @@
+// Test: stdlib/json/mapping_string
+// Semantic: decision STD-52 — one test per row of the JSON type mapping
+//   (stdlib core.md "JSON Type Mapping"): a JSON string is string.
+// Expected output:
+//   string
+//   héllo "q"
+
+start:
+	any data = json.textToData("\"h\\u00e9llo \\\"q\\\"\"")
+	print(data.typeName())
+	print(data.asString())

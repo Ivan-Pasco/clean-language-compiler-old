@@ -47,7 +47,7 @@ start:
 functions:
 	void narrowOrReport(integer value)
 		integer:32 f = value.toInteger() onError:
-			print("caught: " + error)
+			print("caught: " + error.message)
 			return
 		print(f)
 

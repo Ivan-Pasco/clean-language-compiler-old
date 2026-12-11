@@ -243,8 +243,17 @@ impl Checker<'_> {
     fn statement(&mut self, statement: &TastStatement) {
         match statement {
             TastStatement::Expression { expression, .. }
-            | TastStatement::Print { expression, .. }
-            | TastStatement::Background { expression, .. } => self.expression(expression),
+            | TastStatement::Print { expression, .. } => self.expression(expression),
+            TastStatement::Background {
+                expression,
+                handler,
+                ..
+            } => {
+                self.expression(expression);
+                if let Some(handler) = handler {
+                    self.block(handler);
+                }
+            }
             TastStatement::LaterAssignment { expression, .. } => self.expression(expression),
             TastStatement::VariableDeclaration {
                 var_type,

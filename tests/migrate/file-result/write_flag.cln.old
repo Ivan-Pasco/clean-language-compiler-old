@@ -1,0 +1,7 @@
+// Migrate: file-result (STD-24)
+// Expected todo:
+//   `file.write` gives no value now
+
+start:
+	boolean saved = file.write("/tmp/clean-migrate-file-result.txt", "x")
+	print(saved)

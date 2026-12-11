@@ -663,7 +663,7 @@ impl MirBuilder {
 
     /// Emit a Call to the `__json_decode_v2_or_raise` WASM wrapper. The
     /// wrapper null-checks its argument and, on 0 (parse failure per D5),
-    /// raises the error "JSON parse failure", which `onError` catches;
+    /// raises the JSON failure with its code (RUN006..RUN010), which `onError` catches;
     /// otherwise it returns the argument unchanged. Used by
     /// `json.textToData` and `json.decode` per D5's raise semantics.
     pub(super) fn emit_json_decode_v2_or_raise_wrapper(

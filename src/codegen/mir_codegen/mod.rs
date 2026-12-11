@@ -925,14 +925,16 @@ impl MirCodeGenerator<'_> {
                 .register_http_operations()
                 .map_err(|e| vec![e])?;
 
-            debug_mir!("DEBUG MIR: Registering file operations");
-            self.wasm_generator
-                .register_file_operations()
-                .map_err(|e| vec![e])?;
-
             debug_mir!("DEBUG MIR: Registering native memory operations");
             self.wasm_generator
                 .register_memory_operations()
+                .map_err(|e| vec![e])?;
+
+            // After the memory operations: a failed file call builds its
+            // message with `__string_concat`.
+            debug_mir!("DEBUG MIR: Registering file operations");
+            self.wasm_generator
+                .register_file_operations()
                 .map_err(|e| vec![e])?;
 
             debug_mir!("DEBUG MIR: Registering native string trim functions");
@@ -1074,12 +1076,13 @@ impl MirCodeGenerator<'_> {
         sorted_globals.sort_by_key(|(symbol_id, _)| symbol_id.0);
 
         // State variable globals start at WASM global index
-        // RESERVED_GLOBAL_COUNT (currently 9):
+        // RESERVED_GLOBAL_COUNT (currently 10):
         //   global 0 = __heap_ptr
         //   global 1-2 = transient arena (pool base, bump pointer)
         //   global 3-4 = carryover slot pools
         //   global 5-6 = onError depth and error state
         //   global 7-8 = watch queue (active flag, queue address)
+        //   global 9 = code of the last raised failure (`error.code`)
         // See utilities.rs's global-section emission, transient_arena.rs
         // and carryover.rs for layout.
         let reserved = crate::codegen::native_stdlib::RESERVED_GLOBAL_COUNT;

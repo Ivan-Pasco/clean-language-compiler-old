@@ -885,6 +885,16 @@ impl MirBuilder {
                 // the expression is executed for its side effects only.
             }
 
+            // `return` in the `onError` handler of a `background` call ends
+            // the handler; the task then finishes.
+            TastStatement::Return { location, .. } if context.task_handler_exit.is_some() => {
+                let exit = context
+                    .task_handler_exit
+                    .expect("checked by the match guard");
+                self.leave_error_regions(context, None, location);
+                self.set_block_terminator(context, MirTerminator::Jump { target: exit });
+            }
+
             TastStatement::Return {
                 value,
                 return_type: _,
@@ -2049,14 +2059,21 @@ impl MirBuilder {
 
             TastStatement::Background {
                 expression,
+                handler,
                 location,
             } => {
                 // `background f(...)` (19-async.md): a call is deferred to a
-                // task whose result is discarded (`async_tasks.rs`). Any
-                // other expression has no call to defer and is evaluated
-                // where it stands.
+                // task whose result is discarded (`async_tasks.rs`); its
+                // `onError` handler runs in the task. Any other expression
+                // has no call to defer and is evaluated where it stands.
                 if Self::is_deferrable_call(expression) {
-                    self.emit_async_task(context, expression, false, location)?;
+                    self.emit_async_task_with_handler(
+                        context,
+                        expression,
+                        false,
+                        handler.as_ref(),
+                        location,
+                    )?;
                 } else {
                     self.build_expression(context, expression)?;
                 }

@@ -1,0 +1,15 @@
+// Test: bugfixes/file_write_result_used
+// Semantic: decision STD-24 — `file.write` returns nothing and raises on
+//   failure, so its result cannot be stored. `cln migrate` lists the old
+//   `boolean ok = file.write(...)` form as a to-do (rule file-result).
+// Fixed in: compiler 0.33.233
+// Expected output:
+// Expected error:
+//   SEM001
+//   file.write
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	boolean ok = file.write("/tmp/x.txt", "a")
+	print(ok)

@@ -477,6 +477,9 @@ pub enum HirStatement {
     /// Its call is deferred to a task (`mir_builder/async_tasks.rs`).
     Background {
         expression: HirExpression,
+        /// `background f() onError ...`: runs in the task when the call
+        /// fails (ERR-18, ASY-04); `error` reads that failure.
+        handler: Option<HirBlock>,
         location: SourceLocation,
     },
 

@@ -78,7 +78,7 @@ class Box
 functions:
 	void narrowOrReport(integer value)
 		integer:8 j = value.toInteger() onError:
-			print("caught: " + error)
+			print("caught: " + error.message)
 			return
 		print(j)
 

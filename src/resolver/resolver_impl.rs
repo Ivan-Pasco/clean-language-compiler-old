@@ -2438,11 +2438,23 @@ impl NameResolver {
 
             HirStatement::Background {
                 expression,
+                handler,
                 location,
             } => {
                 let resolved_expression = self.resolve_expression(expression)?;
+                let handler = match handler {
+                    Some(block) => {
+                        let scope = self.symbol_table.create_scope(None);
+                        self.symbol_table.enter_scope(scope);
+                        let resolved = self.resolve_block(block);
+                        self.symbol_table.exit_scope();
+                        Some(resolved?)
+                    }
+                    None => None,
+                };
                 Ok(ResolvedHirStatement::Background {
                     expression: resolved_expression,
+                    handler,
                     location: location.clone(),
                 })
             }
@@ -5385,11 +5397,18 @@ impl NameResolver {
             Some(HirType::Boolean),
             builtin_location.clone(),
         );
-        // The last raised message: `error` in an `onError` handler.
+        // The last raised failure's message and code: `error.message` and
+        // `error.code` in an `onError` handler (decisions ERR-04, ERR-05).
         self.register_builtin_fn(
             "__err_message",
             vec![],
             Some(HirType::String),
+            builtin_location.clone(),
+        );
+        self.register_builtin_fn(
+            "__err_code",
+            vec![],
+            Some(HirType::Optional(Box::new(HirType::String))),
             builtin_location.clone(),
         );
 

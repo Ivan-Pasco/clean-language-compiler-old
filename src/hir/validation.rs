@@ -1367,12 +1367,18 @@ impl HirValidator {
 
             HirStatement::Background {
                 expression,
+                handler,
                 location,
             } => {
                 // State variables may be used in `background` lines: the call
                 // runs later, one task at a time (spec 19), with the values
                 // taken where the line stands.
                 Self::validate_expression(context, expression);
+                if let Some(handler) = handler {
+                    context.push_scope();
+                    Self::validate_block(context, handler);
+                    context.pop_scope();
+                }
                 let _ = location;
             }
 
@@ -2412,6 +2418,7 @@ mod concurrency_tests {
         // Simulate: background someFunc(counter)
         // `counter` is a state variable — reading it inside background is allowed.
         let bg_stmt = HirStatement::Background {
+            handler: None,
             expression: HirExpression::Call {
                 function: "someFunc".to_string(),
                 arguments: vec![HirExpression::Variable {

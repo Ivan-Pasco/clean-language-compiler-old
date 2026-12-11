@@ -143,10 +143,11 @@ mod tests {
         // bridge (stdlib-reference §8), so plugins can import it too.
         // Back to 157: _json_get removed with json.get path strings
         // (STD-40); JSON is read with dots and brackets in the module.
+        // 157 → 156: http_build_query removed with http.buildQuery (STD-29).
         assert_eq!(
             bridges.len(),
-            157,
-            "v1.toml must catalogue exactly 157 bridges (matches \
+            156,
+            "v1.toml must catalogue exactly 156 bridges (matches \
              `grep -c 'func_wrap(' src/plugins/wasm_adapter.rs` at authoring \
              time). Update this assertion AND wasm_adapter.rs together when \
              adding entries."

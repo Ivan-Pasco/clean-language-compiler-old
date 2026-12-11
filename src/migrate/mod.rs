@@ -97,9 +97,12 @@ pub const KEEP_MARKER: &str = "// cln migrate: keep";
 
 /// Migrate one file's text (`.cln` or `.md`).
 pub fn migrate_file_text(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
-    if text
-        .lines()
-        .any(|l| l.trim_start().starts_with(KEEP_MARKER))
+    // In a `.md` file the marker keeps only the code block it is in.
+    let is_markdown = path.extension().is_some_and(|e| e == "md");
+    if !is_markdown
+        && text
+            .lines()
+            .any(|l| l.trim_start().starts_with(KEEP_MARKER))
     {
         return Outcome {
             source: text.to_string(),
@@ -175,6 +178,17 @@ fn migrate_markdown(path: &Path, text: &str, rule: Option<&str>) -> Outcome {
             .map(|l| l.strip_prefix(indent.as_str()).unwrap_or(l))
             .collect();
         block_number += 1;
+        // A block that shows an old form on purpose (a "fails" example)
+        // carries the keep marker and is left as it is.
+        if body
+            .lines()
+            .any(|l| l.trim_start().starts_with(KEEP_MARKER))
+        {
+            for l in &lines[body_start..i] {
+                out.push_str(l);
+            }
+            continue;
+        }
         let block_path = path.with_file_name(format!(
             "{}.block{}.cln",
             path.file_stem().and_then(|s| s.to_str()).unwrap_or("doc"),
@@ -429,4 +443,23 @@ fn one_line(text: &str) -> String {
         .filter(|l| !l.is_empty())
         .collect::<Vec<_>>()
         .join(" ⏎ ")
+}
+
+#[cfg(test)]
+mod keep_marker_tests {
+    use super::*;
+
+    #[test]
+    fn the_marker_keeps_only_its_markdown_block() {
+        let doc = "# Errors\n\n```clean\nstart:\n\tinteger n = \"x\".toInteger() onError:\n\t\tprint(error)\n\t\treturn\n\tprint(n)\n```\n\n```clean\n// cln migrate: keep (fails: SEM001)\nstart:\n\tinteger n = \"x\".toInteger() onError:\n\t\tprint(error)\n\t\treturn\n\tprint(n)\n```\n";
+        let out = migrate_file_text(Path::new("/tmp/doc.md"), doc, None);
+        assert_eq!(out.changes.len(), 1, "{:?}", out.changes);
+        assert_eq!(out.changes[0].line, 6);
+        assert!(
+            out.source.contains("\t\tprint(error.message)\n"),
+            "{}",
+            out.source
+        );
+        assert!(out.source.contains("keep (fails: SEM001)\nstart:\n\tinteger n = \"x\".toInteger() onError:\n\t\tprint(error)\n"), "{}", out.source);
+    }
 }

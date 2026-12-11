@@ -47,5 +47,5 @@ start:
 	string message = "none"
 	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler that falls through may only guard a value that is not used
 	bytes.fromList([5, 300]) onError:
-		message = error
+		message = error.message
 	print(message)

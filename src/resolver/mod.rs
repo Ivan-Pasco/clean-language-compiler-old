@@ -318,6 +318,8 @@ pub enum ResolvedHirStatement {
     /// Background statement (fire-and-forget async call) with resolved expression
     Background {
         expression: ResolvedHirExpression,
+        /// The `onError` handler run in the task when the call fails.
+        handler: Option<ResolvedHirBlock>,
         location: SourceLocation,
     },
 

@@ -140,8 +140,17 @@ fn stmt(statement: &mut TastStatement) {
     match statement {
         TastStatement::Expression { expression, .. }
         | TastStatement::Print { expression, .. }
-        | TastStatement::LaterAssignment { expression, .. }
-        | TastStatement::Background { expression, .. } => expr(expression),
+        | TastStatement::LaterAssignment { expression, .. } => expr(expression),
+        TastStatement::Background {
+            expression,
+            handler,
+            ..
+        } => {
+            expr(expression);
+            if let Some(handler) = handler {
+                block(handler);
+            }
+        }
         TastStatement::VariableDeclaration {
             var_type,
             initializer,

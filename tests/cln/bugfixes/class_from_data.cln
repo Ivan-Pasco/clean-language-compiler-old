@@ -56,7 +56,7 @@ class User
 functions:
 	void load(string text)
 		User u = User.fromData(json.textToData(text)) onError:
-			print(error)
+			print(error.message)
 			return
 		integer uAge = u.age + 1
 		print("{u.name} {uAge} {u.score} {u.tags} {u.address.city} {u.address.zip}")

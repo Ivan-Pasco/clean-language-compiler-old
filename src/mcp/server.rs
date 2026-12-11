@@ -2458,6 +2458,14 @@ functions:
 
 start:
 	integer result = divide(10, 0) onError 0
+	// In a handler, `error` is the failure: error.message (string) and
+	// error.code (string?: "RUN006".."RUN010" from json.textToData,
+	// "RUN021" from an `any` conversion, none otherwise)
+	any data = json.textToData("[1,") onError:
+		print(error.message + " " + (error.code default ""))
+		return
+	// onError attaches where a task starts too
+	background sendReport() onError print(error.message)
 	// Program bugs are traps, not failures: integer division by zero, an index
 	// outside a list or text, matrix sizes that do not fit and integer overflow
 	// stop the program; onError never sees them. Check first:
@@ -2499,7 +2507,7 @@ if age is integer
 string kind = parsed.typeName()                    // "pairs", "string", "integer", ...
 integer age = parsed.age.asInteger() onError 0     // RUN021 "expected integer, got string"
 User user = User.fromData(parsed) onError:         // whole object; error names the field path
-	print(error)
+	print(error.message)
 	return
 
 // == on lists and pairs compares contents; `is` is the same object

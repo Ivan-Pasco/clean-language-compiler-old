@@ -1,0 +1,14 @@
+// Test: stdlib/json/mapping_array
+// Semantic: decision STD-52 — one test per row of the JSON type mapping
+//   (stdlib core.md "JSON Type Mapping"): a JSON array is list<any>.
+// Expected output:
+//   list
+//   3
+//   20
+
+start:
+	any data = json.textToData("[10, 20, 30]")
+	print(data.typeName())
+	list<any> items = data.asList()
+	print(items.length())
+	print(data[1].asInteger())

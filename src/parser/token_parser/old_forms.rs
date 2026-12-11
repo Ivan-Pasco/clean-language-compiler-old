@@ -302,6 +302,9 @@ pub fn skip_placeholder(source: &str, open: usize) -> usize {
 pub fn is_name_or_field_path(expr: &Expression) -> bool {
     match expr {
         Expression::Variable(_) => true,
+        // `{error.message}` / `{error.code}` in an `onError` handler
+        // (decisions ERR-04, ERR-05).
+        Expression::ErrorVariable { .. } => true,
         Expression::PropertyAccess { object, .. } => is_name_or_field_path(object),
         _ => false,
     }

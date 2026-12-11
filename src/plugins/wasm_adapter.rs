@@ -2527,15 +2527,6 @@ impl WasmPluginAdapter {
             },
         )?;
 
-        // env.http_build_query
-        linker.func_wrap(
-            "env",
-            "http_build_query",
-            |mut caller: Caller<'_, PluginState>, _params_ptr: i32, _params_len: i32| -> i32 {
-                write_clean_string(&mut caller, b"")
-            },
-        )?;
-
         Ok(())
     }
 

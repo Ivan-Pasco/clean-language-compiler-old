@@ -1,0 +1,27 @@
+// Test: stdlib/json/error_run010
+// Semantic: decisions STD-42, STD-43, STD-52 — json.textToData raises RUN010
+//   (JsonDepthExceeded) for nesting deeper than 1000 levels, with its
+//   message in error.message and the code in error.code; 1000 levels parse.
+// Expected output:
+//   1000 levels: list
+//   RUN010
+//   JSON parse error: nesting deeper than 1000 levels
+
+start:
+	any ok = json.textToData(nested(1000))
+	print("1000 levels: " + ok.typeName())
+	any data = json.textToData(nested(1001)) onError:
+		string code = error.code default "none"
+		print(code)
+		print(error.message)
+		return
+	print("parsed")
+
+functions:
+	string nested(integer depth)
+		string open = ""
+		string close = ""
+		iterate i in 1 to depth
+			open = open + "["
+			close = close + "]"
+		return open + close

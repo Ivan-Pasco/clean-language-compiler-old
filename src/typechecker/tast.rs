@@ -298,6 +298,9 @@ pub enum TastStatement {
     /// Its call is deferred to a task (`mir_builder/async_tasks.rs`).
     Background {
         expression: TastExpression,
+        /// The `onError` handler run in the task when the call fails
+        /// (ERR-18, ASY-04).
+        handler: Option<TastBlock>,
         location: SourceLocation,
     },
     /// Require statement - contract precondition that must be true

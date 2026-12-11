@@ -250,6 +250,11 @@ pub(super) struct FunctionBuildContext {
     /// environment block → the task. Reading the variable awaits the task
     /// (`async_tasks.rs`).
     pub(super) later_bindings: HashMap<ValueId, async_tasks::LaterBinding>,
+
+    /// While the `onError` handler of a `background` call is built into its
+    /// task function: where a `return` in the handler goes (the handler
+    /// ends, the task finishes; ERR-18, ASY-04).
+    pub(super) task_handler_exit: Option<BasicBlockId>,
 }
 
 /// An `onError` region of the function being built: the protected

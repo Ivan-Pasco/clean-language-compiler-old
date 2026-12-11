@@ -48,7 +48,7 @@ start:
 	print(c)
 	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
 	big.toInteger() onError:
-		print("caught: " + error)
+		print("caught: " + error.message)
 	integer e = nan.toInteger() onError -2
 	print(e)
 
@@ -95,7 +95,7 @@ start:
 functions:
 	void narrowOrReport(number value)
 		integer:8 small = value.toInteger() onError:
-			print("caught: " + error)
+			print("caught: " + error.message)
 			return
 		print(small)
 

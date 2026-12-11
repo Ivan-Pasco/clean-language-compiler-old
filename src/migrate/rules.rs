@@ -411,6 +411,16 @@ pub const RULES: &[Rule] = &[
         summary: "`http.encodeUrl(t)` / `http.decodeUrl(t)` → `t.encodeUrl()` / `t.decodeUrl()`; `http.buildQuery(...)` → a to-do",
     },
     Rule {
+        id: "error-fields",
+        decision: "ERR-04, ERR-05",
+        summary: "`error` in an `onError` handler (the failure's text) → `error.message`",
+    },
+    Rule {
+        id: "file-result",
+        decision: "STD-24, STD-25",
+        summary: "the result of `file.write` / `file.append` / `file.delete` kept in a variable (they give nothing now and raise on failure) → a to-do",
+    },
+    Rule {
         id: "header-order",
         decision: "FUN-06, AI-08",
         summary: "a `description` that is not the first line of the body → a to-do (header order `description`, `spec`, `before:`, `after:`)",
@@ -501,6 +511,8 @@ pub const ENFORCED: &[&str] = &[
     "screen-block",
     "error-region",
     "url-text",
+    "error-fields",
+    "file-result",
 ];
 
 /// Whether the compiler rejects this rule's old form.

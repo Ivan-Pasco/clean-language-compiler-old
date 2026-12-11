@@ -249,10 +249,16 @@ pub struct HirBuilder {
 /// while an `onError` handler is lowered.
 #[derive(Debug)]
 enum ErrorMessageScope {
-    /// An `onError:` block: the message is copied into `variable` when the
-    /// handler starts (`used` once the body reads `error`), so an error
-    /// raised and handled inside the handler does not change it.
-    Handler { variable: String, used: bool },
+    /// An `onError:` block: the message and the code are copied into
+    /// `variable` / `code_variable` when the handler starts (`used` /
+    /// `code_used` once the body reads `error.message` / `error.code`), so
+    /// an error raised and handled inside the handler does not change them.
+    Handler {
+        variable: String,
+        used: bool,
+        code_variable: String,
+        code_used: bool,
+    },
     /// The fallback of `expr onError fallback`: reads the message directly.
     Fallback,
 }
@@ -2317,57 +2323,145 @@ impl HirBuilder {
         location: &SourceLocation,
     ) -> Result<HirBlock, CompilerError> {
         let variable = format!("__onerror_message_{}", self.error_handler_counter);
+        let code_variable = format!("__onerror_code_{}", self.error_handler_counter);
         self.error_handler_counter += 1;
         self.error_message_scopes.push(ErrorMessageScope::Handler {
             variable: variable.clone(),
             used: false,
+            code_variable: code_variable.clone(),
+            code_used: false,
         });
         let handler = self.build_block(body);
         let scope = self.error_message_scopes.pop();
         let mut handler = handler?;
-        if let Some(ErrorMessageScope::Handler { used: true, .. }) = scope {
-            handler.statements.insert(
-                0,
-                HirStatement::VariableDeclaration {
-                    name: variable,
-                    var_type: HirType::String,
-                    initializer: Some(HirExpression::Call {
-                        function: "__err_message".to_string(),
-                        arguments: Vec::new(),
-                        location: location.clone(),
-                    }),
-                    is_mutable: false,
-                    location: location.clone(),
-                },
-            );
+        if let Some(ErrorMessageScope::Handler {
+            used, code_used, ..
+        }) = scope
+        {
+            // The code first, then the message: both read the failure that
+            // reached this handler before the body runs.
+            for (wanted, name, var_type, function) in [
+                (used, variable, HirType::String, "__err_message"),
+                (
+                    code_used,
+                    code_variable,
+                    HirType::Optional(Box::new(HirType::String)),
+                    "__err_code",
+                ),
+            ] {
+                if wanted {
+                    handler.statements.insert(
+                        0,
+                        HirStatement::VariableDeclaration {
+                            name,
+                            var_type,
+                            initializer: Some(HirExpression::Call {
+                                function: function.to_string(),
+                                arguments: Vec::new(),
+                                location: location.clone(),
+                            }),
+                            is_mutable: false,
+                            location: location.clone(),
+                        },
+                    );
+                }
+            }
         }
         Ok(handler)
     }
 
-    /// `error` in an `onError` handler: the raised message.
+    /// `error` alone in an `onError` handler: the failure is a value with
+    /// two fields (decision ERR-04), so its text is `error.message`.
     fn error_message(&mut self, location: &SourceLocation) -> Result<HirExpression, CompilerError> {
+        if self.error_message_scopes.is_empty() {
+            // Outside a handler `error` is an ordinary name: a class field
+            // may be called `error` (decision 2.12); anything else is an
+            // undefined name.
+            return Ok(HirExpression::Variable {
+                name: "error".to_string(),
+                location: location.clone(),
+            });
+        }
+        // `cln migrate`: `error` → `error.message` (rule error-fields).
+        if crate::migrate::collector::active() {
+            crate::migrate::collector::record(
+                "error-fields",
+                location.clone(),
+                crate::migrate::collector::SiteKind::Replace {
+                    old: "error".to_string(),
+                    new: "error.message".to_string(),
+                },
+            );
+            return self.error_field("message", location);
+        }
+        Err(CompilerError::semantic_error_with_code(
+            "`error` is the failure, a value with the fields `message` and `code`: read its text with `error.message`".to_string(),
+            Some(
+                "Write `error.message` for the failure's message and `error.code` for its code (`none` for a failure raised by `error(...)`); `cln migrate --write` rewrites the old form"
+                    .to_string(),
+            ),
+            Some(location.clone()),
+            "SEM001",
+        ))
+    }
+
+    fn error_outside_handler(location: &SourceLocation) -> CompilerError {
+        CompilerError::semantic_error_with_code(
+            "`error` is only available inside an onError handler".to_string(),
+            Some(
+                "Read the failure in the handler: `value = risky() onError:` then `print(error.message)`"
+                    .to_string(),
+            ),
+            Some(location.clone()),
+            "SEM002",
+        )
+    }
+
+    /// `error.message` / `error.code` in an `onError` handler (decisions
+    /// ERR-04, ERR-05): the failure's message (`string`) and its registered
+    /// code (`string?`, none for `error(...)`).
+    fn error_field(
+        &mut self,
+        field: &str,
+        location: &SourceLocation,
+    ) -> Result<HirExpression, CompilerError> {
+        let function = match field {
+            "message" => "__err_message",
+            "code" => "__err_code",
+            other => {
+                return Err(CompilerError::semantic_error_with_code(
+                    format!("the failure `error` has no field `{other}`"),
+                    Some("Its fields are `error.message` and `error.code`".to_string()),
+                    Some(location.clone()),
+                    "SEM004",
+                ))
+            }
+        };
         match self.error_message_scopes.last_mut() {
-            Some(ErrorMessageScope::Handler { variable, used }) => {
-                *used = true;
+            Some(ErrorMessageScope::Handler {
+                variable,
+                used,
+                code_variable,
+                code_used,
+            }) => {
+                let name = if field == "message" {
+                    *used = true;
+                    variable.clone()
+                } else {
+                    *code_used = true;
+                    code_variable.clone()
+                };
                 Ok(HirExpression::Variable {
-                    name: variable.clone(),
+                    name,
                     location: location.clone(),
                 })
             }
             Some(ErrorMessageScope::Fallback) => Ok(HirExpression::Call {
-                function: "__err_message".to_string(),
+                function: function.to_string(),
                 arguments: Vec::new(),
                 location: location.clone(),
             }),
-            None => Err(CompilerError::semantic_error_with_code(
-                "`error` is only available inside an onError handler".to_string(),
-                Some(
-                    "Read the raised message in the handler: `value = risky() onError \"failed: \" + error`"
-                        .to_string(),
-                ),
-                Some(location.clone()),
-                "SEM002",
-            )),
+            None => Err(Self::error_outside_handler(location)),
         }
     }
 
@@ -2587,6 +2681,38 @@ impl HirBuilder {
                 ));
                 let handler = self.build_error_handler(error_block, &loc)?;
                 hir_statements.push(Self::error_handler_if(handler, &loc));
+            } else if let Statement::LaterAssignment {
+                variable,
+                declared_type: Some(declared_type),
+                expression:
+                    Expression::OnErrorBlock {
+                        expression,
+                        error_handler,
+                        location: value_location,
+                    },
+                location,
+            } = stmt
+            {
+                // ASY-05: `later T x = start f() onError:` + block. The block
+                // must end the flow where the `later` line is (SEM024), so
+                // the call is waited for on that line: the line is the
+                // declaration `T x = f() onError:` + block.
+                let call = match expression.as_ref() {
+                    Expression::StartExpression { expression, .. } => expression.as_ref(),
+                    other => other,
+                };
+                let lowered = [Statement::VariableDecl {
+                    name: variable.clone(),
+                    type_: declared_type.clone(),
+                    initializer: Some(Expression::OnErrorBlock {
+                        expression: Box::new(call.clone()),
+                        error_handler: error_handler.clone(),
+                        location: value_location.clone(),
+                    }),
+                    location: location.clone(),
+                }];
+                let mut block = self.build_block_inner(&lowered)?;
+                hir_statements.append(&mut block.statements);
             } else if let Statement::Return {
                 value:
                     Some(Expression::OnErrorBlock {
@@ -2770,6 +2896,59 @@ impl HirBuilder {
     /// Whether control can reach the end of `statements`: the last one is
     /// not `return`, `break`, `continue` or `error(...)`, nor an `if` /
     /// `else` whose every branch ends that way (SEM024).
+    /// `boolean ok = file.write(...)`: write, append and delete give no
+    /// value; a failure raises (decision STD-24). `cln migrate` lists the
+    /// line as a to-do (rule file-result).
+    fn file_result_used(
+        method: &str,
+        location: &Option<SourceLocation>,
+    ) -> Result<(), CompilerError> {
+        let location = location.clone().unwrap_or_default();
+        if crate::migrate::collector::active() {
+            crate::migrate::collector::record(
+                "file-result",
+                location,
+                crate::migrate::collector::SiteKind::Todo {
+                    message: format!(
+                        "`file.{method}` gives no value now: call it on a line of its own and handle a failure with `onError`, `file.{method}(...) onError:`"
+                    ),
+                },
+            );
+            return Ok(());
+        }
+        Err(CompilerError::semantic_error_with_code(
+            format!("`file.{method}` gives no value: a failure raises, so there is no boolean to keep"),
+            Some(format!(
+                "Call it on a line of its own and handle a failure with `onError`: `file.{method}(path, text) onError:`"
+            )),
+            Some(location),
+            "SEM001",
+        ))
+    }
+
+    /// The first `break` / `continue` in `statements` that is not inside a
+    /// loop of its own.
+    fn loop_exit_outside_loop(statements: &[Statement]) -> Option<SourceLocation> {
+        statements.iter().find_map(|statement| match statement {
+            Statement::Break { location } | Statement::Continue { location } => {
+                Some(location.clone().unwrap_or_default())
+            }
+            Statement::If {
+                then_branch,
+                else_branch,
+                ..
+            } => Self::loop_exit_outside_loop(then_branch).or_else(|| {
+                else_branch
+                    .as_deref()
+                    .and_then(Self::loop_exit_outside_loop)
+            }),
+            Statement::OnErrorBlock { error_block, .. } => {
+                Self::loop_exit_outside_loop(error_block)
+            }
+            _ => None,
+        })
+    }
+
     fn statements_can_fall_through(statements: &[Statement]) -> bool {
         let Some(last) = statements.iter().rev().find(|s| {
             !matches!(
@@ -2885,6 +3064,13 @@ impl HirBuilder {
                 location,
             } => {
                 self.check_not_constant_name(name, "Variable", location.clone())?;
+                if let Some(Expression::MethodCall { object, method, .. }) = initializer {
+                    if matches!(object.as_ref(), Expression::Variable(n) if n == "file")
+                        && matches!(method.as_str(), "write" | "append" | "delete")
+                    {
+                        Self::file_result_used(method, location)?;
+                    }
+                }
                 let var_type = self.build_type(type_)?;
                 let init_expr = if let Some(init) = initializer {
                     Some(self.build_expression(init)?)
@@ -3112,7 +3298,7 @@ impl HirBuilder {
                     return Err(CompilerError::syntax_error_with_code(
                         "a fallback value after `onError` does nothing here: the value of this call is not used",
                         Some(
-                            "write a statement after `onError` (`save() onError print(error)`), or an `onError:` block"
+                            "write a statement after `onError` (`save() onError print(error.message)`), or an `onError:` block"
                                 .to_string(),
                         ),
                         Some(location.clone().unwrap_or_else(|| at.clone())),
@@ -3132,13 +3318,12 @@ impl HirBuilder {
                 expression,
                 location,
             } => {
-                // The `onError:` block form on a `later` line handles an api
-                // request that gets no response (gap CLI-05, lowered by
-                // later_cps); for another started call only the one-line
-                // fallback value exists (gap ASY-05).
+                // `later T x = start f() onError:` + block is lowered in
+                // `build_block_inner` (ASY-05); reaching it here means the
+                // type is missing.
                 if let Expression::OnErrorBlock { location: at, .. } = expression {
                     return Err(CompilerError::semantic_error_with_code(
-                        "The `onError:` block form on a `later` line is only for api requests: give a started call a one-line fallback value, `later integer n = start f() onError 0`".to_string(),
+                        "a `later` line with an `onError:` block needs its type: `later integer n = start f() onError:`".to_string(),
                         None,
                         Some(at.clone()),
                         "SYN001",
@@ -3161,9 +3346,34 @@ impl HirBuilder {
                 expression,
                 location,
             } => {
-                let hir_expr = self.build_expression(expression)?;
+                // `background f() onError ...` (ERR-18, ASY-04): the handler
+                // runs in the task when the call fails.
+                let (call, handler) = match expression {
+                    Expression::OnErrorBlock {
+                        expression: call,
+                        error_handler,
+                        location: at,
+                    } => {
+                        if let Some(at) = Self::loop_exit_outside_loop(error_handler) {
+                            return Err(CompilerError::semantic_error_with_code(
+                                "`break` and `continue` cannot leave the `onError` handler of a `background` call: it runs in the task, outside every loop".to_string(),
+                                Some("End the handler with `return`, or let it reach its end".to_string()),
+                                Some(at),
+                                "SEM024",
+                            ));
+                        }
+                        let loc = location.clone().unwrap_or_else(|| at.clone());
+                        (
+                            call.as_ref(),
+                            Some(self.build_error_handler(error_handler, &loc)?),
+                        )
+                    }
+                    other => (other, None),
+                };
+                let hir_expr = self.build_expression(call)?;
                 Ok(HirStatement::Background {
                     expression: hir_expr,
+                    handler,
                     location: location.clone().unwrap_or_default(),
                 })
             }
@@ -3579,6 +3789,21 @@ impl HirBuilder {
                     arguments: Vec::new(),
                     location: location.clone(),
                 })
+            }
+
+            // `error.message` / `error.code` inside an `onError` handler.
+            Expression::PropertyAccess {
+                object,
+                property,
+                location,
+            } if !self.error_message_scopes.is_empty()
+                && match object.as_ref() {
+                    Expression::ErrorVariable { .. } => true,
+                    Expression::Variable(n) => n == "error",
+                    _ => false,
+                } =>
+            {
+                self.error_field(property, location)
             }
 
             Expression::PropertyAccess {

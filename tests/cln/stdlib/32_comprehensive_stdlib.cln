@@ -5,6 +5,7 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+// Updated: convergence decision 03-stdlib-state-async-testing STD-24 — file.write / append / delete give no value and raise on failure
 start:
 	print("Comprehensive Standard Library Test")
 	print("====================================")
@@ -119,14 +120,20 @@ functions:
 		print("Content to write: " + content)
 		// Note: Actual file I/O would be tested in integration tests
 		// Here we just demonstrate the syntax
-		boolean writeResult = file.write(filename, content)
-		print("file.write() result: " + writeResult.toString())
+		file.write(filename, content) onError:
+			print("file.write() failed: " + error.message)
+			return
+		print("file.write() result: true")
 		boolean exists = file.exists(filename)
 		print("file.exists() result: " + exists.toString())
 		if exists
 			string readContent = file.read(filename)
 			print("file.read() result: " + readContent)
-			boolean appendResult = file.append(filename, " Appended text!")
-			print("file.append() result: " + appendResult.toString())
-			boolean deleteResult = file.delete(filename)
-			print("file.delete() result: " + deleteResult.toString())
+			file.append(filename, " Appended text!") onError:
+				print("file.append() failed: " + error.message)
+				return
+			print("file.append() result: true")
+			file.delete(filename) onError:
+				print("file.delete() failed: " + error.message)
+				return
+			print("file.delete() result: true")

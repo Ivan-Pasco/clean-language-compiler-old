@@ -1,0 +1,13 @@
+// Test: stdlib/json/mapping_boolean
+// Semantic: decision STD-52 — one test per row of the JSON type mapping
+//   (stdlib core.md "JSON Type Mapping"): JSON true and false are boolean.
+// Expected output:
+//   boolean
+//   true
+//   false
+
+start:
+	any yes = json.textToData("true")
+	print(yes.typeName())
+	print(yes.asBoolean())
+	print(json.textToData("false").asBoolean())

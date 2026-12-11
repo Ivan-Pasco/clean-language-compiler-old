@@ -1,3 +1,4 @@
+// Updated: convergence decision 03-stdlib-state-async-testing STD-24 — file.write / append / delete give no value and raise on failure
 start:
 	print("File Module Comprehensive Test")
 	print("=============================")
@@ -15,8 +16,10 @@ functions:
 		print("=== Basic File Operations ===")
 		// Test file.write
 		string content = "Hello, Clean Language!"
-		boolean writeSuccess = file.write("test_file.txt", content)
-		print("File write result: " + writeSuccess.toString())
+		file.write("test_file.txt", content) onError:
+			print("File write failed: " + error.message)
+			return
+		print("File write result: true")
 		// Test file.exists
 		boolean exists = file.exists("test_file.txt")
 		print("File exists: " + exists.toString())
@@ -27,8 +30,10 @@ functions:
 		print("=== File Append Operations ===")
 		// Test file.append
 		string appendText = "\nAppended line"
-		boolean appendSuccess = file.append("test_file.txt", appendText)
-		print("File append result: " + appendSuccess.toString())
+		file.append("test_file.txt", appendText) onError:
+			print("File append failed: " + error.message)
+			return
+		print("File append result: true")
 		// Read updated content
 		string updatedContent = file.read("test_file.txt")
 		print("Updated content: " + updatedContent)

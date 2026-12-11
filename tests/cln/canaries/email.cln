@@ -19,7 +19,7 @@ endpoints:
 		boolean never = false
 		if never
 			string sent = email.sendFrom("sender@b.c", "a@b.c", "hi", "<p>x</p>", "x") onError:
-				return server.error(502, error)
+				return server.error(502, error.message)
 			return server.json({ sent: sent })
 		return server.json(json.textToData("{\"ok\":true}"))
 

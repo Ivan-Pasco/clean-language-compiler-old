@@ -141,8 +141,18 @@ impl Checker {
                     *set = Assigned::All;
                 }
             }
-            TastStatement::Print { expression, .. }
-            | TastStatement::Background { expression, .. } => self.expression(expression, set),
+            TastStatement::Print { expression, .. } => self.expression(expression, set),
+            TastStatement::Background {
+                expression,
+                handler,
+                ..
+            } => {
+                self.expression(expression, set);
+                // The handler runs in the task: what it sets is not set here.
+                if let Some(handler) = handler {
+                    self.block(handler, &mut set.clone());
+                }
+            }
             TastStatement::Require { condition, .. } | TastStatement::Ensure { condition, .. } => {
                 self.expression(condition, set)
             }

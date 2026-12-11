@@ -1,0 +1,41 @@
+// Test: bugfixes/background_on_error
+// Semantic: decisions ERR-18, ASY-04, ASY-05 — `onError` attaches where a
+//   task starts. `background f() onError:` runs its handler inside the task
+//   (after start: returns, like every background call) when the call fails (one line or block); `error` is the task's failure.
+//   `later T x = start f() onError:` gives x the block's value on failure.
+// Fixed in: compiler 0.33.233
+// Expected output:
+//   main
+//   y = 9
+//   x = 5
+//   handled: lost 1
+//   handled line: lost 2
+//   fine
+
+start:
+	background lose(1) onError:
+		print("handled: " + error.message)
+	background lose(2) onError print("handled line: " + error.message)
+	background fine() onError:
+		print("not run")
+	print("main")
+	show(1)
+	show(0)
+
+functions:
+	void lose(integer n)
+		error("lost " + n.toString())
+
+	void fine()
+		print("fine")
+
+	integer value(integer n)
+		if n > 0
+			error("no value")
+		return 5
+
+	void show(integer n)
+		later integer x = start value(n) onError:
+			print("y = 9")
+			return
+		print("x = " + x.toString())

@@ -1608,10 +1608,13 @@ impl super::CodeGenerator {
     ///   or outside an `onError` region (these are not catchable).
     /// - `__err_take() -> boolean` — whether an error reached the region
     ///   that just ended; clears the pending bit.
-    /// - `__err_message() -> string` — the last raised message: `error` in
-    ///   an `onError` handler.
+    /// - `__err_message() -> string` — the last raised message:
+    ///   `error.message` in an `onError` handler.
+    /// - `__err_raise_code(message, code)` — a runtime failure with a
+    ///   registered code; `__err_code() -> string?` reads it (`error.code`,
+    ///   none for `error(...)`).
     pub(crate) fn register_error_handling_operations(&mut self) -> Result<(), CompilerError> {
-        use native_stdlib::{ERROR_DEPTH_GLOBAL, ERROR_STATE_GLOBAL};
+        use native_stdlib::{ERROR_CODE_GLOBAL, ERROR_DEPTH_GLOBAL, ERROR_STATE_GLOBAL};
         use wasm_encoder::{BlockType, Instruction, MemArg};
 
         // The message address is stored shifted left by one bit.
@@ -1646,6 +1649,10 @@ impl super::CodeGenerator {
             &[WasmType::I32],
             None,
             &[
+                // A failure raised by `error(...)` has no code (`error.code`
+                // is none); `__err_raise_code` sets one after this.
+                Instruction::I32Const(0),
+                Instruction::GlobalSet(ERROR_CODE_GLOBAL),
                 Instruction::GlobalGet(ERROR_DEPTH_GLOBAL),
                 Instruction::I32Eqz,
                 Instruction::If(BlockType::Empty),
@@ -1700,6 +1707,22 @@ impl super::CodeGenerator {
             ],
         )?;
 
+        // `__err_raise_code(message, code)`: a runtime failure with a
+        // registered code (decisions ERR-05, 1.10): `error.code` reads
+        // `code`, the address of its text ("RUN006" ... "RUN010",
+        // "RUN021").
+        self.register_function(
+            "__err_raise_code",
+            &[WasmType::I32, WasmType::I32],
+            None,
+            &[
+                Instruction::LocalGet(0),
+                Instruction::Call(err_raise),
+                Instruction::LocalGet(1),
+                Instruction::GlobalSet(ERROR_CODE_GLOBAL),
+            ],
+        )?;
+
         // A broken contract or a `value!` on none (RUN004, RUN005): the
         // message is printed and execution stops whether or not an `onError`
         // region is active, because `onError` does not catch these.
@@ -1746,6 +1769,15 @@ impl super::CodeGenerator {
                 Instruction::I32Const(1),
                 Instruction::I32ShrU,
             ],
+        )?;
+
+        // `error.code`: the code of the last raised failure, a `string?`
+        // (0 is none).
+        self.register_function(
+            "__err_code",
+            &[],
+            Some(WasmType::I32),
+            &[Instruction::GlobalGet(ERROR_CODE_GLOBAL)],
         )?;
 
         // `__async_later_check(env)`: reading a `later` whose task failed

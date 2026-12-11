@@ -288,6 +288,32 @@ fn declared_functions(source: &str) -> Vec<String> {
 
 /// For each byte of `line`: whether it is code (not inside a string
 /// literal or a `//` comment).
+/// The byte offset where the `//` comment of `line` starts (outside
+/// strings), if it has one.
+pub(super) fn comment_start(line: &str) -> Option<usize> {
+    let bytes = line.as_bytes();
+    let mut in_str = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if in_str {
+            if c == b'\\' {
+                i += 2;
+                continue;
+            }
+            if c == b'"' {
+                in_str = false;
+            }
+        } else if c == b'"' {
+            in_str = true;
+        } else if c == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
 pub(super) fn code_mask(line: &str) -> Vec<bool> {
     let bytes = line.as_bytes();
     let mut mask = vec![true; bytes.len()];
