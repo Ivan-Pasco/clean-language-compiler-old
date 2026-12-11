@@ -102,6 +102,9 @@ FW="$WORK/framework"
 mkdir -p "$GATE_HOME/.cleen/bin" "$GATE_HOME/.cleen/plugins"
 cp "$CLN" "$GATE_HOME/.cleen/bin/cln"
 cp "$SERVER" "$GATE_HOME/.cleen/bin/clean-server"
+# The release package puts wasmtime_runner beside cln, and `cln test` runs
+# test builds with the runner it finds there (decision TST-03).
+[ -n "$RUNNER" ] && cp "$RUNNER" "$GATE_HOME/.cleen/bin/wasmtime_runner"
 # Copy the checkout without its git data and build outputs.
 rsync -a --exclude .git --exclude node_modules --exclude 'tests/framework/output' "$FRAMEWORK/" "$FW/"
 
