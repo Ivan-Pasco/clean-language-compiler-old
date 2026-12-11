@@ -120,37 +120,44 @@ fn stdout_carries_only_the_program_output() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("Loading WebAssembly file"));
 }
 
-/// A test-only module: `_start` only calls `_run_tests`, which prints a line
-/// and returns the failure count.
-const TEST_ONLY_MODULE: &str = r#"(module
+/// A test build: each test is exported as `_test:<n>:<name>` and returns a
+/// string, `""` when it passed and the reason otherwise. Its `start`
+/// prints 5, which a test run does not run.
+// Updated: convergence decision 03-stdlib-state-async-testing TST-03,
+// TST-06, TST-08 (tests are exported one by one, report why they failed,
+// and a test run does not run `start:`; `_run_tests` is gone).
+const TEST_BUILD: &str = r#"(module
     (import "env" "print_integer" (func $print (param i64)))
     (memory (export "memory") 1)
-    (func $run_tests (export "_run_tests") (result i32)
+    (data (i32.const 16) "\00\00\00\00")
+    (data (i32.const 32) "\11\00\00\00expected 1, got 2")
+    (func (export "start")
         i64.const 5
-        call $print
-        i32.const FAILURES)
-    (func (export "_start")
-        call $run_tests
-        drop))"#;
+        call $print)
+    (func (export "_test:0:passes") (result i32)
+        i32.const 16)
+    (func (export "_test:1:fails") (result i32)
+        i32.const RESULT))"#;
 
 #[test]
-fn test_only_module_runs_its_tests_once() {
-    let out = run_wat(&TEST_ONLY_MODULE.replace("FAILURES", "0"));
+fn a_test_build_runs_its_tests_and_not_start() {
+    let out = run_wat(&TEST_BUILD.replace("RESULT", "16"));
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{stdout}");
-    assert_eq!(stdout, "--- Output ---\n5--- End Output ---\n");
+    assert_eq!(
+        stdout,
+        "✅ passes (PASS)\n✅ fails (PASS)\n\nTest Results: 2 passed, 0 failed, 2 total\n"
+    );
 }
 
 #[test]
-fn test_only_module_with_failures_fails_the_run() {
-    let out = run_wat(&TEST_ONLY_MODULE.replace("FAILURES", "2"));
+fn a_failed_test_shows_its_reason_and_fails_the_run() {
+    let out = run_wat(&TEST_BUILD.replace("RESULT", "32"));
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(
-        String::from_utf8_lossy(&out.stdout).matches('5').count(),
-        1,
-        "tests ran more than once"
+        String::from_utf8_lossy(&out.stdout),
+        "✅ passes (PASS)\n❌ fails (FAIL: expected 1, got 2)\n\nTest Results: 1 passed, 1 failed, 2 total\n"
     );
-    assert!(String::from_utf8_lossy(&out.stderr).contains("2 test(s) failed"));
 }
 
 #[test]

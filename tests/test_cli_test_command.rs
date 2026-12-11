@@ -10,6 +10,9 @@
 //! - `--json` writes one JSON document to stdout.
 //! - A test that traps fails on its own; the tests after it still run and
 //!   the summary is printed (decision TST-11).
+//! - Only `cln test` builds a file with its tests (TST-03); a last argument
+//!   that is not a file is a name filter (TST-05); a normal build leaves
+//!   the tests out.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -51,7 +54,12 @@ fn failing_tests_fail_through_a_symlinked_cln() {
     let out = run(&link, &["test", "t.cln"], tmp.path());
     let (stdout, stderr) = text(&out);
     assert!(!out.status.success(), "{stdout}{stderr}");
-    assert!(stderr.contains("1 test(s) failed"), "{stdout}{stderr}");
+    // Updated: convergence decision 03-stdlib-state-async-testing TST-06
+    // (the run ends with a `Test Results:` total line).
+    assert!(
+        stdout.contains("Test Results: 1 passed, 1 failed, 2 total"),
+        "{stdout}{stderr}"
+    );
 }
 
 #[cfg(unix)]
@@ -89,7 +97,11 @@ fn directory_argument_runs_its_test_files() {
     let out = cln(&["test", "suite"], tmp.path());
     let (stdout, stderr) = text(&out);
     assert!(out.status.success(), "{stdout}{stderr}");
-    assert!(stdout.contains("PASS: right"), "{stdout}");
+    // Updated: convergence decision 03-stdlib-state-async-testing TST-06.
+    assert!(
+        stdout.contains("✅ right: add(1, 2) == 3 (PASS)"),
+        "{stdout}"
+    );
 
     std::fs::write(tmp.path().join("suite/b.cln"), FAILING_TESTS).unwrap();
     let out = cln(&["test", "suite"], tmp.path());
@@ -106,7 +118,12 @@ fn tests_of_a_file_without_start_run_once() {
     let out = cln(&["test", "t.cln"], tmp.path());
     let (stdout, stderr) = text(&out);
     assert!(out.status.success(), "{stdout}{stderr}");
-    assert_eq!(stdout.matches("PASS: right").count(), 1, "{stdout}");
+    // Updated: convergence decision 03-stdlib-state-async-testing TST-06.
+    assert_eq!(
+        stdout.matches("right: add(1, 2) == 3 (PASS)").count(),
+        1,
+        "{stdout}"
+    );
 }
 
 #[test]
@@ -122,9 +139,17 @@ fn json_test_output_is_one_json_document() {
     let file = &json["files"][0];
     assert_eq!(file["file"], "t.cln");
     assert_eq!(file["passed"], false);
+    // Updated: convergence decision 03-stdlib-state-async-testing TST-06
+    // (one line per test with the expected and actual values, then the
+    // total).
     assert_eq!(
         file["output"],
-        serde_json::json!(["FAIL: wrong", "PASS: right"])
+        serde_json::json!([
+            "❌ wrong: add(1, 2) == 4 (FAIL: expected 4, got 3)",
+            "✅ right: add(1, 2) == 3 (PASS)",
+            "",
+            "Test Results: 1 passed, 1 failed, 2 total"
+        ])
     );
 }
 
@@ -135,7 +160,120 @@ fn a_trapping_test_fails_alone_and_the_others_still_run() {
     let out = cln(&["test", "t.cln"], tmp.path());
     let (stdout, stderr) = text(&out);
     assert!(!out.status.success(), "{stdout}{stderr}");
-    assert!(stdout.contains("FAIL: trap"), "{stdout}{stderr}");
-    assert!(stdout.contains("PASS: after trap"), "{stdout}{stderr}");
-    assert!(stderr.contains("1 test(s) failed"), "{stdout}{stderr}");
+    // Updated: convergence decision 03-stdlib-state-async-testing TST-06.
+    assert!(
+        stdout.contains("❌ trap: unwrap(none) == 1 (FAIL: stopped: "),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        stdout.contains("✅ after trap: 1 == 1 (PASS)"),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        stdout.contains("Test Results: 1 passed, 1 failed, 2 total"),
+        "{stdout}{stderr}"
+    );
+}
+
+#[test]
+fn a_name_filter_runs_only_the_matching_tests() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("t.cln"), FAILING_TESTS).unwrap();
+    let out = cln(&["test", "t.cln", "righ"], tmp.path());
+    let (stdout, stderr) = text(&out);
+    assert!(out.status.success(), "{stdout}{stderr}");
+    assert!(
+        stdout.contains("✅ right: add(1, 2) == 3 (PASS)"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("wrong"), "{stdout}");
+    assert!(
+        stdout.contains("Test Results: 1 passed, 0 failed, 1 total"),
+        "{stdout}"
+    );
+
+    let out = cln(&["test", "t.cln", "nothing"], tmp.path());
+    let (stdout, stderr) = text(&out);
+    assert!(out.status.success(), "{stdout}{stderr}");
+    assert!(stdout.contains("no tests match 'nothing'"), "{stdout}");
+}
+
+#[test]
+fn an_anonymous_test_is_named_by_its_text() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(
+        tmp.path().join("t.cln"),
+        "tests:\n\t\"hi\".toUpperCase() == \"Hi\"\n\t[1, 2].length() == 2\n",
+    )
+    .unwrap();
+    let out = cln(&["test", "t.cln"], tmp.path());
+    let (stdout, _) = text(&out);
+    assert!(!out.status.success(), "{stdout}");
+    assert!(
+        stdout.contains("❌ \"hi\".toUpperCase() == \"Hi\" (FAIL: expected \"Hi\", got \"HI\")"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("✅ [1, 2].length() == 2 (PASS)"),
+        "{stdout}"
+    );
+
+    // The filter matches an anonymous test by its text.
+    let out = cln(&["test", "t.cln", "length"], tmp.path());
+    let (stdout, _) = text(&out);
+    assert!(out.status.success(), "{stdout}");
+}
+
+#[test]
+fn a_test_run_does_not_run_start() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(
+        tmp.path().join("t.cln"),
+        "start:\n\tprint(\"start ran\")\n\ntests:\n\t1 + 1 == 2\n",
+    )
+    .unwrap();
+    let out = cln(&["test", "t.cln"], tmp.path());
+    let (stdout, stderr) = text(&out);
+    assert!(out.status.success(), "{stdout}{stderr}");
+    assert!(!stdout.contains("start ran"), "{stdout}");
+    assert!(stdout.contains("✅ 1 + 1 == 2 (PASS)"), "{stdout}");
+}
+
+#[test]
+fn a_normal_build_leaves_the_tests_out() {
+    let wasm =
+        clean_language_compiler::compile_with_file(PASSING_TESTS, "t.cln").expect("compiles");
+    let exports: Vec<String> = wasmparser::Parser::new(0)
+        .parse_all(&wasm)
+        .filter_map(Result::ok)
+        .filter_map(|payload| match payload {
+            wasmparser::Payload::ExportSection(section) => Some(
+                section
+                    .into_iter()
+                    .filter_map(Result::ok)
+                    .map(|export| export.name.to_string())
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert!(
+        !exports
+            .iter()
+            .any(|name| name.starts_with("_test:") || name == "_run_tests"),
+        "{exports:?}"
+    );
+
+    let test_build = clean_language_compiler::with_tests(|| {
+        clean_language_compiler::compile_with_file(PASSING_TESTS, "t.cln")
+    })
+    .expect("compiles");
+    assert!(test_build.len() > wasm.len());
+
+    // A test with a type error is reported by a normal build too.
+    let errors =
+        clean_language_compiler::compile_with_file("tests:\n\t\"bad\": 1 + 1 == \"2\"\n", "t.cln")
+            .expect_err("the test does not type-check");
+    assert!(!errors.is_empty());
 }

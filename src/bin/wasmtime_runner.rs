@@ -123,28 +123,31 @@ fn write_stdout(bytes: &[u8]) -> Result<()> {
         .map_err(|e| wasmtime::Error::msg(format!("writing to stdout failed: {e}")))
 }
 
-/// Call an exported function; on a trap print the whole error chain (the
-/// trap message, e.g. an unavailable host function, sits under the WASM
-/// backtrace) and exit 1.
-/// The tests the module exports one by one (`_test:<n>:<name>`), in order.
+/// The tests a test build exports (`_test:<n>:<name>`), in order: each
+/// one's name (what a filter matches), label (what its line shows) and
+/// function. The name and label differ for a named one-line test, written
+/// `<name>\u{1f}<label>` (`TEST_LABEL_SEPARATOR`).
 fn exported_tests(
     instance: &wasmtime::Instance,
     store: &mut Store<()>,
-) -> Vec<(String, wasmtime::Func)> {
-    let mut tests: Vec<(usize, String, wasmtime::Func)> = instance
+) -> Vec<(String, String, wasmtime::Func)> {
+    let mut tests: Vec<(usize, String, String, wasmtime::Func)> = instance
         .exports(&mut *store)
         .filter_map(|export| {
             let rest = export.name().strip_prefix("_test:")?;
             let (index, name) = rest.split_once(':')?;
             let index = index.parse::<usize>().ok()?;
-            let name = name.to_string();
-            Some((index, name, export.into_func()?))
+            let (name, label) = name
+                .split_once(clean_language_compiler::ast::TEST_LABEL_SEPARATOR)
+                .unwrap_or((name, name));
+            let (name, label) = (name.to_string(), label.to_string());
+            Some((index, name, label, export.into_func()?))
         })
         .collect();
-    tests.sort_by_key(|(index, _, _)| *index);
+    tests.sort_by_key(|(index, ..)| *index);
     tests
         .into_iter()
-        .map(|(_, name, func)| (name, func))
+        .map(|(_, name, label, func)| (name, label, func))
         .collect()
 }
 
@@ -316,10 +319,13 @@ fn split_bytes<'a>(text: &'a [u8], delimiter: &[u8]) -> Vec<&'a [u8]> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
     let usage = format!(
-        "Usage: {} <wasm_file>\n\nRuns a compiled Clean Language module: its start function, then its \
-         tests: block when the module has one.\nProgram output goes to stdout between the \
-         `--- Output ---` and `--- End Output ---` lines; runner messages go to stderr.\n\
-         Exits 1 when the module traps or a test fails.\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version",
+        "Usage: {} [--tests] [--filter <text>] <wasm_file>\n\nRuns a compiled Clean Language module's start function.\n\
+         Program output goes to stdout between the `--- Output ---` and `--- End Output ---` lines; \
+         runner messages go to stderr.\n\nA test build (`cln test`) runs its tests instead, one line per \
+         test and a `Test Results:` line; its start function does not run.\nExits 1 when the module \
+         traps or a test fails.\n\nOptions:\n  --tests          Run the module's tests, without runner messages\n  \
+         --filter <text>  Run only the tests whose name contains <text>\n  -h, --help       Print this help\n  \
+         -V, --version    Print the version",
         args.first().map(String::as_str).unwrap_or("wasmtime_runner")
     );
     match args.get(1).map(String::as_str) {
@@ -331,22 +337,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("wasmtime_runner {}", clean_language_compiler::VERSION);
             return Ok(());
         }
-        _ if args.len() != 2 => {
-            eprintln!("{usage}");
-            std::process::exit(1);
-        }
         _ => {}
     }
+    let mut test_mode = false;
+    let mut filter: Option<String> = None;
+    let mut wasm_files: Vec<&String> = Vec::new();
+    let mut rest = args.iter().skip(1);
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--tests" => test_mode = true,
+            "--filter" => match rest.next() {
+                Some(text) => filter = Some(text.clone()),
+                None => {
+                    eprintln!("{usage}");
+                    std::process::exit(1);
+                }
+            },
+            _ => wasm_files.push(arg),
+        }
+    }
+    let [wasm_file] = wasm_files.as_slice() else {
+        eprintln!("{usage}");
+        std::process::exit(1);
+    };
 
     // Runner messages go to stderr so stdout carries only the program's
-    // output and the `--- Output ---` markers around it.
-    let wasm_file = &args[1];
-    eprintln!("🚀 Loading WebAssembly file: {wasm_file}");
+    // output and the `--- Output ---` markers around it. A `--tests` run
+    // prints only the test lines.
+    let say = |message: String| {
+        if !test_mode {
+            eprintln!("{message}");
+        }
+    };
+    say(format!("🚀 Loading WebAssembly file: {wasm_file}"));
 
     // Read the WASM file
     let wasm_bytes =
         fs::read(wasm_file).map_err(|e| anyhow::anyhow!("cannot read '{wasm_file}': {e}"))?;
-    eprintln!("📦 File size: {len} bytes", len = wasm_bytes.len());
+    say(format!("📦 File size: {len} bytes", len = wasm_bytes.len()));
 
     // Create engine and store using minimal (sync) configuration for wasmtime_runner
     let engine = clean_language_compiler::runtime::wasmtime_config::CleanWasmtimeConfig::create_minimal_engine()
@@ -2241,29 +2269,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Instantiate the module
     let instance = linker.instantiate(&mut store, &module)?;
 
-    eprintln!("✅ WebAssembly module loaded successfully");
-    eprintln!(
-        "📋 Exported functions: {:?}",
-        instance
-            .exports(&mut store)
-            .map(|e| e.name())
-            .collect::<Vec<_>>()
-    );
+    say("✅ WebAssembly module loaded successfully".to_string());
+    let export_names: Vec<String> = instance
+        .exports(&mut store)
+        .map(|e| e.name().to_string())
+        .collect();
+    say(format!("📋 Exported functions: {export_names:?}"));
 
-    let run_tests = instance.get_func(&mut store, "_run_tests");
+    // A test build runs its tests, not its start function (TST-03, TST-08).
+    let tests = exported_tests(&instance, &mut store);
+    if test_mode || !tests.is_empty() {
+        let failures = run_tests(&instance, &mut store, tests, filter.as_deref());
+        return if failures == 0 {
+            Ok(())
+        } else {
+            std::process::exit(1)
+        };
+    }
+
     let start_func = instance
         .get_func(&mut store, "start")
         .or_else(|| instance.get_func(&mut store, "main"))
-        .or_else(|| instance.get_func(&mut store, "_main"));
-
-    // A module without a `start:` block but with a `tests:` block exports a
-    // `_start` that only calls `_run_tests`. Call `_run_tests` directly
-    // instead, so the tests run once and their failure count is seen.
-    let start_func = match (start_func, &run_tests) {
-        (Some(func), _) => Some(func),
-        (None, Some(_)) => None,
-        (None, None) => instance.get_func(&mut store, "_start"),
-    };
+        .or_else(|| instance.get_func(&mut store, "_main"))
+        .or_else(|| instance.get_func(&mut store, "_start"));
 
     if let Some(func) = start_func {
         eprintln!("🎯 Executing start function...");
@@ -2304,7 +2332,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         eprintln!("✅ Execution completed successfully!");
-    } else if run_tests.is_none() {
+    } else {
         eprintln!("⚠️  No start function found. Available exports:");
         for export in instance.exports(&mut store) {
             let name = export.name().to_string();
@@ -2315,62 +2343,96 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(anyhow::anyhow!("No start/main function found").into());
     }
 
-    if let Some(func) = run_tests {
-        // A test-only module's test output is its program output.
-        let (open, close) = if start_func.is_some() {
-            ("--- Test Output ---", "--- End Test Output ---")
-        } else {
-            ("--- Output ---", "--- End Output ---")
-        };
-        println!("{open}");
-        let tests = exported_tests(&instance, &mut store);
-        let failures = if tests.is_empty() {
-            eprintln!("🧪 Running tests (_run_tests)...");
-            let mut results = vec![wasmtime::Val::I32(0)];
-            call_or_exit(&func, &mut store, &mut results);
-            match results.first() {
-                Some(wasmtime::Val::I32(failures)) => *failures,
-                _ => return Err(anyhow::anyhow!("_run_tests returned no failure count").into()),
-            }
-        } else {
-            // One call per test: a trap fails only its own test and the
-            // others still run (decision TST-11).
-            eprintln!("🧪 Running {} test(s)...", tests.len());
-            let mut failures = 0;
-            for (name, test) in tests {
-                let mut results = vec![wasmtime::Val::I32(0)];
-                match test.call(&mut store, &[], &mut results) {
-                    Ok(()) if matches!(results.first(), Some(wasmtime::Val::I32(r)) if *r != 0) => {
-                        println!("PASS: {name}");
-                    }
-                    Ok(()) => {
-                        println!("FAIL: {name}");
-                        failures += 1;
-                    }
-                    Err(error) => {
-                        use std::io::Write as _;
-                        let reason = trap_reason(&error);
-                        println!("FAIL: {name} (stopped: {reason})");
-                        let _ = std::io::stdout().flush();
-                        failures += 1;
-                    }
-                }
-            }
-            failures
-        };
-        if start_func.is_none() {
-            run_async_tasks(&instance, &mut store);
-        }
-        println!("{close}");
-        if failures == 0 {
-            eprintln!("✅ All tests passed!");
-        } else {
-            eprintln!("❌ {} test(s) failed.", failures);
-            return Err(anyhow::anyhow!("{} test(s) failed", failures).into());
-        }
-    }
-
     Ok(())
+}
+
+/// Run the tests of a test build in order, one line each, then the total
+/// (testing.md "Test Output Format", TST-06):
+///
+/// ```text
+/// ✅ adds numbers: add(2, 3) == 5 (PASS)
+/// ❌ squares a number: square(4) == 16 (FAIL: expected 16, got 8)
+///
+/// Test Results: 1 passed, 1 failed, 2 total
+/// ```
+///
+/// A test's function returns `""` when it passed and why it failed
+/// otherwise. A trap fails only its own test (TST-11). With `filter`, only
+/// the tests whose name contains it run (TST-05). Returns the failure count.
+fn run_tests(
+    instance: &wasmtime::Instance,
+    store: &mut Store<()>,
+    tests: Vec<(String, String, wasmtime::Func)>,
+    filter: Option<&str>,
+) -> usize {
+    use std::io::Write as _;
+    let selected: Vec<_> = tests
+        .into_iter()
+        .filter(|(name, _, _)| filter.is_none_or(|text| name.contains(text)))
+        .collect();
+    if selected.is_empty() {
+        match filter {
+            Some(text) => println!("no tests match '{text}'"),
+            None => println!("no tests found"),
+        }
+        return 0;
+    }
+    let (mut passed, mut failed) = (0, 0);
+    for (_, label, test) in &selected {
+        let mut results = vec![wasmtime::Val::I32(0)];
+        let outcome = match test.call(&mut *store, &[], &mut results) {
+            Ok(()) => match results.first() {
+                Some(wasmtime::Val::I32(text)) => read_test_result(instance, store, *text),
+                _ => Some("the test returned no result".to_string()),
+            },
+            Err(error) => Some(format!("stopped: {}", trap_reason(&error))),
+        };
+        match outcome {
+            None => {
+                passed += 1;
+                println!("✅ {label} (PASS)");
+            }
+            Some(reason) => {
+                failed += 1;
+                println!("❌ {label} (FAIL: {reason})");
+            }
+        }
+        let _ = std::io::stdout().flush();
+    }
+    run_async_tasks(instance, store);
+    println!();
+    println!(
+        "Test Results: {passed} passed, {failed} failed, {} total",
+        passed + failed
+    );
+    failed
+}
+
+/// A test function's result: `None` for `""` (passed), the text otherwise.
+/// The result is a string pointer: a 4-byte length, then the bytes.
+fn read_test_result(
+    instance: &wasmtime::Instance,
+    store: &mut Store<()>,
+    pointer: i32,
+) -> Option<String> {
+    let Some(memory) = instance.get_memory(&mut *store, "memory") else {
+        return Some("the module exports no memory".to_string());
+    };
+    let data = memory.data(&*store);
+    let start = pointer as u32 as usize;
+    let Some(length) = data.get(start..start + 4) else {
+        return Some(format!(
+            "the result {pointer} is outside the module's memory"
+        ));
+    };
+    let length = u32::from_le_bytes([length[0], length[1], length[2], length[3]]) as usize;
+    match data.get(start + 4..start + 4 + length) {
+        Some([]) => None,
+        Some(bytes) => Some(String::from_utf8_lossy(bytes).into_owned()),
+        None => Some(format!(
+            "the result {pointer} is outside the module's memory"
+        )),
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -163,18 +163,20 @@ fn body_tests_run_their_asserts() {
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(!out.status.success(), "{stdout}{stderr}");
+    // Updated: convergence decision 03-stdlib-state-async-testing TST-06
+    // (label, test text, expected and actual values, a total line).
     for line in [
-        "PASS: one line",
-        "FAIL: one line fails",
-        "PASS: expected failure",
-        "PASS: body passes",
-        "FAIL: body fails at its assert",
-        "PASS: body expects a failure",
-        "FAIL: body expected failure does not happen",
-        "PASS: after",
+        "✅ one line: add(2, 3) == 5 (PASS)",
+        "❌ one line fails: add(2, 3) == 6 (FAIL: expected 6, got 5)",
+        "✅ expected failure: safeDivide(1, 0) == error(\"Division by zero\") (PASS)",
+        "✅ body passes (PASS)",
+        "❌ body fails at its assert (FAIL: assert n == 3: expected 3, got 2)",
+        "✅ body expects a failure (PASS)",
+        "❌ body expected failure does not happen (FAIL: assert safeDivide(1, 1) == error(\"Division by zero\"): expected error \"Division by zero\", got no error)",
+        "✅ after: add(0, 0) == 0 (PASS)",
+        "Test Results: 5 passed, 3 failed, 8 total",
     ] {
         assert!(stdout.contains(line), "{line}\n{stdout}{stderr}");
     }
     assert!(!stdout.contains("not reached"), "{stdout}");
-    assert!(stderr.contains("3 test(s) failed"), "{stdout}{stderr}");
 }

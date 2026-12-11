@@ -182,6 +182,22 @@ def extract_runner_stdout(raw: str) -> list[str]:
     return [l.rstrip() for l in lines[start:end]]
 
 
+TESTS_BLOCK_RE = re.compile(r"^tests:", re.MULTILINE)
+
+
+def run_tests_block(cln_path: Path) -> list[str]:
+    """The output of `cln test <file>` for a file with a `tests:` block: only
+    a test build contains the tests (decision TST-03). The `Running tests
+    for ...` header and blank lines are left out (an Expected-output header
+    cannot hold a blank line); a compile error is the compiler's output."""
+    proc = subprocess.run(
+        [str(CLN_BIN), "test", str(cln_path)],
+        capture_output=True, text=True, timeout=30,
+    )
+    lines = [l.rstrip() for l in proc.stdout.splitlines()]
+    return [l for l in lines if l and not l.startswith("Running tests for ")]
+
+
 def run_one(cln_path: Path) -> tuple[bool, str]:
     source = cln_path.read_text()
     if OPT_IN_MARKER in source:
@@ -197,19 +213,22 @@ def run_one(cln_path: Path) -> tuple[bool, str]:
     if expected is None:
         return True, "SKIP (no Expected output header)"
 
-    with tempfile.TemporaryDirectory() as tmp:
-        wasm = Path(tmp) / (cln_path.stem + ".wasm")
-        compile_proc = subprocess.run(
-            [str(CLN_BIN), "compile", str(cln_path), "--output", str(wasm)],
-            capture_output=True, text=True, timeout=20,
-        )
-        if compile_proc.returncode != 0 or not wasm.exists():
-            return False, f"COMPILE FAIL:\n{(compile_proc.stderr or compile_proc.stdout)[-2000:]}"
-        run_proc = subprocess.run(
-            [str(RUNNER_BIN), str(wasm)],
-            capture_output=True, text=True, timeout=15,
-        )
-        actual = extract_runner_stdout(run_proc.stdout)
+    if TESTS_BLOCK_RE.search(source):
+        actual = run_tests_block(cln_path)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            wasm = Path(tmp) / (cln_path.stem + ".wasm")
+            compile_proc = subprocess.run(
+                [str(CLN_BIN), "compile", str(cln_path), "--output", str(wasm)],
+                capture_output=True, text=True, timeout=20,
+            )
+            if compile_proc.returncode != 0 or not wasm.exists():
+                return False, f"COMPILE FAIL:\n{(compile_proc.stderr or compile_proc.stdout)[-2000:]}"
+            run_proc = subprocess.run(
+                [str(RUNNER_BIN), str(wasm)],
+                capture_output=True, text=True, timeout=15,
+            )
+            actual = extract_runner_stdout(run_proc.stdout)
 
     # The Expected-output header cannot express trailing blank lines (a blank
     # comment line ends the block, and parse_expected drops trailing blanks),

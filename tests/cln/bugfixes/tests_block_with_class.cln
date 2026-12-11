@@ -3,10 +3,13 @@
 // Semantic: SEM001 - a tests: block in a file that declares a class type-checks
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   PASS: one
-//   PASS: calculator addition
-//   PASS: after the methods
+//   ✅ one: 1 + 1 == 2 (PASS)
+//   ✅ calculator addition: Calculator(10).add(5) == 15 (PASS)
+//   ✅ after the methods: Calculator(0).add(3) == 3 (PASS)
+//   Test Results: 3 passed, 0 failed, 3 total
 //
+// Updated: convergence decision 03-stdlib-state-async-testing TST-06 (one
+// line per test with its label and `(PASS)`, then a `Test Results:` line).
 // Regression: every test failed with "Cannot unify types: boolean and
 // Class#N" because the tests were checked against the return type of the
 // last constructor or method.

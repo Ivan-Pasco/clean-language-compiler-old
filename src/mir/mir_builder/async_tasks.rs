@@ -793,6 +793,7 @@ impl MirBuilder {
             return_type: ConcreteType::Integer,
             later_bindings: HashMap::new(),
             task_handler_exit: None,
+            test_comparison: None,
         };
 
         let env = ValueId(0);

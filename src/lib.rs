@@ -877,6 +877,28 @@ pub fn compile_with_external_plugins_and_opt_level(
 }
 
 thread_local! {
+    /// Whether the compile on this thread builds the file's `tests:` block
+    /// (see [`with_tests`]).
+    static INCLUDE_TESTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `compile` as a test build: the file's `tests:` block is compiled
+/// into the module, one `_test:<n>:<name>` export per test. Every other
+/// build checks the tests but leaves them out of the module (testing.md
+/// "Test Execution", decision TST-03); only `cln test` builds with them.
+pub fn with_tests<R>(compile: impl FnOnce() -> R) -> R {
+    let outer = INCLUDE_TESTS.with(|flag| flag.replace(true));
+    let result = compile();
+    INCLUDE_TESTS.with(|flag| flag.set(outer));
+    result
+}
+
+/// Whether the current compile builds its `tests:` block ([`with_tests`]).
+pub fn tests_included() -> bool {
+    INCLUDE_TESTS.with(std::cell::Cell::get)
+}
+
+thread_local! {
     /// While a library compile runs from a scratch copy of its source (see
     /// [`with_entry_file`]): the scratch directory (as written and
     /// canonicalized) and the directory of the path the caller asked for.

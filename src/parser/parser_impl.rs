@@ -405,6 +405,7 @@ pub fn parse_test_case(test_pair: Pair<Rule>) -> Result<TestCase, CompilerError>
                 let mut description = None;
                 let mut test_expression = None;
                 let mut expected_value = None;
+                let mut sides: Vec<String> = Vec::new();
 
                 for named_inner in inner.into_inner() {
                     match named_inner.as_rule() {
@@ -412,6 +413,7 @@ pub fn parse_test_case(test_pair: Pair<Rule>) -> Result<TestCase, CompilerError>
                             description = Some(named_inner.as_str().trim_matches('"').to_string());
                         }
                         Rule::expression => {
+                            sides.push(named_inner.as_str().trim().to_string());
                             if test_expression.is_none() {
                                 test_expression = Some(parse_expression(named_inner)?);
                             } else if expected_value.is_none() {
@@ -422,12 +424,14 @@ pub fn parse_test_case(test_pair: Pair<Rule>) -> Result<TestCase, CompilerError>
                     }
                 }
 
+                let test_text = sides.join(" == ");
                 if let (Some(test_expr), Some(expected)) = (test_expression, expected_value) {
                     return Ok(TestCase {
                         description,
                         kind: crate::ast::TestCaseKind::Expression {
                             test_expression: test_expr,
                             expected_value: expected,
+                            text: test_text,
                         },
                         location,
                     });
@@ -436,9 +440,11 @@ pub fn parse_test_case(test_pair: Pair<Rule>) -> Result<TestCase, CompilerError>
             Rule::anonymous_test => {
                 let mut test_expression = None;
                 let mut expected_value = None;
+                let mut sides: Vec<String> = Vec::new();
 
                 for anon_inner in inner.into_inner() {
                     if anon_inner.as_rule() == Rule::expression {
+                        sides.push(anon_inner.as_str().trim().to_string());
                         if test_expression.is_none() {
                             test_expression = Some(parse_expression(anon_inner)?);
                         } else if expected_value.is_none() {
@@ -447,12 +453,14 @@ pub fn parse_test_case(test_pair: Pair<Rule>) -> Result<TestCase, CompilerError>
                     }
                 }
 
+                let test_text = sides.join(" == ");
                 if let (Some(test_expr), Some(expected)) = (test_expression, expected_value) {
                     return Ok(TestCase {
                         description: None,
                         kind: crate::ast::TestCaseKind::Expression {
                             test_expression: test_expr,
                             expected_value: expected,
+                            text: test_text,
                         },
                         location,
                     });

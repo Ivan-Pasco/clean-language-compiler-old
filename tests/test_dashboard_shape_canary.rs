@@ -225,27 +225,36 @@ fn import_index(wat: &str, module: &str, name: &str) -> Option<u32> {
 /// (src/codegen/mir_codegen/exports.rs), so imports and wrappers are found
 /// by the bridge import they call instead.
 fn bridge_call_target(wat: &str, bridge_import: &str) -> Option<u32> {
-    let import = import_index(wat, "env", bridge_import)?;
-    let call = format!("call {}", import);
+    // Updated: convergence decision TYP-14 — the JSON imports are reached
+    // through a wire adapter (BOXED_ANY_ABI §3.5), so the chain of single
+    // wrappers between the page and the import is followed to its top.
     let dashboard = export_index(wat, "dashboard_page")?;
-    let mut current: Option<u32> = None;
-    let mut callers = std::collections::BTreeSet::new();
-    for line in wat.lines() {
-        if let Some(rest) = line.strip_prefix("  (func (;") {
-            current = rest.split(';').next().and_then(|n| n.parse().ok());
-        } else if line.trim() == call {
-            if let Some(f) = current {
-                callers.insert(f);
+    let callers_of = |target: u32| {
+        let call = format!("call {}", target);
+        let mut current: Option<u32> = None;
+        let mut callers = std::collections::BTreeSet::new();
+        for line in wat.lines() {
+            if let Some(rest) = line.strip_prefix("  (func (;") {
+                current = rest.split(';').next().and_then(|n| n.parse().ok());
+            } else if line.trim() == call {
+                if let Some(f) = current {
+                    callers.insert(f);
+                }
             }
         }
-    }
-    if callers.contains(&dashboard) {
-        return Some(import);
-    }
-    let mut wrappers = callers.into_iter();
-    match (wrappers.next(), wrappers.next()) {
-        (Some(wrapper), None) => Some(wrapper),
-        _ => None,
+        callers
+    };
+    let mut target = import_index(wat, "env", bridge_import)?;
+    loop {
+        let callers = callers_of(target);
+        if callers.contains(&dashboard) {
+            return Some(target);
+        }
+        let mut wrappers = callers.into_iter();
+        match (wrappers.next(), wrappers.next()) {
+            (Some(wrapper), None) => target = wrapper,
+            _ => return None,
+        }
     }
 }
 

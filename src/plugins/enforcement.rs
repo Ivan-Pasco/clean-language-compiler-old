@@ -332,6 +332,7 @@ fn collect_call_names_from_test_case(test: &TestCase, names: &mut Vec<String>) {
         TestCaseKind::Expression {
             test_expression,
             expected_value,
+            ..
         } => {
             collect_call_names_from_expr(test_expression, names);
             collect_call_names_from_expr(expected_value, names);

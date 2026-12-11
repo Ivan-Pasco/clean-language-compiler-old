@@ -1300,6 +1300,9 @@ pub enum TestCaseKind {
     Expression {
         test_expression: Expression,
         expected_value: Expression,
+        /// The test as written (`add(2, 3) == 5`): the label of an
+        /// anonymous test and the text of its output line (TST-06).
+        text: String,
     },
     /// `test "name"\n    METHOD "path"\n    assertions…`
     Endpoint(EndpointTest),
@@ -1311,6 +1314,26 @@ pub enum TestCaseKind {
 /// The function name an `assert <expression>` line is parsed into (a call
 /// statement no source can write): only a test body may contain one.
 pub const ASSERT_CALL: &str = "<assert>";
+
+/// `__test_equal(tested == expected)`: a one-line test's comparison. It is
+/// the comparison's result; the two sides stay readable for the
+/// `__test_detail()` call that follows it (TST-06).
+pub const TEST_EQUAL: &str = "__test_equal";
+
+/// `__assert_equal(tested == expected)`: the comparison of an
+/// `assert tested == expected` line, lowered like [`TEST_EQUAL`].
+pub const ASSERT_EQUAL: &str = "__assert_equal";
+
+/// `__test_detail()`: `expected <expected>, got <tested>` for the
+/// comparison of the [`TEST_EQUAL`] / [`ASSERT_EQUAL`] call before it.
+pub const TEST_DETAIL: &str = "__test_detail";
+
+/// Separates a test's name (what a `cln test` filter matches) from the
+/// label its output line shows, when the two differ: a named one-line test
+/// is matched by its description and shown as `description: test`
+/// (TST-05, TST-06). The test's export is `_test:<n>:<name>` or
+/// `_test:<n>:<name>\u{1f}<label>`.
+pub const TEST_LABEL_SEPARATOR: char = '\u{1f}';
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TestCase {

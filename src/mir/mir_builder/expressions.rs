@@ -1053,6 +1053,17 @@ impl MirBuilder {
                     }
                 };
 
+                // A test's comparison and failure text (TST-06).
+                match function_name_opt.as_deref() {
+                    Some(crate::ast::TEST_EQUAL | crate::ast::ASSERT_EQUAL) => {
+                        return self.build_test_equal(context, arguments, &expression.location);
+                    }
+                    Some(crate::ast::TEST_DETAIL) => {
+                        return self.build_test_detail(context, &expression.location);
+                    }
+                    _ => {}
+                }
+
                 // `list.concat(a, b)` is the namespace form of `a.concat(b)`:
                 // lower it through the method-call path so both forms share
                 // the element-typed dispatch (`number` lists use 8-byte
@@ -5083,8 +5094,10 @@ impl MirBuilder {
                     return Ok(pairs_ptr_id);
                 }
 
-                // Allocate raw object memory: 4 bytes for count + 8 bytes per entry (key_ptr, val_ptr)
-                let alloc_size = (4 + n * 8) as i64;
+                // The object is a `pairs<string, any>` (BOXED_ANY_ABI §3.3,
+                // MEMORY_MODEL.md "Pairs"): the 16-byte header, then 8 bytes
+                // per entry (key_ptr, val_ptr).
+                let alloc_size = (16 + n * 8) as i64;
                 let raw_obj_id = ValueId(context.function.next_value_id);
                 context.function.next_value_id += 1;
                 self.register_temp_local(context, raw_obj_id, MirType::I32, loc.clone());
@@ -5104,23 +5117,71 @@ impl MirBuilder {
                     },
                 );
 
-                // Write field count at offset 0
-                self.add_instruction(
-                    context,
-                    MirInstruction {
-                        dest: None,
-                        operation: MirOperation::Store {
-                            destination: MirOperand::Value(raw_obj_id),
-                            value: MirOperand::Constant(MirConstant::Integer(n as i64)),
+                // Header: [count][capacity][entries = object + 16][0]
+                for (offset, value) in [
+                    (0, Some(n as i64)),
+                    (4, Some(n as i64)),
+                    (8, None),
+                    (12, Some(0)),
+                ] {
+                    let word_id = ValueId(context.function.next_value_id);
+                    context.function.next_value_id += 1;
+                    self.register_temp_local(context, word_id, MirType::I32, loc.clone());
+                    self.add_instruction(
+                        context,
+                        MirInstruction {
+                            dest: Some(word_id),
+                            operation: MirOperation::BinaryOp {
+                                op: MirBinaryOp::Add,
+                                left: MirOperand::Value(raw_obj_id),
+                                right: MirOperand::Constant(MirConstant::Integer(offset)),
+                            },
+                            location: loc.clone(),
                         },
-                        location: loc.clone(),
-                    },
-                );
+                    );
+                    let value = match value {
+                        Some(number) => MirOperand::Constant(MirConstant::Integer(number)),
+                        None => {
+                            let entries_id = ValueId(context.function.next_value_id);
+                            context.function.next_value_id += 1;
+                            self.register_temp_local(
+                                context,
+                                entries_id,
+                                MirType::I32,
+                                loc.clone(),
+                            );
+                            self.add_instruction(
+                                context,
+                                MirInstruction {
+                                    dest: Some(entries_id),
+                                    operation: MirOperation::BinaryOp {
+                                        op: MirBinaryOp::Add,
+                                        left: MirOperand::Value(raw_obj_id),
+                                        right: MirOperand::Constant(MirConstant::Integer(16)),
+                                    },
+                                    location: loc.clone(),
+                                },
+                            );
+                            MirOperand::Value(entries_id)
+                        }
+                    };
+                    self.add_instruction(
+                        context,
+                        MirInstruction {
+                            dest: None,
+                            operation: MirOperation::Store {
+                                destination: MirOperand::Value(word_id),
+                                value,
+                            },
+                            location: loc.clone(),
+                        },
+                    );
+                }
 
-                // For each field: write key_ptr at offset 4+i*8, boxed val_ptr at offset 4+i*8+4
+                // For each field: key_ptr at offset 16+i*8, boxed val_ptr at 20+i*8
                 for (i, field) in fields.iter().enumerate() {
-                    let key_byte_offset = (4 + i * 8) as i64;
-                    let val_byte_offset = (4 + i * 8 + 4) as i64;
+                    let key_byte_offset = (16 + i * 8) as i64;
+                    let val_byte_offset = (16 + i * 8 + 4) as i64;
 
                     // Key: build as a string literal — produces the [len|content] struct pointer
                     let key_str_expr = TastExpression {

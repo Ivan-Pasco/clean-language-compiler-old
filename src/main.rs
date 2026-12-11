@@ -260,8 +260,10 @@ enum Commands {
         /// .cln files (or directories) containing tests: blocks to run
         #[arg(short, long)]
         dirs: Vec<String>,
-        /// .cln test files, or directories whose .cln files are run (positional)
-        #[arg(value_name = "FILE")]
+        /// .cln test files, or directories whose .cln files are run; a last
+        /// argument that is neither is a name filter: only the tests whose
+        /// name contains it run
+        #[arg(value_name = "FILE|FILTER")]
         files: Vec<String>,
     },
     /// Debug a Clean Language file with enhanced error reporting
@@ -1911,25 +1913,36 @@ fn collect_test_files(arg: &str, out: &mut Vec<String>) -> Result<(), Box<dyn st
     Ok(())
 }
 
-/// The program output a `wasmtime_runner` run wrote between its
-/// `--- Output ---` / `--- Test Output ---` markers.
-fn runner_program_output(stdout: &str) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut inside = false;
-    for line in stdout.lines() {
-        match line {
-            "--- Output ---" | "--- Test Output ---" => inside = true,
-            "--- End Output ---" | "--- End Test Output ---" => inside = false,
-            _ if inside => lines.push(line.to_string()),
-            _ => {}
+/// Split `cln test` arguments into test files and the optional name filter
+/// (TST-05): a last positional argument that is neither a `.cln` file nor a
+/// directory is the filter.
+fn split_test_arguments(
+    files: &[String],
+    dirs: &[String],
+) -> Result<(Vec<String>, Option<String>), Box<dyn std::error::Error>> {
+    let mut paths: Vec<&String> = files.iter().collect();
+    let filter = match paths.last() {
+        Some(last) if paths.len() > 1 || !dirs.is_empty() => {
+            let path = Path::new(last.as_str());
+            let is_test_path = path.is_dir()
+                || (path.is_file() && path.extension().and_then(|s| s.to_str()) == Some("cln"));
+            if is_test_path || last.ends_with(".cln") {
+                None
+            } else {
+                paths.pop().cloned()
+            }
         }
+        _ => None,
+    };
+    let mut cln_files: Vec<String> = Vec::new();
+    for arg in paths.into_iter().chain(dirs.iter()) {
+        collect_test_files(arg, &mut cln_files)?;
     }
-    lines
+    Ok((cln_files, filter))
 }
 
-/// Whether the compiled module exports `_run_tests`, the function that runs
-/// its `tests:` block.
-fn exports_run_tests(wasm: &[u8]) -> bool {
+/// Whether a test build exports any test (`_test:<n>:<name>`).
+fn exports_tests(wasm: &[u8]) -> bool {
     wasmparser::Parser::new(0)
         .parse_all(wasm)
         .filter_map(Result::ok)
@@ -1937,32 +1950,28 @@ fn exports_run_tests(wasm: &[u8]) -> bool {
             wasmparser::Payload::ExportSection(exports) => exports
                 .into_iter()
                 .filter_map(Result::ok)
-                .any(|export| export.name == "_run_tests"),
+                .any(|export| export.name.starts_with("_test:")),
             _ => false,
         })
 }
 
+/// `cln test <FILE|DIR>... [<filter>]` (testing.md "Test Execution"): build
+/// each file with its `tests:` block (TST-03) and run its tests, one line
+/// per test and a `Test Results:` line per file (TST-06); `start:` does not
+/// run (TST-08).
 async fn handle_test(
     dirs: Vec<String>,
     files: Vec<String>,
     output_config: &OutputConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    // Positional arguments and --dirs both take files or directories.
-    let mut cln_files: Vec<String> = Vec::new();
-    for arg in files.iter().chain(dirs.iter()) {
-        collect_test_files(arg, &mut cln_files)?;
-    }
+    let (cln_files, filter) = split_test_arguments(&files, &dirs)?;
 
     if cln_files.is_empty() {
-        return Err(
-            "no test files given. Usage: cln test <FILE.cln|DIR>... or cln test --dirs <DIR>"
-                .into(),
-        );
+        return Err("no test files given. Usage: cln test <FILE.cln|DIR>... [<filter>]".into());
     }
 
-    // Only wasmtime_runner reports how many tests failed, so there is no
-    // fallback to another runner: a run that cannot see failures must not
-    // pass.
+    // Only wasmtime_runner runs a test build, so there is no fallback to
+    // another runner: a run that cannot see failures must not pass.
     let runner = find_wasmtime_runner()?;
 
     // Under --quiet and --json the runner's output is captured: --quiet shows
@@ -1975,7 +1984,11 @@ async fn handle_test(
     let mut json_results: Vec<serde_json::Value> = Vec::new();
     for (index, cln_path) in cln_files.iter().enumerate() {
         if output_config.shows_progress() {
-            println!("Running tests in: {cln_path}");
+            if index > 0 {
+                println!();
+            }
+            println!("Running tests for {cln_path}...");
+            println!();
         }
         let source = match fs::read_to_string(cln_path) {
             Ok(s) => s,
@@ -1994,7 +2007,10 @@ async fn handle_test(
             }
         };
 
-        let wasm_binary = match clean_language_compiler::compile_with_file(&source, cln_path) {
+        let compiled = clean_language_compiler::with_tests(|| {
+            clean_language_compiler::compile_with_file(&source, cln_path)
+        });
+        let wasm_binary = match compiled {
             Ok(b) => b,
             Err(errors) => {
                 any_failed = true;
@@ -2014,18 +2030,16 @@ async fn handle_test(
             }
         };
 
-        // A file without tests (no `tests:` block, or one with only
-        // endpoint tests, which `cln test` does not run) is reported, not
-        // failed or run (12-testing.md).
-        if !exports_run_tests(&wasm_binary) {
+        // A file without tests is reported, not failed or run.
+        if !exports_tests(&wasm_binary) {
             if output_config.json_mode {
                 json_results.push(serde_json::json!({
                     "file": cln_path,
                     "passed": true,
-                    "output": "no tests found",
+                    "output": ["no tests found"],
                 }));
             } else if output_config.shows_progress() {
-                println!("  no tests found");
+                println!("no tests found");
             }
             continue;
         }
@@ -2033,6 +2047,10 @@ async fn handle_test(
         let temp_wasm = work_dir.path().join(format!("test_{index}.wasm"));
         fs::write(&temp_wasm, &wasm_binary)?;
         let mut command = std::process::Command::new(&runner);
+        command.arg("--tests");
+        if let Some(filter) = &filter {
+            command.arg("--filter").arg(filter);
+        }
         command.arg(&temp_wasm);
         let launch_error = |e: std::io::Error| {
             format!(
@@ -2043,13 +2061,7 @@ async fn handle_test(
 
         if !capture {
             let status = command.status().map_err(launch_error)?;
-            if !status.success() {
-                eprintln!(
-                    "  wasmtime_runner exited with code {}",
-                    status.code().unwrap_or(-1)
-                );
-                any_failed = true;
-            }
+            any_failed |= !status.success();
             continue;
         }
 
@@ -2062,14 +2074,10 @@ async fn handle_test(
             let mut entry = serde_json::json!({
                 "file": cln_path,
                 "passed": passed,
-                "output": runner_program_output(&stdout),
+                "output": stdout.lines().collect::<Vec<_>>(),
             });
-            if !passed {
-                // The runner's error report, without its progress messages.
-                let error = stderr
-                    .find("Error")
-                    .map_or(stderr.as_ref(), |at| &stderr[at..]);
-                entry["error"] = serde_json::json!(error.trim_end());
+            if !passed && !stderr.trim().is_empty() {
+                entry["error"] = serde_json::json!(stderr.trim_end());
             }
             json_results.push(entry);
         } else if !passed {

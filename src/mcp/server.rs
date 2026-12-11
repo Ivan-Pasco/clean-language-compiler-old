@@ -2349,73 +2349,24 @@ tests:
 		assert safeDivide(1, 0) == error("Division by zero")
 ```
 
-### Endpoint tests (HTTP — requires live server via `cln serve <file.cln>`)
-Each `test "name"` block declares one HTTP test case.
-First line: METHOD "path" with optional `json(...)` body and `header(...)`.
-Subsequent lines: assertions against the response.
-
-```
-tests:
-	test "health check"
-		GET "/api/health"
-		status = 200
-
-	test "creates user"
-		POST "/api/users" json(name: "Alice", email: "alice@test.com")
-		status = 201
-		json.name = "Alice"
-		json.id != none
-
-	test "rejects missing email"
-		POST "/api/users" json(name: "Alice")
-		status = 400
-		json.error != none
-
-	test "with auth header"
-		GET "/api/profile" header("Authorization": "Bearer abc123")
-		status = 200
-		json.email != none
-
-	test "updates user"
-		PUT "/api/users/1" json(name: "Bob")
-		status = 200
-		json.name = "Bob"
-
-	test "deletes user"
-		DELETE "/api/users/1"
-		status = 204
-
-	test "query params"
-		GET "/api/users?active=true"
-		status = 200
-		json.length > 0
-```
-
-**HTTP methods**: `GET` `POST` `PUT` `DELETE` `PATCH` (contextual — not global reserved words)
-**Assertion operators**: `=` `!=` `<` `>` `<=` `>=`
-**Special assertion**: `json.field != none` — field must be present and not none
-**Body syntax**: `json(key: value, key2: value2)` — inline JSON object
-**Header syntax**: `header("Key": "Value")` — single header per request
+Endpoint tests (`test "name"` + `GET "/path"`) were removed: test a handler's logic in a body test.
 
 ## Running Tests
-
-### Expression tests (no server needed)
 ```
-cln test file.cln              # run all tests: blocks in one file
-cln test src/                  # run all .cln files in a directory
+cln test file.cln              # run the tests: block of one file
+cln test src/                  # run every .cln file in a directory
+cln test file.cln square       # run only the tests whose name contains "square"
 ```
+Only `cln test` builds a file with its tests: a normal build leaves `tests:` out, and a test run does not run `start:`.
 Output:
 ```
-PASS: addition works
-PASS: string length
-FAIL: divide by zero
-Tests: 2 passed, 1 failed
-```
+Running tests for file.cln...
 
-### Endpoint tests (requires live server)
-```
-cln serve app/api/main.cln     # start the dev server in one terminal
-cln test file.cln              # run endpoint tests against it
+✅ adds numbers: add(2, 3) == 5 (PASS)
+❌ squares a number: square(4) == 16 (FAIL: expected 16, got 8)
+✅ "hi".toUpperCase() == "HI" (PASS)
+
+Test Results: 2 passed, 1 failed, 3 total
 ```
 
 ## Contracts (before: / after: / always:)

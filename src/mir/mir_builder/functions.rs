@@ -71,6 +71,7 @@ impl MirBuilder {
             return_type: tast_function.return_type.clone(),
             later_bindings: HashMap::new(),
             task_handler_exit: None,
+            test_comparison: None,
         };
 
         // For class methods and constructors, add implicit 'this' parameter as the first parameter
@@ -444,7 +445,7 @@ impl MirBuilder {
     /// Generate a `__json_tree_ClassName(this: i32) -> any` MIR function.
     ///
     /// It builds the boxed JSON object of a class instance — one member per
-    /// field, parent fields first — in the JSON-tree layout of
+    /// field, parent fields first — as the `pairs<string, any>` of
     /// BOXED_ANY_ABI §3.3, so `json.encode(instance)` and the other JSON
     /// bridges serialize it like any other `any` object. Each member value
     /// is boxed by its field type: primitives directly, nested instances
@@ -506,7 +507,9 @@ impl MirBuilder {
             },
         );
 
-        // The object fragment: [count:i32][(key_ptr, val_ptr) × count].
+        // The object: a `pairs<string, any>` (MEMORY_MODEL.md "Pairs"), the
+        // header [count][capacity][entries][0] followed by its
+        // (key_ptr, val_ptr) entries.
         let object_vid = new_local(&mut locals, "object".to_string(), MirType::I32);
         push(
             &mut instructions,
@@ -517,18 +520,51 @@ impl MirBuilder {
                     symbol_id: SymbolId(0),
                 },
                 arguments: vec![MirOperand::Constant(MirConstant::Integer(
-                    (4 + 8 * fields.len()) as i64,
+                    (16 + 8 * fields.len()) as i64,
                 ))],
             },
         );
+        let entries_vid = new_local(&mut locals, "entries".to_string(), MirType::I32);
         push(
             &mut instructions,
-            None,
-            MirOperation::Store {
-                destination: MirOperand::Value(object_vid),
-                value: MirOperand::Constant(MirConstant::Integer(fields.len() as i64)),
+            Some(entries_vid),
+            MirOperation::BinaryOp {
+                op: MirBinaryOp::Add,
+                left: MirOperand::Value(object_vid),
+                right: MirOperand::Constant(MirConstant::Integer(16)),
             },
         );
+        for (offset, value) in [
+            (
+                0,
+                MirOperand::Constant(MirConstant::Integer(fields.len() as i64)),
+            ),
+            (
+                4,
+                MirOperand::Constant(MirConstant::Integer(fields.len() as i64)),
+            ),
+            (8, MirOperand::Value(entries_vid)),
+            (12, MirOperand::Constant(MirConstant::Integer(0))),
+        ] {
+            let word_vid = new_local(&mut locals, format!("header_{offset}"), MirType::I32);
+            push(
+                &mut instructions,
+                Some(word_vid),
+                MirOperation::BinaryOp {
+                    op: MirBinaryOp::Add,
+                    left: MirOperand::Value(object_vid),
+                    right: MirOperand::Constant(MirConstant::Integer(offset)),
+                },
+            );
+            push(
+                &mut instructions,
+                None,
+                MirOperation::Store {
+                    destination: MirOperand::Value(word_vid),
+                    value,
+                },
+            );
+        }
 
         // Start past the per-instance object header (class-id at offset 0).
         // See `helpers.rs::OBJECT_HEADER_SIZE`.
@@ -721,7 +757,7 @@ impl MirBuilder {
             };
             push(&mut instructions, Some(member_vid), member_op);
 
-            // key_ptr at object + 4 + 8·i, val_ptr at object + 8 + 8·i.
+            // key_ptr at object + 16 + 8·i, val_ptr at object + 20 + 8·i.
             let key_idx = self.get_string_index(field.name.clone());
             let key_vid = new_local(&mut locals, format!("key_{}", field.name), MirType::I32);
             push(
@@ -731,7 +767,7 @@ impl MirBuilder {
                     source: MirOperand::Constant(MirConstant::String(key_idx)),
                 },
             );
-            for (slot, value_vid) in [(4, key_vid), (8, member_vid)] {
+            for (slot, value_vid) in [(16, key_vid), (20, member_vid)] {
                 let slot_vid = new_local(
                     &mut locals,
                     format!("slot_{}_{}", field.name, slot),
@@ -813,8 +849,8 @@ impl MirBuilder {
         }
     }
 
-    /// `__json_tree_list_ClassName(list: i32) -> i32` — the JSON-tree array
-    /// (`[count][boxed_elem_ptr]…`, BOXED_ANY_ABI §3.2) of a
+    /// `__json_tree_list_ClassName(list: i32) -> i32` — the `list<any>`
+    /// (BOXED_ANY_ABI §3.2) of a
     /// `list<ClassName>`: every element becomes the object of its own class
     /// (`__json_tree_instance`), or null.
     pub(super) fn build_class_json_list(symbol_id: SymbolId, class_name: &str) -> MirFunction {
@@ -864,7 +900,7 @@ impl MirBuilder {
                 },
             ),
             instruction(Some(bytes), binary(MirBinaryOp::Mul, value(count), int(4))),
-            instruction(Some(bytes), binary(MirBinaryOp::Add, value(bytes), int(4))),
+            instruction(Some(bytes), binary(MirBinaryOp::Add, value(bytes), int(16))),
             instruction(
                 Some(array),
                 MirOperation::Call {
@@ -875,11 +911,40 @@ impl MirBuilder {
                     arguments: vec![value(bytes)],
                 },
             ),
+            // [count][capacity][data = array + 16][0]
             instruction(
                 None,
                 MirOperation::Store {
                     destination: value(array),
                     value: value(count),
+                },
+            ),
+            instruction(Some(dest), binary(MirBinaryOp::Add, value(array), int(4))),
+            instruction(
+                None,
+                MirOperation::Store {
+                    destination: value(dest),
+                    value: value(count),
+                },
+            ),
+            instruction(Some(dest), binary(MirBinaryOp::Add, value(array), int(8))),
+            instruction(
+                Some(source),
+                binary(MirBinaryOp::Add, value(array), int(16)),
+            ),
+            instruction(
+                None,
+                MirOperation::Store {
+                    destination: value(dest),
+                    value: value(source),
+                },
+            ),
+            instruction(Some(dest), binary(MirBinaryOp::Add, value(array), int(12))),
+            instruction(
+                None,
+                MirOperation::Store {
+                    destination: value(dest),
+                    value: int(0),
                 },
             ),
             instruction(Some(index), MirOperation::Copy { source: int(0) }),
@@ -925,7 +990,7 @@ impl MirBuilder {
                 Some(dest),
                 binary(MirBinaryOp::Add, value(array), value(offset)),
             ),
-            instruction(Some(dest), binary(MirBinaryOp::Add, value(dest), int(4))),
+            instruction(Some(dest), binary(MirBinaryOp::Add, value(dest), int(16))),
             instruction(
                 None,
                 MirOperation::Store {

@@ -1,0 +1,48 @@
+// Test: bugfixes/tst06_test_output_format
+// Grammar: tests_block, named_test, anonymous_test, body_test
+// Semantic: testing.md "Test Output Format" (decisions TST-03, TST-06, TST-08)
+// Fixed in: compiler 0.33.235
+// Expected output:
+//   ✅ squares: square(4) == 16 (PASS)
+//   ❌ squares wrong: square(4) == 8 (FAIL: expected 8, got 16)
+//   ❌ "hi".toUpperCase() == "Hi" (FAIL: expected "Hi", got "HI")
+//   ❌ [1, 2] == [1, 3] (FAIL: expected [1,3], got [1,2])
+//   ❌ unexpected: half(0) == 1 (FAIL: error "zero")
+//   ❌ wrong message: half(0) == error("other") (FAIL: expected error "other", got error "zero")
+//   ✅ a queue (PASS)
+//   ❌ a body fails (FAIL: assert n == 3: expected 3, got 4)
+//   ❌ a condition fails (FAIL: assert n > 9)
+//   Test Results: 2 passed, 7 failed, 9 total
+//
+// Regression: a failed test printed only `FAIL: <name>`, an anonymous test
+// was `test_<n>`, there was no total, and start: ran before the tests.
+
+start:
+	print("start does not run in a test run")
+
+functions:
+	integer square(integer x)
+		return x * x
+
+	integer half(integer x)
+		if x == 0
+			error("zero")
+		return 10 / x
+
+tests:
+	"squares": square(4) == 16
+	"squares wrong": square(4) == 8
+	"hi".toUpperCase() == "Hi"
+	[1, 2] == [1, 3]
+	"unexpected": half(0) == 1
+	"wrong message": half(0) == error("other")
+	"a queue":
+		list<integer> queue = [1, 2]
+		queue.add(3)
+		assert queue == [1, 2, 3]
+	"a body fails":
+		integer n = square(2)
+		assert n == 3
+	"a condition fails":
+		integer n = 2
+		assert n > 9

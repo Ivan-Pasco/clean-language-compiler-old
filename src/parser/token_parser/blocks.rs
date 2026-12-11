@@ -1411,7 +1411,8 @@ impl TokenParser {
 
         // The one-line form: `expression == expected`, split at the
         // outermost `==` (testing.md, TST-01).
-        let line = self.parse_expression()?;
+        let sourced = self.parse_expression_with_text()?;
+        let (line, text) = (sourced.condition, sourced.text);
         self.skip_whitespace();
 
         if self.check(&TokenKind::Assign) {
@@ -1442,6 +1443,7 @@ impl TokenParser {
             kind: TestCaseKind::Expression {
                 test_expression,
                 expected_value,
+                text,
             },
             location: Some(start_location),
         })

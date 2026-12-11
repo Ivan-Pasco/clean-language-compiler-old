@@ -37,6 +37,7 @@ mod functions;
 mod helpers;
 mod optional;
 mod statements;
+mod test_results;
 mod types;
 
 use helpers::{BranchArm, FatalReport};
@@ -255,6 +256,11 @@ pub(super) struct FunctionBuildContext {
     /// task function: where a `return` in the handler goes (the handler
     /// ends, the task finishes; ERR-18, ASY-04).
     pub(super) task_handler_exit: Option<BasicBlockId>,
+
+    /// The two sides of the last `__test_equal` / `__assert_equal`
+    /// comparison, as expressions reading the values it computed: the
+    /// `__test_detail()` that follows it shows them (TST-06).
+    pub(super) test_comparison: Option<(TastExpression, TastExpression)>,
 }
 
 /// An `onError` region of the function being built: the protected
@@ -1072,14 +1078,19 @@ impl MirBuilder {
         // Lower test functions.
         //
         // Each TastTest is lowered into a synthetic TastFunction named `__test_{name}`
-        // with return type Boolean.  The function body contains a single Return statement
-        // that evaluates (lhs == rhs) and returns the boolean result.  A later codegen
-        // pass collects all `__test_*` functions and emits a `_run_tests` export that
-        // calls each one, prints PASS/FAIL, and returns the failure count.
+        // returning a string: `""` when the test passes, the reason it failed
+        // otherwise (HIR test lowering). Codegen exports each one as
+        // `_test:<n>:<name>`; the runner calls them one by one.
         let mut test_symbol_ids: Vec<(SymbolId, String)> = Vec::new();
         // Synthetic SymbolIds for test functions start at 4000 to avoid clashing with
         // builtins (1000–1011), watch handlers (2000+), and computed getters (3000+).
-        let tast_tests = tast.tests.clone();
+        // Only a test build (`cln test`) contains them (TST-03); every
+        // build has checked them by now.
+        let tast_tests = if crate::tests_included() {
+            tast.tests.clone()
+        } else {
+            Vec::new()
+        };
         for (test_idx, test) in tast_tests.iter().enumerate() {
             let symbol_id = SymbolId(4000 + test_idx);
             // Sanitize the test name for use as a function name identifier.
@@ -1107,7 +1118,8 @@ impl MirBuilder {
                 symbol_id,
                 name: fn_name.clone(),
                 parameters: Vec::new(),
-                return_type: ConcreteType::Boolean,
+                // `""` when the test passes, why it failed otherwise (TST-06).
+                return_type: ConcreteType::String,
                 body: test.body.clone(),
                 generic_params: Vec::new(),
                 constraints: Vec::new(),
@@ -1123,8 +1135,8 @@ impl MirBuilder {
                         .symbol_name_map
                         .insert(symbol_id, fn_name.clone());
                     mir_program.functions.insert(symbol_id, mir_function);
-                    // An endpoint test is compiled, but `_run_tests` (what
-                    // `cln test` runs) leaves it out (12-testing.md).
+                    // An endpoint test is compiled, but gets no `_test:`
+                    // export, so `cln test` does not run it (testing.md).
                     if !test.is_endpoint {
                         test_symbol_ids.push((symbol_id, test.name.clone()));
                     }
@@ -1145,7 +1157,7 @@ impl MirBuilder {
             }
         }
 
-        // Store test symbol IDs for the codegen phase to use when generating _run_tests.
+        // Store test symbol IDs for the codegen phase's `_test:` exports.
         mir_program.test_functions = test_symbol_ids;
 
         // Add state variables to MirProgram.globals

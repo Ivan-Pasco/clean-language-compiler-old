@@ -1065,6 +1065,11 @@ impl MirCodeGenerator<'_> {
                     .register_test_bridge_wrappers()
                     .map_err(|e| vec![e])?;
             }
+
+            // Last: the JSON imports, whatever wraps them, are reached
+            // through the wire adapters (BOXED_ANY_ABI §3.2-3.3).
+            crate::stdlib::JsonClass::register_wire_adapters(&mut self.wasm_generator)
+                .map_err(|e| vec![e])?;
         }
 
         // Transfer string pool to WASM module BEFORE function generation
@@ -1357,17 +1362,9 @@ impl MirCodeGenerator<'_> {
                 .map_err(|e| vec![e])?;
         }
 
-        // Generate _run_tests export if any test functions were compiled.
-        if !mir_program.test_functions.is_empty() {
-            self.generate_run_tests_export(&mir_program.test_functions)
-                .map_err(|e| vec![e])?;
-
-            // When there is no regular entry point (test-only file), generate a thin
-            // _start wrapper so that clean-runner can execute the test suite.
-            if mir_program.entry_point.is_none() {
-                self.generate_test_start_export().map_err(|e| vec![e])?;
-            }
-        }
+        // A test build exports its tests (TST-03).
+        self.generate_test_exports(&mir_program.test_functions)
+            .map_err(|e| vec![e])?;
 
         // Finalise WASM module
         let wasm_bytes = self.finalize_module().map_err(|e| vec![e])?;

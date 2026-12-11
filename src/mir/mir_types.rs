@@ -54,7 +54,7 @@ pub struct MirProgram {
 
     /// Test functions lowered from `tests:` blocks.
     /// Each entry is (SymbolId of the `__test_*` function, human-readable test name).
-    /// Consumed by the codegen phase to emit the `_run_tests` exported function.
+    /// Consumed by the codegen phase to export each one as `_test:<n>:<name>`.
     pub test_functions: Vec<(crate::resolver::SymbolId, String)>,
 
     /// Runtime class-id assigned to each user class. Written into every
@@ -624,7 +624,7 @@ pub const TEXT_NORMALIZE: &str = "__text_normalize";
 /// High half of the word every class instance starts with (the object
 /// header, MEMORY_MODEL.md "Class instance"). The low half is the class-id.
 /// As an `i32` the mark is negative, so a header can never be mistaken for
-/// the non-negative `count` that starts a JSON-tree object (BOXED_ANY_ABI
+/// the non-negative `count` that starts an object's pairs (BOXED_ANY_ABI
 /// §3.3): a tag-6 box whose payload begins with the mark holds a class
 /// instance.
 pub const CLASS_HEADER_MARK: u32 = 0xC1A5_0000;

@@ -1,17 +1,17 @@
 // Test: testing/tests_block_basic
 // Grammar: grammar.ebnf tests_block, named_test, anonymous_test
 // Expected output:
-//   PASS: integer equality
-//   PASS: string equality
-//   PASS: boolean true
-//   PASS: addition
-//   PASS: subtraction
-//   PASS: multiplication
-//   PASS: negation
-//   PASS: test_7
-// Fixed: was expecting "PASS: anonymous integer check"; 12-testing.md "Test
-// Output Format" names an anonymous test by its position (test_7 is the
-// eighth test in the block).
+//   ✅ integer equality: 1 == 1 (PASS)
+//   ✅ string equality: "hello" == "hello" (PASS)
+//   ✅ boolean true: true == true (PASS)
+//   ✅ addition: add(3, 4) == 7 (PASS)
+//   ✅ subtraction: add(10, -3) == 7 (PASS)
+//   ✅ multiplication: 2 * 6 == 12 (PASS)
+//   ✅ negation: negate(false) == true (PASS)
+//   ✅ 1 + 1 == 2 (PASS)
+//   Test Results: 8 passed, 0 failed, 8 total
+// Updated: convergence decision 03-stdlib-state-async-testing TST-06 (an
+// anonymous test is labeled by its text; one line per test, then a total).
 
 functions:
 	integer add(integer a, integer b)

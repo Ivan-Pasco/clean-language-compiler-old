@@ -1061,11 +1061,12 @@ impl<'a> TypeInference<'a> {
         // The body is inferred using the standard block inference path.
         let mut tast_tests: Vec<crate::typechecker::tast::TastTest> = Vec::new();
         for test in &program.tests {
-            // A test body returns a boolean. `current_return_type` still
-            // holds the last constructor or method inferred above (a class
-            // type, or the method's return type), so set it for each test
-            // and clear it afterwards.
-            self.current_return_type = Some(ConcreteType::Boolean);
+            // A test body returns why it failed, `""` when it passed
+            // (TST-06). `current_return_type` still holds the last
+            // constructor or method inferred above (a class type, or the
+            // method's return type), so set it for each test and clear it
+            // afterwards.
+            self.current_return_type = Some(ConcreteType::String);
             let inferred = self.infer_block(&test.body);
             self.current_return_type = None;
             match inferred {
@@ -1130,22 +1131,37 @@ impl<'a> TypeInference<'a> {
         }
 
         for statement in &body.statements {
-            let TastStatement::Assignment { target, value, .. } = statement else {
+            // `if not __test_equal(tested == expected)` (HIR test lowering).
+            let TastStatement::If { condition, .. } = statement else {
                 continue;
             };
-            let is_test_result = matches!(
-                &target.kind,
-                TastExpressionKind::Variable { name, .. } if name == "__test_ok"
+            let TastExpressionKind::UnaryOperation { operand, .. } = &condition.kind else {
+                continue;
+            };
+            let TastExpressionKind::FunctionCall {
+                function,
+                arguments,
+                ..
+            } = &operand.kind
+            else {
+                continue;
+            };
+            let is_test_comparison = matches!(
+                &function.kind,
+                TastExpressionKind::Variable { name, .. } if name == crate::ast::TEST_EQUAL
             );
+            let [comparison] = arguments.as_slice() else {
+                continue;
+            };
             let TastExpressionKind::BinaryOperation {
                 operator: crate::typechecker::tast::BinaryOperator::Equal,
                 left,
                 right,
-            } = &value.kind
+            } = &comparison.kind
             else {
                 continue;
             };
-            if !is_test_result {
+            if !is_test_comparison {
                 continue;
             }
             if let (Some(tested), Some(expected)) = (kind(&left.expr_type), kind(&right.expr_type))

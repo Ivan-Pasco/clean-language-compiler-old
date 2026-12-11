@@ -6,7 +6,8 @@
 //!
 //! - `memory` and the `__heap_ptr` global;
 //! - the allocator hosts call: `malloc`, `free`, `scope_push`, `scope_pop`;
-//! - `_start` (and `_run_tests` when the file has tests);
+//! - `_start`, and in a test build (`cln test`) one `_test:<n>:<name>`
+//!   per test;
 //! - every function of the program, including plugin-generated ones, under
 //!   its own name: hosts call route handlers, event handlers, callbacks
 //!   (`_frame_callback`) and plugin entry points (`expand_block`) by the

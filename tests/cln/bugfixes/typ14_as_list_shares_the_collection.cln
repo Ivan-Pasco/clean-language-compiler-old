@@ -1,0 +1,32 @@
+// Test: bugfixes/typ14_as_list_shares_the_collection
+// Semantic: type-system.md "Conversions out of any" (decision TYP-14)
+// Fixed in: compiler 0.33.235
+// Expected output:
+//   {"items":[1,2,"new"],"name":"n","extra":5}
+//   3
+//   3
+//   true
+//   [true,null]
+//   {"a":1,"b":[1,2,3]}
+
+start:
+	any data = json.textToData("{\"items\": [1, 2], \"name\": \"n\"}")
+	any items = data["items"]
+	list<any> xs = items.asList()
+	xs.add("new")
+	pairs<string, any> p = data.asPairs()
+	p["extra"] = 5
+	print(json.dataToText(data))
+	list<any> again = items.asList()
+	print(again.length())
+	print(xs.length())
+	list<any> other = data["items"].asList()
+	print(other.length() == again.length())
+	any flags = json.textToData("[true]")
+	list<any> f = flags.asList()
+	f.add(none)
+	print(json.dataToText(flags))
+	any obj = {a: 1, b: [1, 2]}
+	list<any> b = obj.b.asList()
+	b.add(3)
+	print(json.dataToText(obj))

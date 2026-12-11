@@ -5411,6 +5411,22 @@ impl NameResolver {
             Some(HirType::Optional(Box::new(HirType::String))),
             builtin_location.clone(),
         );
+        // A test's comparison and the text of its failure (TST-06): see
+        // `crate::ast::TEST_EQUAL`.
+        for comparison in [crate::ast::TEST_EQUAL, crate::ast::ASSERT_EQUAL] {
+            self.register_builtin_fn(
+                comparison,
+                vec![HirType::Boolean],
+                Some(HirType::Boolean),
+                builtin_location.clone(),
+            );
+        }
+        self.register_builtin_fn(
+            crate::ast::TEST_DETAIL,
+            vec![],
+            Some(HirType::String),
+            builtin_location.clone(),
+        );
 
         self.register_builtin_fn(
             "_arena_scope_push",

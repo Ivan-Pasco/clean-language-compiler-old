@@ -3,14 +3,18 @@
 // Semantic: 12-testing.md "Testing Functions with Error Handling" - `expr = error("msg")` passes when expr raises that error; a test that raises an unexpected error fails; every test runs
 // Fixed in: compiler 0.33.190
 // Expected output:
-//   PASS: normal division
-//   PASS: division by zero throws error
-//   FAIL: wrong message
-//   FAIL: no error raised
-//   FAIL: unexpected error
-//   PASS: after
-//   PASS: test_6
+//   ✅ normal division: safeDivide(10, 2) == 5 (PASS)
+//   ✅ division by zero throws error: safeDivide(10, 0) == error("Division by zero") (PASS)
+//   ❌ wrong message: safeDivide(10, 0) == error("other") (FAIL: expected error "other", got error "Division by zero")
+//   ❌ no error raised: safeDivide(10, 2) == error("Division by zero") (FAIL: expected error "Division by zero", got no error)
+//   ❌ unexpected error: safeDivide(10, 0) == 5 (FAIL: error "Division by zero")
+//   ✅ after: safeDivide(9, 3) == 3 (PASS)
+//   ✅ safeDivide(10, 0) == error("Division by zero") (PASS)
+//   Test Results: 4 passed, 3 failed, 7 total
 //
+// Updated: convergence decision 03-stdlib-state-async-testing TST-06 (the
+// label, the test as written, and the expected and actual values; an
+// anonymous test is labeled by its text).
 // Regression: the first `= error(...)` test trapped the module and no later
 // test ran; an unexpected error did the same.
 

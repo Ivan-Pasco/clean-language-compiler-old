@@ -10,8 +10,8 @@
 //! | 2   | boolean — i32 0 or 1                        |
 //! | 3   | number — the f64                            |
 //! | 4   | string — i32 pointer to a length-prefixed string |
-//! | 5   | list — i32 pointer to a JSON-tree array     |
-//! | 6   | object — i32 pointer to a JSON-tree object or a class instance |
+//! | 5   | list — i32 pointer to a `list<any>`         |
+//! | 6   | object — i32 pointer to a `pairs<string, any>` or a class instance |
 //!
 //! Every conversion reads the tag once and dispatches through
 //! [`MirCodeGenerator::emit_any_tag_switch`]. A null pointer (what `json.get`

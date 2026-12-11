@@ -26,7 +26,7 @@ impl MirBuilder {
             ConcreteType::String => AnyTypeTag::String,
             ConcreteType::Bytes => AnyTypeTag::Bytes,
             ConcreteType::Array(_) | ConcreteType::Matrix(_) => AnyTypeTag::List,
-            // A pairs value is boxed as the JSON-tree object
+            // A pairs value is boxed as the `pairs<string, any>`
             // `__json_from_cln_pairs` builds (BOXED_ANY_ABI §3.3).
             ConcreteType::Class { .. }
             | ConcreteType::Interface { .. }
@@ -41,12 +41,11 @@ impl MirBuilder {
     ///
     /// For native Clean collections (`List<T>` / `Pairs<K,V>`) the raw value
     /// pointer can't be stored directly in the box: `List`-tagged and
-    /// `Object`-tagged payloads follow the JSON-tree layout
-    /// (`[count][boxed_elem]…` / `[count][key,boxed_val]…`,
-    /// BOXED_ANY_ABI §3), but Clean's typed-collection heap stores raw
-    /// elements at a different stride. Normalize the value at box time
-    /// by routing it through `__json_from_cln_list` / `__json_from_cln_pairs`
-    /// — the box's payload is then a real JSON tree node, and every Any
+    /// `Object`-tagged payloads are a `list<any>` / `pairs<string, any>`
+    /// of boxed values (BOXED_ANY_ABI §3.5), but a typed collection stores
+    /// raw elements. Normalize the value at box time by routing it through
+    /// `__json_from_cln_list` / `__json_from_cln_pairs` — the box's payload
+    /// is then a collection of boxed values, and every Any
     /// consumer (json.encode, json.dataToText, embedded `any` object
     /// literals) sees the same canonical representation.
     pub(super) fn emit_box_any(
@@ -96,7 +95,7 @@ impl MirBuilder {
         let type_tag = Self::get_any_type_tag(source_type);
         let mir_source_type = self.convert_concrete_type(source_type);
 
-        // Normalize raw Clean collections into the JSON-tree layout before
+        // Normalize raw Clean collections into collections of boxes before
         // boxing. The converter result is stored in a fresh local (i32) and
         // becomes the BoxAny payload. For primitive sources we skip this step.
         let normalized_value_id = match source_type {
@@ -212,7 +211,7 @@ impl MirBuilder {
         }
     }
 
-    /// Emit a Call to one of the Clean-collection→JSON-tree converters
+    /// Emit a Call to one of the typed-collection→`any` converters
     /// (`__json_from_cln_list` / `__json_from_cln_pairs`) and return the
     /// ValueId of the converted JSON tree pointer.
     fn emit_cln_collection_to_json(
@@ -423,7 +422,7 @@ impl MirBuilder {
         )
     }
 
-    /// The call that builds the JSON-tree array of a list whose elements are
+    /// The call that builds the `list<any>` of a list whose elements are
     /// `any` (copied, `__json_from_cln_list_boxed`) or class instances
     /// (`__json_tree_list_Class`).
     pub(super) fn json_list_tree_call(
@@ -814,9 +813,8 @@ impl MirBuilder {
             );
         }
 
-        // A `list<any>` target: a boxed JSON array is a `list<any>`
-        // (stdlib-reference.md §8), but its JSON-tree layout is not a Clean
-        // list's, so the elements are copied into one.
+        // A `list<any>` target: the list the `any` holds, shared, not a copy
+        // (TYP-14, BOXED_ANY_ABI §3.5).
         if let ConcreteType::Array(element_type) = target_type {
             if matches!(**element_type, ConcreteType::Any) {
                 let list_type = self.convert_concrete_type(target_type);
@@ -831,7 +829,7 @@ impl MirBuilder {
         }
 
         // Any other list, and a pairs map: a JSON array or object (the
-        // JSON-tree layouts of BOXED_ANY_ABI §3.2-3.3) is converted element
+        // `list<any>` / `pairs<string, any>` of BOXED_ANY_ABI §3.5) is converted element
         // by element into the Clean layout; an element of another type
         // raises an error.
         if matches!(

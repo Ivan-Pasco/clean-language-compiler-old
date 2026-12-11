@@ -61,9 +61,17 @@ impl TokenParser {
             {
                 let location = self.current().location.clone();
                 self.bump();
-                let condition = self.parse_expression()?;
+                // The condition as written goes with it: a failed `assert`
+                // names it in the test's output line (TST-06).
+                let sourced = self.parse_expression_with_text()?;
                 Ok(Statement::Expression {
-                    expr: Expression::Call(crate::ast::ASSERT_CALL.to_string(), vec![condition]),
+                    expr: Expression::Call(
+                        crate::ast::ASSERT_CALL.to_string(),
+                        vec![
+                            sourced.condition,
+                            Expression::Literal(crate::ast::Value::String(sourced.text)),
+                        ],
+                    ),
                     location: Some(location),
                 })
             }
