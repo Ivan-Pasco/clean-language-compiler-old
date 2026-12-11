@@ -116,10 +116,10 @@ step        version     worlds
 
 ```clean
 start:
-    string description = ""
-    integer step = 2
-    iterate i in 1 to 5 step step
-        print(i)
+	string description = ""
+	integer step = 2
+	iterate i in 1 to 5 step step
+		print(i)
 ```
 
 A state variable name must be an ordinary identifier, not a contextual keyword.
@@ -145,18 +145,18 @@ number      pairs       string      time        void
 **A class field or method may be named with a keyword**, except the value and operator words `true false none not and or is isnt default onError if base` (`SYN009` "`base` is reserved and cannot be used as a member name"). Inside the class the member is used by its plain name, outside after a dot:
 
 ```clean
-class Job
-    public:
-        string error
-        integer start
-
-    constructor(string e)
-        error = e
-        start = 1
-
 start:
-    Job job = Job("late")
-    print(job.error)
+	Job job = Job("late")
+	print(job.error)
+
+class Job
+	public:
+		string error
+		integer start
+
+	constructor(string e)
+		error = e
+		start = 1
 ```
 
 A word that only starts or joins a statement (`return`, `while`, `iterate`, `else`, ...) may name a member, but inside the class such a member is reached only after a dot of another value of the class.
@@ -256,9 +256,9 @@ A placeholder holds a name or a field path only (`{count}`, `{user.name}`). A ca
 
 ```clean
 start:
-    list<string> messages = ["hi", "bye"]
-    integer count = messages.length()
-    print("You have {count} messages")                 // You have 2 messages
+	list<string> messages = ["hi", "bye"]
+	integer count = messages.length()
+	print("You have {count} messages")                 // You have 2 messages
 ```
 
 Every `{` in text opens a placeholder (decision 1.8). Only these are text:

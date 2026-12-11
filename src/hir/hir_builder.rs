@@ -9264,6 +9264,20 @@ impl HirBuilder {
         expected_value: &Expression,
         loc: SourceLocation,
     ) -> Result<HirBlock, CompilerError> {
+        // A one-line test is not a statement, so an expression node without
+        // a span of its own (a call) takes the test's line as its location.
+        let outer = self.statement_location.replace(loc.clone());
+        let body = self.build_expression_test_body_inner(test_expression, expected_value, loc);
+        self.statement_location = outer;
+        body
+    }
+
+    fn build_expression_test_body_inner(
+        &mut self,
+        test_expression: &Expression,
+        expected_value: &Expression,
+        loc: SourceLocation,
+    ) -> Result<HirBlock, CompilerError> {
         let mut statements = vec![Self::test_declare(
             Self::TEST_FAIL,
             HirType::String,

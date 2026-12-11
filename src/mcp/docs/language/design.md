@@ -34,6 +34,7 @@ Other pages cite these rules by number. Rule 6 groups three related rules, 6a to
 - The program's entry point is the `start:` block, not a function.
 
 ```clean
+// cln migrate: keep (fails: SYN002)
 // ❌ Invalid — SYN002
 function myFunc()
 	return 42

@@ -367,21 +367,6 @@ impl<'a> TypeInference<'a> {
             );
         }
 
-        // Find toInteger function
-        if let Some(symbol_id) = self
-            .symbol_table
-            .lookup_symbol_in_scope("toInteger", crate::resolver::ScopeId(0))
-        {
-            self.type_env.insert(
-                symbol_id,
-                ConcreteType::Function {
-                    parameters: vec![ConcreteType::String],
-                    return_type: Box::new(ConcreteType::Integer),
-                    is_background: false,
-                },
-            );
-        }
-
         // Add namespace symbols to type environment
         // This allows namespace identifiers to be recognized as valid symbols
         if let Some(symbol_id) = self
@@ -6166,12 +6151,12 @@ impl<'a> TypeInference<'a> {
                  {kind} `{member_name}`. Move `{member_name}` under {section}."
             ),
             None if is_method => format!(
-                "Class methods are private by default (semantic-rules.md §SEM005). \
+                "Class methods are private by default (SEM005). \
                  To call `{member_name}` from outside `{owner}`, move its declaration under \
                  {section}."
             ),
             None => format!(
-                "Class fields are private by default (semantic-rules.md §SEM005). \
+                "Class fields are private by default (SEM005). \
                  To read or write `{member_name}` from outside `{owner}`, move its declaration \
                  under {section}."
             ),
@@ -6225,14 +6210,14 @@ impl<'a> TypeInference<'a> {
         let help = if is_state {
             format!(
                 "State variables are private to the file that declares them \
-                 (semantic-rules.md §SEM005). To read or write `{member_name}` from another \
+                 (SEM005). To read or write `{member_name}` from another \
                  file, move its declaration under the `public:` sub-section of the `state:` \
                  block in module `{module}`."
             )
         } else {
             format!(
                 "Module functions are private to the file that declares them \
-                 (semantic-rules.md §SEM005). To call `{member_name}` from another file, \
+                 (SEM005). To call `{member_name}` from another file, \
                  move its declaration under the `public:` sub-section of the `functions:` \
                  block in module `{module}`."
             )

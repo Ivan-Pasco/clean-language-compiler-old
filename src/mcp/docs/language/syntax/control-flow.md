@@ -19,31 +19,31 @@ At most one branch of a chain runs: the first whose condition is true, or the `e
 ```clean
 // Basic if statement
 if count > 0
-    print("positive")
+	print("positive")
 
 // If-else
 if count > 0
-    print("positive")
+	print("positive")
 else
-    print("not positive")
+	print("not positive")
 
 // If-else if chain
 if count > 0
-    print("positive")
+	print("positive")
 else if count < 0
-    print("negative")
+	print("negative")
 else
-    print("zero")
+	print("zero")
 ```
 
 ```clean
 integer score = 72
 if score >= 90
-    print("A")
+	print("A")
 else if score >= 70
-    print("B")              // this branch runs
+	print("B")              // this branch runs
 else
-    print("C")
+	print("C")
 ```
 
 ## Loops
@@ -65,11 +65,11 @@ The source is worked out once, before the first pass. Items added to the list in
 ```clean
 // Iterate over list elements
 iterate item in items
-    print(item)
+	print(item)
 
 // Iterate over string characters
 iterate char in "hello"
-    print(char)
+	print(char)
 ```
 
 Loops nest: a list of lists is walked with one `iterate` inside another. (A `matrix` value cannot be walked this way; declare it as `list<list<T>>`.)
@@ -77,8 +77,8 @@ Loops nest: a list of lists is walked with one `iterate` inside another. (A `mat
 ```clean
 list<list<integer>> grid = [[1, 2], [3]]
 iterate row in grid
-    iterate value in row
-        print(value)
+	iterate value in row
+		print(value)
 ```
 
 The loop name exists only inside the loop: using it after the loop is `SEM002` "Undefined variable". Inside the loop it is read-only: assigning it is `SCOPE007` "Cannot assign to the loop name 'i': the loop header sets it". Use another variable for a value that changes.
@@ -111,16 +111,16 @@ iterate name in a to b [step n]
 
 ```clean
 iterate i in 1 to 10
-    print(i)                 // prints: 1, 2, 3, …, 10, one per line
+	print(i)                 // prints: 1, 2, 3, …, 10, one per line
 
 iterate k in 10 to 1 step -2
-    print(k)                 // prints: 10, 8, 6, 4, 2, one per line
+	print(k)                 // prints: 10, 8, 6, 4, 2, one per line
 
 iterate idx in 0 to 100 step 5
-    print(idx)               // prints: 0, 5, 10, …, 100, one per line
+	print(idx)               // prints: 0, 5, 10, …, 100, one per line
 
 iterate j in 1 to 7 step 3
-    print(j)                 // prints: 1, 4, 7
+	print(j)                 // prints: 1, 4, 7
 ```
 
 ### While Loop
@@ -147,16 +147,16 @@ while condition
 // Counter loop
 integer count = 0
 while count < 5
-    print(count.toString())    // prints: 0, 1, 2, 3, 4, one per line
-    count = count + 1
+	print(count.toString())    // prints: 0, 1, 2, 3, 4, one per line
+	count = count + 1
 
 // Loop with a boolean flag
 boolean running = true
 integer iterations = 0
 while running
-    iterations = iterations + 1
-    if iterations >= 3
-        running = false
+	iterations = iterations + 1
+	if iterations >= 3
+		running = false
 // Stops after 3 iterations
 ```
 
@@ -168,14 +168,15 @@ It works in `iterate` and `while` loops, and only there. In nested loops it leav
 
 ```clean
 iterate name in names
-    if name == "stop"
-        break
-    print(name)              // prints: the names before "stop", one per line
+	if name == "stop"
+		break
+	print(name)              // prints: the names before "stop", one per line
 ```
 
 ```clean
+// cln migrate: keep (fails: SEM027)
 start:
-    break                    // fails: SEM027
+	break                    // fails: SEM027
 ```
 
 ### Continue
@@ -186,30 +187,30 @@ It works in `iterate` and `while` loops, and only there: a `continue` outside a 
 
 ```clean
 iterate i in 1 to 10
-    if i % 2 == 0
-        continue
-    print(i)                 // prints: 1, 3, 5, 7, 9, one per line
+	if i % 2 == 0
+		continue
+	print(i)                 // prints: 1, 3, 5, 7, 9, one per line
 ```
 
 ```clean
 start:
-    list<string> texts = ["1", "x", "3"]
-    iterate s in texts
-        integer n = s.toInteger() onError:
-            print("bad")
-            continue
-        print(n)             // prints: 1, bad, 3, one per line
+	list<string> texts = ["1", "x", "3"]
+	iterate s in texts
+		integer n = s.toInteger() onError:
+			print("bad")
+			continue
+		print(n)             // prints: 1, bad, 3, one per line
 ```
 
 Both in one loop: `continue` skips a zero, and `break` stops at the first negative number.
 
 ```clean
 start:
-    list<integer> items = [3, 0, -1, 5]
-    iterate item in items
-        if item == 0
-            continue
-        if item < 0
-            break
-        print(item)          // prints: 3
+	list<integer> items = [3, 0, -1, 5]
+	iterate item in items
+		if item == 0
+			continue
+		if item < 0
+			break
+		print(item)          // prints: 3
 ```

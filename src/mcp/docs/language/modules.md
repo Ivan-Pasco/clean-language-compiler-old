@@ -265,6 +265,7 @@ functions:
 **Private names cannot be used from other modules:**
 
 ```clean
+// cln migrate: keep (fails: SEM005)
 // file: main.cln
 import:
 	app/mymodule

@@ -116,6 +116,7 @@ tests:
 **Only the sections listed above can appear at the top level.** Loose statements — assignments, function calls, loops — go inside a block.
 
 ```clean
+// cln migrate: keep (fails: SYN002)
 // ❌ Invalid - can't have loose code at top level
 integer x = 5
 print("hello")

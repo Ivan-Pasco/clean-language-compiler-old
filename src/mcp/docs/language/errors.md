@@ -121,6 +121,7 @@ saveReport(report) onError print(error.message)
 When the value is used, a failure leaves no value, so the statement must leave: `return`, `break`, `continue` or `error(...)`. Anything else, such as `print(...)`, is `SEM024` ("this `onError` block can reach its end, but the value it guards is used"):
 
 ```clean
+// cln migrate: keep (fails: SEM024)
 integer n = s.toInteger() onError return -5          // fine: leaves the function
 integer a = "x".toInteger() onError print(error.message)    // fails: SEM024
 ```
@@ -138,6 +139,7 @@ integer n = "x".toInteger() onError:
 **When the value is used, the block ends the flow on every path** with `return`, `break`, `continue` or `error(...)`; `continue` inside a loop skips to the next item. A block that can reach its end is `SEM024`:
 
 ```clean
+// cln migrate: keep (fails: SEM024)
 integer n = "x".toInteger() onError:
 	print("bad")         // fails: SEM024 — the block ends here, and n has no value
 ```

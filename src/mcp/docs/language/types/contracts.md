@@ -35,16 +35,16 @@ before:
 **Example:**
 ```clean
 functions:
-    integer divide(integer a, integer b)
-        before:
-            b != 0
-        return a / b
+	integer divide(integer a, integer b)
+		before:
+			b != 0
+		return a / b
 
-    void setAge(integer age)
-        before:
-            age >= 0
-            age <= 150
-        print(age)
+	void setAge(integer age)
+		before:
+			age >= 0
+			age <= 150
+		print(age)
 ```
 
 **Rules for `before:`:**
@@ -79,17 +79,17 @@ after:
 **Example:**
 ```clean
 functions:
-    integer absoluteValue(integer n)
-        after:
-            result >= 0
-        if n < 0
-            return -n
-        return n
+	integer absoluteValue(integer n)
+		after:
+			result >= 0
+		if n < 0
+			return -n
+		return n
 
-    list<integer> sorted(list<integer> values)
-        after:
-            result.length() == values.length()
-        return values.sort()
+	list<integer> sorted(list<integer> values)
+		after:
+			result.length() == values.length()
+		return values.sort()
 ```
 
 **Rules for `after:`:**
@@ -117,30 +117,30 @@ Use an `always:` block in a class to list conditions that must hold for every ob
 
 ```clean
 class BankAccount
-    always:
-        balance >= 0
-        accountNumber.length() == 10
+	always:
+		balance >= 0
+		accountNumber.length() == 10
 
-    public:
-        number balance
-    string accountNumber
+	public:
+		number balance
+	string accountNumber
 
-    constructor(string accountId, number initialDeposit)
-        accountNumber = accountId
-        balance = initialDeposit
+	constructor(string accountId, number initialDeposit)
+		accountNumber = accountId
+		balance = initialDeposit
 
-    functions:
-        public:
-            void deposit(number amount)
-                before:
-                    amount > 0
-                balance = balance + amount
+	functions:
+		public:
+			void deposit(number amount)
+				before:
+					amount > 0
+				balance = balance + amount
 
-            void withdraw(number amount)
-                before:
-                    amount > 0
-                    amount <= balance
-                balance = balance - amount
+			void withdraw(number amount)
+				before:
+					amount > 0
+					amount <= balance
+				balance = balance - amount
 ```
 
 **Rules for a class's `always:`:**
@@ -175,13 +175,13 @@ The header of a function is: `description`, `input`, `before:`, `after:`, then t
 
 ```clean
 functions:
-    integer divide(integer a, integer b)
-        description "Divides a by b"
-        before:
-            b != 0
-        after:
-            result * b <= a
-        return a / b
+	integer divide(integer a, integer b)
+		description "Divides a by b"
+		before:
+			b != 0
+		after:
+			result * b <= a
+		return a / b
 ```
 
 > **Decided:** fixed header order, preconditions before any code, no contracts in the middle of code (decision 2.8, CON-05, CON-06).

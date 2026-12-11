@@ -1,0 +1,24 @@
+// Test: bugfixes/user_function_named_parse_or_tointeger
+// Grammar: function_declaration (grammar.ebnf functions_block)
+// Semantic: SEM003 — only a second declaration in the file is a duplicate
+// Fixed in: compiler 0.33.239
+// Issue: clean-language-compiler-old #180 — `parse` (the method of the
+//   built-in Integer class) and a bare `toInteger` sat in the global scope,
+//   so a user function with either name was "already defined".
+// Expected output:
+//   -1
+//   42
+//   7
+
+start:
+	print(parse("x"))
+	print(parse("42"))
+	print(toInteger("7"))
+
+functions:
+	integer parse(string s)
+		return s.toInteger() onError:
+			return -1
+
+	integer toInteger(string s)
+		return s.toInteger() onError 0

@@ -78,10 +78,7 @@ functions:
 ```clean
 server:
 	security:
-		csp:
-			default-src: "'self'"
-			script-src: "'self'"
-			style-src: "'self' 'unsafe-inline'"
+		csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'"
 ```
 
 **Inserted markup is made safe.** Templates still render `onclick="name"` attributes; the loader turns them into its delegation markers. Markup inserted at run time (`ui.updateElement`, `ui.patch`, component renders, navigation, `cl-stream` content, fallbacks) is parsed in an inert document first:

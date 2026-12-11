@@ -252,6 +252,7 @@ JSON has no form for bytes. `json.dataToText` and `json.prettyDataToText` of a v
 **Every other use is SEM023.** That covers operators (arithmetic, comparison, `==`, `!=`, `and`, `or`, `not`, and `+` with text), conditions, every other method (`toString()`, `toInteger()`, `length()`, `get()`, `isEmpty()`, ...), storing it in a typed variable, field, argument, return value or list item, using it as an index or a range bound, and `iterate` over it. The message names the expression and what it was used as: "`data` is `any`; convert it before using it as `integer`", "`data` is `any`; convert it before calling `length()` on it". `data == none` is SEM023 too; the help says "Test an `any` for absence with `data is none`".
 
 ```clean
+// cln migrate: keep (fails: SEM023)
 any a = 42
 integer n = a.asInteger() onError 0    // convert first
 print(n + 1)                           // 43

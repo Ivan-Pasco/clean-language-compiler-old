@@ -846,7 +846,7 @@ impl ErrorUtils {
     pub fn legacy_builtin_hint(name: &str) -> Option<String> {
         Self::legacy_builtin_alias(name).map(|canonical| {
             format!(
-                "'{}' is not a Clean built-in — use `{}` instead. See foundation/spec/stdlib-reference.md.",
+                "'{}' is not a Clean built-in — use `{}` instead. See foundation/docs/language/stdlib/core.md.",
                 name, canonical
             )
         })

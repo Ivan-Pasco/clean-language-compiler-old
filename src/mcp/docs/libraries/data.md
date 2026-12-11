@@ -296,7 +296,7 @@ list<User> users = User.find:
 list<User> users = User.find:
 	where:
 		status == "active"
-		age >= 18
+		createdAt >= "2026-01-01"
 	order:
 		createdAt desc
 	limit: 20
@@ -551,7 +551,9 @@ class UserRole
 		integer userId
 		integer roleId
 		string assignedAt
+```
 
+```clean
 // app/data/UserRoleData.cln
 data UserRoleData:
 	table "user_roles"

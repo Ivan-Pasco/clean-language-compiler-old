@@ -534,7 +534,7 @@ class Slider can CanvasDraw
 		public:
 			void onFrame(number dt)
 				timer = timer + dt
-				number t = math.clamp(timer / totalDuration, 0.0, 1.0)
+				number t = math.min(timer / totalDuration, 1.0)
 				number eased = ease.cubicInOut(t)
 				x = startX + (endX - startX) * eased
 

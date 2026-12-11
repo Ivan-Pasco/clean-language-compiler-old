@@ -24,44 +24,45 @@ Classes are the main home for domain behavior in Clean.
 
 ```clean
 start:
-    Point p = Point(3, 4)
-    print(p.distanceFromOrigin())      // 5
-    p.move(1, -2)
-    print(p.x)                         // 4
+	Point p = Point(3, 4)
+	print(p.distanceFromOrigin())      // 5
+	p.move(1, -2)
+	print(p.x)                         // 4
 
 class Point
-    public:
-        integer x
-        integer y
+	public:
+		integer x
+		integer y
 
-    constructor(integer startX, integer startY)
-        x = startX
-        y = startY
+	constructor(integer startX, integer startY)
+		x = startX
+		y = startY
 
-    functions:
-        public:
-            number distanceFromOrigin()
-                return math.sqrt(x * x + y * y)
+	functions:
+		public:
+			number distanceFromOrigin()
+				return math.sqrt(x * x + y * y)
 
-            void move(integer dx, integer dy)
-                x = x + dx
-                y = y + dy
+			void move(integer dx, integer dy)
+				x = x + dx
+				y = y + dy
 ```
 
 **A field declared without a value must get one from the constructor.** A written constructor sets every such field on every path through its body; a path that leaves one unset is `CLASS012` (`The constructor of 'Point' does not set field 'y' on every path`). A path that ends in `error(...)` needs no value; a `return` before the field is set does. Setting the field in a method the constructor calls does not count. A field's starting value may use an earlier field (`integer total = first * 3`).
 
 ```clean
+// cln migrate: keep (fails: CLASS012)
 class Point
-    public:
-        integer x
-        integer y
+	public:
+		integer x
+		integer y
 
-    constructor(boolean origin)
-        if origin
-            x = 0
-            y = 0
-        else
-            x = 1          // CLASS012: y is not set on this path
+	constructor(boolean origin)
+		if origin
+			x = 0
+			y = 0
+		else
+			x = 1          // CLASS012: y is not set on this path
 ```
 
 A field and a method of one class never share a name, inherited fields included: inside the class a plain name means one thing (`CLASS003`, "'size' in class 'Box' names both a field and a method: give one of them another name").
@@ -94,15 +95,15 @@ A class that declares no constructor gets one automatically. It takes the class'
 
 ```clean
 start:
-    Person a = Person("Alice", 30)                          // country is "unknown"
-    Person b = Person(name: "Bob", age: 41, country: "PE")  // named arguments
-    print("{a.name} {a.country}")                           // Alice unknown
+	Person a = Person("Alice", 30)                          // country is "unknown"
+	Person b = Person(name: "Bob", age: 41, country: "PE")  // named arguments
+	print("{a.name} {a.country}")                           // Alice unknown
 
 class Person
-    public:
-        string name
-        integer age
-        string country = "unknown"
+	public:
+		string name
+		integer age
+		string country = "unknown"
 ```
 
 - The automatic constructor takes every field, private ones included: it is how a field gets its first value. Static fields are not parameters.
@@ -130,23 +131,23 @@ There are no generic classes (`class Box<T>` is `SYN002`). A class that must hol
 
 ```clean
 start:
-    Container box = Container(42)
-    integer n = box.get().asInteger() onError 0
-    print(n)                     // 42
+	Container box = Container(42)
+	integer n = box.get().asInteger() onError 0
+	print(n)                     // 42
 
 class Container
-    any value
+	any value
 
-    constructor(any initial)
-        value = initial
+	constructor(any initial)
+		value = initial
 
-    functions:
-        public:
-            any get()
-                return value
+	functions:
+		public:
+			any get()
+				return value
 
-            void set(any newValue)
-                value = newValue
+			void set(any newValue)
+				value = newValue
 ```
 
 The value is taken out with a conversion: `integer n = box.get()` without `asInteger()` is `SEM023` ([The `any` type](type-system.md#the-any-type)).
@@ -157,42 +158,42 @@ Clean Language supports single inheritance using the `is` keyword. Child classes
 
 ```clean
 start:
-    Circle c = Circle("red", 2.0)
-    print(c.getInfo())           // red circle, area 12.56636
-    Shape s = c
-    print(s.describe())          // [shape]
+	Circle c = Circle("red", 2.0)
+	print(c.getInfo())           // red circle, area 12.56636
+	Shape s = c
+	print(s.describe())          // [shape]
 
 class Shape
-    public:
-        string color
+	public:
+		string color
 
-    constructor(string colorParam)
-        color = colorParam          // the field by its plain name
+	constructor(string colorParam)
+		color = colorParam          // the field by its plain name
 
-    functions:
-        public:
-            string getColor()
-                return color
-            string describe()
-                return "shape"
+	functions:
+		public:
+			string getColor()
+				return color
+			string describe()
+				return "shape"
 
 class Circle is Shape
-    public:
-        number radius
+	public:
+		number radius
 
-    constructor(string colorParam, number radiusParam)
-        base(colorParam)            // call parent constructor with base
-        radius = radiusParam
+	constructor(string colorParam, number radiusParam)
+		base(colorParam)            // call parent constructor with base
+		radius = radiusParam
 
-    functions:
-        public:
-            number area()
-                return 3.14159 * radius * radius
+	functions:
+		public:
+			number area()
+				return 3.14159 * radius * radius
 
-            string getInfo()
-                return color + " circle, area " + area().toString()
-            string describe()
-                return "[" + base.describe() + "]"
+			string getInfo()
+				return color + " circle, area " + area().toString()
+			string describe()
+				return "[" + base.describe() + "]"
 ```
 
 ### Inheritance Features
@@ -235,11 +236,11 @@ A **capability** describes something a class can do. It is a named contract of m
 
 ```clean
 can Draw:
-    void draw()
+	void draw()
 
 can Describe:
-    string describe()
-    string tag()
+	string describe()
+	string tag()
 ```
 
 Each item in a `can:` block is a method signature, written type-first like every function — a return type (`void` when the method returns nothing), a name and a parameter list — with **no body** under it. Every method a capability declares is required of every class that claims it. Behavior two classes share goes in a parent class or a function, not in the capability.
@@ -252,36 +253,36 @@ Each item in a `can:` block is a method signature, written type-first like every
 
 ```clean
 start:
-    Circle c = Circle(1.0)
-    c.draw()                     // circle
-    print(c.tag())               // [circle]
+	Circle c = Circle(1.0)
+	c.draw()                     // circle
+	print(c.tag())               // [circle]
 
 can Draw:
-    void draw()
+	void draw()
 
 can Describe:
-    string describe()
-    string tag()
+	string describe()
+	string tag()
 
 class Shape
-    public:
-        string color = "x"
+	public:
+		string color = "x"
 
 class Circle is Shape can Draw, Describe
-    public:
-        number radius
+	public:
+		number radius
 
-    constructor(number r)
-        radius = r
+	constructor(number r)
+		radius = r
 
-    functions:
-        public:
-            void draw()
-                print("circle")
-            string describe()
-                return "circle"
-            string tag()
-                return "[" + describe() + "]"
+	functions:
+		public:
+			void draw()
+				print("circle")
+			string describe()
+				return "circle"
+			string tag()
+				return "[" + describe() + "]"
 ```
 
 Order: `class Name [is Parent] [can C1, C2, ...]`; `can` before `is` is `SYN002`. A missing required method is `SEM011`, and so is a method that fulfils a capability but is private (`capability methods belong under functions: public:`).
@@ -296,30 +297,30 @@ Capability names may appear anywhere a type is expected:
 
 ```clean
 start:
-    Circle c = Circle()
-    Square sq = Square()
-    list<Draw> things = [c, sq]
-    renderAll(things)            // circle, square
+	Circle c = Circle()
+	Square sq = Square()
+	list<Draw> things = [c, sq]
+	renderAll(things)            // circle, square
 
 can Draw:
-    void draw()
+	void draw()
 
 class Circle can Draw
-    functions:
-        public:
-            void draw()
-                print("circle")
+	functions:
+		public:
+			void draw()
+				print("circle")
 
 class Square can Draw
-    functions:
-        public:
-            void draw()
-                print("square")
+	functions:
+		public:
+			void draw()
+				print("square")
 
 functions:
-    void renderAll(list<Draw> things)
-        iterate item in things
-            item.draw()
+	void renderAll(list<Draw> things)
+		iterate item in things
+			item.draw()
 ```
 
 Dispatch is **dynamic**: each object carries a 4-byte class id, and a call through a capability type switches on it.
@@ -342,10 +343,10 @@ Dispatch is **dynamic**: each object carries a 4-byte class id, and a call throu
 
 ```clean
 start:
-    Point point = Point(3, 4)
-    number distance = point.distanceFromOrigin()   // call: parentheses required
-    point.move(1, -2)
-    integer xCoord = point.x                       // public field
+	Point point = Point(3, 4)
+	number distance = point.distanceFromOrigin()   // call: parentheses required
+	point.move(1, -2)
+	integer xCoord = point.x                       // public field
 ```
 
 An object with no `toString()` of its own prints as the name of its own class (`Dog`), also through a parent-typed variable.
@@ -356,32 +357,32 @@ A method can be called on the class name when it does not use the object:
 
 ```clean
 start:
-    print(MathUtils.add(5.0, 3.0))          // 8
-    User u = User("Al", 3)
-    print(u.getInfo())                      // User: Al, Age: 3
-    print(User.isValidAge(30))              // true
+	print(MathUtils.add(5.0, 3.0))          // 8
+	User u = User("Al", 3)
+	print(u.getInfo())                      // User: Al, Age: 3
+	print(User.isValidAge(30))              // true
 
 class MathUtils
-    functions:
-        public:
-            number add(number a, number b)
-                return a + b
+	functions:
+		public:
+			number add(number a, number b)
+				return a + b
 
 class User
-    string name
-    integer age
+	string name
+	integer age
 
-    constructor(string userName, integer userAge)
-        name = userName
-        age = userAge
+	constructor(string userName, integer userAge)
+		name = userName
+		age = userAge
 
-    functions:
-        public:
-            string getInfo()
-                return "User: {name}, Age: {age}"
+	functions:
+		public:
+			string getInfo()
+				return "User: {name}, Age: {age}"
 
-            boolean isValidAge(integer candidate)
-                return candidate >= 0 and candidate <= 150
+			boolean isValidAge(integer candidate)
+				return candidate >= 0 and candidate <= 150
 ```
 
 **Rules for Static Methods:**
@@ -408,29 +409,29 @@ Related methods are grouped in one class and called as `Class.method()` or `obje
 
 ```clean
 class Calculator
-    functions:
-        public:
-            number calculateTax(number amount)
-                return amount * 0.15
+	functions:
+		public:
+			number calculateTax(number amount)
+				return amount * 0.15
 
-            string formatResult(number value)
-                return "Result: " + value.toString()
+			string formatResult(number value)
+				return "Result: " + value.toString()
 ```
 
 ### Top-Level Functions (Suitable for simpler projects)
 
 ```clean
 start:
-    number tax = calculateTax(100.0)
-    string result = formatResult(tax)
-    print(result)                // Result: 15
+	number tax = calculateTax(100.0)
+	string result = formatResult(tax)
+	print(result)                // Result: 15
 
 functions:
-    number calculateTax(number amount)
-        return amount * 0.15
+	number calculateTax(number amount)
+		return amount * 0.15
 
-    string formatResult(number value)
-        return "Result: " + value.toString()
+	string formatResult(number value)
+		return "Result: " + value.toString()
 ```
 
 `start:` comes before `functions:` in the old toolchain (decided in batch 1, 2.1).

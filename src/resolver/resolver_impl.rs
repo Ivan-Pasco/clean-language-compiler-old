@@ -3183,7 +3183,7 @@ impl NameResolver {
                     ),
                     Some(format!(
                         "Module functions are private to the file that declares them \
-                         (semantic-rules.md §SEM005). To call `{}` from another file, move \
+                         (SEM005). To call `{}` from another file, move \
                          its declaration under the `public:` sub-section of the `functions:` \
                          block in the module that should provide it.",
                         function

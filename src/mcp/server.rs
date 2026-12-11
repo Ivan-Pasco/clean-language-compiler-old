@@ -637,7 +637,7 @@ fn get_available_tools() -> Vec<Tool> {
                     },
                     "spec_reference": {
                         "type": "string",
-                        "description": "Relevant section of foundation/spec/grammar.ebnf or semantic-rules.md, if applicable."
+                        "description": "Relevant section of foundation/spec/grammar/grammar.ebnf or foundation/docs/language/semantics.md, if applicable."
                     },
                     "ai_analysis": {
                         "type": "string",

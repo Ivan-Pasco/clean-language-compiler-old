@@ -27,16 +27,16 @@ boolean flag = true
 ```clean
 string label
 if score > 50
-    label = "pass"
+	label = "pass"
 else
-    label = "fail"
+	label = "fail"
 print(label)        // fine: both paths set it
 ```
 
 ```clean
 string label
 if score > 50
-    label = "pass"
+	label = "pass"
 print(label)        // fails: SCOPE006 — no value when score <= 50
 ```
 
@@ -131,19 +131,19 @@ The same text is produced by `print(x)`, string interpolation `"{x}"`, `+` with 
 
 ```clean
 start:
-    Person user = Person("Alice", 30)
-    print(user)             // prints: Alice (30 years old)
-    // Without the custom toString(), it would print: Person
+	Person user = Person("Alice", 30)
+	print(user)             // prints: Alice (30 years old)
+	// Without the custom toString(), it would print: Person
 
 class Person
-    string name
-    integer age
+	string name
+	integer age
 
-    // Optional: override the default toString() for custom output
-    functions:
-        public:
-            string toString()
-                return name + " (" + age.toString() + " years old)"
+	// Optional: override the default toString() for custom output
+	functions:
+		public:
+			string toString()
+				return name + " (" + age.toString() + " years old)"
 ```
 
 > **Decided:** `start:` comes before `class` (`SYN007` otherwise), and `Person("Alice", 30)` uses the automatic constructor (decisions 2.1 of batch 1 and 2.10 of batch 2, gap STM-10).
@@ -163,9 +163,9 @@ The `print:` block prints each indented expression on its own line:
 
 ```clean
 print:
-    "User: " + username
-    "Score: " + score.toString()
-    "Status: active"
+	"User: " + username
+	"Score: " + score.toString()
+	"Status: active"
 ```
 
 Each line in the block is one `print(expr)` call. The above is exactly the same as:

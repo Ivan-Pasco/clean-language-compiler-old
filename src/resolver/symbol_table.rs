@@ -515,8 +515,9 @@ impl GlobalSymbolTable {
             // `toString(n)` are deliberately NOT built-ins: the standard
             // library has one name for each (the `math.` namespace and the
             // `.toString()` method), and no code generator implements a
-            // bare form. A bare call is a normal FUNC001.
-            ("toInteger", vec![HirType::String], Some(HirType::Integer)),
+            // bare form. A bare call is a normal FUNC001. The same holds for
+            // `toInteger`: text becomes a number with `.toInteger()` only, so
+            // a user function may be named `toInteger` (#180).
             // error(message) — raise a runtime error. Returns string so it can appear
             // in expression context (e.g. test assertions: expr == error("msg")).
             ("error", vec![HirType::String], Some(HirType::String)),
@@ -597,6 +598,14 @@ impl GlobalSymbolTable {
             );
             integer_method_ids.push(method_id);
             self.builtins.insert(method_id);
+            // The method is reached through its class (`Integer.parse`), not
+            // by its bare name: leaving `parse` in the global scope made a
+            // user function named `parse` a duplicate (SEM003, #180).
+            if let Some(scope) = self.scopes.get_mut(&global_scope) {
+                if scope.symbols.get(method_name) == Some(&method_id) {
+                    scope.symbols.remove(method_name);
+                }
+            }
         }
 
         // Update Integer class with methods

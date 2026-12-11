@@ -86,15 +86,7 @@ Assigning a value of the wrong type is `SEM001`, as for any variable.
 **State belongs to the file that declares it, and only that file changes it.** Only state under `state: public:` is visible to an importing file, which may read and watch it. Assigning it (`cart.count = 10`), writing one of its elements (`cart.items[0] = "x"`) or changing it in place (`cart.items.add("x")`) from another file is `STATE007` ("state `count` belongs to `cart`; change it through that file's functions").
 
 ```clean
-// file: cart.cln
-// file: main.cln
-import:
-	cart
-
-start:
-	cart.addItem("book")      // the owner changes its state
-	print(cart.count)         // reading public state is allowed
-
+// file: app/cart.cln
 state:
 	integer changes = 0
 	public:
@@ -107,6 +99,16 @@ functions:
 			items.add(item)
 			count = count + 1
 			changes = changes + 1
+```
+
+```clean
+// file: main.cln
+import:
+	app/cart
+
+start:
+	cart.addItem("book")      // the owner changes its state
+	print(cart.count)         // reading public state is allowed
 ```
 
 Here `cart.changes` is private: `print(cart.changes)` in `main.cln` is `SEM005`.
