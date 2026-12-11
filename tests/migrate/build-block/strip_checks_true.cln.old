@@ -1,0 +1,8 @@
+// Migrate: build-block (FS-11)
+// Expected todo: put `stripChecks: true` in the package manifest
+
+build:
+	stripChecks = true
+
+start:
+	print("x")

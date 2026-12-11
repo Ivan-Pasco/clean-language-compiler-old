@@ -1,0 +1,26 @@
+// Test: core/capabilities — a capability lists method signatures only, each
+//                            with its return type; a class that claims it
+//                            writes every method
+// Grammar: can_body_item = can_method_signature (grammar.ebnf §6.4a)
+// Semantic: CLS-07, CLS-08 — no default bodies in `can:`; a body there is SYN002
+// Updated: convergence decision 02-types-functions-modules CLS-07, CLS-08
+//   (was 002_capability_with_default_body: default bodies were removed; the
+//   rejection is pinned by bugfixes/capability_body_rejected.cln)
+// Expected output:
+//   [circle]
+
+start:
+	Circle c = Circle()
+	print(c.tag())
+
+can Describe:
+	string describe()
+	string tag()
+
+class Circle can Describe
+	functions:
+		public:
+			string describe()
+				return "circle"
+			string tag()
+				return "[" + describe() + "]"

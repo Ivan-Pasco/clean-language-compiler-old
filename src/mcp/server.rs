@@ -2243,12 +2243,11 @@ Capabilities are named method contracts that unrelated classes can claim. Use `c
 
 ```
 can Draw:
-	draw()
+	void draw()
 
 can Describe:
 	string describe()
 	string tag()
-		return "[" + describe() + "]"   // default body — classes that don't override inherit this
 
 class Circle is Shape can Draw, Describe
 	public:
@@ -2256,24 +2255,27 @@ class Circle is Shape can Draw, Describe
 
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle")
 			string describe()
 				return "circle"
-			// tag() not written — Circle inherits Describe's default
+			string tag()
+				return "[" + describe() + "]"
 
 class Square can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("square")
 ```
+
+A `can:` block lists signatures only, each with its return type (`void` included): a body under a signature is SYN002. Behavior two classes share goes in a parent class or a function.
 
 Capability values are usable as parameter/return/variable types. Runtime dispatch is dynamic — the actual class of the value at runtime determines which method runs.
 
 ```
 functions:
-	render(Draw shape)
+	void render(Draw shape)
 		shape.draw()                          // dispatches via runtime class-id
 
 start:
@@ -2434,7 +2436,7 @@ class Account
 `before:` then `after:` come first in the body, one condition per line; `result` is the
 return value in `after:`. `always:` is checked after the constructor and around every public
 method. Conditions cannot print, read input or change state (CLASS010). `cln compile --release`
-(or `build: stripChecks = true`) removes `after:` and `always:` checks, never `before:`.
+(or `stripChecks: true` in the package manifest) removes `after:` and `always:` checks, never `before:`.
 
 ## Constants
 ```

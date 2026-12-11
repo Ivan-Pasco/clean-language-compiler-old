@@ -39,6 +39,6 @@ functions:
 	integer arithmetic()
 		return "a" * 2
 
-	assignMissing()
+	void assignMissing()
 		Box b = Box()
 		b.missing = 1

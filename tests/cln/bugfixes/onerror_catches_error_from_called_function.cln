@@ -1,6 +1,9 @@
 // Test: bugfixes/onerror_catches_error_from_called_function
-// Grammar: on_error_expression, standalone_on_error, on_error_block
+// Grammar: on_error_expression, on_error_block
 // Fixed in: compiler 0.33.170
+// Updated: convergence decision 02-types-functions-modules ERR-11 (the
+// stand-alone `onError:` region was removed; each handler now follows the
+// one call it handles, with the same output).
 // Expected output:
 //   direct: fallback
 //   nested: fallback
@@ -56,11 +59,11 @@ functions:
 		string v = inner()
 		return v
 
-	blockForm()
-		string v = inner()
-		print("unreachable: " + v)
-		onError:
+	void blockForm()
+		string v = inner() onError:
 			print("block: recovered")
+			return
+		print("unreachable: " + v)
 
 	string tx(integer failAt)
 		print("begin")
@@ -68,15 +71,14 @@ functions:
 		while i < 3
 			i = i + 1
 			if i == failAt
-				doStep(i)
+				doStep(i) onError:
+					print("rollback")
+					error("transaction failed")
 			print("step " + i.toString())
 		print("commit")
 		return "done"
-		onError:
-			print("rollback")
-			error("transaction failed")
 
-	doStep(integer i)
+	void doStep(integer i)
 		error("bad step " + i.toString())
 
 	integer loopy()
@@ -93,11 +95,6 @@ functions:
 			return 10
 		v = 5
 		return v
-		onError:
-			print("not reached")
-			// Fixed: the handler fell off the end of an integer function,
-			// which FUNC004 now rejects (semantic-rules.md §FUNC004).
-			return -1
 
 	string breaker()
 		string out = ""

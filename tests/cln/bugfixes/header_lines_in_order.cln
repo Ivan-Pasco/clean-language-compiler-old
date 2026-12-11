@@ -21,3 +21,5 @@ functions:
 		integer x = 2
 		description "after the code"
 		return x
+
+// cln migrate: keep (this pin checks that the old form is rejected)

@@ -8,6 +8,10 @@
 //   a capability-typed parameter and a capability-typed variable; Ring
 //   inherits Circle's copy, whose `this.describe()` runs Ring's override.
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 02-types-functions-modules CLS-07, CLS-08
+//   (a capability lists signatures only, each with its return type: Circle
+//   writes tag() itself; Ring still inherits it from Circle, with the same
+//   output).
 // Expected output:
 //   [circle]
 //   <square>
@@ -35,12 +39,11 @@ start:
 	print(label(Ring(radius: 0.0)))
 
 can Draw:
-	draw()
+	void draw()
 
 can Describe:
 	string describe()
 	string tag()
-		return "[" + describe() + "]"   // default body
 
 class Shape
 	functions:
@@ -54,11 +57,12 @@ class Circle is Shape can Draw, Describe
 
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle")
 			string describe()
 				return "circle"
-			// tag() not written — Circle inherits Describe's default
+			string tag()
+				return "[" + describe() + "]"
 
 class Square can Describe
 	functions:
@@ -78,5 +82,5 @@ functions:
 	string label(Describe thing)
 		return thing.tag()
 
-	render(Draw thing)
+	void render(Draw thing)
 		thing.draw()

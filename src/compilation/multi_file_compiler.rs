@@ -371,6 +371,7 @@ impl MultiFileCompiler {
         // Imports are paths from the project root (decision 2.3).
         let root = Self::project_root(&canonical_path, manifest_root.as_deref());
         unit.project_root = root.clone();
+        unit.strip_checks = Self::manifest_strip_checks(&root);
 
         // Discover and load all modules via explicit import: statements
         let mut discovered: HashSet<CompilationModuleId> = HashSet::new();
@@ -1392,6 +1393,22 @@ impl MultiFileCompiler {
             }
         }
         dir
+    }
+
+    /// The `stripChecks: true` setting of the package manifest (`main.cln`
+    /// starting with `package:`) at the project root (FS-11): the build
+    /// emits no `after` / `always` checks, as `cln compile --release` does.
+    pub(crate) fn manifest_strip_checks(root: &Path) -> bool {
+        let Ok(text) = fs::read_to_string(root.join("main.cln")) else {
+            return false;
+        };
+        if !Self::is_manifest_file(&text) {
+            return false;
+        }
+        text.lines()
+            .map(|line| line.split("//").next().unwrap_or_default().trim())
+            .filter_map(|line| line.strip_prefix("stripChecks:"))
+            .any(|value| value.trim() == "true")
     }
 
     /// `file` as an import path: from the project root, without `.cln`,

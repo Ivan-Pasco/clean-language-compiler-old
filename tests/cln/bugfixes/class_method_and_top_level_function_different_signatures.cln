@@ -33,7 +33,7 @@ class Counter
 				count = count + by
 				return count
 
-			tick()
+			void tick()
 				count = count + 1
 
 functions:

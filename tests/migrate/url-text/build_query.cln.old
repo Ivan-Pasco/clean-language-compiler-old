@@ -1,0 +1,5 @@
+// Migrate: url-text (STD-29)
+// Expected todo: `http.buildQuery` was removed
+
+start:
+	print(http.buildQuery("\{\"q\": \"x\"}"))

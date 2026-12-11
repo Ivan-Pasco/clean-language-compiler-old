@@ -3,6 +3,8 @@
 // Semantic: SCOPE001 — an invariant naming an undeclared variable is an error,
 //   not a silently dropped invariant
 // Fixed in: compiler 0.33.176
+// Updated: convergence decision 02-types-functions-modules CON-09 (`always:`
+//   comes first in a class body; same error).
 // Expected output:
 // Expected error:
 //   notAField
@@ -12,8 +14,8 @@ start:
 	print(a.balance)
 
 class Account
-	public:
-		integer balance = 0
-
 	always:
 		notAField >= 0
+
+	public:
+		integer balance = 0

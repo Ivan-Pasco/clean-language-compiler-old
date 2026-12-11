@@ -1,4 +1,5 @@
 // Test: bugfixes/codegen_stack_remaining_static_call_to_void_method
+// Fixed in: compiler 0.30.308
 // Grammar: static_method_call → ClassName.method(args)  (grammar.ebnf §5
 //   static_method_call) where the resolved static method has a void return
 //   type.
@@ -18,6 +19,8 @@
 //   StaticMethodCall arm and set `dest = None` for void calls so codegen
 //   omits the local.set entirely.
 //
+// Updated: class methods are private by default (semantic-rules.md
+//   SEM005): the methods called as ClassName.method(...) are under public:.
 // Expected output:
 //   hello from void static
 //   after void static
@@ -32,7 +35,8 @@ start:
 
 class C1
 	functions:
-		log(string msg)
-			print(msg)
-		both(string msg)
-			log(msg)
+		public:
+			void log(string msg)
+				print(msg)
+			void both(string msg)
+				log(msg)

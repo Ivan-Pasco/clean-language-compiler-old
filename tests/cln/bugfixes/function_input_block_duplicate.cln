@@ -2,11 +2,13 @@
 // Grammar: input_block (§6.2b)
 // Semantic: SEM001 — duplicate input declaration
 // Fixed in: compiler 0.33.190
+// Updated: convergence decision 02-types-functions-modules FUN-07 (`input`
+//   blocks were removed; this file now pins the rejection).
 // Expected output:
 // Expected error:
-//   Duplicate input declaration 'a'
-//
-// Regression (#65): the same name twice inside one input block is an error.
+//   error[SYN002]: `input` blocks were removed
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 start:
 	print(f(1))

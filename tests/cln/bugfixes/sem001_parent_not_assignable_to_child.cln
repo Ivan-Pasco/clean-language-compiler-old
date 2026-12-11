@@ -30,8 +30,8 @@ class Dog is Animal
 		integer tail
 
 functions:
-	describe(Animal x)
+	void describe(Animal x)
 		print("animal")
 
-	bark(Dog x)
+	void bark(Dog x)
 		print("dog")

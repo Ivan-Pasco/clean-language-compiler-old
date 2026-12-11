@@ -47,6 +47,8 @@ use clean_language_compiler::MemoryTier;
 
 // Updated: convergence decision 02 2.10 — the automatic constructor takes
 // every field without a starting value, so the repro passes `score`.
+// Updated: convergence decision 02-types-functions-modules FUN-05 (a
+// function writes its return type: `void set_score`).
 const REPRO: &str = r#"start:
 	Container c = Container(score: 0.0)
 	c.set_score(3.14)
@@ -57,7 +59,7 @@ class Container
 
 	functions:
 		public:
-			set_score(number v)
+			void set_score(number v)
 				score = v
 
 			string render()

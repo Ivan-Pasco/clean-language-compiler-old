@@ -1,0 +1,12 @@
+// Test: bugfixes/text_encode_url_round_trip
+// Grammar: method_call
+// Semantic: STD-29 — URL encoding is the text methods `encodeUrl()` / `decodeUrl()`
+// Fixed in: compiler 0.33.232
+// Expected output:
+//   a%20b%26c
+//   a b&c
+
+start:
+	string encoded = "a b&c".encodeUrl()
+	print(encoded)
+	print(encoded.decodeUrl())

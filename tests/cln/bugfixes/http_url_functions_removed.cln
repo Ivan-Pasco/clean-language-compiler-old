@@ -1,0 +1,12 @@
+// Test: bugfixes/http_url_functions_removed
+// Grammar: method_call (text methods)
+// Semantic: STD-29 — `http.encodeUrl` / `http.decodeUrl` / `http.buildQuery` were removed; `text.encodeUrl()` / `text.decodeUrl()` stay
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   `http.encodeUrl(text)` was removed: call the text method, `text.encodeUrl()`
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print(http.encodeUrl("a b"))

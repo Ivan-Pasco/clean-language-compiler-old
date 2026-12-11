@@ -1,0 +1,14 @@
+// Migrate: error-region (ERR-11)
+// Expected todo: a stand-alone `onError:` was removed
+
+start:
+	integer total = loadTotal()
+	print("loaded")
+	onError:
+		print("caught")
+	print("done")
+
+functions:
+	integer loadTotal()
+		error("no data")
+		return 0

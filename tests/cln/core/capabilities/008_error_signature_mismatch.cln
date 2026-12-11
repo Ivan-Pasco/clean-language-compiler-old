@@ -12,7 +12,7 @@ start:
 	print("unreachable")
 
 can Draw:
-	draw()
+	void draw()
 
 class Circle can Draw
 	functions:

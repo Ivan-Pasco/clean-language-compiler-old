@@ -1,6 +1,7 @@
 // Spec Section: CLASS006 - always constraints
 // Feature: always: block inside class body
 // Grammar: always_block = "always" ":" NEWLINE INDENT expression+
+// Updated: convergence decision 02-types-functions-modules CON-09 (`always:` comes first)
 // Tests: class with always: invariant block; methods operate within the constraint
 
 start:
@@ -17,13 +18,13 @@ start:
 	print("Always block test passed")
 
 class Counter
+	always:
+		value >= 0
+
 	integer value
 
 	constructor(integer initial)
 		value = initial
-
-	always:
-		value >= 0
 
 	functions:
 		public:

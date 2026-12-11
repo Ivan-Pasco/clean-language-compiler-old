@@ -1,0 +1,17 @@
+// Test: bugfixes/input_line_removed
+// Grammar: function_body_in_block (no input line)
+// Semantic: FUN-07 — a one-line `input` declaration in a body is removed too
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   error[SYN002]: `input` blocks were removed: write every parameter, with its default, in the function's signature
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print(double())
+
+functions:
+	integer double()
+		input integer n = 4
+		return n * 2

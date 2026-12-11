@@ -4,6 +4,14 @@
 //          build_field = "stripChecks" "=" boolean
 // Tests: build: block with stripChecks = false; file compiles and start: executes
 // Updated: convergence decision 02 2.8 — the `rules` setting was replaced by `stripChecks`.
+// Updated: convergence decision 01-core-syntax FS-11 (the `build:` block was
+//   removed: `stripChecks: true` goes in the package manifest; this file
+//   now pins the rejection).
+// Expected output:
+// Expected error:
+//   The `build:` block was removed
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 build:
 	stripChecks = false

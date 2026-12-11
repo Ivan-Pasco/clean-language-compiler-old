@@ -1,0 +1,23 @@
+// Test: bugfixes/capability_body_rejected
+// Grammar: can_body_item (signatures only)
+// Semantic: CLS-07 — a `can:` block lists signatures only; a body under one is an error
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   error[SYN002]: A capability lists signatures only: `tag` has a body
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print(Circle().tag())
+
+can Describe:
+	string describe()
+	string tag()
+		return "[" + describe() + "]"
+
+class Circle can Describe
+	functions:
+		public:
+			string describe()
+				return "circle"

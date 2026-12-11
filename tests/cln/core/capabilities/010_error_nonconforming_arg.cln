@@ -13,14 +13,14 @@ start:
 	acceptDraw(s)
 
 can Draw:
-	draw()
+	void draw()
 
 class Square
 	functions:
 		public:
-			draw()
+			void draw()
 				print("square")
 
 functions:
-	acceptDraw(Draw thing)
+	void acceptDraw(Draw thing)
 		return

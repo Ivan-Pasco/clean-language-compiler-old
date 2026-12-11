@@ -1,0 +1,15 @@
+// Test: bugfixes/build_block_removed
+// Grammar: auxiliary_item (no build block)
+// Semantic: FS-11 — `stripChecks` is a setting of the package manifest; the `build:` block was removed
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   error[SYN002]: The `build:` block was removed: write `stripChecks: true` in the package manifest
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+build:
+	stripChecks = true
+
+start:
+	print("x")

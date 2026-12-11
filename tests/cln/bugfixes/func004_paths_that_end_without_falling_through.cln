@@ -6,6 +6,9 @@
 //   if/else whose branches all end, and in an onError region whose
 //   protected part and handler both end. None of these is FUNC004.
 // Fixed in: compiler 0.33.178
+// Updated: convergence decision 02-types-functions-modules ERR-11 (the
+// stand-alone `onError:` region was removed; each handler now follows the
+// one call it handles, with the same output).
 // Expected output:
 //   1
 //   -1
@@ -54,8 +57,7 @@ functions:
 		error("negative")
 
 	string guarded()
-		return risky()
-		onError:
+		return risky() onError:
 			return "fallback"
 
 	integer nested(integer n)

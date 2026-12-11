@@ -6,6 +6,8 @@
 //   one or a capability's) before a top-level function of the same name;
 //   only a local or a parameter comes first
 // Fixed in: compiler 0.33.186
+// Updated: convergence decision 02-types-functions-modules CLS-07 (a
+//   capability lists signatures only: Widget writes tag() itself; same output).
 // Expected output:
 //   method
 //   method
@@ -34,7 +36,6 @@ start:
 can Describe:
 	string describe()
 	string tag()
-		return "[" + describe() + "]"
 
 class Panel
 	functions:
@@ -60,6 +61,8 @@ class Widget is Panel can Describe
 				return origin()
 			string describe()
 				return "widget"
+			string tag()
+				return "[" + describe() + "]"
 			string viaLocal()
 				string text = render()
 				return text

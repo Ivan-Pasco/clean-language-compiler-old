@@ -1,0 +1,12 @@
+// Migrate: input-block (FUN-07)
+// Expected todo: `input` blocks were removed
+
+start:
+	print(area())
+
+functions:
+	integer area()
+		input
+			integer width = 10
+			integer height = 5
+		return width * height

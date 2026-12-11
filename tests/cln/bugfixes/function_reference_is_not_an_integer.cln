@@ -17,5 +17,5 @@ start:
 functions:
 	integer take(integer value)
 		return value + 1
-	handlerA()
+	void handlerA()
 		print("a")

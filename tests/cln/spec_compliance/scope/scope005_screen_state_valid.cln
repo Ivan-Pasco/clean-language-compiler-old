@@ -3,8 +3,14 @@
 // Semantic: SCOPE005 — Screen-local state is accessible within the owning screen
 // Updated: screen functions are scoped under the screen name (Screen.fn);
 //   calls from outside the screen use the qualified name.
+// Updated: convergence decision 03-stdlib-state-async-testing STA-02 (the
+//   `screen` block was removed: a screen is a file of its own; this file
+//   now pins the rejection).
 // Expected output:
-//   0
+// Expected error:
+//   error[SYN002]: `screen` blocks were removed: move screen `Home` to a file of its own
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 screen Home:
 	state:

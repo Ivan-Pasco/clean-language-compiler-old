@@ -1,0 +1,16 @@
+// Test: bugfixes/function_without_return_type_rejected
+// Grammar: function_in_block (function_return_type is required)
+// Semantic: FUN-05 — every function names its return type, `void` included
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   error[SYN002]: Function `greet` has no return type: write `void greet(...)` when it returns nothing
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	greet("Ana")
+
+functions:
+	greet(string name)
+		print("Hello, {name}")

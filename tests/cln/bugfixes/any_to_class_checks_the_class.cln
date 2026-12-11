@@ -43,7 +43,7 @@ start:
 		print("value is not a Circle")
 
 can Draw:
-	draw()
+	void draw()
 
 class Animal
 	public:
@@ -74,5 +74,5 @@ class Puppy is Dog
 class Circle can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle")

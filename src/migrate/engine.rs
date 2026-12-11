@@ -626,6 +626,15 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
                         format!("move this condition into a `{block}:` block at the top of the function")
                     })
             }
+            SiteKind::JoinErrorRegion { statement_line } => {
+                join_error_region_edits(source, &starts, *statement_line, location.line)
+                    .ok_or_else(|| {
+                        "write `onError:` at the end of the statement it handles and delete this line".to_string()
+                    })
+            }
+            SiteKind::DeleteBlock { last_line } => delete_block_edit(source, &starts, location.line, *last_line)
+                .map(|edit| vec![edit])
+                .ok_or_else(|| "delete these lines".to_string()),
             SiteKind::DeleteLine => scan::line_range(source, &starts, location.line)
                 .map(|(from, to)| {
                     let end = if to < source.len() { to + 1 } else { to };
@@ -2722,4 +2731,60 @@ fn rename_uses_edits(source: &str, old: &str, new: &str, before_dot: bool) -> Ve
         });
     }
     edits
+}
+
+/// ERR-11: ` onError:` at the end of the code on `statement_line` (before a
+/// trailing comment) and the stand-alone `onError:` line deleted.
+fn join_error_region_edits(
+    source: &str,
+    starts: &[usize],
+    statement_line: usize,
+    handler_line: usize,
+) -> Option<Vec<Edit>> {
+    let (from, to) = scan::line_range(source, starts, statement_line)?;
+    let code_end = scan::tokens(source, from, to)
+        .iter()
+        .rev()
+        .find(|t| !matches!(t.kind, scan::Kind::Comment))?
+        .end;
+    let (h_from, h_to) = scan::line_range(source, starts, handler_line)?;
+    if source[h_from..h_to].trim() != "onError:" {
+        return None;
+    }
+    let h_end = if h_to < source.len() { h_to + 1 } else { h_to };
+    Some(vec![
+        Edit {
+            start: code_end,
+            end: code_end,
+            text: " onError:".to_string(),
+        },
+        Edit {
+            start: h_from,
+            end: h_end,
+            text: String::new(),
+        },
+    ])
+}
+
+/// Delete lines `first..=last` (1-based), and the blank line after them when
+/// the line before is blank or there is none.
+fn delete_block_edit(source: &str, starts: &[usize], first: usize, last: usize) -> Option<Edit> {
+    let (from, _) = scan::line_range(source, starts, first)?;
+    let (_, to) = scan::line_range(source, starts, last)?;
+    let mut end = if to < source.len() { to + 1 } else { to };
+    let blank_before = first == 1
+        || scan::line_range(source, starts, first - 1)
+            .is_some_and(|(a, b)| source[a..b].trim().is_empty());
+    if blank_before {
+        if let Some((a, b)) = scan::line_range(source, starts, last + 1) {
+            if source[a..b].trim().is_empty() {
+                end = if b < source.len() { b + 1 } else { b };
+            }
+        }
+    }
+    Some(Edit {
+        start: from,
+        end,
+        text: String::new(),
+    })
 }

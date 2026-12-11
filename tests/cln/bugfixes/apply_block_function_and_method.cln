@@ -29,5 +29,5 @@ class Box
 		list<integer> items = []
 
 functions:
-	shout(string s)
+	void shout(string s)
 		print("shout: " + s)

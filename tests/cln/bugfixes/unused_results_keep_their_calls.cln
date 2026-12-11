@@ -38,7 +38,7 @@ class Counter can Bump
 				return n
 
 functions:
-	poke(Bump b)
+	void poke(Bump b)
 		integer ignored = b.bump()
 
 	boolean noisy()

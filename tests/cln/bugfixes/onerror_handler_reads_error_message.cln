@@ -1,7 +1,10 @@
 // Test: bugfixes/onerror_handler_reads_error_message
-// Grammar: on_error_expression, on_error_block, standalone_on_error, primary ("error")
+// Grammar: on_error_expression, on_error_block, primary ("error")
 // Semantic: 14-error-handling.md — "The error is available as error."
 // Fixed in: compiler 0.33.176
+// Updated: convergence decision 02-types-functions-modules ERR-11 (the
+// stand-alone `onError:` region was removed; each handler now follows the
+// one call it handles, with the same output).
 // Expected output:
 //   fallback=one
 //   got two
@@ -52,21 +55,20 @@ functions:
 	string good()
 		return "good"
 
-	standalone()
-		string v = failsValue("four")
-		print("unreachable " + v)
-		onError:
+	void standalone()
+		string v = failsValue("four") onError:
 			print("standalone=" + error)
+			return
+		print("unreachable " + v)
 
 	string tx()
 		print("begin")
-		string v = failsValue("step failed")
-		return v
-		onError:
+		string v = failsValue("step failed") onError:
 			print("rollback after " + error)
 			error("transaction failed")
+		return v
 
-	nested()
+	void nested()
 		failsValue("outer") onError:
 			failsValue("inner") onError:
 				print("inner=" + error)

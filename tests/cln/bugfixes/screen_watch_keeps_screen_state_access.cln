@@ -7,11 +7,14 @@
 //   (SCOPE005); with the watch placed after `functions:` the watch target was
 //   not found (SCOPE004).
 // Fixed in: compiler 0.33.190
+// Updated: convergence decision 03-stdlib-state-async-testing STA-02 (the
+//   `screen` block was removed: a screen is a file of its own; this file
+//   now pins the rejection).
 // Expected output:
-//   Home count: 1
-//   Home count: 2
-//   Settings dark: true
-//   Home count: 3
+// Expected error:
+//   error[SYN002]: `screen` blocks were removed: move screen `Home` to a file of its own
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 start:
 	Home.increment()

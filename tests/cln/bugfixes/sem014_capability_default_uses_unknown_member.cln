@@ -6,12 +6,16 @@
 //   only to call methods of its own capability; `color` is not part of
 //   Describe (the semantic-rules.md §SEM014 example)
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 02-types-functions-modules CLS-07 (capability
+//   default bodies were removed and SEM014 retired with them; this file now
+//   pins the rejection of the body).
 // Expected output:
 // Expected error:
-//   SEM014
-//   The default body of 'Describe.tag' uses 'color', but 'color' is not a method of capability 'Describe'
+//   error[SYN002]: A capability lists signatures only: `tag` has a body
 //
 // Regression: the example compiled with no error.
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 start:
 	print("test")

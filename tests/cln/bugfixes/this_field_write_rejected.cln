@@ -20,5 +20,5 @@ class Counter
 
 	functions:
 		public:
-			clear()
+			void clear()
 				this.count = 0

@@ -376,6 +376,41 @@ pub const RULES: &[Rule] = &[
         summary: "a class `always:` block after the fields, constructor or methods → a to-do (it comes first in the class body)",
     },
     Rule {
+        id: "return-type",
+        decision: "FUN-05, CLS-08",
+        summary: "a function, method or capability signature without a return type → `void` in front (`greet()` → `void greet()`)",
+    },
+    Rule {
+        id: "input-block",
+        decision: "FUN-07",
+        summary: "an `input` block or `input` line in a function body → a to-do (write the parameters and defaults in the signature)",
+    },
+    Rule {
+        id: "capability-body",
+        decision: "CLS-07",
+        summary: "a body under a signature in a `can:` block → a to-do (write it in each class that claims the capability)",
+    },
+    Rule {
+        id: "build-block",
+        decision: "FS-11",
+        summary: "`build:` with `stripChecks = false` → deleted; with `stripChecks = true` → a to-do (`stripChecks: true` in the package manifest, or `cln compile --release`)",
+    },
+    Rule {
+        id: "screen-block",
+        decision: "STA-02",
+        summary: "a `screen Name:` block → a to-do (a file of its own with its `state:`, `watch` and `functions:`)",
+    },
+    Rule {
+        id: "error-region",
+        decision: "ERR-11",
+        summary: "a stand-alone `onError:` after one statement → that statement's `onError:`; after several → a to-do",
+    },
+    Rule {
+        id: "url-text",
+        decision: "STD-29",
+        summary: "`http.encodeUrl(t)` / `http.decodeUrl(t)` → `t.encodeUrl()` / `t.decodeUrl()`; `http.buildQuery(...)` → a to-do",
+    },
+    Rule {
         id: "header-order",
         decision: "FUN-06, AI-08",
         summary: "a `description` that is not the first line of the body → a to-do (header order `description`, `spec`, `before:`, `after:`)",
@@ -459,6 +494,13 @@ pub const ENFORCED: &[&str] = &[
     "canvas-scene",
     "always-place",
     "header-order",
+    "return-type",
+    "input-block",
+    "capability-body",
+    "build-block",
+    "screen-block",
+    "error-region",
+    "url-text",
 ];
 
 /// Whether the compiler rejects this rule's old form.
@@ -489,6 +531,9 @@ pub fn removed_builtin(name: &str) -> bool {
             | "json.decode"
             | "json.tryTextToData"
             | "json.get"
+            | "http.encodeUrl"
+            | "http.decodeUrl"
+            | "http.buildQuery"
             | "http.head"
             | "http.options"
             | "http.postJson"

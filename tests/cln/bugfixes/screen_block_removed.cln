@@ -1,0 +1,16 @@
+// Test: bugfixes/screen_block_removed
+// Grammar: auxiliary_item (no screen block)
+// Semantic: STA-02 — a file has one `state:`; a screen is a file of its own
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   error[SYN002]: `screen` blocks were removed: move screen `Home` to a file of its own
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	print("x")
+
+screen Home:
+	state:
+		integer count = 0

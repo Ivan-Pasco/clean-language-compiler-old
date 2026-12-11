@@ -4,8 +4,12 @@
 // Fixed in: compiler 0.33.166
 // Updated: screen functions are scoped under the screen name (Screen.fn);
 //   calls from outside the screen use the qualified name.
-// Expected output:
-//   2
+// Updated: convergence decision 03-stdlib-state-async-testing STA-02 (the
+//   `screen` block was removed: a screen is a file of its own; this file
+//   now pins the rejection).
+// (imported by screen_import_main.cln)
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 import:
 	screen_import_counter

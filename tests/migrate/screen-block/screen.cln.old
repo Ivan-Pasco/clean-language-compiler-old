@@ -1,0 +1,9 @@
+// Migrate: screen-block (STA-02)
+// Expected todo: move screen `Home` to a file of its own
+
+start:
+	print("x")
+
+screen Home:
+	state:
+		integer count = 0

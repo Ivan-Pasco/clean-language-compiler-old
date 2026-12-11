@@ -1176,3 +1176,241 @@ impl TokenParser {
         )
     }
 }
+
+/// Convergence slice L2: forms the language removed (FUN-05, FUN-07,
+/// CLS-07, CLS-08, FS-11, STA-02, ERR-11).
+impl TokenParser {
+    /// A function or method without a return type (FUN-05, CLS-08): every
+    /// function names its return type, `void` included. `location` is the
+    /// function's name.
+    pub(super) fn check_return_type_written(&mut self, location: &SourceLocation, name: &str) {
+        let error = old_form_error(
+            "SYN002",
+            format!("Function `{name}` has no return type: write `void {name}(...)` when it returns nothing"),
+            "void greet(string name)\n\tprint(\"Hello, {name}\")",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "return-type",
+            location.clone(),
+            SiteKind::Insert {
+                text: "void ".to_string(),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    /// An `input` block or `input` line in a function body (FUN-07):
+    /// parameters and their defaults are written only in the signature.
+    pub(super) fn check_input_block(&mut self, location: &SourceLocation) {
+        let message = "`input` blocks were removed: write every parameter, with its default, in the function's signature";
+        let error = old_form_error(
+            "SYN002",
+            message.to_string(),
+            "integer area(integer width = 10, integer height = 5)",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "input-block",
+            location.clone(),
+            SiteKind::Todo {
+                message: format!("{message}, then delete the `input` lines"),
+            },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    /// A body under a method signature in a `can:` block (CLS-07): a
+    /// capability lists signatures only.
+    pub(super) fn check_capability_body(&mut self, location: &SourceLocation, method: &str) {
+        let message = format!(
+            "A capability lists signatures only: `{method}` has a body; write the body in each class that claims the capability (or in a parent class or a function)"
+        );
+        let error = old_form_error(
+            "SYN002",
+            message.clone(),
+            "can Describe:\n\tstring describe()",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "capability-body",
+            location.clone(),
+            SiteKind::Todo { message },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
+    /// A `build:` block (FS-11, decision 01 of 2026-12-10): `stripChecks`
+    /// is a setting of the package manifest. Reported at the `build`
+    /// keyword before the block is read, so a bad setting inside it does
+    /// not hide the removal.
+    pub(super) fn reject_build_block(&mut self, location: &SourceLocation) {
+        if collector::active() || !crate::migrate::rules::enforced("build-block") {
+            return;
+        }
+        self.errors.push(old_form_error(
+            "SYN002",
+            "The `build:` block was removed: write `stripChecks: true` in the package manifest (`main.cln` starting with `package:`), or build with `cln compile --release`".to_string(),
+            "package: MyApp\n\tstripChecks: true",
+            location.clone(),
+        ));
+    }
+
+    /// Under `cln migrate`, the rewrite of a `build:` block: deleted when it
+    /// sets `stripChecks = false` (the default), a to-do when `true`.
+    /// `lines` are the locations of the block's setting lines.
+    pub(super) fn migrate_build_block(
+        &mut self,
+        location: &SourceLocation,
+        lines: &[SourceLocation],
+        strip_checks: bool,
+    ) {
+        if !collector::active() {
+            return;
+        }
+        if strip_checks {
+            collector::record(
+                "build-block",
+                location.clone(),
+                SiteKind::Todo {
+                    message: "the `build:` block was removed: put `stripChecks: true` in the package manifest (`main.cln` starting with `package:`) or build with `cln compile --release`, then delete the block".to_string(),
+                },
+            );
+            return;
+        }
+        let last_line = lines.iter().map(|l| l.line).max().unwrap_or(location.line);
+        collector::record(
+            "build-block",
+            location.clone(),
+            SiteKind::DeleteBlock { last_line },
+        );
+    }
+
+    /// A `screen Name:` block (STA-02): a file has one `state:`; a screen
+    /// becomes a file of its own.
+    pub(super) fn check_screen_block(&mut self, location: &SourceLocation, name: &str) {
+        let message = format!(
+            "`screen` blocks were removed: move screen `{name}` to a file of its own, with its `state:`, `watch` and `functions:` at the top level"
+        );
+        let error = old_form_error(
+            "SYN002",
+            message.clone(),
+            "// app/screens/home.cln\nstate:\n\tinteger count = 0",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "screen-block",
+            location.clone(),
+            SiteKind::Todo { message },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+}
+
+/// Whether `statement` holds a block expression (`User.findOrFail:` and its
+/// sub-blocks, a plugin block): `onError:` on the line after its block
+/// handles it (ERR-11).
+fn is_block_expression(statement: &crate::ast::Statement) -> bool {
+    use crate::ast::Statement;
+    let block = |e: &Expression| matches!(e, Expression::OrmQuery { .. });
+    match statement {
+        Statement::VariableDecl {
+            initializer: Some(value),
+            ..
+        } => block(value),
+        Statement::Assignment { value, .. } => block(value),
+        Statement::Return {
+            value: Some(value), ..
+        } => block(value),
+        Statement::Expression { expr, .. } => block(expr),
+        Statement::FrameworkBlock { .. } => true,
+        _ => false,
+    }
+}
+
+impl TokenParser {
+    /// A stand-alone `onError:` (ERR-11). Right after a block expression it
+    /// handles that expression: an `ErrorRegionStart` goes before it so the
+    /// region holds it alone. Anywhere else it is the removed region form:
+    /// one single-line statement before it gets ` onError:` at its end,
+    /// other cases are a to-do.
+    pub(super) fn check_error_region(
+        &mut self,
+        statements: &mut Vec<crate::ast::Statement>,
+        spans: &mut Vec<(usize, usize)>,
+        body: &[crate::ast::Statement],
+        location: &SourceLocation,
+    ) {
+        use crate::ast::Statement;
+        if let Some(last) = statements.last() {
+            if is_block_expression(last) {
+                let at = statements.len() - 1;
+                let marker = Statement::ErrorRegionStart {
+                    location: last.location().cloned(),
+                };
+                let span = spans[at];
+                statements.insert(at, marker);
+                spans.insert(at, span);
+                return;
+            }
+        }
+        let from = statements
+            .iter()
+            .rposition(|s| {
+                matches!(
+                    s,
+                    Statement::StandaloneErrorHandler { .. } | Statement::ErrorRegionStart { .. }
+                )
+            })
+            .map_or(0, |i| i + 1);
+        let covered = &statements[from..];
+        let ends_flow = matches!(
+            body.last(),
+            Some(
+                Statement::Return { .. }
+                    | Statement::Break { .. }
+                    | Statement::Continue { .. }
+                    | Statement::Error { .. }
+            )
+        );
+        let joinable = covered.len() == 1
+            && spans[from].0 == spans[from].1
+            && match &covered[0] {
+                Statement::Expression { .. } | Statement::Print { .. } => true,
+                Statement::VariableDecl {
+                    initializer: Some(_),
+                    ..
+                }
+                | Statement::Assignment { .. }
+                | Statement::Return { value: Some(_), .. } => ends_flow,
+                _ => false,
+            };
+        let message = "A stand-alone `onError:` was removed: `onError` follows the one expression it handles, `total = loadTotal() onError:`";
+        let kind = if joinable {
+            SiteKind::JoinErrorRegion {
+                statement_line: spans[from].0,
+            }
+        } else {
+            SiteKind::Todo {
+                message: "a stand-alone `onError:` was removed: give each statement that can fail its own `onError` (a used value's handler ends with `return`, `break`, `continue` or `error(...)`)".to_string(),
+            }
+        };
+        let error = old_form_error(
+            "SYN002",
+            message.to_string(),
+            "integer total = loadTotal() onError:\n\treturn 0",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form("error-region", location.clone(), kind, error) {
+            self.errors.push(error);
+        }
+    }
+}

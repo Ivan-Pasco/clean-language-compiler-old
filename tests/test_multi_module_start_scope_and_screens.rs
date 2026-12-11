@@ -4,10 +4,8 @@
 //!   declare `integer s` in their `start:` used to fail with SEM007
 //!   "Variable 's' is already declared in this scope" because the merge
 //!   spliced every non-entry start body into the entry start body.
-//! * A `screen` declared in an imported module keeps its `state:` visible to
-//!   its own functions (spec §23 "State in Screens", SCOPE005). The merge
-//!   used to keep only the entry module's screen blocks, so the screen's
-//!   functions failed with SEM007 "Undefined variable 'count'".
+//! * A `screen` declared in an imported module is rejected: `screen` blocks
+//!   were removed (STA-02).
 //!
 //! Fixtures: tests/cln/imports/start_scope_*.cln, screen_import_*.cln.
 
@@ -89,12 +87,31 @@ fn start_locals_with_same_name_in_two_modules_keep_their_own_scope() {
     );
 }
 
+// Updated: convergence decision 03-stdlib-state-async-testing STA-02 — the
+// `screen` block was removed (a screen is a file of its own), so a screen in
+// an imported module is now rejected with SYN002 instead of compiled.
 #[test]
-fn screen_state_in_imported_module_is_visible_to_its_functions() {
-    let wasm = compile_to_wasm(
-        "tests/cln/imports/screen_import_main.cln",
-        "screen_import_main_regression.wasm",
+fn screen_in_imported_module_is_rejected() {
+    let source = PathBuf::from("tests/cln/imports/screen_import_main.cln");
+    let search_paths = vec![source.parent().expect("source has parent").to_path_buf()];
+    let errors = match compile_multi_file_with_memory_tier(
+        &source,
+        search_paths,
+        0,
+        None,
+        MemoryTier::Standard,
+        false,
+    ) {
+        Ok(_) => panic!("a `screen` block must be rejected"),
+        Err(errors) => errors,
+    };
+    let text = errors
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        text.contains("`screen` blocks were removed"),
+        "expected the screen removal error, got: {text}"
     );
-    let output = run_via_wasmtime_runner(&wasm);
-    assert_eq!(output.trim(), "2");
 }

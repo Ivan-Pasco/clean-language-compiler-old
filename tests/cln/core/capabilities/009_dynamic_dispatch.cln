@@ -12,20 +12,20 @@ start:
 	render(s)
 
 can Draw:
-	draw()
+	void draw()
 
 class Circle can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle")
 
 class Square can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("square")
 
 functions:
-	render(Draw shape)
+	void render(Draw shape)
 		shape.draw()

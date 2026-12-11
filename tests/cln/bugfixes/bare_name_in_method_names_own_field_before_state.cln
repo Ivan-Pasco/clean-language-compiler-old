@@ -36,7 +36,7 @@ class Counter
 		public:
 			integer read()
 				return count
-			bump()
+			void bump()
 				count = count + 1
 
 // Updated: convergence decision 02-types-functions-modules.md 2.11 (a child

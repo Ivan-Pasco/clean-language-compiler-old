@@ -24,7 +24,7 @@ Every diagnostic the compiler emits carries a unique code. This file provides a 
 | CONC001–CONC099 | Concurrency | HIR validation — request context (CONC001 is retired) |
 | COM001–COM099 | Compilation | Code generation — WASM emission |
 | RUN001–RUN099 | Runtime | WASM execution — runtime assertion failures |
-| BLD001–BLD099 | Build configuration | HIR validation — the `build:` block |
+| BLD001–BLD099 | Build configuration | Multi-file compiler — project layout (BLD001 is retired with the `build:` block) |
 | VAL001–VAL009 | Validator | Parser and HIR builder — the `validator` block |
 | BLD-* | Build | Multi-file compiler — project layout and discovery |
 
@@ -82,7 +82,7 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM011 | `MissingCapabilityMethod` | A class claims `can C` but does not implement one of C's required methods | Error | semantic-rules.md §SEM011 |
 | SEM012 | `UndefinedCapability` | A class claims a capability that is not declared | Error | semantic-rules.md §SEM012 |
 | SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with the wrong signature | Error | semantic-rules.md §SEM013 |
-| SEM014 | `CapabilityDefaultUnknownMember` | A capability default body uses a method that is not part of the same capability | Error | semantic-rules.md §SEM014 |
+| SEM014 | `CapabilityDefaultUnknownMember` | Retired with capability default bodies (CLS-07): a body in a `can:` block is SYN002 | — | semantic-rules.md §SEM014 |
 | SEM015 | `ReturnTypeMismatch` | A `T?` returned from a function whose return type is a plain `T` (other return mismatches are SEM001) (number taken from the new project, decision 1.10) | Error | semantic-rules.md §SEM015 |
 | SEM016 | `ArgumentTypeMismatch` | A `T?` passed for a parameter of a plain type `T` (other argument mismatches are SEM001) (number taken from the new project, decision 1.10) | Error | semantic-rules.md §SEM016 |
 | SEM022 | `NextItemWithoutBehavior` | `remove()` or `peek()` without an index on a list that is not `.line` or `.pile` (number taken from the new project) | Error | semantic-rules.md §SEM022 |
@@ -104,7 +104,7 @@ Emitted by the resolver during name resolution.
 | SCOPE002 | `RedeclarationInScope` | Variable redeclared in the same scope | Error | semantic-rules.md §SCOPE002 |
 | SCOPE003 | `MaxScopeDepthExceeded` | Scope nesting depth exceeds implementation limit | Error | semantic-rules.md §SCOPE003 |
 | SCOPE004 | `WatchTargetNotState` | Watch block target does not reference a `state:` variable | Error | semantic-rules.md §SCOPE004 |
-| SCOPE005 | `ScreenStateAccess` | Screen-local state variable accessed outside its screen block | Error | semantic-rules.md §SCOPE005 |
+| SCOPE005 | `ScreenStateAccess` | Retired with `screen` blocks (STA-02): a `screen Name:` block is SYN002 | — | semantic-rules.md §SCOPE005 |
 | SCOPE006 | `ReadBeforeSet` | A variable declared without a value is read where some path has not set it (was `ConstantAssignment` before compiler 0.33.204) | Error | semantic-rules.md §SCOPE006 |
 | SCOPE007 | `ReadOnlyAssignment` | Assignment to a constant (a `constant:` section or block) or to an `iterate` loop name inside its loop | Error | semantic-rules.md §SCOPE007 |
 
@@ -251,11 +251,11 @@ Emitted while reading a `validator` block (parser) and turning it into its class
 
 ### Build Codes (BLD)
 
-BLD001 is emitted during HIR validation of the `build:` block; the `BLD-*` codes are emitted by the multi-file compiler during project layout discovery.
+BLD001 is retired with the `build:` block (FS-11); the `BLD-*` codes are emitted by the multi-file compiler during project layout discovery.
 
 | Code | Name | Short Description | Severity | Defined In |
 |------|------|-------------------|----------|------------|
-| BLD001 | `InvalidBuildConfiguration` | A `build:` block setting has a value the compiler does not accept: `stripChecks` other than `true` / `false`, or the removed `rules` setting | Error | semantic-rules.md §BLD001 |
+| BLD001 | `InvalidBuildConfiguration` | Retired with the `build:` block (FS-11): a `build:` block is SYN002; `stripChecks: true` is a package-manifest setting | — | semantic-rules.md §BLD001 |
 | BLD-LAYOUT | `ObsoleteRenderTargetLayout` | Project still uses the pre-frame.ui-2.7 `app/web/` folder convention while the active plugins describe the nested `app/ui/web/` layout | Error | semantic-rules.md §BLD-LAYOUT |
 | BLD-MANIFEST | `CodeAfterPackageManifest` | A `package:` manifest file contains a top-level line (`start:`, `functions:`, ...) after the manifest; that code would never be compiled | Error | semantic-rules.md §BLD-MANIFEST |
 

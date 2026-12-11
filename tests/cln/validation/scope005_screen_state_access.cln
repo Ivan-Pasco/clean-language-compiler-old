@@ -3,10 +3,14 @@
 // Semantic: SCOPE005 — Screen-local state cannot be accessed outside its screen
 // Rejected: access to homeCount from outside screen Home
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 03-stdlib-state-async-testing STA-02 (the
+//   `screen` block was removed: a screen is a file of its own; this file
+//   now pins the rejection).
 // Expected output:
 // Expected error:
-//   SCOPE005
-//   State variable 'homeCount' is local to screen 'Home'
+//   error[SYN002]: `screen` blocks were removed: move screen `Home` to a file of its own
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 screen Home:
 	state:

@@ -8,17 +8,14 @@
 //   were compiled outside the screen (same cause as #67). A reset runs the
 //   watch like any assignment.
 // Fixed in: compiler 0.33.190
+// Updated: convergence decision 03-stdlib-state-async-testing STA-02 (the
+//   `screen` block was removed: a screen is a file of its own; this file
+//   now pins the rejection).
 // Expected output:
-//   count now 1
-//   count now 2
-//   count now 3
-//   count=3 name=bob
-//   count now 0
-//   count=0 name=bob
-//   count now 0
-//   count=0 name=
-//   app=7
-//   app=1
+// Expected error:
+//   error[SYN002]: `screen` blocks were removed: move screen `Home` to a file of its own
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 start:
 	Home.bump()

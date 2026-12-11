@@ -8,10 +8,10 @@ start:
 	print("ok")
 
 can Draw:
-	draw()
+	void draw()
 
 class Circle can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("drew a circle")

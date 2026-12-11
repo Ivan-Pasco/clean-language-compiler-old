@@ -1,15 +1,19 @@
 //! `stripChecks` removes the `after` and `always` contract checks from a
 //! build, never `before` (decision 2.8, CON-12; contracts.md §6.2). It is set
-//! by `build: stripChecks = true` in the entry file or by
-//! `cln compile --release`:
+//! by `stripChecks: true` in the package manifest (the `main.cln` whose first
+//! line is `package:`) or by `cln compile --release`:
 //!
-//! | `build:`              | development build | `--release` build |
+//! | manifest              | development build | `--release` build |
 //! |-----------------------|-------------------|-------------------|
 //! | none                  | checked           | stripped          |
-//! | `stripChecks = false` | checked           | stripped          |
-//! | `stripChecks = true`  | stripped          | stripped          |
+//! | `stripChecks: false`  | checked           | stripped          |
+//! | `stripChecks: true`   | stripped          | stripped          |
 //!
-//! Grammar: grammar.ebnf `build_block`, `build_field`, `contract_header`.
+//! Grammar: grammar.ebnf §6.8 "Build Settings", `contract_header`.
+//!
+//! Updated: convergence decision 01 (later decisions 2026-12-10, FS-11) —
+//! the setting moved from the entry file's `build:` block, now SYN002, to the
+//! package manifest.
 //!
 //! Updated: convergence decision 02 2.8 / 03 3.4 — this file tested
 //! `build: rules = ...` for state `rules:`; both were replaced (state
@@ -19,7 +23,8 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 /// A program whose `after:` condition and class and state `always:`
-/// conditions are false; `setting` is the `build:` block (or empty).
+/// conditions are false; `build` goes before `start:` (empty, or the removed
+/// `build:` block).
 fn program(build: &str) -> String {
     format!(
         "{build}start:\n\tprint(f(2))\n\tBox b = Box(1)\n\tb.drop()\n\tcount = -5\n\
@@ -32,9 +37,12 @@ fn program(build: &str) -> String {
     )
 }
 
-fn compile(dir: &Path, source: &str, release: bool) -> Output {
+fn compile(dir: &Path, source: &str, manifest: &str, release: bool) -> Output {
     let input = dir.join("app.cln");
     std::fs::write(&input, source).unwrap();
+    if !manifest.is_empty() {
+        std::fs::write(dir.join("main.cln"), manifest).unwrap();
+    }
     let mut command = Command::new(env!("CARGO_BIN_EXE_cln"));
     command
         .args(["compile", "app.cln", "-o", "app.wasm"])
@@ -46,10 +54,11 @@ fn compile(dir: &Path, source: &str, release: bool) -> Output {
     command.output().expect("cln runs")
 }
 
-/// Compile `source` and run it: its standard output.
-fn run(source: &str, release: bool) -> String {
+/// Compile `source` (with the package manifest `manifest`, when not empty)
+/// and run it: its standard output.
+fn run(source: &str, manifest: &str, release: bool) -> String {
     let dir = tempfile::tempdir().unwrap();
-    let compiled = compile(dir.path(), source, release);
+    let compiled = compile(dir.path(), source, manifest, release);
     assert!(
         compiled.status.success(),
         "compile failed:\n{}",
@@ -62,9 +71,14 @@ fn run(source: &str, release: bool) -> String {
     String::from_utf8_lossy(&run.stdout).to_string()
 }
 
+/// The package manifest with the `stripChecks` line `setting`.
+fn manifest(setting: &str) -> String {
+    format!("package: App\n\t{setting}\n\tentry: app.cln\n")
+}
+
 /// True when the `after:` check stopped the program.
-fn checked(build: &str, release: bool) -> bool {
-    let stdout = run(&program(build), release);
+fn checked(manifest: &str, release: bool) -> bool {
+    let stdout = run(&program(""), manifest, release);
     if stdout.contains("Contract violation: after failed at f:") {
         assert!(!stdout.contains("end of start"), "stdout:\n{stdout}");
         return true;
@@ -77,33 +91,65 @@ fn checked(build: &str, release: bool) -> bool {
 }
 
 #[test]
-fn no_build_block_checks_except_in_a_release_build() {
+fn no_setting_checks_except_in_a_release_build() {
     assert!(checked("", false));
     assert!(!checked("", true));
 }
 
 #[test]
+fn manifest_without_strip_checks_checks_except_in_a_release_build() {
+    let manifest = "package: App\n\tentry: app.cln\n";
+    assert!(checked(manifest, false));
+    assert!(!checked(manifest, true));
+}
+
+#[test]
 fn strip_checks_false_checks_except_in_a_release_build() {
-    let build = "build:\n\tstripChecks = false\n\n";
-    assert!(checked(build, false));
-    assert!(!checked(build, true));
+    let manifest = manifest("stripChecks: false");
+    assert!(checked(&manifest, false));
+    assert!(!checked(&manifest, true));
 }
 
 #[test]
 fn strip_checks_true_never_checks_after_and_always() {
-    let build = "build:\n\tstripChecks = true\n\n";
-    assert!(!checked(build, false));
-    assert!(!checked(build, true));
+    let manifest = manifest("stripChecks: true");
+    assert!(!checked(&manifest, false));
+    assert!(!checked(&manifest, true));
 }
 
 #[test]
 fn before_is_checked_in_a_stripped_build() {
-    let source = program("build:\n\tstripChecks = true\n\n").replace("print(f(2))", "print(f(0))");
+    let source = program("").replace("print(f(2))", "print(f(0))");
+    let manifest = manifest("stripChecks: true");
     for release in [false, true] {
-        let stdout = run(&source, release);
+        let stdout = run(&source, &manifest, release);
         assert!(
             stdout.contains("Contract violation: before failed at f:"),
             "stdout:\n{stdout}"
         );
     }
+}
+
+#[test]
+fn build_block_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let compiled = compile(
+        dir.path(),
+        &program("build:\n\tstripChecks = true\n\n"),
+        "",
+        false,
+    );
+    assert!(
+        !compiled.status.success(),
+        "a `build:` block must be rejected"
+    );
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&compiled.stdout),
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+    assert!(
+        text.contains("The `build:` block was removed"),
+        "output:\n{text}"
+    );
 }

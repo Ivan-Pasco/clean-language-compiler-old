@@ -1,0 +1,9 @@
+// Migrate: build-block (FS-11)
+// Expected output:
+//   3
+
+build:
+	stripChecks = false
+
+start:
+	print(1 + 2)

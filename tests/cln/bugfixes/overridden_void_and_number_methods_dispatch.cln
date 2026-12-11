@@ -30,7 +30,7 @@ class Animal
 
 	functions:
 		public:
-			speak()
+			void speak()
 				print("animal sound")
 
 			number weight(integer factor)
@@ -43,7 +43,7 @@ class Animal
 class Dog is Animal
 	functions:
 		public:
-			speak()
+			void speak()
 				print("woof")
 
 			number weight(integer factor)

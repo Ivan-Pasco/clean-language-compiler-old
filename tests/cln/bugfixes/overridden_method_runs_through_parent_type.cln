@@ -66,7 +66,7 @@ class Holder
 		shape = s
 
 functions:
-	show(Shape x)
+	void show(Shape x)
 		print(x.area(1).toString())
 
 	Shape pick()

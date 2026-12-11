@@ -226,12 +226,12 @@ fn one_statement_per_line() {
 fn build_and_source_blocks_reject_unknown_keys() {
     use clean_language_compiler::ast::Statement;
     // Updated: convergence decision 02 2.8 — the `rules` setting was replaced by `stripChecks`.
+    // Updated: convergence decision 01-core-syntax FS-11 — the `build:` block
+    // was removed, so any `build:` block is rejected with that error first.
     let error =
         parse_err("build:\n\tstripChecks = true\n\toutput: \"dist\"\n\nstart:\n\tprint(1)\n");
     assert!(
-        error
-            .to_string()
-            .contains("Unknown key 'output' in build: block"),
+        error.to_string().contains("The `build:` block was removed"),
         "{}",
         error
     );

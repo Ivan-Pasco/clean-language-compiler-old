@@ -184,6 +184,10 @@ pub struct CompilationUnit {
     /// 2.3). Empty until the build sets it.
     pub project_root: PathBuf,
 
+    /// The package manifest's `stripChecks: true` (FS-11): the build emits
+    /// no `after` / `always` checks.
+    pub strip_checks: bool,
+
     /// Counter for generating unique module IDs
     next_module_id: usize,
 }
@@ -217,6 +221,7 @@ impl CompilationUnit {
             module_by_name,
             module_by_path,
             project_root: PathBuf::new(),
+            strip_checks: false,
             entry_module: entry_id,
             compilation_order: vec![entry_id],
             global_symbols: None,
@@ -332,6 +337,7 @@ impl Default for CompilationUnit {
             module_by_name: HashMap::new(),
             module_by_path: HashMap::new(),
             project_root: PathBuf::new(),
+            strip_checks: false,
             entry_module: CompilationModuleId(0),
             compilation_order: Vec::new(),
             global_symbols: None,

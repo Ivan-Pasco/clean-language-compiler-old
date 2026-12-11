@@ -499,6 +499,7 @@ fn collect_call_names_from_statement(stmt: &Statement, names: &mut Vec<String>) 
         | Statement::Import { .. }
         | Statement::Break { .. }
         | Statement::BuildBlock { .. }
+        | Statement::ErrorRegionStart { .. }
         | Statement::Continue { .. }
         | Statement::Description { .. }
         | Statement::Spec { .. }

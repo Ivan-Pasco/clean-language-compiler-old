@@ -580,6 +580,12 @@ impl TokenParser {
                 TokenKind::Screen => {
                     // Parse screen Name: block (UI screen with its own state scope)
                     debug!("Parsing screen: block");
+                    let screen_location = self.current().location.clone();
+                    // `screen:` without a name keeps its own error.
+                    if !matches!(self.look_ahead(1).kind, TokenKind::Colon) {
+                        let screen_name = self.look_ahead(1).text.clone();
+                        self.check_screen_block(&screen_location, &screen_name);
+                    }
                     match self.parse_screen_block() {
                         Ok(screen_stmt) => screen_blocks_vec.push(screen_stmt),
                         Err(e) => {

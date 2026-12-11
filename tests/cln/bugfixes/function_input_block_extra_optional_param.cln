@@ -3,6 +3,9 @@
 // Semantic: an input line with no matching header parameter becomes an extra
 //   optional parameter (spec decision 2026-11-27, round 4)
 // Fixed in: compiler 0.33.193
+// Updated: convergence decision 02-types-functions-modules FUN-07 (`input`
+//   blocks were removed: parameters and defaults are written in the
+//   signature; same calls and output).
 // Expected output:
 //   20
 //   28
@@ -14,7 +17,5 @@ start:
 	print(area(2, 3))
 
 functions:
-	integer area(integer width)
-		input
-			integer height = 5
+	integer area(integer width, integer height = 5)
 		return width * height

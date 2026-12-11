@@ -1,0 +1,24 @@
+// Migrate: return-type (FUN-05, CLS-08)
+// Expected output:
+//   Hello, Ana
+//   circle
+
+start:
+	greet("Ana")
+	render(Circle())
+
+can Draw:
+	draw()
+
+class Circle can Draw
+	functions:
+		public:
+			draw()
+				print("circle")
+
+functions:
+	greet(string name)
+		print("Hello, {name}")
+
+	render(Draw thing)
+		thing.draw()

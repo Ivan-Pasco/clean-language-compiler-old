@@ -429,6 +429,22 @@ impl<'a> TypeInference<'a> {
                     "string reply = http.post(url, body, {\"Content-Type\": \"application/json\"})",
                 )
             }
+            ("http", "encodeUrl" | "decodeUrl") => (
+                "url-text",
+                call(CallForm::NamespaceToMethod {
+                    method: name.to_string(),
+                }),
+                format!("`http.{name}(text)` was removed: call the text method, `text.{name}()`"),
+                "string safe = query.encodeUrl()",
+            ),
+            ("http", "buildQuery") => (
+                "url-text",
+                SiteKind::Todo {
+                    message: "`http.buildQuery` was removed: build the query text from its parts: `string q = term.encodeUrl()`, then `\"q={q}&page={page}\"`".to_string(),
+                },
+                "`http.buildQuery(json)` was removed: build the query text from its parts with `text.encodeUrl()`".to_string(),
+                "string q = term.encodeUrl()\nstring url = \"/search?q={q}\"",
+            ),
             ("http", "head" | "options") => (
                 "http-verb",
                 SiteKind::Todo {

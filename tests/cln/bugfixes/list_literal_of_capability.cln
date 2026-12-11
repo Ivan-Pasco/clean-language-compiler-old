@@ -5,8 +5,10 @@
 //   literal stored as `list<Cap>` (declared, or a `list<Cap>` parameter as in
 //   the spec's `renderAll(list<Draw> things)`) holds instances of every class
 //   that claims `Cap`; a capability method called on an element runs the
-//   element's own class's method, or the capability's default body
+//   element's own class's method
 // Fixed in: compiler 0.33.184
+// Updated: convergence decision 02-types-functions-modules CLS-07 (a
+//   capability lists signatures only: Circle writes tag() itself; same output).
 // Expected output:
 //   circle
 //   square
@@ -36,25 +38,26 @@ start:
 	print(more.length())
 
 can Draw:
-	draw()
+	void draw()
 
 can Describe:
 	string describe()
 	string tag()
-		return "[" + describe() + "]"
 
 class Circle can Draw, Describe
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle")
 			string describe()
 				return "circle"
+			string tag()
+				return "[" + describe() + "]"
 
 class Square can Draw, Describe
 	functions:
 		public:
-			draw()
+			void draw()
 				print("square")
 			string describe()
 				return "square"
@@ -62,9 +65,9 @@ class Square can Draw, Describe
 				return "<square>"
 
 functions:
-	render(Draw thing)
+	void render(Draw thing)
 		thing.draw()
 
-	renderAll(list<Draw> things)
+	void renderAll(list<Draw> things)
 		iterate item in things
 			render(item)

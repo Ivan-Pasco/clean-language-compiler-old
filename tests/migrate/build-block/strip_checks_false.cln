@@ -1,0 +1,6 @@
+// Migrate: build-block (FS-11)
+// Expected output:
+//   3
+
+start:
+	print(1 + 2)

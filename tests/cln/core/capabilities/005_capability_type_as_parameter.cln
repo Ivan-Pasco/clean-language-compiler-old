@@ -10,14 +10,14 @@ start:
 	print("ok")
 
 can Draw:
-	draw()
+	void draw()
 
 class Circle can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle")
 
 functions:
-	acceptDraw(Draw thing)
+	void acceptDraw(Draw thing)
 		return

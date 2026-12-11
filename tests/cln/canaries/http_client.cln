@@ -4,9 +4,12 @@
 //   http_delete, http_head, http_options, http_post_json, http_put_json,
 //   http_patch_json, http_post_form, http_get_with_headers,
 //   http_post_with_headers, http_get_response_code, http_get_response_headers,
-//   http_encode_url, http_decode_url, http_build_query, http_set_user_agent,
+//   http_encode_url, http_decode_url, http_set_user_agent,
 //   http_set_timeout, http_set_max_redirects, http_enable_cookies
 // Grammar: 5.3 function calls
+// Updated: convergence decision 03-stdlib-state-async-testing STD-29
+//   (http.encodeUrl/decodeUrl became text.encodeUrl()/decodeUrl();
+//   http.buildQuery was removed: the query is built from its parts).
 // Semantic: FUNC-001 bridge function resolution
 // Notes: URL-manipulation helpers, client-configuration setters, and
 //   http.getResponseHeaders run at top-level so their bridge imports are
@@ -32,11 +35,12 @@
 
 start:
 	// URL helpers — deterministic runtime output.
-	string enc = http.encodeUrl("hello world")
+	string enc = "hello world".encodeUrl()
 	print("encode:" + enc)
-	string dec = http.decodeUrl("hello%20world")
+	string dec = "hello%20world".decodeUrl()
 	print("decode:" + dec)
-	string q = http.buildQuery("a=1&b=two")
+	string b = "two".encodeUrl()
+	string q = "a=1&b={b}"
 	print("query:" + q)
 
 	// Client configuration — top-level so the reachability + void-handling

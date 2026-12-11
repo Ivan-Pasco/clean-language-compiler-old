@@ -1,0 +1,16 @@
+// Migrate: capability-body (CLS-07)
+// Expected todo: A capability lists signatures only
+
+start:
+	print(Circle().tag())
+
+can Describe:
+	string describe()
+	string tag()
+		return "[" + describe() + "]"
+
+class Circle can Describe
+	functions:
+		public:
+			string describe()
+				return "circle"

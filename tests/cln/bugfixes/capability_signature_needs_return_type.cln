@@ -1,0 +1,25 @@
+// Test: bugfixes/capability_signature_needs_return_type
+// Grammar: can_method_signature (function_return_type is required)
+// Semantic: CLS-08 — a capability signature is written type-first, `void` included
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   error[SYN002]: Function `draw` has no return type: write `void draw(...)` when it returns nothing
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	render(Circle())
+
+can Draw:
+	draw()
+
+class Circle can Draw
+	functions:
+		public:
+			void draw()
+				print("circle")
+
+functions:
+	void render(Draw thing)
+		thing.draw()

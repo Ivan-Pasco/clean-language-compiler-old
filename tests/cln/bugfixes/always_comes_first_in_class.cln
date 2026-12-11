@@ -19,3 +19,5 @@ class Account
 
 	always:
 		balance >= 0
+
+// cln migrate: keep (this pin checks that the old form is rejected)

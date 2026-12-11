@@ -2540,6 +2540,10 @@ impl HirBuilder {
                     vec![message_expr],
                     &loc,
                 ));
+            } else if let Statement::ErrorRegionStart { .. } = stmt {
+                // The next `onError:` handles only the block expression
+                // that follows (ERR-11).
+                error_region_start = hir_statements.len();
             } else if let Statement::StandaloneErrorHandler { body, location } = stmt {
                 // `onError:` after statements handles an error raised by any
                 // of them (those since the block start or the previous
@@ -3237,9 +3241,9 @@ impl HirBuilder {
             Statement::Import { .. } => "An 'import:' block",
             Statement::LaterAssignment { .. } => "'later'",
             Statement::Background { .. } => "'background'",
-            Statement::OnErrorBlock { .. } | Statement::StandaloneErrorHandler { .. } => {
-                "'onError'"
-            }
+            Statement::OnErrorBlock { .. }
+            | Statement::StandaloneErrorHandler { .. }
+            | Statement::ErrorRegionStart { .. } => "'onError'",
             Statement::Description { .. } => "'description'",
             Statement::Spec { .. } => "'spec'",
             Statement::Intent { .. } => "'intent'",

@@ -1917,6 +1917,8 @@ impl TokenParser {
     pub(super) fn parse_build_block(&mut self) -> Result<Statement, CompilerError> {
         let build_token = self.current().clone();
         let location = build_token.location.clone();
+        // FS-11: the setting lives in the package manifest now.
+        self.reject_build_block(&location);
 
         // Consume the 'build' keyword
         self.bump();
@@ -1941,6 +1943,7 @@ impl TokenParser {
 
         // Default: every contract check is kept
         let mut strip_checks = false;
+        let mut setting_lines: Vec<crate::ast::SourceLocation> = Vec::new();
 
         // Parse key = value assignments inside the build block
         loop {
@@ -1975,6 +1978,7 @@ impl TokenParser {
 
             match self.current_kind() {
                 TokenKind::Identifier(key) if key == "stripChecks" => {
+                    setting_lines.push(self.current().location.clone());
                     self.bump(); // consume 'stripChecks'
                     self.skip_whitespace();
                     self.expect(&TokenKind::Assign)?; // consume '='
@@ -2032,6 +2036,7 @@ impl TokenParser {
             }
         }
 
+        self.migrate_build_block(&location, &setting_lines, strip_checks);
         Ok(Statement::BuildBlock {
             strip_checks,
             location: Some(location),

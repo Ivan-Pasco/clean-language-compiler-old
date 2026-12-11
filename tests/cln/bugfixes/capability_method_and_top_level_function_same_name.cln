@@ -30,7 +30,7 @@ class Square can Draw
 				return "square"
 
 functions:
-	render(Draw shape)
+	void render(Draw shape)
 		print(shape.draw())
 
 	string draw(integer times)

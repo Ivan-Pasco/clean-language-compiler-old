@@ -226,6 +226,69 @@ fn unavailable(name: &str) -> wasmtime::Error {
     ))
 }
 
+/// Percent-encode per RFC 3986: every byte but the unreserved set
+/// (`A-Z a-z 0-9 - . _ ~`) becomes `%XX`; a space is `%20`.
+fn percent_encode_url(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len());
+    for &b in bytes {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Decode one form-urlencoded part: `+` is a space, `%XX` is that byte.
+fn decode_url_part(bytes: &[u8]) -> Vec<u8> {
+    let hex = |c: u8| (c as char).to_digit(16).map(|d| d as u8);
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => out.push(b' '),
+            b'%' => match (
+                bytes.get(i + 1).and_then(|&c| hex(c)),
+                bytes.get(i + 2).and_then(|&c| hex(c)),
+            ) {
+                (Some(h), Some(l)) => {
+                    out.push(h * 16 + l);
+                    i += 2;
+                }
+                _ => out.push(b'%'),
+            },
+            b => out.push(b),
+        }
+        i += 1;
+    }
+    out
+}
+
+/// URL-decode like clean-server's `http_decode_url`: the text is read as
+/// form-urlencoded `key=value` pairs joined by `&` (empty pairs dropped, a
+/// pair with an empty value written as its key alone).
+fn decode_url(bytes: &[u8]) -> String {
+    bytes
+        .split(|&b| b == b'&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            let (key, value) = match pair.iter().position(|&b| b == b'=') {
+                Some(at) => (&pair[..at], &pair[at + 1..]),
+                None => (pair, &[][..]),
+            };
+            let key = String::from_utf8_lossy(&decode_url_part(key)).into_owned();
+            let value = String::from_utf8_lossy(&decode_url_part(value)).into_owned();
+            if value.is_empty() {
+                key
+            } else {
+                format!("{key}={value}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
 /// `text.split(delimiter)` on the bytes of the text. An empty delimiter
 /// gives one part per character, a character being a byte as `.length()`,
 /// `.charAt(i)` and `iterate` count it (stdlib-reference.md §4); an empty
@@ -532,12 +595,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     linker.func_wrap("env", "http_get_response_headers", || -> Result<i32> {
         Err(unavailable("http_get_response_headers"))
     })?;
-    linker.func_wrap("env", "http_encode_url", |_: i32, _: i32| -> Result<i32> {
-        Err(unavailable("http_encode_url"))
-    })?;
-    linker.func_wrap("env", "http_decode_url", |_: i32, _: i32| -> Result<i32> {
-        Err(unavailable("http_decode_url"))
-    })?;
+    // `text.encodeUrl()` / `text.decodeUrl()` lower to these two imports
+    // (STD-29). They are pure text functions, so this runner provides them
+    // with the same results as clean-server's host bridge.
+    linker.func_wrap(
+        "env",
+        "http_encode_url",
+        |mut caller: Caller<'_, ()>, ptr: i32, len: i32| -> Result<i32> {
+            let bytes = read_bytes(&mut caller, ptr, len)?;
+            let encoded = percent_encode_url(&bytes);
+            let Some(Extern::Memory(memory)) = caller.get_export("memory") else {
+                return Err(wasmtime::Error::msg("module exports no memory"));
+            };
+            allocate_string_in_memory(&memory, &mut caller, &encoded)
+        },
+    )?;
+    linker.func_wrap(
+        "env",
+        "http_decode_url",
+        |mut caller: Caller<'_, ()>, ptr: i32, len: i32| -> Result<i32> {
+            let bytes = read_bytes(&mut caller, ptr, len)?;
+            let decoded = decode_url(&bytes);
+            let Some(Extern::Memory(memory)) = caller.get_export("memory") else {
+                return Err(wasmtime::Error::msg("module exports no memory"));
+            };
+            allocate_string_in_memory(&memory, &mut caller, &decoded)
+        },
+    )?;
     linker.func_wrap("env", "http_build_query", |_: i32, _: i32| -> Result<i32> {
         Err(unavailable("http_build_query"))
     })?;

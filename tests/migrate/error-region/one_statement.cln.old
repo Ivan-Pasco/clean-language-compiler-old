@@ -1,0 +1,20 @@
+// Migrate: error-region (ERR-11)
+// Expected output:
+//   caught: no data
+//   done
+
+start:
+	report()
+	print("done")
+
+functions:
+	void report()
+		integer total = loadTotal()
+		onError:
+			print("caught: {error}")
+			return
+		print("total {total}")
+
+	integer loadTotal()
+		error("no data")
+		return 0

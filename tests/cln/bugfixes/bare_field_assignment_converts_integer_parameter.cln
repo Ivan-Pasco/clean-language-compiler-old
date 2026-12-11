@@ -34,7 +34,7 @@ class Pt
 
 	functions:
 		public:
-			setX(integer v)
+			void setX(integer v)
 				x = v
 
 functions:

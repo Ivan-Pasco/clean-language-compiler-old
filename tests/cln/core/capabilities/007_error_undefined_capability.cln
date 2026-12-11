@@ -13,5 +13,5 @@ start:
 class Circle can Movable
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle")

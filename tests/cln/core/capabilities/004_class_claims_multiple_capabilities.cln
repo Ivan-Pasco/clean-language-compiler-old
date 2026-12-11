@@ -8,7 +8,7 @@ start:
 	print("ok")
 
 can Draw:
-	draw()
+	void draw()
 
 can Describe:
 	string describe()
@@ -16,7 +16,7 @@ can Describe:
 class Circle can Draw, Describe
 	functions:
 		public:
-			draw()
+			void draw()
 				print("circle drawn")
 			string describe()
 				return "a circle"

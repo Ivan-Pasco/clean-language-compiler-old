@@ -1,6 +1,9 @@
 // Test: bugfixes/function_input_block_standalone
 // Grammar: standalone_input_declaration (§6.2b)
 // Fixed in: compiler 0.33.190
+// Updated: convergence decision 02-types-functions-modules FUN-07 (`input`
+//   blocks were removed: parameters and defaults are written in the
+//   signature; same calls and output).
 // Expected output:
 //   25
 //   9
@@ -13,7 +16,5 @@ start:
 	print(scale(3, 3))
 
 functions:
-	integer scale()
-		input integer a = 5
-		input integer b = 5
+	integer scale(integer a = 5, integer b = 5)
 		return a * b

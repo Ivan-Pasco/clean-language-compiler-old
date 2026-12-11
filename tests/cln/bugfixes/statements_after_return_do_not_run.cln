@@ -6,6 +6,9 @@
 //   return, so their side effects ran before the return took effect. A
 //   function-level onError: handler after the final return must still run.
 // Fixed in: compiler 0.33.176
+// Updated: convergence decision 02-types-functions-modules ERR-11 (the
+// stand-alone `onError:` region was removed; each handler now follows the
+// one call it handles, with the same output).
 // Expected output:
 //   10
 //   20
@@ -53,10 +56,13 @@ functions:
 			evens = evens + 1
 		return evens * 2
 	integer guarded(boolean fail)
+		integer v = check(fail) onError:
+			print("handled")
+			return -1
+		return v
+		print("unreachable after return")
+
+	integer check(boolean fail)
 		if fail
 			error("boom")
 		return 7
-		print("unreachable before handler")
-		onError:
-			print("handled")
-			return -1

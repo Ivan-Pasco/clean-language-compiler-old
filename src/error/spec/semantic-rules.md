@@ -62,6 +62,14 @@ It also covers the function and class forms removed in convergence Phase 4C:
 - a `source:` block without `spec` or `version`, or with an empty one — `` "A `source:` block names both `spec` and `version`, neither empty: add `version: \"...\"`" `` (AI-04); a `source:` key without its colon — `` "Write the key with a colon: `spec: \"...\"`" `` (AI-05)
 - an endpoint test (`test "name"` + `GET "/path"` + `status = 200`) — `` "Endpoint tests were removed: they never ran. Test the handler's logic in a body test, or delete this test" `` (TST-07)
 
+It also covers the forms removed in convergence slice L2:
+- a function, method or capability signature without a return type — `` "Function `greet` has no return type: write `void greet(...)` when it returns nothing" `` (FUN-05, CLS-08)
+- an `input` block or `input` line in a function body — `` "`input` blocks were removed: write every parameter, with its default, in the function's signature" `` (FUN-07)
+- a body under a signature in a `can:` block — `` "A capability lists signatures only: `tag` has a body; write the body in each class that claims the capability (or in a parent class or a function)" `` (CLS-07)
+- a `build:` block — `` "The `build:` block was removed: write `stripChecks: true` in the package manifest (`main.cln` starting with `package:`), or build with `cln compile --release`" `` (FS-11)
+- a `screen Name:` block — `` "`screen` blocks were removed: move screen `Home` to a file of its own, with its `state:`, `watch` and `functions:` at the top level" `` (STA-02)
+- a stand-alone `onError:` that does not follow a block expression — `` "A stand-alone `onError:` was removed: `onError` follows the one expression it handles, `total = loadTotal() onError:`" `` (ERR-11). After a block expression (`User u = User.findOrFail:` and its sub-blocks) an `onError:` on the line after the block, at the statement's indentation, handles that one expression.
+
 **Pairs keys (decision 2.9).** A pairs key is written bare when it is a valid name: a letter, then letters, digits and `_`, and not a value word (`true false none not and or is isnt default onError if base`). Keywords such as `type`, `error` and `class` are valid bare keys. A key that is not a valid name is quoted (`"per-user"`, `"Content-Type"`, `"true"`). So a pairs literal always has text keys. Bracket assignment (`p["x"] = 1`) takes any text key.
 
 It also covers a plugin block header attribute (`html var="card":`, plugin-contract.md §1.1 `[blocks.<name>].attributes`) that the block does not declare — `` "`{name}` is not a header attribute of the `{block}` block" ``, with the help listing the accepted attributes (or saying the block takes none) — and a header attribute given twice — `` "`{name}` is given twice in the header of the `{block}` block" ``.
@@ -105,12 +113,9 @@ libraries:  →  import:  →  source:  →  start:  →  state: and constant:  
 
 Each section is optional, but when present they must follow this order. `can` comes
 strictly before `class`. Blocks with no fixed place (plugin blocks such as `endpoints:`,
-`data` and `component:`, `build:`, `external:`, `screen Name:`, `validator Name:`) may
-appear at any position and are not subject to this rule.
-
-`build:` still comes before `start:` and appears at most once per file. A `build:` block
-after `start:`, or a second `build:` block in the same file, is SYN007. (A bad `build:`
-setting is BLD001.)
+`data` and `component:`, `external:`, `validator Name:`) may appear at any position and
+are not subject to this rule. The `build:` block (FS-11) and `screen Name:` blocks
+(STA-02) were removed: each is SYN002.
 
 **Message:** `` "`{section}` must come before `{other}`" `` (decision 1.10, FS-10), with the help
 `"Expected section order: libraries:, import:, source:, start:, state: and constant:, can, class, functions:, watch, tests:"`
@@ -579,21 +584,9 @@ class Circle can Save
 
 ---
 
-### SEM014 — Capability Default Uses an Unknown Member
+### SEM014 — Capability Default Uses an Unknown Member (retired)
 
-A capability default body names a member that is not a method of the same capability (e.g. `return color`); a default body may use its parameters, locals, top-level names and the capability's own methods.
-
-**Example (fails — SEM014):**
-```clean
-can Describe:
-    string describe()
-    string tag()
-        return color            // ERROR: color is not part of Describe
-```
-
-**Message:** `"The default body of '{capability}.{method}' uses '{name}', but '{name}' is not a method of capability '{capability}'"`
-
-**Fix:** Only call methods declared in the same capability (by bare name, e.g. `describe()`) from a default body.
+Retired with capability default bodies (CLS-07): a `can:` block lists signatures only, and a body under a signature is SYN002 ("A capability lists signatures only: `tag` has a body; ...").
 
 ---
 
@@ -778,51 +771,9 @@ The scope nesting depth has exceeded the implementation limit. This indicates de
 ### SCOPE004 — Watch Target Must Reference State Variable
 Watch block target identifiers must reference variables declared in a `state:` block (or computed state values). Another file's public state is named as everywhere else: `watch cart.count:` after `import: app/cart`; the bare `watch count:` is then SEM007.
 
-### SCOPE005 — Screen State Access
+### SCOPE005 — Screen State Access (retired)
 
-Screen-local state is accessed outside the screen that declared it.
-
-**Condition:** A state variable declared inside a `screen:` block is referenced
-in a context that is not lexically contained within that `screen:` block. Each
-screen's state is its own namespace and cannot be accessed by other screens or
-by top-level code.
-
-**Example (fails — SCOPE005):**
-```clean
-screen Home:
-    state:
-        integer homeCount = 0
-
-start:
-    integer x = homeCount    // error: homeCount is local to screen Home
-```
-
-**Message:** `"State variable '{name}' is local to screen '{screen}' and cannot be accessed here"`
-
-**Screen namespace:** A screen's functions are scoped under the screen's name
-(developer decision 2026-10-31). Inside the screen, its state and functions are
-used by their plain names (local variables and parameters shadow them); from
-outside, a screen function is called as `Screen.fn(...)`. Two screens may
-therefore declare the same state or function names (e.g. both declare
-`render()`). A screen holds one copy of its state, initialized to the declared
-values when the program starts.
-
-```clean
-screen Counter:
-    state:
-        integer count = 0
-
-    functions:
-        string render()
-            return "Count: " + count.toString()
-
-        void increment()
-            count = count + 1
-
-start:
-    Counter.increment()
-    print(Counter.render())    // Count: 1
-```
+Retired with `screen Name:` blocks (STA-02): a file has one `state:`, and a screen is a file of its own. A `screen` block is SYN002.
 
 ---
 
@@ -1491,25 +1442,9 @@ validator Rules:
 
 ## Build Rules (BLD)
 
-### BLD001 — Invalid Build Configuration
+### BLD001 — Invalid Build Configuration (retired)
 
-The `build:` block holds build settings for its file. Its one setting is `stripChecks = true | false` (default `false`): `true` removes the `after:` postconditions and the `always:` invariants of classes and of `state:` from the build, never the `before:` / `require` preconditions (decision 2.8, CON-12). `cln compile --release` does the same for one build. BLD001 is emitted when:
-
-- `stripChecks` has a value other than `true` or `false`;
-- the block has the removed `rules` setting (state `rules:` were replaced by `always:`, decision 3.4).
-
-A `build:` block after `start:`, or a second `build:` block, is SYN007, not BLD001; an unknown key is a syntax error.
-
-**Example (fails — BLD001):**
-```clean
-build:
-    stripChecks = "yes"     // not true or false
-
-start:
-    print("x")
-```
-
-**Severity:** Error.
+Retired with the `build:` block (FS-11, decision 01 of 2026-12-10): a `build:` block is SYN002. `stripChecks: true` in the package manifest (the `main.cln` whose first line is `package:`) removes the `after:` postconditions and the `always:` invariants of classes and of `state:` from every build of the project, never the `before:` preconditions (decision 2.8, CON-12); `cln compile --release` does the same for one build. A manifest value other than `true` keeps the checks.
 
 ### BLD-LAYOUT — Obsolete Render Target Layout
 

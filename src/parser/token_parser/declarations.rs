@@ -375,6 +375,7 @@ impl TokenParser {
                         unreachable!()
                     };
                     self.check_declared_name(&name, &start_location, name_role)?;
+                    self.check_return_type_written(&start_location, &name);
                     (Type::Void, name)
                 } else {
                     // Successfully parsed a type, expect function name next
@@ -403,6 +404,7 @@ impl TokenParser {
                 if self.check(&TokenKind::LeftParen) {
                     // No return type, first token is function name
                     self.check_declared_name(&first_name, &first_token.location, name_role)?;
+                    self.check_return_type_written(&first_token.location, &first_name);
                     (Type::Void, first_name)
                 } else {
                     // This shouldn't happen since parse_type should have worked
@@ -550,6 +552,8 @@ impl TokenParser {
             }
         }
         if setup == SetupItem::InputBlock {
+            let location = self.current().location.clone();
+            self.check_input_block(&location);
             self.parse_input_block(level, inputs)?;
         }
         self.header_has_description = description.is_some();
@@ -902,6 +906,8 @@ impl TokenParser {
         &mut self,
         inputs: &mut InputCollector,
     ) -> Result<(), CompilerError> {
+        let input_location = self.current().location.clone();
+        self.check_input_block(&input_location);
         self.bump(); // 'input'
         self.skip_whitespace();
         let (name, type_, default_value, location) = self.parse_input_declaration()?;
@@ -1632,6 +1638,7 @@ impl TokenParser {
                         } else {
                             unreachable!()
                         };
+                        self.check_return_type_written(&method_location, &name);
                         (Type::Void, name)
                     } else {
                         // Parsed a real return type; next token is the method name.
@@ -1644,6 +1651,7 @@ impl TokenParser {
                     // parse_type failed — backtrack and treat the first token as the method name.
                     self.cursor = saved_cursor;
                     let first_token = self.expect_name()?;
+                    self.check_return_type_written(&first_token.location, &first_token.text);
                     (Type::Void, first_token.text.clone())
                 }
             };
@@ -1710,6 +1718,8 @@ impl TokenParser {
                     };
 
                     if matches!(next_indent_level, Some(level) if level > body_indent_level) {
+                        // CLS-07: a capability lists signatures only.
+                        self.check_capability_body(&method_location, &method_name);
                         // Consume the newline; parse_block will consume the Indent.
                         self.bump(); // consume Newline
                         Some(self.parse_block(body_indent_level)?)
@@ -2432,6 +2442,8 @@ impl TokenParser {
         mut inputs: Option<&mut InputCollector>,
     ) -> Result<Vec<Statement>, CompilerError> {
         let mut statements = Vec::new();
+        // First and last line of each statement (ERR-11).
+        let mut spans: Vec<(usize, usize)> = Vec::new();
 
         while !self.is_at_end() {
             self.skip_whitespace();
@@ -2503,9 +2515,16 @@ impl TokenParser {
                 }
             }
 
+            let first_line = self.current().location.line;
             match self.parse_statement() {
                 Ok(stmt) => {
+                    let last_line = self.last_consumed_line();
+                    if let Statement::StandaloneErrorHandler { body, location } = &stmt {
+                        let location = location.clone().unwrap_or_default();
+                        self.check_error_region(&mut statements, &mut spans, body, &location);
+                    }
                     statements.push(stmt);
+                    spans.push((first_line, last_line));
                     // One statement per line (grammar.ebnf `simple_indented_block`
                     // separates statements with NEWLINE). A declaration keyword
                     // glued to the line gets its own "must start on its own

@@ -1,7 +1,14 @@
 // Test: imports/screen_import_counter (module imported by screen_import_main)
 // Grammar: screen_block (grammar.ebnf §6.10)
 // Semantic: SCOPE005
+// Updated: convergence decision 03-stdlib-state-async-testing STA-02 (the
+//   `screen` block was removed: a screen is a file of its own; this file
+//   now pins the rejection).
 // Expected output:
+// Expected error:
+//   error[SYN002]: `screen` blocks were removed: move screen `Counter` to a file of its own
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 screen Counter:
 	state:

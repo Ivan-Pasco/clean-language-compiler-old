@@ -2,10 +2,14 @@
 // Grammar: build_block, build_field
 // Semantic: unknown keys in build: used to be skipped silently
 // Fixed in: compiler 0.33.176
+// Updated: convergence decision 01-core-syntax FS-11 (2026-12-10: the
+//   `build:` block was removed, `stripChecks` is a package-manifest setting;
+//   this file now pins the rejection).
 // Expected output:
 // Expected error:
-//   Unknown key 'output' in build: block
-//   build_block_unknown_key.cln:11:2
+//   error[SYN002]: The `build:` block was removed
+
+// cln migrate: keep (this pin checks that the old form is rejected)
 
 build:
 	output: "dist"

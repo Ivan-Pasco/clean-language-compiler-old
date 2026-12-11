@@ -8,4 +8,4 @@ start:
 	print("ok")
 
 can Draw:
-	draw()
+	void draw()

@@ -637,9 +637,17 @@ pub enum Statement {
         location: Option<SourceLocation>,
     },
 
-    // Standalone error handler (global error handling for previous statements)
+    // `onError:` on the line after a block expression (`User u =
+    // User.findOrFail:` and its sub-blocks): it handles that one expression
+    // (ERR-11). The parser puts an `ErrorRegionStart` before the statement.
     StandaloneErrorHandler {
         body: Vec<Statement>,
+        location: Option<SourceLocation>,
+    },
+
+    /// Where the region of the next `StandaloneErrorHandler` starts: the
+    /// block expression it follows (ERR-11). Lowers to nothing.
+    ErrorRegionStart {
         location: Option<SourceLocation>,
     },
 
@@ -752,6 +760,7 @@ impl Statement {
             Statement::Background { location, .. } => location,
             Statement::OnErrorBlock { location, .. } => location,
             Statement::StandaloneErrorHandler { location, .. } => location,
+            Statement::ErrorRegionStart { location } => location,
             Statement::Description { location, .. } => location,
             Statement::Spec { location, .. } => location,
             Statement::Intent { location, .. } => location,
@@ -792,6 +801,7 @@ impl Statement {
             Statement::Background { location, .. } => location.as_ref(),
             Statement::OnErrorBlock { location, .. } => location.as_ref(),
             Statement::StandaloneErrorHandler { location, .. } => location.as_ref(),
+            Statement::ErrorRegionStart { location } => location.as_ref(),
             Statement::Description { location, .. } => location.as_ref(),
             Statement::Spec { location, .. } => location.as_ref(),
             Statement::Intent { location, .. } => location.as_ref(),
@@ -935,6 +945,7 @@ impl Statement {
             | Statement::FrameworkBlock { .. }
             | Statement::ResetStmt { .. }
             | Statement::BuildBlock { .. }
+            | Statement::ErrorRegionStart { .. }
             | Statement::ValidatorDeclaration { .. } => {}
         }
     }

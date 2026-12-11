@@ -13,3 +13,5 @@ functions:
 	integer pay()
 		spec "/Users/ana/project/specs/payment.md"
 		return 1
+
+// cln migrate: keep (this pin checks that the old form is rejected)

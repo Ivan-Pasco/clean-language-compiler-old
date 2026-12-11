@@ -98,6 +98,15 @@ pub enum SiteKind {
     /// line of a `before:` / `after:` block: the first of a run of such
     /// lines opens the block (decision 2.8 of batch 2).
     ContractLine { keyword: String, block: String },
+    /// A stand-alone `onError:` (the location's line) after the one
+    /// single-line statement on `statement_line` (ERR-11): ` onError:` goes
+    /// at the end of that statement and the `onError:` line goes away; the
+    /// handler's lines stay where they are.
+    JoinErrorRegion { statement_line: usize },
+    /// The lines from the location's line to `last_line` go away, with the
+    /// blank line after them when the block stood alone between blank lines
+    /// (or at the top of the file), so no double blank line is left.
+    DeleteBlock { last_line: usize },
 }
 
 /// A word of the value a [`SiteKind::Convert`] site converts, used to find

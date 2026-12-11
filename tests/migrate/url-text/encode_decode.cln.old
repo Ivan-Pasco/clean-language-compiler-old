@@ -1,0 +1,9 @@
+// Migrate: url-text (STD-29)
+// Expected output:
+//   a%20b%26c
+//   a b&c
+
+start:
+	string encoded = http.encodeUrl("a b&c")
+	print(encoded)
+	print(http.decodeUrl(encoded))

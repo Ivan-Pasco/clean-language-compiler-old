@@ -30,7 +30,7 @@ class Counter
 				integer count = 6
 				count = count + 1
 				return count
-			setField(integer v)
+			void setField(integer v)
 				count = v
 			integer get()
 				return count

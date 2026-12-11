@@ -1,0 +1,21 @@
+// Test: bugfixes/onerror_region_removed
+// Grammar: standalone_on_error (only after a block expression)
+// Semantic: ERR-11 — `onError` follows the one expression it handles; the region form was removed
+// Fixed in: compiler 0.33.232
+// Expected output:
+// Expected error:
+//   error[SYN002]: A stand-alone `onError:` was removed
+
+// cln migrate: keep (this pin checks that the old form is rejected)
+
+start:
+	integer total = loadTotal()
+	print("loaded")
+	onError:
+		print("caught: {error}")
+	print("done")
+
+functions:
+	integer loadTotal()
+		error("no data")
+		return 0

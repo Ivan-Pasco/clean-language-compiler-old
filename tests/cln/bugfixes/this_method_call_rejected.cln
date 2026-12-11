@@ -20,8 +20,8 @@ class Counter
 
 	functions:
 		public:
-			clear()
+			void clear()
 				count = 0
 
-			restart()
+			void restart()
 				this.clear()
