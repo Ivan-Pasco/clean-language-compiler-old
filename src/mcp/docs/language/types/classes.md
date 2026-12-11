@@ -126,7 +126,7 @@ Every class also has a built-in `ClassName.fromData(value)`, which builds an ins
 
 ## Classes that hold a value of any type
 
-There are no generic classes (`class Box<T>` is `SYN001`). A class that must hold a value whose type is not known uses an `any` field:
+There are no generic classes (`class Box<T>` is `SYN002`). A class that must hold a value whose type is not known uses an `any` field:
 
 ```clean
 start:
@@ -203,7 +203,7 @@ class Circle is Shape
 - **Implicit Context and Name Safety**: no `this`, no `self`, and no parameter named like a field — see [Implicit Context Rules](#implicit-context-rules)
 - **Method Inheritance**: Child classes inherit all public methods from parent classes
 - **Field Inheritance**: Child classes inherit all public fields from parent classes; private members are not inherited (`SEM005`)
-- **Method Overriding**: a method with the same name overrides the parent's. The object's own class decides which runs, also through a parent-typed variable. An override has the same parameter and return types (`SEM006`), and an override of a public method is public (`SEM006`). Private methods are not overridden.
+- **Method Overriding**: a method with the same name overrides the parent's. The object's own class decides which runs, also through a parent-typed variable. An override has the same parameter and return types (`CLASS013`), and an override of a public method is public (`SEM006`). Private methods are not overridden.
 - **Parent's method**: `base.method(args)` runs the nearest ancestor's version on the same object.
 
 > **Decided:** the child writes `base(...)` explicitly when the parent has a written constructor (decision 2.11 of batch 2, CLS-06).
@@ -246,7 +246,7 @@ Each item in a `can:` block is a method signature, written type-first like every
 
 - A body under a signature is `SYN002`: ``A capability lists signatures only: `tag` has a body; write the body in each class that claims the capability (or in a parent class or a function)``. `cln migrate` lists it as a to-do (rule `capability-body`).
 - A signature without a return type (`draw()`) is `SYN002`; `cln migrate` writes `void` (rule `return-type`).
-- A field inside a `can:` block is `SYN001`.
+- A field inside a `can:` block is `SYN002`.
 
 ### Claiming a capability
 
@@ -284,7 +284,7 @@ class Circle is Shape can Draw, Describe
                 return "[" + describe() + "]"
 ```
 
-Order: `class Name [is Parent] [can C1, C2, ...]`; `can` before `is` is `SYN001`. A missing required method is `SEM011`, and so is a method that fulfils a capability but is private (`capability methods belong under functions: public:`).
+Order: `class Name [is Parent] [can C1, C2, ...]`; `can` before `is` is `SYN002`. A missing required method is `SEM011`, and so is a method that fulfils a capability but is private (`capability methods belong under functions: public:`).
 
 Capabilities are **nominal**: a class that happens to have a `draw()` method does *not* have the `Draw` capability. It must say `can Draw`.
 
@@ -334,8 +334,8 @@ Dispatch is **dynamic**: each object carries a 4-byte class id, and a call throu
 
 - Not classes: `Draw()` is `FUNC001`.
 - Not structural: a class must explicitly claim the capability.
-- Not generic: `can Compare<T>:` is `SYN001`.
-- Not composable: `can Fancy is Draw:` is `SYN001`.
+- Not generic: `can Compare<T>:` is `SYN002`.
+- Not composable: `can Fancy is Draw:` is `SYN002`.
 - Not free of behavior: unlike new, a `can:` block may carry default bodies (see above). It cannot hold fields.
 
 ## Object Creation and Usage

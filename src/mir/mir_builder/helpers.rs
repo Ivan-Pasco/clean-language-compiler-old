@@ -545,7 +545,7 @@ impl MirBuilder {
         });
 
         let mut report = text(format!(
-            "Contract violation: always failed in state after {changed} changed\n  Expression: {}",
+            "error[RUN005]: Contract violation: always failed in state after {changed} changed\n  Expression: {}",
             rule.text
         ));
         for (index, variable) in variables.into_iter().enumerate() {

@@ -769,7 +769,7 @@ tool "diagnose":
 
 - **Worlds required:** not available (no worlds); bridges run on the `server` host only.
 - **Blocks:** `mcp` (plugin.toml `[handles] blocks = ["mcp"]`); `tool`, `resource`, `prompt`, `params`, `args` are parsed by the plugin inside it.
-- **Diagnostic prefix:** none. Every rule violation is reported as `PLUGIN003: Plugin 'frame.mcp' validation failed: <message>`, with the old rule id (for example `MCP-B004`) in the message. The CLI wrongly adds "This looks like a bug in the Clean Language toolchain" to these user errors.
+- **Diagnostic prefix:** none. Every rule violation is reported as `error[PLUGIN003]: Plugin error: Plugin 'frame.mcp' validation failed: <message>`, with the old rule id (for example `MCP-B004`) in the message. The CLI wrongly adds "This looks like a bug in the Clean Language toolchain" to these user errors.
 - **plugin.toml:** `[paths] owns = ["app/mcp"]`, `implicit_import = true`; `[bridge]` with the nine `_mcp_*` functions and the five `frame.server` bridges the mounted `POST /mcp` route uses (`_http_route`, `_req_body`, `_req_header`, `_http_respond`, `_http_set_header`); `[aliases]` maps `mcp.log` to `_mcp_log`; `[enforcement]` warns when an `mcp:` block is outside `app/mcp/`.
 
 > **Not ported (class D):** the new library ships a `library.toml` with `diagnosticPrefix = "MCP"` and the codes `MCP001`, `MCP002`; the old toolchain has no library packages (gap MCP-10).

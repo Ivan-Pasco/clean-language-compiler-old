@@ -3297,7 +3297,7 @@ impl<'a> TypeInference<'a> {
                             context: Box::new(
                                 crate::error::ErrorContext::new(
                                     format!(
-                                        "always: condition must be boolean, found {:?}",
+                                        "always: condition must be boolean, found {}",
                                         tast_expr.expr_type
                                     ),
                                     None,
@@ -3363,7 +3363,7 @@ impl<'a> TypeInference<'a> {
 
             // Verify initializer type matches declared type
             if !initializer.expr_type.is_assignable_to(&state_type) {
-                return Err(CompilerError::type_error(
+                return Err(CompilerError::type_error_with_code(
                     format!(
                         "Type mismatch in state variable '{}': expected {}, found {}",
                         decl.name, state_type, initializer.expr_type
@@ -3373,6 +3373,7 @@ impl<'a> TypeInference<'a> {
                         state_type
                     )),
                     Some(decl.location.clone()),
+                    "SEM017",
                 ));
             }
 
@@ -3714,7 +3715,7 @@ impl<'a> TypeInference<'a> {
                             Some(rule.location.clone()),
                         )
                         .with_severity(crate::error::ErrorSeverity::Error)
-                        .with_error_code("STATE005"),
+                        .with_error_code("STATE008"),
                     ),
                 });
             }
@@ -3882,7 +3883,7 @@ impl<'a> TypeInference<'a> {
                             .to_string(),
                     ),
                     Some(location),
-                    "STATE006",
+                    "STATE009",
                 ));
             }
         }
@@ -4848,13 +4849,14 @@ impl<'a> TypeInference<'a> {
 
                 // Verify the condition is boolean
                 if tast_condition.expr_type != ConcreteType::Boolean {
-                    return Err(CompilerError::type_error(
+                    return Err(CompilerError::type_error_with_code(
                         format!(
-                            "require condition must be boolean, found {:?}",
+                            "before: condition must be boolean, found {}",
                             tast_condition.expr_type
                         ),
                         None,
                         Some(location.clone()),
+                        "CLASS006",
                     ));
                 }
 
@@ -4887,13 +4889,14 @@ impl<'a> TypeInference<'a> {
                 if tast_condition.expr_type != ConcreteType::Boolean
                     && tast_condition.expr_type != ConcreteType::Unknown
                 {
-                    return Err(CompilerError::type_error(
+                    return Err(CompilerError::type_error_with_code(
                         format!(
-                            "ensure condition must be boolean, found {:?}",
+                            "after: condition must be boolean, found {}",
                             tast_condition.expr_type
                         ),
                         None,
                         Some(location.clone()),
+                        "CLASS006",
                     ));
                 }
 
@@ -6078,7 +6081,7 @@ impl<'a> TypeInference<'a> {
                     Some(location.clone()),
                 )
                 .with_suggestions(suggestions)
-                .with_error_code("FUNC001"),
+                .with_error_code("SEM022"),
             ),
         }
     }
@@ -6507,7 +6510,7 @@ impl<'a> TypeInference<'a> {
         let Some(names) = names else {
             return Err(CompilerError::semantic_error_with_code(
                 format!(
-                    "FUNC008: named arguments are not supported for built-in method `.{}()`; \
+                    "named arguments are not supported for built-in method `.{}()`; \
                      only user-defined methods with known parameter lists support named \
                      arguments",
                     method
@@ -6549,7 +6552,7 @@ impl<'a> TypeInference<'a> {
             ordered.push(value.ok_or_else(|| {
                 CompilerError::semantic_error_with_code(
                     format!(
-                        "FUNC011: parameter `{}` (position {}) is not covered in call to `{}`",
+                        "parameter `{}` (position {}) is not covered in call to `{}`",
                         names[i], i, method
                     ),
                     None,
@@ -8733,7 +8736,7 @@ impl<'a> TypeInference<'a> {
         ("isNotEmpty", 0),
     ];
 
-    /// FUNC001 / FUNC002 for a method called on an `any` value.
+    /// SEM022 / FUNC002 for a method called on an `any` value.
     fn check_any_method_call(&mut self, method: &str, count: usize, location: &SourceLocation) {
         let Some((_, expected)) = Self::ANY_METHODS.iter().find(|(name, _)| *name == method) else {
             let names: Vec<&str> = Self::ANY_METHODS.iter().map(|(name, _)| *name).collect();
@@ -8746,7 +8749,7 @@ impl<'a> TypeInference<'a> {
                     method
                 )),
                 Some(location.clone()),
-                "FUNC001",
+                "SEM022",
             ));
             return;
         };
@@ -8855,7 +8858,7 @@ impl<'a> TypeInference<'a> {
                     format!("Method '{}' not found on a {} value", method, type_name),
                     Some(hint),
                     Some(location.clone()),
-                    "FUNC001",
+                    "SEM022",
                 ));
             }
             return;

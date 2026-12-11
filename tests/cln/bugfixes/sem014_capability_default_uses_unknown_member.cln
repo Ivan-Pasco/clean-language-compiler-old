@@ -5,13 +5,13 @@
 // Semantic: SEM014 — a default body may name members of the claiming class
 //   only to call methods of its own capability; `color` is not part of
 //   Describe (the semantic-rules.md §SEM014 example)
-// Fixed in: compiler 0.33.184
+// Fixed in: compiler 0.33.184 (Updated: convergence decision 01-core-syntax.md 1.10 — a body in a capability is SEM014)
 // Updated: convergence decision 02-types-functions-modules CLS-07 (capability
 //   default bodies were removed and SEM014 retired with them; this file now
 //   pins the rejection of the body).
 // Expected output:
 // Expected error:
-//   error[SYN002]: A capability lists signatures only: `tag` has a body
+//   error[SEM014]: A capability lists signatures only: `tag` has a body
 //
 // Regression: the example compiled with no error.
 

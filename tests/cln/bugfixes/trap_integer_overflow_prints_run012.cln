@@ -1,0 +1,14 @@
+// Test: bugfixes/trap_integer_overflow_prints_run012
+// Grammar: additive_expression
+// Semantic: RUN012 — every integer overflow (decision 2.1)
+// Fixed in: compiler 0.33.238
+// Issue: #162
+// Expected output:
+//   before
+//   error[RUN012]: integer overflow
+
+start:
+	integer a = 9223372036854775807
+	print("before")
+	integer b = a + 1
+	print(b)

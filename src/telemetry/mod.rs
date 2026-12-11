@@ -330,9 +330,10 @@ fn infer_expected_behavior(error: &crate::error::CompilerError) -> &'static str 
 ///   names, redeclarations, SEM011, ...). Never a bug, except when the
 ///   location is code a plugin generated (`<plugin:NAME>`).
 /// - `PluginError` — a bug (in the plugin or the compiler that ran it),
-///   except PLUGIN001 and PLUGIN002: a plugin named in `plugins:` that is not
-///   installed, cannot be loaded for this build, or conflicts with another
-///   plugin of the project is the project's configuration.
+///   except PLUGIN001, PLUGIN002, PLUGIN023 and PLUGIN024: a plugin named in
+///   `libraries:` that is not installed, cannot be loaded for this build, or
+///   conflicts with another plugin of the project, a block no library
+///   handles, and a reserved block name are the project's configuration.
 /// - Everything else — `Module` errors are imports that name a missing
 ///   module or form a cycle; syntax/type/lex errors are the compiler
 ///   correctly rejecting bad user code; IO errors are the user's
@@ -349,6 +350,8 @@ fn is_likely_compiler_bug(error: &crate::error::CompilerError) -> bool {
         PluginError { message, .. } => {
             !message.contains("PLUGIN001")
                 && !message.contains("PLUGIN002")
+                && !message.contains("PLUGIN023")
+                && !message.contains("PLUGIN024")
                 && !plugin_rejected_user_code(message)
         }
         _ => false,
@@ -517,7 +520,7 @@ fn extract_error_info(error: &crate::error::CompilerError) -> ErrorInfo {
             }
         }
         crate::error::CompilerError::PluginError { message, .. } => ErrorInfo {
-            code: "PLG000".to_string(),
+            code: error.code().unwrap_or_else(|| "PLUGIN003".to_string()),
             category: "plugin".to_string(),
             component: "framework".to_string(),
             subsystem: Some("plugin".to_string()),

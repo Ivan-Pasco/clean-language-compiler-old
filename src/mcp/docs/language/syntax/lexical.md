@@ -73,8 +73,8 @@ calculateSum
 
 **Invalid Examples:**
 ```text
-1value      // Cannot start with digit (SYN001 "Expected variable name after type")
-my-var      // Hyphens not allowed (read as my - var, SYN001)
+1value      // Cannot start with digit (SYN002 "Expected variable name after type")
+my-var      // Hyphens not allowed (read as my - var, SYN002)
 $name       // Special characters not allowed (SYN001 "Invalid character '$'")
 _count      // Cannot start with `_` (SYN001 "`_count` is not a valid name: a name starts with a letter")
 ```
@@ -203,12 +203,12 @@ for        returns    this       unit
 
 - A literal with an exponent is a `number`, even without a dot: `1e3` is `number`, and `integer z = 1e3` is `SEM001`.
 - An integer literal must fit in 64 bits; `99999999999999999999` is `SYN005`.
-- There is no digit separator: `1_000` is `1` followed by the name `_000` (`SYN001`).
-- A bad base prefix such as `0xg` lexes as `0` followed by the name `xg` (`SYN001`).
+- There is no digit separator: `1_000` is `1` followed by the name `_000` (`SYN002`).
+- A bad base prefix such as `0xg` lexes as `0` followed by the name `xg` (`SYN002`).
 
 ### Duration Literals
 
-Not available in the old toolchain. There is no `duration` type (`duration d = 5` is `SEM009` "Undefined type 'duration'"), and `500ms` or `2s` is a number followed by a name, which is `SYN001`. The words `ms`, `s`, `min`, `h` and `d` are ordinary names: `integer min = 0` is valid.
+Not available in the old toolchain. There is no `duration` type (`duration d = 5` is `SEM009` "Undefined type 'duration'"), and `500ms` or `2s` is a number followed by a name, which is `SYN002`. The words `ms`, `s`, `min`, `h` and `d` are ordinary names: `integer min = 0` is valid.
 
 > **Not ported (class D):** The new spec has duration literals (`500ms`, `2s`, `5min`, `1h`, `1d`), the `duration` type and `SYN010`; they need the new time library (batch 1, Group 3). Gap LEX-10.
 

@@ -8,6 +8,7 @@
 //! with BRIDGE-HOST-MISMATCH. `locale.current` is the grammar's name for
 //! `_i18n_locale` (frame-locale.ebnf §3).
 
+// Updated: convergence decision 01-core-syntax.md 1.10 — BRIDGE-HOST-MISMATCH is PLUGIN026.
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -98,7 +99,7 @@ fn browser_build_calling_i18n_configure_fails_with_host_mismatch() {
         combined
     );
     assert!(
-        combined.contains("BRIDGE-HOST-MISMATCH") && combined.contains("_i18n_configure"),
+        combined.contains("PLUGIN026") && combined.contains("_i18n_configure"),
         "diagnostic must carry BRIDGE-HOST-MISMATCH naming _i18n_configure: {}",
         combined
     );

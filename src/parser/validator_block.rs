@@ -320,7 +320,7 @@ pub fn parse(
     let name = after.strip_suffix(':').map(str::trim).unwrap_or("");
     if !is_valid_name(name) {
         return Err(error(
-            "SYN001",
+            "SYN005",
             "a validator block is written `validator Name:`".to_string(),
             "validator SignupRules:",
             &header.location,

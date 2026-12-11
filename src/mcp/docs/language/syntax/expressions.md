@@ -87,7 +87,7 @@ a ^ b       // Exponentiation
 - **A `number` divided by zero** is not an error: `1.0 / 0.0` is `inf`, `-1.0 / 0.0` is `-inf`, and `0.0 / 0.0` is `NaN`, as IEEE 754 defines.
 - **`+` joins text with text only.** `"count=" + 5` is `SEM004` ("`+` joins text with text only, not with a integer"); put the value in a placeholder, `"count={n}"` (decision 2.4).
 
-**Durations and dates:** not available in the old toolchain. There is no `duration` or `datetime` type and no duration literal: `2s + 500ms` is `SYN001`.
+**Durations and dates:** not available in the old toolchain. There is no `duration` or `datetime` type and no duration literal: `2s + 500ms` is `SYN002`.
 
 > **Not ported (class D):** the new spec has `duration` and `datetime` values with their own arithmetic (`d + d`, `t - t`, `d / n`, ...); they need the new time library (batch 1, Group 3). Gap EXP-04.
 
@@ -209,7 +209,7 @@ The `!` operator is written immediately after the expression it applies to — i
 
 ```text
 value!    // ✅ Correct postfix form
-!value    // ❌ Not valid — SYN001 "Unexpected token in expression: Bang"
+!value    // ❌ Not valid — SYN002 "Unexpected token in expression: Bang"
 ```
 
 **Runtime behavior:** If the value is `none`, execution halts with "Reference error: `!` was applied to none" (`RUN004`). If the value is not none, it is returned unchanged.

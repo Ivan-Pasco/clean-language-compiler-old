@@ -76,7 +76,8 @@ const POINT: &str =
 #[test]
 fn constructor_argument_type_mismatch_is_rejected() {
     let src = format!("start:\n\tPoint p = Point(\"seven\")\n\tprint(p.x.toString())\n\n{POINT}");
-    expect_rejected("ctor_arg_type", &src, &["SEM001"]);
+    // Updated: convergence decision 01-core-syntax.md 1.10 — an argument is SEM016.
+    expect_rejected("ctor_arg_type", &src, &["SEM016"]);
 }
 
 /// FUNC002: a constructor call must pass as many arguments as it declares.
@@ -96,7 +97,8 @@ fn method_argument_type_mismatch_is_rejected() {
     let src = format!(
         "start:\n\tCounter c = Counter(1)\n\tprint(c.plus(\"two\").toString())\n\n{COUNTER}"
     );
-    expect_rejected("method_arg_type", &src, &["SEM001"]);
+    // Updated: convergence decision 01-core-syntax.md 1.10 — an argument is SEM016.
+    expect_rejected("method_arg_type", &src, &["SEM016"]);
 }
 
 /// FUNC002: a method call must pass as many arguments as it declares.
@@ -146,7 +148,8 @@ fn adding_a_wrong_typed_value_to_a_list_is_rejected() {
     expect_rejected(
         "list_add_wrong_type",
         "start:\n\tlist<integer> xs = [1, 2]\n\txs.add(\"s\")\n\tprint(xs.length().toString())\n",
-        &["SEM001"],
+        // Updated: convergence decision 01-core-syntax.md 1.10 — an argument is SEM016.
+        &["SEM016"],
     );
 }
 
@@ -160,7 +163,8 @@ fn list_join_method_form_is_rejected() {
     expect_rejected(
         "list_join_method",
         "start:\n\tlist<integer> items = [1, 2]\n\tprint(items.join(\", \"))\n",
-        &["FUNC001"],
+        // Updated: convergence decision 01-core-syntax.md 1.10 — a missing method is SEM022.
+        &["SEM022"],
     );
 }
 

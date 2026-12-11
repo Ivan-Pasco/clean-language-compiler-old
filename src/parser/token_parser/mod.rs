@@ -384,11 +384,22 @@ impl TokenParser {
         let mut last_core_name = "";
         let mut section_order_site: Option<crate::ast::SourceLocation> = None;
 
+        // After a section fails to parse, the rest of it is skipped up to the
+        // next top-level line instead of being reported token by token as
+        // "Unexpected token at top level".
+        let mut errors_seen = self.errors.len();
         while !self.is_at_end() {
             self.skip_whitespace();
 
             if self.is_at_end() {
                 break;
+            }
+            if self.errors.len() > errors_seen {
+                errors_seen = self.errors.len();
+                if !self.at_top_level_line_start() {
+                    self.skip_to_next_top_level_line();
+                    continue;
+                }
             }
 
             // Skip any Dedent tokens at top level (they mark the end of blocks)
@@ -740,8 +751,11 @@ impl TokenParser {
                             if is_plugin_keyword {
                                 true
                             } else {
-                                // Check if second token is followed by colon
+                                // Check if second token is followed by colon,
+                                // or by header attributes (`greet "T" color="x":`)
                                 matches!(self.look_ahead(2).kind, TokenKind::Colon)
+                                    || (matches!(self.look_ahead(2).kind, TokenKind::Identifier(_))
+                                        && matches!(self.look_ahead(3).kind, TokenKind::Assign))
                             }
                         }
                         _ => false,
@@ -759,9 +773,10 @@ impl TokenParser {
                         self.errors.push(CompilerError::parse_error(
                             format!("Unexpected identifier at top level: {:?}", name),
                             Some(token.location.clone()),
-                            Some("Expected 'functions:', 'class', 'start:', or framework block (e.g., 'endpoints:', 'screen \"Name\":')".to_string()),
+                            Some("Expected a section such as 'functions:', 'class', 'start:', or a library block (e.g. 'endpoints:')".to_string()),
                         ));
-                        self.bump();
+                        self.skip_to_next_top_level_line();
+                        errors_seen = self.errors.len();
                     }
                 }
                 _ => {
@@ -771,7 +786,8 @@ impl TokenParser {
                         Some(token.location.clone()),
                         None,
                     ));
-                    self.bump(); // Skip unexpected token
+                    self.skip_to_next_top_level_line();
+                    errors_seen = self.errors.len();
                 }
             }
 
@@ -1251,6 +1267,26 @@ impl TokenParser {
 
     /// Skip whitespace tokens (newlines, comments)
     /// When inside parentheses or braces, also skip Indent/Dedent for multiline expressions
+    /// Whether the current token starts a line of its own at the top level
+    /// (no indentation).
+    pub(super) fn at_top_level_line_start(&self) -> bool {
+        let token = self.current();
+        token.location.column == 1
+            && !matches!(
+                token.kind,
+                TokenKind::Indent(_) | TokenKind::Dedent(_) | TokenKind::Newline
+            )
+    }
+
+    /// Skip the current token and the rest of what follows it up to the
+    /// next line that starts at the top level.
+    pub(super) fn skip_to_next_top_level_line(&mut self) {
+        self.bump();
+        while !self.is_at_end() && !self.at_top_level_line_start() {
+            self.bump();
+        }
+    }
+
     pub(super) fn skip_whitespace(&mut self) {
         // When inside parentheses or braces, skip indent/dedent tokens too (for multiline expressions)
         let skip_layout = self.paren_depth > 0 || self.brace_depth > 0;

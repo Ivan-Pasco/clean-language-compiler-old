@@ -102,7 +102,7 @@ iterate name in a to b [step n]
 - The count stops at the last value that does not pass `b`. With `10 to 1 step -2`, the last value is 2; with `1 to 10 step 4`, it is 9.
 - The bounds and the step can be any integer expressions: `n - 2 to n * 2 step n - 1`.
 - `step` is a keyword only inside an `iterate` range; elsewhere it is an ordinary name. `integer step = 2` followed by `iterate i in 0 to 6 step step` works.
-- There is no `inclusive` word: `1 to 7 inclusive` is `SYN001` "`inclusive` is not part of a range: a range always includes its end".
+- There is no `inclusive` word: `1 to 7 inclusive` is `SYN002` "`inclusive` is not part of a range: a range always includes its end".
 - The start, the end and the step are worked out once, before the first pass. Changing a variable used in them inside the body changes nothing.
 - The loop name is read-only in the body (`SCOPE007`), so the count is set by the header alone.
 - A step of 0 would never reach the end. A literal `step 0` (or `step -0`) is `SEM004` "A range step cannot be 0: the loop would never reach its end"; a step that is 0 when the loop starts stops the program with "range step is 0".

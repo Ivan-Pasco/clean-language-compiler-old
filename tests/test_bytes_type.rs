@@ -61,7 +61,8 @@ fn text_is_not_bytes_and_bytes_are_not_text() {
     rejects(
         "text_argument",
         "\ttake(\"x\")\n\nfunctions:\n\tvoid take(bytes value)\n\t\tprint(value.length())",
-        "SEM001",
+        // Updated: convergence decision 01-core-syntax.md 1.10 — an argument is SEM016.
+        "SEM016",
         "A value of type string cannot be used as bytes",
     );
     rejects(

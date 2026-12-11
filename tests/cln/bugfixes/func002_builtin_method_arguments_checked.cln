@@ -2,14 +2,14 @@
 // Grammar: method_call
 // Semantic: FUNC002 / SEM001 — a built-in method (stdlib-reference.md §4)
 //   takes its declared number and types of arguments.
-// Fixed in: compiler 0.33.176
+// Fixed in: compiler 0.33.176 (Updated: convergence decision 01-core-syntax.md 1.10 — an argument of the wrong type is SEM016)
 // Expected output:
 // Expected error:
 //   error[FUNC002]: 'string.substring' expects 2 argument(s), got 0
 //   func002_builtin_method_arguments_checked.cln:21:
 //   error[FUNC002]: 'string.toUpperCase' expects 0 argument(s), got 1
 //   func002_builtin_method_arguments_checked.cln:22:
-//   error[SEM001]: A value of type integer cannot be used as string
+//   error[SEM016]: A value of type integer cannot be used as string
 //   func002_builtin_method_arguments_checked.cln:23:
 //
 // Regression: built-in instance methods had no argument checks:

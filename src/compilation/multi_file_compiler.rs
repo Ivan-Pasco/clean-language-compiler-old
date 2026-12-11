@@ -280,7 +280,7 @@ impl MultiFileCompiler {
                     entry_path,
                 ));
 
-                // Migration diagnostics (e.g. BLD-LAYOUT) abort the build
+                // Migration diagnostics (e.g. BLD010) abort the build
                 // before any file walking so the developer sees the layout
                 // problem before any downstream parse/typecheck errors.
                 if !manifest_errors.is_empty() {
@@ -879,7 +879,7 @@ impl MultiFileCompiler {
             .is_some_and(|line| line.starts_with("package:"))
     }
 
-    /// BLD-MANIFEST: a `package:` manifest holds build configuration only;
+    /// BLD011: a `package:` manifest holds build configuration only;
     /// its settings are indented under the `package:` line. A second
     /// top-level line (`start:`, `functions:`, ...) is Clean code the build
     /// would never compile, so it is reported instead of silently dropped.
@@ -907,7 +907,7 @@ impl MultiFileCompiler {
         Some(CompilerError::Validation {
             context: Box::new(
                 ErrorContext::new(message, None, ErrorType::Validation, Some(location))
-                    .with_error_code("BLD-MANIFEST")
+                    .with_error_code("BLD011")
                     .with_suggestion(
                         "Move the code into the module named by `entry:` (or another module \
                          of the project).",
@@ -924,7 +924,7 @@ impl MultiFileCompiler {
     /// `app/server/`, etc. lives entirely in plugin manifests — this method
     /// reads them off the loaded `PluginRegistry`. The only special folder
     /// path that appears in compiler source is the legacy `app/web/` migration
-    /// detector below, which emits a BLD-LAYOUT diagnostic when a project is
+    /// detector below, which emits a BLD010 diagnostic when a project is
     /// still on the pre-frame.ui-2.7 layout.
     fn parse_manifest_info(
         source: &str,
@@ -1016,7 +1016,7 @@ impl MultiFileCompiler {
             }
         }
 
-        // Migration diagnostic (BLD-LAYOUT).
+        // Migration diagnostic (BLD010).
         //
         // The pre-frame.ui-2.7 layout placed pages under `app/web/pages/`.
         // The new layout (declared by an upgraded frame.ui manifest) nests
@@ -1028,13 +1028,13 @@ impl MultiFileCompiler {
         // This is the only place in the compiler where the literal
         // string "app/web" appears: it is the migration anchor, not a
         // discovery rule.
-        // BLD-LAYOUT-MIGRATION-ANCHOR: legacy layout detection.
-        let legacy_pages = manifest_dir.join("app").join("web").join("pages"); // BLD-LAYOUT-MIGRATION-ANCHOR
+        // BLD010-MIGRATION-ANCHOR: legacy layout detection.
+        let legacy_pages = manifest_dir.join("app").join("web").join("pages"); // BLD010-MIGRATION-ANCHOR
         let new_pages = manifest_dir
             .join("app")
             .join("ui")
             .join("web")
-            .join("pages"); // BLD-LAYOUT-MIGRATION-ANCHOR
+            .join("pages"); // BLD010-MIGRATION-ANCHOR
         if legacy_pages.exists() && !new_pages.exists() {
             let plugins_use_new_layout = declared_owned
                 .iter()
@@ -1050,7 +1050,7 @@ impl MultiFileCompiler {
                 errors.push(CompilerError::Validation {
                     context: Box::new(
                         ErrorContext::new(message, None, ErrorType::Validation, None)
-                            .with_error_code("BLD-LAYOUT")
+                            .with_error_code("BLD010")
                             .with_suggestion("Run `mv app/web app/ui/web` from the project root."),
                     ),
                 });
@@ -2014,14 +2014,26 @@ impl MultiFileCompiler {
         // Named arguments in a call to a function or class of another file
         // (an entity in app/entities/ built in an endpoint) need its
         // parameter list: collect every module's signatures first.
+        // A child class whose parent is in another file needs the parent's
+        // fields for its automatic constructor: collect every module's
+        // classes first.
+        let programs: Vec<_> = order
+            .iter()
+            .filter_map(|id| unit.get_module(*id))
+            .filter_map(|module| self.parse_only(&module.source, &module.file_path))
+            .collect();
+        let mut classes = std::collections::HashMap::new();
+        for program in &programs {
+            for class in &program.classes {
+                classes
+                    .entry(class.name.clone())
+                    .or_insert_with(|| class.clone());
+            }
+        }
         let mut signatures = std::collections::HashMap::new();
-        for module_id in &order {
-            if let Some(module) = unit.get_module(*module_id) {
-                if let Some(program) = self.parse_only(&module.source, &module.file_path) {
-                    for (name, signature) in HirBuilder::collect_signatures(&program) {
-                        signatures.entry(name).or_insert(signature);
-                    }
-                }
+        for program in &programs {
+            for (name, signature) in HirBuilder::collect_signatures(program, &classes) {
+                signatures.entry(name).or_insert(signature);
             }
         }
         for module_id in order {
@@ -2033,10 +2045,12 @@ impl MultiFileCompiler {
                     is_entry,
                     module.plugin_expansion.clone(),
                     &signatures,
+                    &classes,
                 ) {
-                    Ok((hir, function_blocks)) => {
+                    Ok((hir, function_blocks, request_handlers)) => {
                         module.set_hir(hir);
                         module.plugin_function_blocks = function_blocks;
+                        module.plugin_request_handlers = request_handlers;
                     }
                     Err(e) => {
                         errors.extend(e);
@@ -2083,10 +2097,12 @@ impl MultiFileCompiler {
         is_entry: bool,
         plugin_expansion: Option<ModulePluginExpansion>,
         signatures: &std::collections::HashMap<String, crate::hir::hir_builder::CallableSignature>,
+        classes: &std::collections::HashMap<String, crate::ast::Class>,
     ) -> Result<
         (
             HirProgram,
             std::collections::HashMap<String, SourceLocation>,
+            std::collections::HashSet<String>,
         ),
         Vec<CompilerError>,
     > {
@@ -2302,10 +2318,20 @@ impl MultiFileCompiler {
             .with_generic_instance_classes(generic_instances)
             .with_language_helper_calls(language_helpers)
             .with_release_mode(self.config.release_mode)
-            .with_external_signatures(signatures.clone());
+            .with_external_signatures(signatures.clone())
+            .with_external_classes(classes.clone());
+        // Functions a plugin marked as running while a request is handled
+        // (`_emit_function` flag 16): request-context reads are allowed in
+        // them (CONC002).
+        let request_handlers: std::collections::HashSet<String> = ast
+            .functions
+            .iter()
+            .filter(|f| f.modifier == crate::ast::FunctionModifier::RequestHandler)
+            .map(|f| f.name.clone())
+            .collect();
         let hir_result = hir_builder.build_hir(ast).map_err(|e| vec![e])?;
 
-        Ok((hir_result.hir, function_blocks))
+        Ok((hir_result.hir, function_blocks, request_handlers))
     }
 
     /// Check if a module name refers to a built-in module
@@ -2723,7 +2749,7 @@ start:
     #[test]
     fn test_parse_manifest_info_bld_layout_fires_on_legacy_tree() {
         // Project still has app/web/pages/ on disk; active plugins describe
-        // the new app/ui/web/ layout. Expected: BLD-LAYOUT migration error.
+        // the new app/ui/web/ layout. Expected: BLD010 migration error.
         let manifest = "package: Test\n\ttarget: web\n\t\tplugins: [frame.ui]\n\t\tentry: app/web/pages/index.cln\n";
         let tmp = tempfile::tempdir().unwrap();
         let manifest_dir = tmp.path();
@@ -2735,13 +2761,13 @@ start:
 
         let has_bld_layout = errors.iter().any(|e| match e {
             CompilerError::Validation { context } => {
-                context.error_code.as_deref() == Some("BLD-LAYOUT")
+                context.error_code.as_deref() == Some("BLD010")
             }
             _ => false,
         });
         assert!(
             has_bld_layout,
-            "expected BLD-LAYOUT diagnostic when project is on legacy layout but plugins use new layout"
+            "expected BLD010 diagnostic when project is on legacy layout but plugins use new layout"
         );
     }
 
@@ -2761,13 +2787,13 @@ start:
 
         let has_bld_layout = errors.iter().any(|e| match e {
             CompilerError::Validation { context } => {
-                context.error_code.as_deref() == Some("BLD-LAYOUT")
+                context.error_code.as_deref() == Some("BLD010")
             }
             _ => false,
         });
         assert!(
             !has_bld_layout,
-            "BLD-LAYOUT must not fire when active plugins still claim ownership of the legacy paths"
+            "BLD010 must not fire when active plugins still claim ownership of the legacy paths"
         );
     }
 
@@ -2948,7 +2974,7 @@ start:
     /// The compiler's file-discovery code path must not contain literal folder
     /// names — those belong in plugin manifests. The only allowed string
     /// literals in `multi_file_compiler.rs` related to the legacy layout are
-    /// the BLD-LAYOUT migration anchor strings (the literal `"app/web"`
+    /// the BLD010 migration anchor strings (the literal `"app/web"`
     /// directory path used to detect the legacy layout), which are explicitly
     /// scoped to the migration diagnostic.
     /// Every file a plugin's `[paths].patterns` match in a folder it owns —
@@ -3001,7 +3027,7 @@ start:
         ));
     }
 
-    /// BLD-MANIFEST: code written after a `package:` manifest was dropped
+    /// BLD011: code written after a `package:` manifest was dropped
     /// without a diagnostic.
     #[test]
     fn test_code_after_manifest_is_reported() {
@@ -3047,12 +3073,12 @@ start:
         // targets only the production discovery code.
         let production_src = src.split("#[cfg(test)]").next().unwrap_or(src);
 
-        // Lines tagged `BLD-LAYOUT-MIGRATION-ANCHOR` are the deliberately-scoped
+        // Lines tagged `BLD010-MIGRATION-ANCHOR` are the deliberately-scoped
         // legacy path strings used by the migration diagnostic per prompt §B —
         // the only allowed appearance of folder names in production code.
         let scanned: String = production_src
             .lines()
-            .filter(|line| !line.contains("BLD-LAYOUT-MIGRATION-ANCHOR"))
+            .filter(|line| !line.contains("BLD010-MIGRATION-ANCHOR"))
             .collect::<Vec<_>>()
             .join("\n");
 

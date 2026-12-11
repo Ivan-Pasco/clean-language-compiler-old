@@ -1,0 +1,16 @@
+// Test: bugfixes/codes_class_in_two_files_is_import005
+// Grammar: import_block
+// Semantic: IMPORT005 — two files declare the same class name (decision MOD-17)
+// Fixed in: compiler 0.33.238
+// Issue: #176
+// Expected output:
+// Expected error:
+//   error[IMPORT005]: 'Row' is declared in both
+
+import:
+	codes_modules/app/invoice
+	codes_modules/app/report
+
+start:
+	Row r = Row()
+	print(r.n)

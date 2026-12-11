@@ -1,0 +1,15 @@
+// Test: bugfixes/codes_return_mismatch_is_sem015
+// Grammar: return_statement
+// Semantic: SEM015 — the returned value does not match the declared type
+// Fixed in: compiler 0.33.238
+// Issue: #160
+// Expected output:
+// Expected error:
+//   error[SEM015]
+
+start:
+	print(name())
+
+functions:
+	integer name()
+		return "Ana"

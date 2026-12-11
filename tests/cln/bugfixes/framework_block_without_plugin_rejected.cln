@@ -2,10 +2,10 @@
 // Grammar: framework_block, plugins_declaration
 // Semantic: a plugin block is only valid when the plugin that owns it is
 //   declared (specification 1.0 §22: plugins are always declared); issue #3
-// Fixed in: compiler 0.33.80 (pinned by this test in 0.33.172)
+// Fixed in: compiler 0.33.80 (pinned by this test in 0.33.172) (Updated: convergence decision 01-core-syntax.md 1.10 — an unknown block is PLUGIN023)
 // Expected output:
 // Expected error:
-//   error[SYN001]: No library handles block 'canvasScene:'
+//   error[PLUGIN023]: No library handles block 'canvasScene:'
 //   framework_block_without_plugin_rejected.cln:17:
 //   libraries: canvas
 //

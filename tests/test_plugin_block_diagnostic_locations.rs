@@ -177,7 +177,8 @@ fn unknown_function_in_endpoint_handler_names_the_handler_line() {
             "integer c = missingRouteHelper(a)"
         };
         assert_points_at(
-            diagnostic(&output, "SEM002", "missingRouteHelper"),
+            // Updated: convergence decision 01-core-syntax.md 1.10 — an undefined function is FUNC001.
+            diagnostic(&output, "FUNC001", "missingRouteHelper"),
             "app/server/api/health.cln",
             error_line,
             source_line,
@@ -264,7 +265,8 @@ fn unknown_function_in_component_event_names_the_event_line() {
     );
     assert!(!ok, "compile must fail:\n{}", output);
     assert_points_at(
-        diagnostic(&output, "SEM002", "missingEventHelper"),
+        // Updated: convergence decision 01-core-syntax.md 1.10 — an undefined function is FUNC001.
+        diagnostic(&output, "FUNC001", "missingEventHelper"),
         "demo-box.cln",
         9,
         "integer n = missingEventHelper(1)",

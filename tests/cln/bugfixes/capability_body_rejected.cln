@@ -1,10 +1,10 @@
 // Test: bugfixes/capability_body_rejected
 // Grammar: can_body_item (signatures only)
 // Semantic: CLS-07 — a `can:` block lists signatures only; a body under one is an error
-// Fixed in: compiler 0.33.232
+// Fixed in: compiler 0.33.232 (Updated: convergence decision 01-core-syntax.md 1.10 — a body in a capability is SEM014)
 // Expected output:
 // Expected error:
-//   error[SYN002]: A capability lists signatures only: `tag` has a body
+//   error[SEM014]: A capability lists signatures only: `tag` has a body
 
 // cln migrate: keep (this pin checks that the old form is rejected)
 

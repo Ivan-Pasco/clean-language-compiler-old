@@ -807,14 +807,13 @@ impl MirBuilder {
                                 )?;
                             }
                             other => {
-                                return Err(vec![CompilerError::validation_error(
+                                return Err(vec![CompilerError::validation_error_with_code(
                                     format!(
                                         "Index assignment is not supported on a value of type {:?}; \
                                          only list and pairs elements can be assigned",
                                         other
                                     ),
-                                    target.location.clone(),
-                                )]);
+                                    target.location.clone(), "IDX004")]);
                             }
                         }
                         if let Some(name) = changed_state {
@@ -822,9 +821,10 @@ impl MirBuilder {
                         }
                     }
                     _ => {
-                        return Err(vec![CompilerError::validation_error(
+                        return Err(vec![CompilerError::validation_error_with_code(
                             "Only a variable, a field or an indexed element can be assigned to",
                             target.location.clone(),
+                            "SYN002",
                         )]);
                     }
                 }

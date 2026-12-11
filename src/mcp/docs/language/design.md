@@ -80,7 +80,7 @@ functions:
 
 **Rule 4. A class puts its methods in a `functions:` block.**
 
-All class methods go inside a `functions:` block of the class. A method written directly in the class body is `SYN001` (`Unexpected token at top level: LeftParen`).
+All class methods go inside a `functions:` block of the class. A method written directly in the class body is `SYN002` (`Unexpected token at top level: LeftParen`).
 
 ```clean
 class MyClass
@@ -134,7 +134,7 @@ functions:
 
 **Rule 6c. You cannot declare a generic class.**
 
-There is no `class MyBox<T>` form; it is `SYN001` (`Unexpected token at top level: Less`). Use `any` (Rule 3) only to hold a value whose type is not known until it arrives.
+There is no `class MyBox<T>` form; it is `SYN002` (`Unexpected token at top level: Less`). Use `any` (Rule 3) only to hold a value whose type is not known until it arrives.
 
 **Rule 7. Convert an `any` value before you use it.**
 

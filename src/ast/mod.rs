@@ -1520,6 +1520,11 @@ pub enum FunctionModifier {
     /// builds, so code that only the browser calls (event handler and
     /// hydration exports) never reaches the server module (gap UI-12).
     BrowserOnly,
+    /// A function a plugin emitted that runs while a request is handled
+    /// (typed-emission `_emit_function` flag bit 16), such as a middleware
+    /// step a route handler calls: it may read request-context values like a
+    /// route handler (CONC002).
+    RequestHandler,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]

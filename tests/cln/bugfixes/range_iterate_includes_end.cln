@@ -2,10 +2,10 @@
 // Grammar: range_iterate_statement (the "inclusive" contextual keyword)
 // Semantic: a range always includes its end; the `inclusive` keyword is no
 //   longer part of a range and is a syntax error
-// Fixed in: compiler 0.33.176
+// Fixed in: compiler 0.33.176 (Updated: convergence decision 01-core-syntax.md 1.10 — an unexpected token is SYN002 (SYN001 is an invalid character only))
 // Expected output:
 // Expected error:
-//   error[SYN001]: `inclusive` is not part of a range: a range always includes its end
+//   error[SYN002]: `inclusive` is not part of a range: a range always includes its end
 //   range_iterate_includes_end.cln:17:
 //   help: Write `iterate i in 1 to 10`
 //

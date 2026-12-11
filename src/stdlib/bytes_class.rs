@@ -62,7 +62,7 @@ pub fn register_functions(codegen: &mut CodeGenerator) -> Result<(), CompilerErr
     let err_raise = index(codegen, "__err_raise")?;
     let err_fatal = index(codegen, "__err_fatal")?;
 
-    let prefix = codegen.get_or_create_string_offset("index ")?;
+    let prefix = codegen.get_or_create_string_offset("error[RUN022]: index ")?;
     let middle = codegen.get_or_create_string_offset(" is outside bytes of length ")?;
     let index_error = register_stdlib_function(
         codegen,

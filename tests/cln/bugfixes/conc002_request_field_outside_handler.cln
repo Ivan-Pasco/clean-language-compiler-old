@@ -1,0 +1,17 @@
+// Test: bugfixes/conc002_request_field_outside_handler
+// Grammar: field_access
+// Semantic: CONC002 — request data outside a handler, also field reads
+// Fixed in: compiler 0.33.238
+// Issue: #174
+// Expected output:
+// Expected error:
+//   error[CONC002]
+
+libraries: server
+
+start:
+	print(who())
+
+functions:
+	string who()
+		return req.path

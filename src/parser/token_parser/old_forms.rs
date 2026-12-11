@@ -1234,7 +1234,7 @@ impl TokenParser {
             "A capability lists signatures only: `{method}` has a body; write the body in each class that claims the capability (or in a parent class or a function)"
         );
         let error = old_form_error(
-            "SYN002",
+            "SEM014",
             message.clone(),
             "can Describe:\n\tstring describe()",
             location.clone(),

@@ -111,7 +111,7 @@ impl ErrorContext {
             suggestions,
             source_snippet,
             severity: ErrorSeverity::Error,
-            error_code: Some("SYN001".to_string()),
+            error_code: Some("SYN002".to_string()),
             related_errors: Vec::new(),
         }
     }
@@ -255,12 +255,14 @@ impl CompilerError {
         CompilerError::Syntax {
             context: Box::new(
                 ErrorContext::new(message, help, ErrorType::Syntax, location)
-                    .with_error_code("SYN001"),
+                    .with_error_code("SYN002"),
             ),
         }
     }
 
-    /// Syntax error tagged with an explicit code. Use SYN002 for unexpected-token,
+    /// Syntax error tagged with an explicit code. Use SYN001 for an invalid
+    /// character or name, SYN002 for unexpected-token (the default of
+    /// `syntax_error`),
     /// SYN004 for unterminated constructs (string/comment/block), SYN005 for
     /// malformed-construct (partially valid structure missing required pieces).
     pub fn syntax_error_with_code<T: Into<String>>(
@@ -370,7 +372,7 @@ impl CompilerError {
     ) -> Self {
         CompilerError::IO {
             context: Box::new(
-                ErrorContext::new(message, help, ErrorType::IO, location).with_error_code("COM005"),
+                ErrorContext::new(message, help, ErrorType::IO, location).with_error_code("COM015"),
             ),
         }
     }
@@ -388,11 +390,28 @@ impl CompilerError {
         }
     }
 
+    /// A validation error with its rule's code.
+    pub fn validation_error_with_code<T: Into<String>>(
+        message: T,
+        location: SourceLocation,
+        code: &'static str,
+    ) -> Self {
+        CompilerError::Validation {
+            context: Box::new(
+                ErrorContext::new(message, None, ErrorType::Validation, Some(location))
+                    .with_error_code(code),
+            ),
+        }
+    }
+
+    /// A check the compiler makes on itself failed: COM009
+    /// (InternalCompilerError). User-facing rules use
+    /// `validation_error_with_code`.
     pub fn validation_error<T: Into<String>>(message: T, location: SourceLocation) -> Self {
         CompilerError::Validation {
             context: Box::new(
                 ErrorContext::new(message, None, ErrorType::Validation, Some(location))
-                    .with_error_code("SEM007"),
+                    .with_error_code("COM009"),
             ),
         }
     }
@@ -446,7 +465,7 @@ impl CompilerError {
         CompilerError::Syntax {
             context: Box::new(
                 ErrorContext::new(message, help, ErrorType::Syntax, location)
-                    .with_error_code("SYN001"),
+                    .with_error_code("SYN002"),
             ),
         }
     }
@@ -589,6 +608,33 @@ impl CompilerError {
         }
     }
 
+    /// The diagnostic code of the error (`SEM001`, `PLUGIN003`, ...). A
+    /// plugin error carries its code in the message text (`PLUGIN001: ...`
+    /// or `[PLUGIN001] ...`); one without a code is an expansion failure
+    /// (`PLUGIN003`). Every error has a code (gap ECR-02).
+    pub fn code(&self) -> Option<String> {
+        match self {
+            CompilerError::LexError(lex_error) => Some(lex_error.error_code().to_string()),
+            CompilerError::PluginError { message, .. } => Some(
+                plugin_message_code(message)
+                    .unwrap_or("PLUGIN003")
+                    .to_string(),
+            ),
+            _ => self
+                .context()
+                .and_then(|context| context.error_code.clone()),
+        }
+    }
+
+    /// The source location of the error, when it has one.
+    pub fn location(&self) -> Option<&SourceLocation> {
+        match self {
+            CompilerError::PluginError { location, .. } => location.as_ref(),
+            CompilerError::LexError(lex_error) => Some(lex_error.location()),
+            _ => self.context().and_then(|context| context.location.as_ref()),
+        }
+    }
+
     /// Mutable access to the source location of the error, when it has one.
     pub fn location_mut(&mut self) -> Option<&mut SourceLocation> {
         match self {
@@ -613,6 +659,17 @@ impl CompilerError {
             _ => self.context().map_or("", |context| &context.message),
         }
     }
+}
+
+/// The first `PLUGIN###` code written in a plugin error message.
+pub fn plugin_message_code(message: &str) -> Option<&str> {
+    message.match_indices("PLUGIN").find_map(|(start, _)| {
+        let code = message.get(start..start + 9)?;
+        code[6..]
+            .bytes()
+            .all(|b| b.is_ascii_digit())
+            .then_some(code)
+    })
 }
 
 fn levenshtein_distance(s1: &str, s2: &str) -> usize {

@@ -25,10 +25,10 @@ state:
 `start:` comes before `state:` in the old toolchain (the place batch 1 kept), so every example here puts it there.
 
 **Rules:**
-- State is declared at the top level of a file. A `state:` block inside a function is a syntax error (`SYN001`). A UI screen that keeps its own data is a file of its own with its own `state:`: the `screen Name:` block was removed (`SYN002`, ``screen` blocks were removed: move screen `Home` to a file of its own...``; `cln migrate` lists it as a to-do, rule `screen-block`).
+- State is declared at the top level of a file. A `state:` block inside a function is a syntax error (`SYN002`). A UI screen that keeps its own data is a file of its own with its own `state:`: the `screen Name:` block was removed (`SYN002`, ``screen` blocks were removed: move screen `Home` to a file of its own...``; `cln migrate` lists it as a to-do, rule `screen-block`).
 - A file has at most one top-level `state:` block; a second one is `SYN002` ("a file has at most one `state:` block").
 - State is **private to its file** by default. Declarations inside a `public:` sub-section of `state:` can be used by files that import this one; reading or writing private state from another file is `SEM005`. A `state:` block has at most one `public:` section; a second one is `SYN002`.
-- Initial values are required for all state variables. A missing one fails to parse (`SYN001` "Expected Assign, found Dedent"; new names no code for this, gap STA-01). The initial value may be any expression, including a call to a function of the file.
+- Initial values are required for all state variables. A missing one fails to parse (`SYN002` "Expected Assign, found Dedent"; new names no code for this, gap STA-01). The initial value may be any expression, including a call to a function of the file.
 - State names are unique within a file, and may not repeat the name of a function or another top-level symbol (`SEM003` "State variable 'count' conflicts with existing symbol").
 - State lives in memory for the lifetime of the program. It is not automatically persisted to disk.
 - The compiler recognizes state and checks its use; the runtime enforces it.
@@ -111,7 +111,7 @@ functions:
 
 Here `cart.changes` is private: `print(cart.changes)` in `main.cln` is `SEM005`.
 
-`reset` works only on the file's own state. `reset cart.count` does not parse (`SYN001`).
+`reset` works only on the file's own state. `reset cart.count` does not parse (`SYN002`).
 
 ## Observing State Changes
 
@@ -141,14 +141,14 @@ What counts as a change:
 
 Targets:
 - A watch target must be a state variable (`SCOPE004` "Watch target 'local' is not a state variable") or a computed value. A watch on a computed value runs after a change to any state the computed value reads (directly or through other computed values; a body that calls a function of the program counts as reading all state).
-- An importing file watches another file's public state by the name it uses everywhere else: `watch cart.count:` after `import: app/cart`. The bare `watch count:` is then `SEM007` ("Variable 'count' is not in scope"), as any other use of the short name.
+- An importing file watches another file's public state by the name it uses everywhere else: `watch cart.count:` after `import: app/cart`. The bare `watch count:` is then `SEM002` ("Variable 'count' is not in scope"), as any other use of the short name.
 - `watch` has a fixed place at the top level: after `functions:` and before `tests:` ([File Structure](syntax/file-structure.md)); out of place is `SYN007`. It may not sit inside the `state:` block (`SYN002`).
 
 > **Decided:** every change runs the watch — assignment, reset, in-place change and index write — and a computed value can be watched (decisions STA-10, STA-12). Another file's state is watched as `watch cart.count:` (decision STA-06).
 
 > **Decided:** a change made inside a watch is queued and its watches run after the current one ends; a runaway loop is a run-time error (decision STA-11).
 
-**One `watch` block can name several state variables,** as a list in parentheses. Writing them separated by spaces (`watch firstName lastName:`) is a syntax error (`SYN001` "Expected ':' after the watch target").
+**One `watch` block can name several state variables,** as a list in parentheses. Writing them separated by spaces (`watch firstName lastName:`) is a syntax error (`SYN002` "Expected ':' after the watch target").
 
 ```clean
 start:
@@ -192,7 +192,7 @@ functions:
 - **Circular dependencies between computed state variables are a compile error** (`STATE003` "Circular dependency in computed state: 'a' depends on itself", with the chain `a → b → a` in the help).
 - The type of the computed body must match the declared type (`STATE003` "Computed state 'total' body returns string, expected integer", reported at the body's `return`).
 - The body gives its value with `return`; a last line that is a value is `FUNC004` ("A function returns its result with `return`"), which `cln migrate` rewrites.
-- The body only reads state: assigning a state variable, writing one of its elements or changing it in place (`items.add(x)`) is `STATE006` ("Computed state 'fullName' changes state variable 'first'").
+- The body only reads state: assigning a state variable, writing one of its elements or changing it in place (`items.add(x)`) is `STATE009` ("Computed state 'fullName' changes state variable 'first'").
 
 > **Decided:** a computed body may not change state (decision STA-14).
 
@@ -225,13 +225,13 @@ functions:
 ```
 
 ```text
-Contract violation: always failed in state after balance changed
+error[RUN005]: Contract violation: always failed in state after balance changed
   Expression: balance >= 0
   Actual: balance = -4
 ```
 
 **Rules:**
-- `always:` is the last part of `state:`; one condition per line, each a boolean (`STATE005`).
+- `always:` is the last part of `state:`; one condition per line, each a boolean (`STATE008`).
 - The conditions name the state; a local variable with the same name does not hide it.
 - A condition has no side effects (`CLASS010`), like every contract.
 - The starting values are not checked; the first change is.

@@ -87,14 +87,12 @@ impl OutputConfig {
     }
 
     fn diagnostic_to_json(&self, error: &CompilerError, severity: &str) -> serde_json::Value {
-        let (message, location, code) = match error.context() {
-            Some(context) => (
-                context.message.clone(),
-                context.location.clone(),
-                context.error_code.clone(),
-            ),
-            None => (error.to_string(), None, None),
+        let message = match error.context() {
+            Some(context) => context.message.clone(),
+            None => error.to_string(),
         };
+        let location = error.location().cloned();
+        let code = error.code();
 
         let file = location.as_ref().map(|l| l.file.as_str()).unwrap_or("");
         let line = location.as_ref().map(|l| l.line).unwrap_or(0);
@@ -490,9 +488,25 @@ async fn main() {
 
     let args = Args::parse();
     if let Err(e) = run(args).await {
-        eprintln!("error: {e}");
+        // A message that starts with its code (`COM015: ...`) prints in the
+        // diagnostic form `error[COM015]: ...`.
+        let message = e.to_string();
+        match split_leading_code(&message) {
+            Some((code, rest)) => eprintln!("error[{code}]: {rest}"),
+            None => eprintln!("error: {message}"),
+        }
         std::process::exit(1);
     }
+}
+
+/// Split `CODE: text` (a registered code form: capitals then three digits)
+/// into the code and the text.
+fn split_leading_code(message: &str) -> Option<(&str, &str)> {
+    let (code, rest) = message.split_once(": ")?;
+    let letters = code.trim_end_matches(|c: char| c.is_ascii_digit());
+    let digits = &code[letters.len()..];
+    (digits.len() == 3 && !letters.is_empty() && letters.chars().all(|c| c.is_ascii_uppercase()))
+        .then_some((code, rest))
 }
 
 async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
@@ -997,7 +1011,7 @@ fn parse_plugin_override(arg: &str) -> Result<ResolvedPluginOverride, String> {
     })?;
     let parsed: toml::Value = toml::from_str(&toml_text).map_err(|e| {
         format!(
-            "--plugin-override {}={} — malformed plugin.toml at {}: {}",
+            "PLUGIN025: --plugin-override {}={} — malformed plugin.toml at {}: {}",
             name,
             raw_path,
             toml_path.display(),
@@ -1105,7 +1119,7 @@ fn apply_plugin_overrides(
 /// Read a source file, turning an I/O failure into a command error so the
 /// CLI exits non-zero.
 fn read_source(path: &str) -> Result<String, Box<dyn std::error::Error>> {
-    fs::read_to_string(path).map_err(|e| format!("Failed to read '{}': {}", path, e).into())
+    fs::read_to_string(path).map_err(|e| format!("COM015: Failed to read '{}': {}", path, e).into())
 }
 
 /// Print the parsed AST of `source`, or report its parse errors.

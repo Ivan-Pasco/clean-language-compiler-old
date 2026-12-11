@@ -3,7 +3,7 @@
 //   above the signed maximum behave as the positive numbers they are in
 //   arithmetic, division, comparison, text, conversions, `any`, fit checks
 //   and collections (developer decision, compiler 0.33.184)
-// Fixed in: compiler 0.33.184
+// Fixed in: compiler 0.33.184 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   3000000000
 //   3000000000
@@ -28,7 +28,7 @@
 //   fit 6
 //   fit 7
 //   0
-//   integer overflow
+//   error[RUN012]: integer overflow
 //
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit and holds
 // every `integer:32u` value; decision 2.1 — integer overflow (above the

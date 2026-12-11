@@ -84,8 +84,13 @@ fn assert_stops(name: &str, body: &str, message: &str) {
         Some("before"),
         "{name}: {shown:?}"
     );
+    // Updated: convergence decision 01-core-syntax.md 1.10 — a trap with a
+    // code prints it before the message (`error[RUN022]: index ...`); the
+    // traps without a code print the message alone.
     assert!(
-        shown.iter().any(|l| l == message),
+        shown
+            .iter()
+            .any(|l| l == message || (l.starts_with("error[RUN") && l.ends_with(message))),
         "{name}: expected the message {message:?}, got {shown:?}"
     );
     assert!(
@@ -178,7 +183,8 @@ functions:
     let wasm = compile(dir.path(), "called", source).expect("compiles");
     let out = run(&wasm);
     assert!(!out.status.success());
-    assert_eq!(lines(&out), ["before", "division by zero"]);
+    // Updated: convergence decision 01-core-syntax.md 1.10 — the trap prints its code.
+    assert_eq!(lines(&out), ["before", "error[RUN003]: division by zero"]);
 }
 
 #[test]

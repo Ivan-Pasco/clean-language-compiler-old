@@ -87,7 +87,7 @@ Rules the old compiler applies:
 
 - Any type a single declaration accepts can head a typed block, written in full: `integer:`, `any:`, `integer:8:`, `integer?:`, `list<string>:`, `pairs<string, integer>:`, a class name such as `Point:`.
 - Each line follows the rules of a single declaration: a line with only a name (`count`) declares the variable without a value, and it is set before it is read.
-- One variable per line; `a = 1, b = 2` on one line is `SYN001`.
+- One variable per line; `a = 1, b = 2` on one line is `SYN002`.
 - Each value is checked against the block's type (`integer:` with `a = "hello"` is `SEM001`).
 - A name already declared in the same scope is `SCOPE002`.
 - A typed block is allowed in `state:` (one state variable per line), in `start:` and in function bodies. At the top level it is `SYN002`.
@@ -119,7 +119,7 @@ functions:
 - Every function and method of the file reads the constants; a read is the value itself.
 - A value uses only literals, the operators `+ - * / % ^`, comparisons, `and`, `or`, `not`, and the constants above it. Anything computed when the program runs (`math.random()`, a variable, a call) is `SEM029` ("Constant 'LIMIT' must be fixed at build time: ...").
 - A constant is an `integer`, `number`, `string` or `boolean`; another type is `SEM029`. An `integer` value written for a `number` constant becomes a number.
-- Each line must start with a type; `MAX = 5` is `SYN001`. Any name style is accepted.
+- Each line must start with a type; `MAX = 5` is `SYN002`. Any name style is accepted.
 - A constant is never assignable: `MAX_SIZE = 5` is `SCOPE006` ("Cannot assign to constant 'MAX_SIZE'").
 - No parameter, variable, loop variable, field or state variable of the file takes a constant's name (`SEM003`), and a name is declared once.
 - A file has one `constant:` section (`SYN002` for a second one). Constants belong to their file: another file does not read them.

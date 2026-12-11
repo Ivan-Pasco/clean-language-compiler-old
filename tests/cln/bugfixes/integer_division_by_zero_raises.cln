@@ -2,12 +2,12 @@
 // Semantic: semantic-rules.md RUN003 — integer `/` and `%` by zero raise
 //   "division by zero", which onError catches (developer decision,
 //   compiler 0.33.184); number division keeps IEEE results
-// Fixed in: compiler 0.33.184
+// Fixed in: compiler 0.33.184 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   3
 //   1
 //   2
-//   division by zero
+//   error[RUN003]: division by zero
 //
 // Updated: convergence decision 02 2.1 (ERR-01) — integer division by zero
 // stops the program with "division by zero"; `onError` does not catch it, so

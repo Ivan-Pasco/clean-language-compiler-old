@@ -18,7 +18,7 @@ const SEMANTICS_MD: &str = include_str!("spec/semantics.md");
 /// One diagnostic code from the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErrorCodeInfo {
-    /// The code, e.g. `SEM003` or `BLD-LAYOUT`.
+    /// The code, e.g. `SEM003` or `BLD010`.
     pub code: String,
     /// Registry name, e.g. `SymbolRedefinition` (empty when the registry
     /// gives none).
@@ -290,7 +290,8 @@ mod tests {
         ] {
             assert!(codes.contains(&expected), "{expected} missing: {codes:?}");
         }
-        assert!(codes.contains(&"BLD-LAYOUT"));
+        // Updated: convergence decision 01-core-syntax.md 1.10 (BLD-LAYOUT is now BLD010)
+        assert!(codes.contains(&"BLD010"));
         // Headers and range tables are not codes.
         assert!(!codes.iter().any(|c| *c == "Code" || c.contains('–')));
         // A code is listed once.
@@ -313,9 +314,11 @@ mod tests {
 
     #[test]
     fn severity_and_phase_come_from_the_registry_tables() {
+        // Updated: convergence decision 02-types-functions-modules.md 2.10
+        // (every class has a constructor: the CLASS004 warning is retired).
         assert_eq!(
-            lookup("CLASS004").map(|e| e.severity.as_str()),
-            Some("Warning")
+            lookup("CLASS004").map(|e| e.category.as_str()),
+            Some("Retired")
         );
         let run022 = lookup("RUN022").expect("RUN022");
         assert_eq!(run022.category, "Runtime");
@@ -329,7 +332,9 @@ mod tests {
         assert_eq!(syn006.category, "Retired");
         assert!(syn006.summary.contains("SYN003"), "{}", syn006.summary);
         // A number the old toolchain never assigned is not a code.
-        assert!(lookup("SEM017").is_none());
+        // Updated: convergence decision 01-core-syntax.md 1.10 — SEM017 is now
+        // the state-initializer code; SEM099 was never assigned.
+        assert!(lookup("SEM099").is_none());
     }
 
     #[test]

@@ -1,0 +1,13 @@
+// Test: bugfixes/trap_division_by_zero_prints_run003
+// Grammar: multiplicative_expression
+// Semantic: RUN003 — a trap prints its code
+// Fixed in: compiler 0.33.238
+// Issue: #162
+// Expected output:
+//   before
+//   error[RUN003]: division by zero
+
+start:
+	integer z = 0
+	print("before")
+	print(10 / z)

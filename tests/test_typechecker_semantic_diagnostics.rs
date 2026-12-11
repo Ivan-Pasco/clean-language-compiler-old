@@ -126,10 +126,11 @@ class Foo
     let errors = expect_errors(source);
     let rendered = render(&errors);
     assert!(
-        errors.iter().any(|e| code(e) == Some("FUNC001")
+        // Updated: convergence decision 01-core-syntax.md 1.10 — a missing method is SEM022.
+        errors.iter().any(|e| code(e) == Some("SEM022")
             && e.to_string()
                 .contains("Method 'nope' not found on class 'Foo'")),
-        "expected FUNC001 \"Method 'nope' not found on class 'Foo'\", got:\n{rendered}"
+        "expected SEM022 \"Method 'nope' not found on class 'Foo'\", got:\n{rendered}"
     );
 }
 
@@ -158,8 +159,9 @@ class Dog is Animal
     let errors = expect_errors(source);
     let unknown = errors
         .iter()
-        .find(|e| code(e) == Some("FUNC001"))
-        .unwrap_or_else(|| panic!("expected FUNC001, got:\n{}", render(&errors)));
+        // Updated: convergence decision 01-core-syntax.md 1.10 — a missing method is SEM022.
+        .find(|e| code(e) == Some("SEM022"))
+        .unwrap_or_else(|| panic!("expected SEM022, got:\n{}", render(&errors)));
     let ctx = context(unknown).expect("context");
     assert!(
         ctx.suggestions.iter().any(|s| s.contains("speak")),

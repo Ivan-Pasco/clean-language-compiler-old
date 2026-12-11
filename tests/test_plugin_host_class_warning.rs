@@ -23,6 +23,7 @@
 //! plugin.toml so the call from main.cln is checked against the declared
 //! host class.
 
+// Updated: convergence decision 01-core-syntax.md 1.10 — BRIDGE-HOST-MISMATCH is PLUGIN026.
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -76,8 +77,8 @@ fn server_bridge_in_browser_build_with_strict_mode_fails_with_bridge_host_mismat
         stderr
     );
     assert!(
-        combined.contains("BRIDGE-HOST-MISMATCH"),
-        "diagnostic must carry error code BRIDGE-HOST-MISMATCH.\n{}",
+        combined.contains("PLUGIN026"),
+        "diagnostic must carry error code PLUGIN026.\n{}",
         combined
     );
     assert!(
@@ -130,7 +131,7 @@ fn server_bridge_in_server_build_with_strict_mode_succeeds() {
         stderr
     );
     assert!(
-        !stderr.contains("BRIDGE-HOST-MISMATCH"),
+        !stderr.contains("PLUGIN026"),
         "no BRIDGE-HOST-MISMATCH expected for matching host class: {}",
         stderr
     );

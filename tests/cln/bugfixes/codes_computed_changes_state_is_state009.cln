@@ -1,0 +1,18 @@
+// Test: bugfixes/codes_computed_changes_state_is_state009
+// Grammar: state_block (computed:)
+// Semantic: STATE009 — a computed body that changes state (was STATE006)
+// Fixed in: compiler 0.33.238
+// Issue: #161
+// Expected output:
+// Expected error:
+//   error[STATE009]
+
+start:
+	print(fullName)
+
+state:
+	string first = "a"
+	computed:
+		string fullName
+			first = "z"
+			return first

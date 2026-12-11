@@ -97,7 +97,7 @@ locale:
 - `detection` is `"auto"` or `"manual"` (§4.2). The old single-source values `"header"`, `"cookie"` and `"query"` are a compile error `FRAME-LOCALE-E012` that names the chain; anything else is `E012` too.
 - Every line is `name = value` with one of the three names. An unknown name (`colour = "blue"`), `path`, a setting with no value, or another form (`default: "en"`) is a compile error `FRAME-LOCALE-E013`.
 - An application has one `locale:` block. A second one, in the same file or in another file of the build, is a compile error `FRAME-LOCALE-E014`.
-- The block emits one `_i18n_configure(...)` call into `start:`. That bridge is server-only, so a browser build with a `locale:` block fails with `BRIDGE-HOST-MISMATCH`.
+- The block emits one `_i18n_configure(...)` call into `start:`. That bridge is server-only, so a browser build with a `locale:` block fails with `PLUGIN026`.
 - A malformed translation file is a build error `FRAME-LOCALE-E015` (§3.2), and the server refuses to start on one too: `<file>: <problem>`.
 
 > **Decided:** a broken catalog never reaches users: `FRAME-LOCALE-E015` at build time, and the server does not start (decision LOC-05).

@@ -1,0 +1,11 @@
+// Test: bugfixes/empty_list_first_prints_run022
+// Grammar: method_call
+// Semantic: RUN022 — first() on an empty list stops with the index message
+// Fixed in: compiler 0.33.238
+// Issue: #163
+// Expected output:
+//   error[RUN022]: index 0 is outside a list of length 0
+
+start:
+	list<integer> xs = []
+	print(xs.first())

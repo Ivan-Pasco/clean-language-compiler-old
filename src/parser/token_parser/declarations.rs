@@ -736,7 +736,7 @@ impl TokenParser {
                         keyword.text
                     )),
                     Some(keyword.location.clone()),
-                    "SYN001",
+                    "SYN005",
                 ))
             }
         };
@@ -762,7 +762,7 @@ impl TokenParser {
                     format!("Each line of `{}:` is one condition", keyword.text),
                     Some("Write the condition on one line.".to_string()),
                     Some(self.current().location.clone()),
-                    "SYN001",
+                    "SYN002",
                 ));
             }
         }
@@ -2544,17 +2544,39 @@ impl TokenParser {
                                 Some(token.location.clone()),
                                 Some("Put each statement on its own line.".to_string()),
                             ));
+                            self.skip_rest_of_error_line();
                         }
                     }
                 }
                 Err(e) => {
                     self.errors.push(e);
-                    self.bump(); // Skip error token
+                    // Skip the rest of the failed line so one mistake gives
+                    // one error, not one per leftover token.
+                    let start = self.cursor;
+                    self.skip_rest_of_error_line();
+                    if self.cursor == start {
+                        self.bump();
+                    }
                 }
             }
         }
 
         Ok(statements)
+    }
+
+    /// Skip the tokens left on the current line (up to its line break),
+    /// after an error in a statement on that line.
+    fn skip_rest_of_error_line(&mut self) {
+        let line = self.current().location.line;
+        while !self.is_at_end()
+            && !matches!(
+                self.current_kind(),
+                TokenKind::Newline | TokenKind::Indent(_) | TokenKind::Dedent(_)
+            )
+            && self.current().location.line == line
+        {
+            self.bump();
+        }
     }
 
     pub(super) fn expect_identifier(

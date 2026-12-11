@@ -1,0 +1,63 @@
+// Test: bugfixes/codes_nesting_limit_is_scope003
+// Grammar: if_statement
+// Semantic: SCOPE003 — blocks nested more than 50 levels deep
+// Fixed in: compiler 0.33.238
+// Issue: #164
+// Expected output:
+// Expected error:
+//   error[SCOPE003]: Blocks are nested more than 50 levels deep
+
+start:
+	integer a = 1
+	if true
+		if true
+			if true
+				if true
+					if true
+						if true
+							if true
+								if true
+									if true
+										if true
+											if true
+												if true
+													if true
+														if true
+															if true
+																if true
+																	if true
+																		if true
+																			if true
+																				if true
+																					if true
+																						if true
+																							if true
+																								if true
+																									if true
+																										if true
+																											if true
+																												if true
+																													if true
+																														if true
+																															if true
+																																if true
+																																	if true
+																																		if true
+																																			if true
+																																				if true
+																																					if true
+																																						if true
+																																							if true
+																																								if true
+																																									if true
+																																										if true
+																																											if true
+																																												if true
+																																													if true
+																																														if true
+																																															if true
+																																																if true
+																																																	if true
+																																																		if true
+																																																			if true
+																																																				print(a)

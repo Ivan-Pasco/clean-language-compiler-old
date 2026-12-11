@@ -179,7 +179,7 @@ FRAME_STORAGE_ROOT=/srv/app/storage clean-server --port 3000 app.wasm
 | `storage.delete` | `_fs_delete` | `(path_ptr, path_len) -> i32` (boolean) |
 | (every helper) | `_fs_last_error` | `() -> ptr` — the failure of the last `_fs_*` call as `<case>: <detail>`, `""` after a success |
 
-Each name maps to a helper the plugin emits (`maps_to_helper`): it calls its bridge, then `_fs_last_error()`, and raises the failure. All bridges are tagged `hosts = ["server"]`, so a browser build that uses them fails with `BRIDGE-HOST-MISMATCH`.
+Each name maps to a helper the plugin emits (`maps_to_helper`): it calls its bridge, then `_fs_last_error()`, and raises the failure. All bridges are tagged `hosts = ["server"]`, so a browser build that uses them fails with `PLUGIN026`.
 
 > **Not ported (class D):** no host functions, `wasi:filesystem` on a preopen (gap STO-10).
 

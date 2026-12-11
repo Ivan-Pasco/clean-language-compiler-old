@@ -114,7 +114,7 @@ impl ErrorReporter {
                 context,
                 ErrorKind {
                     title: "Syntax Error",
-                    default_code: Some("SYN001"),
+                    default_code: Some("SYN002"),
                     prefer_code: true,
                     show_source: true,
                 },
@@ -124,7 +124,7 @@ impl ErrorReporter {
                 context,
                 ErrorKind {
                     title: "Type Error",
-                    default_code: Some("TYP001"),
+                    default_code: Some("SEM001"),
                     prefer_code: true,
                     show_source: true,
                 },
@@ -164,8 +164,8 @@ impl ErrorReporter {
                 context,
                 ErrorKind {
                     title: "I/O Error",
-                    default_code: None,
-                    prefer_code: false,
+                    default_code: Some("COM015"),
+                    prefer_code: true,
                     show_source: false,
                 },
                 c.cyan,
@@ -194,7 +194,17 @@ impl ErrorReporter {
                 return writeln!(writer, "Lexical error: {}", lex_error);
             }
             CompilerError::PluginError { message, location } => {
-                writeln!(writer, "Plugin error: {}", message)?;
+                let code = error.code().unwrap_or_default();
+                // The code is printed once, in the brackets.
+                let text = message
+                    .strip_prefix(&format!("[{code}] "))
+                    .or_else(|| message.strip_prefix(&format!("{code}: ")))
+                    .unwrap_or(message);
+                writeln!(
+                    writer,
+                    "{}error[{}]{}: Plugin error: {}",
+                    c.bright_red, code, c.reset, text
+                )?;
                 if let Some(loc) = location {
                     writeln!(writer, "  at {}:{}:{}", loc.file, loc.line, loc.column)?;
                 }

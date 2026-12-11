@@ -1,0 +1,15 @@
+// Test: bugfixes/codes_argument_mismatch_is_sem016
+// Grammar: function_call
+// Semantic: SEM016 — an argument does not match its parameter
+// Fixed in: compiler 0.33.238
+// Issue: #160
+// Expected output:
+// Expected error:
+//   error[SEM016]
+
+start:
+	print(twice("two"))
+
+functions:
+	integer twice(integer n)
+		return n * 2

@@ -276,21 +276,30 @@ fn emit_copy_words(
 
 /// Trap when the list in `list_local` is empty (spec: `.first()`, `.last()`
 /// and `.peek()` halt on an empty list). Leaves the length in `len_local`.
-fn emit_halt_if_empty(list_local: u32, len_local: u32) -> Vec<Instruction<'static>> {
+/// An empty list stops the program with the RUN022 message ("index 0 is
+/// outside a list of length 0"), as `list[0]` does.
+fn emit_halt_if_empty(
+    list_local: u32,
+    len_local: u32,
+    index_error: u32,
+) -> Vec<Instruction<'static>> {
     vec![
         Instruction::LocalGet(list_local),
         Instruction::I32Load(mem(0, 2)),
         Instruction::LocalTee(len_local),
         Instruction::I32Eqz,
         Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(list_local),
+        Instruction::I32Const(0),
+        Instruction::Call(index_error),
         Instruction::Unreachable,
         Instruction::End,
     ]
 }
 
 /// `first` / `last` / `peek`: params (list); local 1 = len.
-fn gen_end_element(elem: Elem, last: bool) -> Vec<Instruction<'static>> {
-    let mut v = emit_halt_if_empty(0, 1);
+fn gen_end_element(elem: Elem, last: bool, index_error: u32) -> Vec<Instruction<'static>> {
+    let mut v = emit_halt_if_empty(0, 1, index_error);
     v.extend(data_ptr(0));
     if last {
         v.extend([
@@ -310,17 +319,26 @@ fn gen_end_element(elem: Elem, last: bool) -> Vec<Instruction<'static>> {
 /// front element of a `.line` list, otherwise the last element (mirrors the
 /// i32 `list.peek` in `list_behavior.rs`). Halts on an empty list.
 /// params (list); local 1 = len.
-fn gen_peek_8byte(elem: Elem) -> Vec<Instruction<'static>> {
+fn gen_peek_8byte(elem: Elem, index_error: u32) -> Vec<Instruction<'static>> {
     let result = match elem {
         Elem::I64 => ValType::I64,
         _ => ValType::F64,
     };
-    let mut v = emit_halt_if_empty(0, 1);
+    let mut v = emit_halt_if_empty(0, 1, index_error);
+    let halt = v.len();
     v.extend(front_access_condition(0));
     v.push(Instruction::If(BlockType::Result(result)));
-    v.extend(gen_end_element(elem, false).into_iter().skip(7));
+    v.extend(
+        gen_end_element(elem, false, index_error)
+            .into_iter()
+            .skip(halt),
+    );
     v.push(Instruction::Else);
-    v.extend(gen_end_element(elem, true).into_iter().skip(7));
+    v.extend(
+        gen_end_element(elem, true, index_error)
+            .into_iter()
+            .skip(halt),
+    );
     v.push(Instruction::End);
     v
 }
@@ -1619,7 +1637,7 @@ impl ListClass {
         let err_fatal = codegen
             .get_function_index("__err_fatal")
             .ok_or_else(|| missing("__err_fatal"))?;
-        let prefix = codegen.get_or_create_string_offset("index ")?;
+        let prefix = codegen.get_or_create_string_offset("error[RUN022]: index ")?;
         let middle = codegen.get_or_create_string_offset(" is outside a list of length ")?;
         let index_error = register_stdlib_function(
             codegen,
@@ -1637,32 +1655,40 @@ impl ListClass {
                 &i32x(1),
                 Some(WasmType::I32),
                 &i32x(1),
-                gen_end_element(Elem::I32, last),
+                gen_end_element(Elem::I32, last, index_error),
             )?;
         }
         for (name, elem, body) in [
             (
                 "__list_first_f64",
                 Elem::F64,
-                gen_end_element(Elem::F64, false),
+                gen_end_element(Elem::F64, false, index_error),
             ),
             (
                 "__list_last_f64",
                 Elem::F64,
-                gen_end_element(Elem::F64, true),
+                gen_end_element(Elem::F64, true, index_error),
             ),
-            ("__list_peek_f64", Elem::F64, gen_peek_8byte(Elem::F64)),
+            (
+                "__list_peek_f64",
+                Elem::F64,
+                gen_peek_8byte(Elem::F64, index_error),
+            ),
             (
                 "__list_first_i64",
                 Elem::I64,
-                gen_end_element(Elem::I64, false),
+                gen_end_element(Elem::I64, false, index_error),
             ),
             (
                 "__list_last_i64",
                 Elem::I64,
-                gen_end_element(Elem::I64, true),
+                gen_end_element(Elem::I64, true, index_error),
             ),
-            ("__list_peek_i64", Elem::I64, gen_peek_8byte(Elem::I64)),
+            (
+                "__list_peek_i64",
+                Elem::I64,
+                gen_peek_8byte(Elem::I64, index_error),
+            ),
         ] {
             register_stdlib_function_with_locals(
                 codegen,

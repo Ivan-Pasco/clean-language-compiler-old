@@ -52,7 +52,7 @@ Prints `email: email must be a valid email address`.
 
 **The validator is always available: no `libraries:` line, no import.**
 
-- A `validator` block is written at the top level of a file. Inside `start:` or a function body it is `SYN001` ("a `validator` block is declared at the top level of a file").
+- A `validator` block is written at the top level of a file. Inside `start:` or a function body it is `SYN002` ("a `validator` block is declared at the top level of a file").
 - Its class is a class of the file: other files use it after importing the file, like any class.
 - It owns no folders and runs wherever the compiled WASM runs (server, browser, command line); it imports no host function.
 
@@ -440,7 +440,7 @@ The validator is built into the compiler: there is no `plugin.toml` or `library.
 | `VAL008` | RulesConflict | A field combines rules that cannot both hold: `default:` with `required: true`, `items:` without `type: list`, `rules:` without `type: pairs`, a rule on the wrong type, a rule written twice, `sameAs:` / `requiredIf:` under `items:` |
 | `VAL009` | ExtendsInvalid | `extends:` names no `validator` block, appears twice, or a chain of `extends:` comes back to its own block |
 
-The removed forms are errors that name the new one: the `validate name:` block and the `name.check input:` statement are `SYN001`, a `validator.*` function call is `FUNC001`. `cln migrate --rule validator-block` rewrites an old block that nothing else uses; a block with uses, a `custom:` function and a block inside a function are to-dos.
+The removed forms are errors that name the new one: the `validate name:` block and the `name.check input:` statement are `SYN002`, a `validator.*` function call is `FUNC001`. `cln migrate --rule validator-block` rewrites an old block that nothing else uses; a block with uses, a `custom:` function and a block inside a function are to-dos.
 
 > **Decided:** one code per validator mistake, `VAL001`–`VAL009`, and no silent drops (decision VAL-32).
 

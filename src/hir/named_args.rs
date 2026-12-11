@@ -51,7 +51,7 @@ pub fn match_arguments(
         } else if let Some(named_start) = first_named {
             return Err(CompilerError::semantic_error_with_code(
                 format!(
-                    "FUNC010: positional argument at position {} appears after named \
+                    "positional argument at position {} appears after named \
                      argument at position {} in call to `{}`",
                     i, named_start, callee
                 ),
@@ -67,7 +67,7 @@ pub fn match_arguments(
     if positional_count > param_count {
         return Err(CompilerError::semantic_error_with_code(
             format!(
-                "FUNC011: `{}` expects {} argument(s), got {}",
+                "`{}` expects {} argument(s), got {}",
                 callee,
                 param_count,
                 arguments.len()
@@ -95,7 +95,7 @@ pub fn match_arguments(
         if seen_labels.contains(&label) {
             return Err(CompilerError::semantic_error_with_code(
                 format!(
-                    "FUNC009: duplicate named argument `{}` in call to `{}`",
+                    "duplicate named argument `{}` in call to `{}`",
                     label, callee
                 ),
                 Some(format!("Remove the duplicate `{}:` argument", label)),
@@ -108,7 +108,7 @@ pub fn match_arguments(
         let Some(idx) = names.iter().position(|n| n == label) else {
             return Err(CompilerError::semantic_error_with_code(
                 format!(
-                    "FUNC008: `{}` has no parameter named `{}` in call to `{}`",
+                    "`{}` has no parameter named `{}` in call to `{}`",
                     callee, label, callee
                 ),
                 Some(format!("Valid parameter names are: {}", names.join(", "))),
@@ -119,7 +119,7 @@ pub fn match_arguments(
         if idx < positional_count {
             return Err(CompilerError::semantic_error_with_code(
                 format!(
-                    "FUNC011: parameter `{}` (position {}) is already covered \
+                    "parameter `{}` (position {}) is already covered \
                      by a positional argument in call to `{}`",
                     label, idx, callee
                 ),
@@ -138,7 +138,7 @@ pub fn match_arguments(
         if slot.is_none() && !parameters.has_default.get(i).copied().unwrap_or(false) {
             return Err(CompilerError::semantic_error_with_code(
                 format!(
-                    "FUNC011: parameter `{}` (position {}) is not covered in call to `{}`",
+                    "parameter `{}` (position {}) is not covered in call to `{}`",
                     names[i], i, callee
                 ),
                 Some(format!(
@@ -181,7 +181,8 @@ mod tests {
             &arguments,
             &location,
         )
-        .map_err(|e| e.to_string())
+        // The code is the error's code, not part of its message.
+        .map_err(|e| format!("{} {}", e.code().unwrap_or_default(), e))
     }
 
     #[test]

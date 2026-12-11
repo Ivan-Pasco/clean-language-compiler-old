@@ -3,14 +3,14 @@
 //   absolute value of the smallest integer is outside integer, an
 //   "integer overflow" that stops the program, as unary minus of it does
 //   (issue #50)
-// Fixed in: compiler 0.33.190
+// Fixed in: compiler 0.33.190 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   2147483648
 //   2147483648
 //   9223372036854775807
 //   5
 //   0
-//   integer overflow
+//   error[RUN012]: integer overflow
 //
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit, so the
 // 32-bit minimum has an absolute value; the 64-bit minimum is the overflow.

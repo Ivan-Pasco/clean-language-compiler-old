@@ -24,7 +24,7 @@ All examples use tab indentation and put `start:` before `functions:`, as the ol
 | Entry point | `start:` | The block where the program begins (top level only) |
 | Start expression | `later T name = start functionCall()` | Marks the call that `later` puts off |
 
-A `start` at the beginning of a statement line (`start work()`) is `SYN001` "Unsupported statement type: Start".
+A `start` at the beginning of a statement line (`start work()`) is `SYN002` "Unsupported statement type: Start".
 
 ## Start Expression
 
@@ -128,7 +128,7 @@ functions:
 		print(count)
 ```
 
-The form needs the type: `later x = start f() onError:` is `SYN001`.
+The form needs the type: `later x = start f() onError:` is `SYN002`.
 
 **`onError` attaches to a `background` call where it starts**, in either form (decisions ASY-04, ERR-18). The handler runs inside the task when the call fails, and `error` is the task's failure:
 

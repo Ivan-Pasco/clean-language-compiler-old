@@ -237,9 +237,9 @@ impl MirCodeGenerator<'_> {
                                 None,
                             )
                         })?;
-                    let message = self
-                        .wasm_generator
-                        .get_or_create_string_offset("Reference error: `!` was applied to none")?;
+                    let message = self.wasm_generator.get_or_create_string_offset(
+                        "error[RUN004]: Reference error: `!` was applied to none",
+                    )?;
                     self.current_instructions
                         .push(Instruction::I32Const(message as i32));
                     self.current_instructions.push(Instruction::Call(fatal));
@@ -1897,6 +1897,7 @@ impl MirCodeGenerator<'_> {
                                     | Some("list.set")
                                     | Some("list.clear")
                                     | Some("list.setFlags")
+                                    | Some("pairs.remove")
                                     | Some("mem_release")
                                     | Some("mem_retain")
                                     | Some("mem_scope_push")
@@ -1990,6 +1991,7 @@ impl MirCodeGenerator<'_> {
                         | Some("list.set")
                         | Some("list.clear")
                         | Some("list.setFlags")
+                        | Some("pairs.remove")
                         | Some("mem_release")
                         | Some("mem_retain")
                         | Some("mem_scope_push")
@@ -3148,7 +3150,7 @@ impl MirCodeGenerator<'_> {
     /// `onError` (decision 2.1). `unreachable` leaves the stack valid for
     /// whatever result type the enclosing block expects.
     fn overflow_trap(&mut self) -> Result<Vec<Instruction<'static>>, CompilerError> {
-        self.fatal_trap("integer overflow")
+        self.fatal_trap("error[RUN012]: integer overflow")
     }
 
     /// The instructions that print `message` and stop the program: a program
@@ -3206,7 +3208,7 @@ impl MirCodeGenerator<'_> {
             self.current_instructions.push(operation);
             return Ok(());
         }
-        let division_by_zero = self.fatal_trap("division by zero")?;
+        let division_by_zero = self.fatal_trap("error[RUN003]: division by zero")?;
         let overflow = self.overflow_trap()?;
         let (val_type, is_zero, minimum, minus_one, eq) = if wide {
             (

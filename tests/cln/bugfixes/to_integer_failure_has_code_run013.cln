@@ -1,0 +1,15 @@
+// Test: bugfixes/to_integer_failure_has_code_run013
+// Grammar: on_error_expression
+// Semantic: RUN013 — .toInteger() of a number that does not fit is a failure with a code (TYP-05)
+// Fixed in: compiler 0.33.238
+// Issue: #162
+// Expected output:
+//   RUN013
+
+start:
+	number z = 0.0
+	number n = z / z
+	integer k = n.toInteger() onError:
+		print(error.code default "none")
+		return
+	print(k)

@@ -37,11 +37,11 @@ type Code = Vec<Instruction<'static>>;
 /// rows differ in length.
 pub const MATRIX_COLS_CHECKED: &str = "__matrix_cols";
 
-const MSG_SIZES: &str = "matrix sizes do not match";
-const MSG_NOT_SQUARE: &str = "matrix is not square";
+const MSG_SIZES: &str = "error[RUN023]: matrix sizes do not match";
+const MSG_NOT_SQUARE: &str = "error[RUN023]: matrix is not square";
 const MSG_SINGULAR: &str = "matrix is singular";
-const MSG_RAGGED: &str = "matrix rows differ in length";
-const MSG_OVERFLOW: &str = "integer overflow";
+const MSG_RAGGED: &str = "error[RUN023]: matrix rows differ in length";
+const MSG_OVERFLOW: &str = "error[RUN012]: integer overflow";
 
 /// Names of the matrix functions that return a matrix (an i32 pointer).
 pub const MATRIX_POINTER_FUNCTIONS: &[&str] = &[

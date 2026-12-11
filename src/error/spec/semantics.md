@@ -1,6 +1,6 @@
 # Semantic Rules
 
-**Status:** Old toolchain (compiler 0.33.236)
+**Status:** Old toolchain (compiler 0.33.238)
 **Mirrors:** new specs language/semantics.md (working specs copied 2026-12-04)
 **Audience:** Compiler maintainers, and anyone looking up a diagnostic code of the old compiler.
 **Scope:** Every language diagnostic of the old compiler: when it fires, its message, and a passing and failing example.
@@ -30,14 +30,14 @@ Where the old compiler prints a different code than the rule's heading for the s
 | `SEM` — semantics and types | `SEM001`–`SEM029` | [§3 Semantic Rules](#3-semantic-rules-sem) |
 | `SCOPE` — scope | `SCOPE001`–`SCOPE007` | [§4 Scope Rules](#4-scope-rules) |
 | `FUNC` — functions and calls | `FUNC001`–`FUNC013` | [§5 Function Rules](#5-function-rules) |
-| `CLASS` — classes and contracts | `CLASS001`–`CLASS012` | [§6 Class Rules](#6-class-rules) |
+| `CLASS` — classes and contracts | `CLASS001`–`CLASS014` | [§6 Class Rules](#6-class-rules) |
 | `IDX` — index access | `IDX001`–`IDX005` | §7 Index Access Rules |
-| `STATE` — state | `STATE003`–`STATE007` | §8 State Rules |
+| `STATE` — state | `STATE003`, `STATE004`, `STATE007`–`STATE009` | §8 State Rules |
 | `IMPORT` — imports | `IMPORT001`–`IMPORT006` | §9 Import Rules |
-| `PLUGIN` — plugins (new: `LIB`) | `PLUGIN001`–`PLUGIN019` | §10 Library Rules |
-| `COM` — compilation | `COM001`–`COM006` | §11 Compilation Rules |
-| `BLD` — build | `BLD-LAYOUT`, `BLD-MANIFEST` | §12 Build Rules |
-| `RUN` — runtime | `RUN001`–`RUN010`, `RUN021`–`RUN023` | §13 Runtime Rules |
+| `PLUGIN` — plugins (new: `LIB`) | `PLUGIN001`–`PLUGIN027` | §10 Library Rules |
+| `COM` — compilation | `COM001`–`COM006`, `COM009`, `COM015` | §11 Compilation Rules |
+| `BLD` — build | `BLD010`, `BLD011` | §12 Build Rules |
+| `RUN` — runtime | `RUN001`–`RUN010`, `RUN012`, `RUN013`, `RUN021`–`RUN023` | §13 Runtime Rules |
 
 ---
 
@@ -45,7 +45,7 @@ Where the old compiler prints a different code than the rule's heading for the s
 
 The code format, the families, the owning component of each family and the full list of codes with their severity and phase are in [Error Codes](../platform/error-codes.md). This file holds the rule behind each code of the language families: `SYN`, `SEM`, `SCOPE`, `FUNC`, `CLASS`, `IDX`, `STATE`, `IMPORT`, `PLUGIN`, `COM` and `RUN`.
 
-One mistake can print more than one diagnostic: after a syntax error the parser often adds follow-on `SYN001` lines such as `Unsupported statement type: RightParen`. The first diagnostic names the real mistake.
+After a syntax error the parser skips to the next top-level line, so one mistake prints one diagnostic.
 
 ---
 
@@ -70,13 +70,12 @@ start:
 	integer total = 1 $ 2
 ```
 
-The old parser also tags its generic "this token does not belong here" errors `SYN001`, for example `Expected a new line after the statement, found RightParen` and `Expected variable name after type`. By the registry these are `SYN002`.
-
-> **Decided:** each condition has its new code (decision 1.10). The generic parser errors still printed as `SYN001` are old bugs. Gap SMR-02.
+A token that is valid but stands in the wrong place is [`SYN002`](#syn002--unexpected-token), not `SYN001`.
 
 ### SYN002 — Unexpected Token
 **Condition:** A token appears where the grammar does not allow it. Most forms removed during the convergence are `SYN002`, each with a message that names the form to write instead. Among them:
 
+- any token the grammar does not allow at its place, such as an extra `)` in `add(2, 3))` (`Expected a new line after the statement, found RightParen`)
 - a `+` in front of a value — `` There is no unary plus: `+x` is not an expression ``
 - `null` — `` `null` is not a Clean word: write `none` `` (decision 1.6)
 - `print x`, `print(x) +`, `print(a, b)` — `` `print x` was removed: write `print(x)`, which always ends the line `` (decision 2.3)
@@ -100,8 +99,6 @@ start:
 start:
 	integer a = +5
 ```
-
-> **Decided:** an extra `)` such as `add(2, 3))` should be `SYN002`; the old compiler prints `SYN001` `Expected a new line after the statement, found RightParen` (decision 1.10). Gap SMR-02.
 
 ### SYN003 — Invalid Indentation
 **Condition:** Indentation is not one tab per level: it uses spaces, or a line is more than one tab deeper than the line that opens its block (decision 1.11). Lines inside an open `(`, `[` or `{` continue an expression and are not checked. The body text of a plugin block (an `html:` block, say) belongs to the plugin and is not checked.
@@ -142,9 +139,9 @@ start:
 ```
 
 ### SYN005 — Malformed Construct
-**Condition:** In the old compiler, only an integer literal that does not fit in 64 bits. Other incomplete constructs are `SYN002` or `SYN001`: an `if` with no condition is `SYN002` (`The expression continues on the next line...`).
+**Condition:** A construct is missing a part it needs: an `if` or `while` with no condition, a declaration with an empty name, or an integer literal that does not fit in 64 bits.
 
-**Message:** `Invalid number format '{literal}' at {file}:{line}:{column}`, help `Integer literals must fit in 64 bits (-9223372036854775808 to 18446744073709551615).`
+**Messages:** ``incomplete `if`: the condition is missing`` (`while` likewise); `Invalid number format '{literal}' at {file}:{line}:{column}`, help `Integer literals must fit in 64 bits (-9223372036854775808 to 18446744073709551615).`
 
 **Example (passes):**
 ```clean
@@ -159,8 +156,6 @@ start:
 start:
 	integer a = 99999999999999999999
 ```
-
-> **Decided:** codes follow the new registry (decision 1.10); an `if` without a condition, which new gives `SYN005`, is `SYN002` in the old compiler. Gap SMR-03.
 
 ### SYN007 — Section Out of Order
 **Condition:** The top-level sections with a fixed place come in this order (decisions 1.11, 2.1, 2.2):
@@ -223,9 +218,9 @@ start:
 ### SYN009 — Reserved Name Used
 **Condition:** A reserved word that is not yet used as a keyword (`after`, `base`, `state`, ...), a core type name or a built-in module name (`list`, `math`, ...) is the name of a variable, parameter, constant, function or class (decisions 2.7, 2.12 of batch 1). A class field or method may be named with a keyword, but not with a value or operator word: `true false none not and or is isnt default onError if base` (decision 2.12 of batch 2).
 
-A keyword the parser already uses (`for`, `class`, `if`, ...) as a variable name is not `SYN009` in the old compiler: the parser stops first with `SYN001` `Expected variable name after type`.
+A keyword the parser already uses (`for`, `class`, `if`, ...) as a variable name is `SYN009` too.
 
-**Message:** `` `{name}` is reserved and cannot be used as a name ``; for a member, `` `{name}` is reserved and cannot be used as a member name ``
+**Message:** `` `{name}` is reserved and cannot be used as a name `` (also for `integer for = 3`); for a member, `` `{name}` is reserved and cannot be used as a member name ``
 
 **Example (passes):**
 ```clean
@@ -241,12 +236,10 @@ start:
 	list<integer> list = [1, 2]
 ```
 
-> **Decided:** every reserved name gives one code (decision 1.10); `integer for = 3` prints `SYN001` in the old compiler. Gap SMR-04.
-
 ---
 
 ### SYN010 — Invalid Duration Literal
-Not available in the old toolchain: there are no duration literals. `integer wait = 5s` is `SYN001` (`Expected a new line after the statement, found Identifier("s")`).
+Not available in the old toolchain: there are no duration literals. `integer wait = 5s` is `SYN002` (`Expected a new line after the statement, found Identifier("s")`).
 
 > **Not ported (class D):** duration literals (`500ms`, `5s`) were not ported (batch 1 Group 3, gap LEX-10). Gap SMR-06.
 
@@ -302,7 +295,7 @@ start:
 ### SYN100 — Missing Spec Path
 **Condition:** A `spec` line in a function header is not followed by a string literal. The path is written in quotes, from the project root ([AI Integration](ai.md)).
 
-**Message:** `Expected string literal after 'spec'` (follow-on `SYN001` lines may come after it)
+**Message:** `Expected string literal after 'spec'`
 
 **Example (passes):**
 ```clean
@@ -362,17 +355,16 @@ functions:
 | Retired | The condition is |
 |---------|------------------|
 | `SYN006` | [`SYN003`](#syn003--invalid-indentation) — every indentation fault is `SYN003`; the old compiler never prints `SYN006` |
-| `SYN101` | gone — `intent` was removed (decision AI-07); `intent "..."` is `SYN002` (`` `intent` was removed: state the function's purpose with `description "..."` as the first line of its body ``). A bare `intent` with no text still adds a follow-on `SYN101` line after that `SYN002` (old bug, gap SMR-07) |
+| `SYN101` | gone — `intent` was removed (decision AI-07); `intent "..."` is `SYN002` (`` `intent` was removed: state the function's purpose with `description "..."` as the first line of its body ``). A bare `intent` with no text is accepted and does nothing |
 
 ---
 
 ## 3. Semantic Rules (SEM)
 
 ### SEM001 — Assign Type Mismatch
-**Condition:** A value's type does not fit the type its place requires. In the old compiler `SEM001` covers more than assignment:
+**Condition:** A value's type does not fit the type its place requires. A returned value is [`SEM015`](#sem015--return-type-mismatch), an argument [`SEM016`](#sem016--argument-type-mismatch) and a `state:` initializer [`SEM017`](#sem017--state-initializer-type-mismatch); `SEM001` covers the other places:
 
-- a declaration's initializer, an assignment, a field initializer, a `state:` initializer (new `SEM017`);
-- a returned value and an argument, unless the value is a `T?` (then `SEM015` / `SEM016`);
+- a declaration's initializer, an assignment, a field initializer;
 - `none` stored into a plain type, and a `T?` stored into a plain `T`;
 - an implicit narrowing (`integer:8 small = big`; write `big.toInteger()`, decision TYP-05);
 - the result of a `void` function used as a value, and `return <value>` in a `void` function;
@@ -401,9 +393,9 @@ start:
 ```
 
 ### SEM002 — Undefined Variable
-**Condition:** A name is used and nothing in scope declares it. In the old compiler `SEM002` also covers an unknown function (new `FUNC001`), a name called like a constructor with no class of that name (new `SEM020`), a variable used before the line that declares it (new `SCOPE001`), and `base.method()` when no parent class defines the method.
+**Condition:** A variable, state or namespace name is used and nothing in scope declares it; `req`, `res` or `session` is used as a variable outside a request handler; `base.method()` names a method no parent class defines. An unknown function is [`FUNC001`](#func001--function-must-be-defined-before-use), a name called like a constructor with no class of that name [`SEM020`](#sem020--undefined-class), and a variable used before the line that declares it [`SCOPE001`](#scope001--variable-must-be-declared-before-use).
 
-**Messages:** `Undefined variable '{name}'`; `Function '{name}' not found`, help `Did you mean '{close}'?` when a similar name exists, otherwise ``Nothing declares '{name}'. Define it in a `functions:` block, import the file that defines it, or name the library that provides it in `libraries:`.``; `No parent class of '{class}' defines a method '{method}'`
+**Messages:** `Undefined variable '{name}'`; `No parent class of '{class}' defines a method '{method}'`
 
 **Example (passes):**
 ```clean
@@ -420,7 +412,7 @@ start:
 ```
 
 ### SEM003 — Symbol Redefinition
-**Condition:** A function, a class, a state variable, a computed state value or an `external:` function is declared twice, or with the name of another top-level symbol; or a key is written twice in one pairs literal (decision 1.9). There is no overloading: two functions of one name are `SEM003` whatever their parameters. A function declared by a user and also emitted by a plugin block is `SEM003` too, naming the plugin. A variable declared twice in one scope is [`SCOPE002`](#scope002--variable-cannot-be-redeclared-in-same-scope); a field or method declared twice in one class is [`CLASS002`](#class002--duplicate-field-in-class) or [`CLASS003`](#class003--duplicate-method-in-class).
+**Condition:** A function, a class, a state variable, a computed state value or an `external:` function is declared twice in one file, or with the name of another top-level symbol; or a key is written twice in one pairs literal (decision 1.9). There is no overloading: two functions of one name are `SEM003` whatever their parameters. A function declared by a user and also emitted by a plugin block is `SEM003` too, naming the plugin. A variable declared twice in one scope is [`SCOPE002`](#scope002--variable-cannot-be-redeclared-in-same-scope); a field or method declared twice in one class is [`CLASS002`](#class002--duplicate-field-in-class) or [`CLASS003`](#class003--duplicate-method-in-class).
 
 **Messages:** `Function '{name}' is defined in {file} (line {a}) and again in {file} (line {b})`; `Class '{name}' is already defined`; `State variable '{name}' conflicts with existing symbol`; `The key '{key}' is written twice in this pairs literal`
 
@@ -462,7 +454,7 @@ functions:
 - on `bytes`: an operator other than `==` / `!=`, a comparison with `string`, a text form, an element assignment;
 - inside a generic function, an operator, method or field on a value of a type parameter, or its use as another type (decision FUN-03).
 
-A list type with both `.line` and `.pile` is `SYN001` (`A list cannot be both .line and .pile`), not `SEM004`.
+A list type with both `.line` and `.pile` is `SYN002` (`A list cannot be both .line and .pile`), not `SEM004`.
 
 **Messages:** `Incompatible operand types 'string' and 'string' for arithmetic operator`; ``Test absence with `is none`, not `== none` ``; `` `+` joins text with text only, not with a integer: put the value in a placeholder, `"Age: {age}"` ``; `Only an `any` value or an optional value can be type-tested; this value is always integer`; `` operator `+` does not apply to `integer?`: `integer?` does not support this operation ``; `Cannot iterate over a value of type integer`; `A range step cannot be 0: the loop would never reach its end`; ``an operator is not available on a value of type parameter `T`: not every type has it``
 
@@ -543,61 +535,12 @@ class BankAccount
 
 For a module function, with `app/mymodule.cln` holding a private `helper()`, `integer x = mymodule.helper()` after `import: app/mymodule` is `SEM005` (`'helper' is private and cannot be accessed from outside 'mymodule'`). Imported functions are called with the file name (decision 2.2 of batch 2).
 
-### SEM006 — Inheritance Error
-**Condition:** A method override is invalid: a method that overrides a parent's public method has other parameter types or another return type, or is not under `public:`. A `toString()` written outside `public:` overrides the built-in public `toString()` and is `SEM006` too (decision 1.9). A subclass method named like a parent's private method is a new method, not an override. A missing parent, or a parent that is not a class, is `CLASS001`.
-
-**Messages:** `Method '{method}' of class '{class}' overrides '{parent}.{method}' with a different signature`; `Method '{method}' of class '{class}' overrides the public method '{parent}.{method}' but is private`; ``Method 'toString' of class '{class}' overrides the built-in public `toString()` but is private: add it under `public:` in the `functions:` block``
-
-**Example (passes):**
-```clean
-start:
-	Dog d = Dog()
-	print(d.speak())
-
-class Animal
-	functions:
-		public:
-			string speak()
-				return "..."
-
-class Dog is Animal
-	functions:
-		public:
-			string speak()
-				return "woof"
-```
-
-**Example (fails — SEM006):**
-```clean
-// cln migrate: keep (fails: SEM006)
-start:
-	print(1)
-
-class Animal
-	functions:
-		public:
-			string speak()
-				return "..."
-
-class Dog is Animal
-	functions:
-		public:
-			integer speak()
-				return 1
-```
-
-> **Differs from new:** new retires `SEM006` (its condition moved to `CLASS001`) and has no rule or code for an invalid override; the old override rules were kept by decision CLS-17 (batch 2, **Old**) and feedback F-6 asks new to add them with codes. Gap SMR-08.
-
 ### SEM007 — Generic Type Error
-**Condition:** A type parameter of a generic function appears only in its return type, with no parameter to take its type from (decision FUN-03). The old compiler also uses `SEM007` for a name that is out of reach where it is written:
+**Condition:** A type parameter of a generic function appears only in its return type, with no parameter to take its type from (decision FUN-03).
 
-- the short name of a function or state variable of an imported file — write `utils.add()` (decision 2.2 of batch 2);
-- a function or state variable a module does not define;
-- `ns.name` where `ns` is not imported, or is imported only by a file this file imports (decision MOD-09);
-- `req`, `res` or `session` used outside a frame.server endpoint handler;
-- a check that has no more specific code (`import:` inside a function, `base()` outside a constructor).
+A name out of reach where it is written gets the code of the kind of name: the short name of an imported file's function (write `utils.add()`, decision 2.2 of batch 2) or a function a module does not define is [`FUNC001`](#func001--function-must-be-defined-before-use); a state variable out of reach, `ns.name` where `ns` is not imported (decision MOD-09) and `req` / `res` / `session` outside a handler are [`SEM002`](#sem002--undefined-variable); a class is [`SEM020`](#sem020--undefined-class). `import:` inside a function is `SYN002`, and `base()` outside a child constructor is [`CLASS014`](#class014--base-call-misplaced).
 
-**Messages:** ``type parameter `T` has no parameter to take its type from``; `Function '{name}' is not in scope`; `Variable '{name}' is not in scope`; `Function '{fn}' not found in module '{module}'`; `'{ns}' is not imported as a module, so '{ns}.{name}' is not in scope`
+**Message:** ``type parameter `T` has no parameter to take its type from``
 
 **Example (passes):**
 ```clean
@@ -620,8 +563,6 @@ functions:
 	T empty()
 		return none
 ```
-
-> **Differs from new:** new uses `SEM007` for the generic-type rule only. The old compiler also prints it for imported names used without the file name and for other names out of reach, which new reports with the code of the kind of name (`FUNC001`, `SEM002`). Gap SMR-09.
 
 ### SEM008 — Inheritance Cycle
 **Condition:** A class inherits from itself, directly or through other classes. Each class of the cycle gets its own error.
@@ -657,7 +598,7 @@ class Bb is Aa
 ```
 
 ### SEM009 — Invalid Type Specification
-**Condition:** A name stands where a type is expected — a declaration, a parameter, a return type, a type argument — and no type of that name exists. A name called like a constructor is `SEM002` in the old compiler (new `SEM020`); a name after `can` is [`SEM012`](#sem012--undefined-capability).
+**Condition:** A name stands where a type is expected — a declaration, a parameter, a return type, a type argument — and no type of that name exists. A name called like a constructor is [`SEM020`](#sem020--undefined-class); a name after `can` is [`SEM012`](#sem012--undefined-capability).
 
 **Message:** `Undefined type '{name}'`
 
@@ -712,7 +653,7 @@ start:
 	boolean ok = s.matches(pat)
 ```
 
-> **Differs from new:** new lets a library in scope add pattern names (a pattern pack); the old toolchain has no library that does. Library pattern packs need the new library architecture (class D). Gap SMR-10.
+> **Not ported (class D):** new lets a library in scope add pattern names (a pattern pack); library pattern packs need the new library architecture, and the old toolchain has no library that does.
 
 ---
 
@@ -825,7 +766,7 @@ class Circle can Save
 ---
 
 ### SEM014 — Capability Body Not Allowed
-**Condition:** A `can` block gives a method a body. A capability lists signatures only (decision CLS-07). The old compiler reports this as `SYN002`.
+**Condition:** A `can` block gives a method a body. A capability lists signatures only (decision CLS-07).
 
 **Message:** `` A capability lists signatures only: `{method}` has a body; write the body in each class that claims the capability (or in a parent class or a function) ``
 
@@ -839,9 +780,9 @@ can Describe:
 	string tag()
 ```
 
-**Example (fails — SYN002 in the old compiler):**
+**Example (fails — SEM014):**
 ```clean
-// cln migrate: keep (fails: SYN002)
+// cln migrate: keep (fails: SEM014)
 start:
 	print(1)
 
@@ -851,14 +792,12 @@ can Describe:
 		return "default"
 ```
 
-> **Decided:** the rule is the same (decision CLS-07); the code follows the new registry (decision 1.10). In the old compiler `SEM014` is the retired "capability default uses an unknown member" code. Gap SMR-11.
-
 ---
 
 ### SEM015 — Return Type Mismatch
-**Condition:** A returned `T?` does not fit a function whose return type is a plain `T`. Any other returned value of the wrong type is `SEM001` in the old compiler (`A value of type number cannot be used as integer without an explicit conversion`).
+**Condition:** A returned value's type does not fit the function's declared return type, a `T?` returned where a plain `T` is declared included.
 
-**Message:** `` return type mismatch in `{fn}`: this expression has type `{T}?`, function declares return type `{T}` ``
+**Messages:** `` return type mismatch in `{fn}`: this expression has type `{T}?`, function declares return type `{T}` ``; for other types, `A value of type {actual} cannot be used as {declared}`
 
 **Example (passes):**
 ```clean
@@ -882,14 +821,12 @@ functions:
 		return m
 ```
 
-> **Decided:** every return mismatch is `SEM015` (decision 1.10); the old compiler gives it only for a `T?`. Gap SMR-12.
-
 ---
 
 ### SEM016 — Argument Type Mismatch
-**Condition:** A `T?` is passed for a parameter of a plain type `T`, or the arguments of a call to a generic function give a type parameter two types or none (decision FUN-03). Any other argument of the wrong type is `SEM001` in the old compiler (`A value of type string cannot be used as integer`).
+**Condition:** A `T?` is passed for a parameter of a plain type `T`, or the arguments of a call to a generic function give a type parameter two types or none (decision FUN-03), or any other argument has the wrong type (`add(1, "two")`).
 
-**Messages:** `` argument `{n}` of `{fn}` has the wrong type: this argument has type `{T}?`, parameter `{name}` is declared with type `{T}` ``; ``the arguments give type parameter `T` two types: `integer` and `string` ``; ``the arguments do not tell the type of type parameter `T` of `{fn}` ``
+**Messages:** `A value of type {actual} cannot be used as {declared}`; `` argument `{n}` of `{fn}` has the wrong type: this argument has type `{T}?`, parameter `{name}` is declared with type `{T}` ``; ``the arguments give type parameter `T` two types: `integer` and `string` ``; ``the arguments do not tell the type of type parameter `T` of `{fn}` ``
 
 **Example (passes):**
 ```clean
@@ -914,12 +851,10 @@ functions:
 		return n * 2
 ```
 
-> **Decided:** every argument mismatch is `SEM016` (decision 1.10); `add(1, "two")` is `SEM001` in the old compiler. Gap SMR-12.
-
 ---
 
 ### SEM017 — State Initializer Type Mismatch
-**Condition:** A `state:` initializer's type does not fit the declared state type. The old compiler reports this as `SEM001`.
+**Condition:** A `state:` initializer's type does not fit the declared state type.
 
 **Message:** `Type mismatch in state variable '{name}': expected {declared}, found {actual}`
 
@@ -932,9 +867,9 @@ state:
 	integer count = 0
 ```
 
-**Example (fails — SEM001 in the old compiler):**
+**Example (fails — SEM017):**
 ```clean
-// cln migrate: keep (fails: SEM001)
+// cln migrate: keep (fails: SEM017)
 start:
 	print(count)
 
@@ -942,14 +877,12 @@ state:
 	integer count = "zero"
 ```
 
-> **Decided:** the code follows the new registry (decision 1.10). Gap SMR-12.
-
 ---
 
 ### SEM020 — Undefined Class
-**Condition:** A name is called like a constructor and no class of that name exists. The old compiler reports this as `SEM002`, as for an unknown function, with a "did you mean" help.
+**Condition:** A name starting with an upper-case letter is called like a constructor and no class of that name is declared in the file or its imports.
 
-**Message:** `Function '{name}' not found`, help `Did you mean '{class}'?`
+**Message:** `Class '{name}' is not declared`
 
 **Example (passes):**
 ```clean
@@ -963,9 +896,9 @@ class User
 		integer age
 ```
 
-**Example (fails — SEM002 in the old compiler):**
+**Example (fails — SEM020):**
 ```clean
-// cln migrate: keep (fails: SEM002)
+// cln migrate: keep (fails: SEM020)
 start:
 	User u = Users()
 
@@ -974,14 +907,12 @@ class User
 		string name = ""
 ```
 
-> **Decided:** the code follows the new registry (decision 1.10). Gap SMR-12.
-
 ---
 
 ### SEM022 — Undefined Method
-**Condition:** A method call `receiver.method()` names a method the receiver's type does not have. The old compiler reports this as `FUNC001`. In the old compiler `SEM022` is the narrower case of `remove()` or `peek()` without an index on a list that is neither `.line` nor `.pile` (gap TYP-21): only those lists have a "next item".
+**Condition:** A method call `receiver.method()` names a method the receiver's type does not have. This includes `remove()` or `peek()` without an index on a list that is neither `.line` nor `.pile`: only those lists have a "next item".
 
-**Messages:** `FUNC001` `Method '{method}' not found on a string value`, `Method '{method}' not found on class '{class}'`; `SEM022` `` `remove()` without an index takes the next item of a `.line` or `.pile` list; on a plain list write `removeLast()` `` (`peek()` → `last()`; on a `.unique` list `remove(0)` / `first()`)
+**Messages:** `Method '{method}' not found on a string value`, `Method '{method}' not found on class '{class}'`; `` `remove()` without an index takes the next item of a `.line` or `.pile` list; on a plain list write `removeLast()` `` (`peek()` → `last()`; on a `.unique` list `remove(0)` / `first()`)
 
 **Example (passes):**
 ```clean
@@ -993,9 +924,9 @@ start:
 	print(top)    // 3
 ```
 
-**Example (fails — FUNC001 in the old compiler):**
+**Example (fails — SEM022):**
 ```clean
-// cln migrate: keep (fails: FUNC001)
+// cln migrate: keep (fails: SEM022)
 start:
 	string s = "hello"
 	integer n = s.lenght()
@@ -1010,8 +941,6 @@ start:
 ```
 
 `cln migrate` (rule `list-next`) rewrites a plain `remove()` / `peek()` to `removeLast()` / `last()`, and on a `.unique` list to `remove(0)` / `first()`.
-
-> **Decided:** the codes follow the new registry (decision 1.10): an undefined method is `SEM022`, which also covers `remove()` on a plain list because that list has no such method. Gap SMR-13.
 
 ---
 
@@ -1110,7 +1039,7 @@ start:
 ```
 
 ### SEM027 — Break Outside a Loop
-**Condition:** A `break` or `continue` stands outside the body of an `iterate` or `while` loop. An `onError:` block counts as inside the loop that contains it (decision CF-01). Only `cln compile` reports it: `cln check` accepts the file (old bug, gap SMR-14).
+**Condition:** A `break` or `continue` stands outside the body of an `iterate` or `while` loop. An `onError:` block counts as inside the loop that contains it (decision CF-01). `cln check` and `cln compile` both report it.
 
 **Message:** `` `{keyword}` is outside a loop ``
 
@@ -1167,7 +1096,7 @@ functions:
 		print("after")
 ```
 
-> **Differs from new:** new has no rule for a library block that ends the function it stands in, and no code for code after it. Gap SMR-15.
+> **Decided:** old keeps the rule, because an `html:` block without `var=` returns its HTML (the returning `html:` block is old's, gap SMR-15). New has no rule or code for it; feedback asks new to define `SEM028` (feedback-to-new, error codes).
 
 ### SEM029 — Constant Not Fixed at Build Time
 **Condition:** A constant of the file's top-level `constant:` section (decision 3.1) has a value not known at build time, or a type a constant cannot hold. A constant's value uses only literals, the operators `+ - * / % ^`, comparisons, `and`, `or`, `not` and the constants written above it; its type is `integer`, `number`, `string` or `boolean`. Integer arithmetic that overflows or divides by zero is `SEM029` too. (Was `SEM016` before compiler 0.33.214.) Assigning a constant is [`SCOPE007`](#scope007--read-only-assignment).
@@ -1194,15 +1123,17 @@ constant:
 	integer LIMIT = math.random()
 ```
 
-> **Differs from new:** new defines top-level constants but has no code for a constant whose value is not fixed at build time (feedback F-5 of the type-system report asks for the rule). Gap SMR-16.
+> **Decided:** constants are fixed at build time (decision 3.1), so old keeps the rule with its own code. New has no code for it; feedback F-5 of the type-system report and the error-codes feedback ask new to define `SEM029`.
 
 ### Retired SEM codes
 
 | Retired | The condition is |
 |---------|------------------|
-| `SEM014` (old meaning) | gone — "a capability default body uses an unknown member": capabilities have no default bodies (decision CLS-07); a body in a `can` block is `SYN002` |
+| `SEM006` | an invalid override is [`CLASS013`](#class013--invalid-override) since 0.33.238; a missing parent is `CLASS001` |
+| `SEM007` (old meaning) | the old catch-all for names out of reach: now `FUNC001`, `SEM002`, `SEM020`, `CLASS014` or `COM009`; `SEM007` keeps only the generic-type rule |
+| `SEM014` (old meaning) | gone — "a capability default body uses an unknown member": capabilities have no default bodies (decision CLS-07); a body in a `can` block is [`SEM014`](#sem014--capability-body-not-allowed) with its new meaning |
 | `SEM018` | never used by the old compiler; a computed state mismatch is `STATE003` |
-| `SEM019` | never used by the old compiler; an unknown function is `SEM002` (new: `FUNC001`) |
+| `SEM019` | never used by the old compiler; an unknown function is `FUNC001` |
 | `SEM021` | never used by the old compiler; a missing module is `IMPORT002` |
 
 ---
@@ -1212,9 +1143,9 @@ constant:
 **Name lookup inside a class.** Inside a method or constructor a bare name is looked up in this order: local variables and parameters; the class's own members (fields, and methods including inherited public methods and capability methods); top-level functions and state. There is no `this`: an object's own members are named by their bare name. A parameter may not reuse a field's name ([`CLASS008`](#class008--parameter-named-like-a-field)).
 
 ### SCOPE001 — Variable Must Be Declared Before Use
-**Condition:** A variable is used before it is declared. In the old compiler the usual diagnostic for this is `SEM002` `Undefined variable '{name}'`, for a read and for an assignment. `SCOPE001` (`Variable '{name}' not found`) is printed only on a few paths, such as a class's `always:` line that names something that is not a field.
+**Condition:** A variable is used — read or assigned — before the line that declares it. A class's `always:` line that names something that is not a field is `SCOPE001` too.
 
-**Messages:** `SEM002` `Undefined variable '{name}'`; `SCOPE001` `Variable '{name}' not found`
+**Messages:** `Variable '{name}' is used before its declaration`; `Variable '{name}' not found`
 
 **Example (passes):**
 ```clean
@@ -1224,15 +1155,13 @@ start:
 	print(total)
 ```
 
-**Example (fails — SEM002 in the old compiler):**
+**Example (fails — SCOPE001):**
 ```clean
-// cln migrate: keep (fails: SEM002)
+// cln migrate: keep (fails: SCOPE001)
 start:
 	total = 1
 	integer total = 0
 ```
-
-> **Decided:** the code follows the new registry (decision 1.10). Gap SMR-17.
 
 ### SCOPE002 — Variable Cannot Be Redeclared in Same Scope
 **Condition:** A variable name that already exists in the current scope is declared again. A parameter re-declared as a local, or a local declared twice, is this code, never `SEM003`.
@@ -1256,7 +1185,9 @@ start:
 ```
 
 ### SCOPE003 — Maximum Scope Depth Exceeded
-**Condition:** The old compiler's limit is 50 nested scopes (`Reduce block nesting depth — maximum is 50 levels.`). Not reachable from source in the old compiler: code nested deeper than 50 blocks builds, and a read of an outer variable from below that depth fails with `SCOPE001` `Variable '{name}' not found` instead of `SCOPE003` (old bug, gap SMR-18).
+**Condition:** Blocks are nested more than 50 levels deep. `cln check` and `cln compile` both report it.
+
+**Message:** `Blocks are nested more than 50 levels deep`, help `Reduce block nesting depth — maximum is 50 levels.`
 
 **Example (passes):**
 ```clean
@@ -1357,7 +1288,7 @@ start:
 		i = 5
 ```
 
-> **Differs from new:** new has no code for assigning a constant or a loop name (feedback CF-F9 sent). Gap SMR-19.
+> **Decided:** a constant and a loop name are read-only (decisions 3.1, CF-F9), so old keeps `SCOPE007`. New has no code for it; feedback CF-F9 asks new to define one.
 
 ### Retired SCOPE codes
 
@@ -1370,9 +1301,9 @@ start:
 ## 5. Function Rules
 
 ### FUNC001 — Function Must Be Defined Before Use
-**Condition:** A namespace call `ns.f(...)` (`time.`, `auth.`, ...) names a function that no built-in and no loaded plugin declares; a method the receiver's type does not have (new `SEM022`); or a name the language dropped so every operation has one name — the `string.` copies of text methods, `math.pow`, `math.log`, `json.encode` / `json.decode`, `.size()`, `.push()`, `.pop()`, `.replaceAll()`, `.get(i)` / `.set(i, x)`, `.isNotEmpty()`, `.repeat(n)` and others (decisions MTH-01..06, STD-04, STD-09, 3.6), each with a message naming the one form. A call to an unknown plain function, `lenght(users)`, is `SEM002` in the old compiler.
+**Condition:** A function is called but none of that name is defined in scope: an unknown plain function (`lenght(users)`), the short name of an imported file's function (write `utils.add()`), a function a module does not define, a namespace call `ns.f(...)` (`time.`, `auth.`, ...) that no built-in and no loaded plugin declares; or a name the language dropped so every operation has one name — the `string.` copies of text methods, `math.pow`, `math.log`, `json.encode` / `json.decode`, `.size()`, `.push()`, `.pop()`, `.replaceAll()`, `.get(i)` / `.set(i, x)`, `.isNotEmpty()`, `.repeat(n)` and others (decisions MTH-01..06, STD-04, STD-09, 3.6), each with a message naming the one form. A method the receiver's type does not have is [`SEM022`](#sem022--undefined-method).
 
-**Messages:** `Function '{ns}.{name}' not found`; `` `math.pow(a, b)` was removed: write `a ^ b` ``; `` `size()` was removed: write `length()` ``; `Method '{method}' not found on a string value`
+**Messages:** `Function '{name}' not found`, help `Did you mean '{close}'?` when a similar name exists, otherwise ``Nothing declares '{name}'. Define it in a `functions:` block, import the file that defines it, or name the library that provides it in `libraries:`.``; `Function '{fn}' not found in module '{module}'`; `Function '{ns}.{name}' not found`; `` `math.pow(a, b)` was removed: write `a ^ b` ``; `` `size()` was removed: write `length()` ``
 
 **Example (passes):**
 ```clean
@@ -1392,15 +1323,13 @@ start:
 	print(time.bogusThing())
 ```
 
-**Example (fails — SEM002 in the old compiler):**
+**Example (fails — FUNC001):**
 ```clean
-// cln migrate: keep (fails: SEM002)
+// cln migrate: keep (fails: FUNC001)
 start:
 	list<integer> users = [1]
 	integer n = lenght(users)
 ```
-
-> **Decided:** an unknown function is `FUNC001` (decision 1.10). Gap SMR-17.
 
 ### FUNC002 — Argument Count Must Match Parameter Count
 **Condition:** A call gives fewer arguments than the parameters without a default, or more arguments than the function has parameters. `Class()` follows the automatic constructor's rules too (decision 2.10): when a field has no starting value, leaving it out is `FUNC002`. A class with no constructor, or a type a plugin declares, takes no arguments.
@@ -1547,7 +1476,7 @@ start:
 ### FUNC008 — Named Argument Label Must Match Parameter
 **Condition:** The name in a named argument is not a parameter name of the called function, method or constructor.
 
-**Message:** ``FUNC008: `{fn}` has no parameter named `{label}` in call to `{fn}` ``
+**Message:** ```{fn}` has no parameter named `{label}` in call to `{fn}` ``
 
 **Example (passes):**
 ```clean
@@ -1574,7 +1503,7 @@ functions:
 ### FUNC009 — No Duplicate Named Arguments
 **Condition:** A parameter name appears more than once among a call's named arguments.
 
-**Message:** ``FUNC009: duplicate named argument `{label}` in call to `{fn}` ``
+**Message:** ``duplicate named argument `{label}` in call to `{fn}` ``
 
 **Example (passes):**
 ```clean
@@ -1601,7 +1530,7 @@ functions:
 ### FUNC010 — Positional Arguments Must Precede Named Arguments
 **Condition:** In a mixed call, a positional argument comes after a named one.
 
-**Message:** ``FUNC010: positional argument at position {i} appears after named argument at position {j} in call to `{fn}` ``
+**Message:** ``positional argument at position {i} appears after named argument at position {j} in call to `{fn}` ``
 
 **Example (passes):**
 ```clean
@@ -1628,7 +1557,7 @@ functions:
 ### FUNC011 — All Parameters Must Be Covered
 **Condition:** A parameter without a default gets no value, or a parameter gets two (positionally and by name). A parameter with a default may be left out, at the end of the list or in the middle of a named call. This holds for functions, constructors and methods.
 
-**Messages:** ``FUNC011: parameter `{name}` (position {i}) is already covered by a positional argument in call to `{fn}` ``; ``FUNC011: parameter `{name}` (position {i}) is not covered in call to `{fn}` ``
+**Messages:** ``parameter `{name}` (position {i}) is already covered by a positional argument in call to `{fn}` ``; ``parameter `{name}` (position {i}) is not covered in call to `{fn}` ``
 
 **Example (passes):**
 ```clean
@@ -1853,9 +1782,9 @@ functions:
 ```
 
 ### CLASS006 — Contract Conditions Must Be Boolean
-**Condition:** A line of a class's `always:` block is not a `boolean` expression ([Contracts](types/contracts.md)). A non-boolean line of a function's `before:` or `after:` block is `SEM001` in the old compiler, with the message naming the old words `require` / `ensure`.
+**Condition:** A line of a function's `before:` or `after:` block, or of a class's `always:` block, is not a `boolean` expression ([Contracts](types/contracts.md)).
 
-**Messages:** `CLASS006` `always: condition must be boolean, found {type}`; `SEM001` `require condition must be boolean, found {type}` (`ensure` for `after:`). The `{type}` is printed in the compiler's internal form, such as `IntegerSized { bits: 64, unsigned: false }` (old bug, gap SMR-21).
+**Messages:** `always: condition must be boolean, found {type}`; `before: condition must be boolean, found {type}` (`after:` likewise). The `{type}` is the type as written in Clean, such as `integer`.
 
 **Example (passes):**
 ```clean
@@ -1884,9 +1813,9 @@ class Box
 		integer n = 1
 ```
 
-**Example (fails — SEM001 in the old compiler):**
+**Example (fails — CLASS006):**
 ```clean
-// cln migrate: keep (fails: SEM001)
+// cln migrate: keep (fails: CLASS006)
 start:
 	print(pay(1))
 
@@ -1898,8 +1827,6 @@ functions:
 ```
 
 **Note:** `before:` is always checked, in every build. `after:` and `always:` are removed by `cln compile --release` and by the `stripChecks` setting of the package manifest (decision FS-11). `always:` is checked when a constructor and each method of the class finish; a false contract stops the program (`RUN005`).
-
-> **Decided:** every non-boolean contract line is `CLASS006` (decision 1.10). Gap SMR-21.
 
 ### CLASS007 — `result` Is Taken in a Function With `after`
 **Condition:** In a function with an `after:` block, a parameter or local variable is named `result`. Inside `after:`, `result` is the return value (decision 2.8 of batch 2, CON-07). Outside such a function, `result` is an ordinary name. (The code was `CLASS011` before compiler 0.33.231.)
@@ -2077,9 +2004,9 @@ class Badge is Labeled
 		level = levelParam
 ```
 
-A parent declared in another file is treated as having a written constructor even when it has none, so its child must declare a constructor that calls `base()` (old bug, gap SMR-22).
+A parent declared in another file is checked the same way: when it has only the automatic constructor, its child needs no `base(...)`.
 
-> **Differs from new:** new has no code for a missing `base(...)` (feedback F-2 of the classes report sent; decision 2.11 of batch 2). Gap SMR-23.
+> **Decided:** the rule is decision 2.11 of batch 2 (CLS-06); new has the rule but no code for it, so old keeps `CLASS011`. Feedback F-2 of the classes report asks new to define the code.
 
 ### CLASS012 — Constructor Must Set Every Field
 **Condition:** A written constructor leaves a field without a starting value unset on some path through its body (decision 2.10 of batch 2, CLS-03). A path that ends with `error(...)` needs nothing; assignments in a method the constructor calls do not count. The automatic constructor sets the fields from its arguments.
@@ -2124,13 +2051,102 @@ class Point
 			x = 1
 ```
 
-> **Differs from new:** new has the rule (decision 2.10, feedback sent) but no code for it. Gap SMR-24.
+> **Decided:** the rule is decision 2.10 of batch 2 (CLS-03); new has the rule but no code for it, so old keeps `CLASS012`. Feedback asks new to define the code.
+
+### CLASS013 — Invalid Override
+**Condition:** A method override is invalid: a method that overrides a parent's public method has other parameter types or another return type, or is not under `public:`. A `toString()` written outside `public:` overrides the built-in public `toString()` and is `CLASS013` too (decision 1.9). A subclass method named like a parent's private method is a new method, not an override. A missing parent, or a parent that is not a class, is `CLASS001`.
+
+**Messages:** `Method '{method}' of class '{class}' overrides '{parent}.{method}' with a different signature`; `Method '{method}' of class '{class}' overrides the public method '{parent}.{method}' but is private`; ``Method 'toString' of class '{class}' overrides the built-in public `toString()` but is private: add it under `public:` in the `functions:` block``
+
+**Example (passes):**
+```clean
+start:
+	Dog d = Dog()
+	print(d.speak())
+
+class Animal
+	functions:
+		public:
+			string speak()
+				return "..."
+
+class Dog is Animal
+	functions:
+		public:
+			string speak()
+				return "woof"
+```
+
+**Example (fails — CLASS013):**
+```clean
+// cln migrate: keep (fails: CLASS013)
+start:
+	print(1)
+
+class Animal
+	functions:
+		public:
+			string speak()
+				return "..."
+
+class Dog is Animal
+	functions:
+		public:
+			integer speak()
+				return 1
+```
+
+> **Decided:** the override rules are old's, kept by decision CLS-17 (batch 2, **Old**). The code was `SEM006` before 0.33.238; new retired `SEM006`, so the rule took the fresh number `CLASS013` (decision 1.10). Feedback F-6 asks new to add the rules with a code.
+
+### CLASS014 — Base Call Misplaced
+**Condition:** `base(...)` is called outside a constructor, in a class that has no parent, or outside a class. A child constructor calls `base(...)` to run its parent's constructor ([`CLASS011`](#class011--child-constructor-must-call-base)). (The code was `SEM007` before compiler 0.33.238.)
+
+**Messages:** `base() can only be called in a derived class constructor`; `base() can only be called inside a class`; `base() can only be called inside a class constructor`
+
+**Example (passes):**
+```clean
+start:
+	Badge b = Badge(3)
+	print(b.label)
+
+class Labeled
+	public:
+		string label
+
+	constructor(string labelParam)
+		label = labelParam
+
+class Badge is Labeled
+	integer level
+
+	constructor(integer levelParam)
+		base("gold")
+		level = levelParam
+```
+
+**Example (fails — CLASS014):**
+```clean
+// cln migrate: keep (fails: CLASS014)
+start:
+	Box b = Box(1)
+	print(b.n)
+
+class Box
+	public:
+		integer n
+
+	constructor(integer value)
+		base()
+		n = value
+```
+
+> **Decided:** the base-call rules are decision 2.11 of batch 2; new has no code for a misplaced `base(...)`, and `SEM007` is new's generic-type code, so old took the fresh number `CLASS014` (decision 1.10). Feedback asks new to define the code.
 
 ### Retired CLASS codes
 
 | Retired | The condition is |
 |---------|------------------|
-| `CLASS004` | gone in new — every class has a constructor, its own or the automatic one. The old compiler still defines `CLASS004` as a warning (`Class '{name}' has fields without initializers but declares no constructor`) for a class whose parent is in another file, but `CLASS011` fires first, so the warning is not reachable from source (gap SMR-22) |
+| `CLASS004` | gone — every class has a constructor, its own or the automatic one (decision 2.10). The old warning `Class '{name}' has fields without initializers but declares no constructor` was removed in 0.33.238 |
 
 ---
 
@@ -2342,66 +2358,8 @@ functions:
 		fullName = "Alice Smith"    // fullName is computed
 ```
 
-### STATE005 — State `always:` Condition Must Be Boolean
-**Condition:** Every line of the `always:` block at the end of `state:` is a condition, `true` or `false`. The conditions are checked after every change to the file's state (an assignment, an element write, a `reset`), before any `watch` runs. A false one is the contract failure [`RUN005`](#run005--assertion-failure). `stripChecks` removes the checks ([State Invariants](state.md#state-invariants-always), [Contracts §6](types/contracts.md#6-runtime-cost-and-stripchecks)).
-
-**Message (old):** ``A state `always:` condition must be true or false, found <type>``, help `Each line of the state's always: block is a condition`.
-
-**Example (passes):**
-```clean
-start:
-	count = 3
-	print(count)
-
-state:
-	integer count = 0
-
-	always:
-		count >= 0
-```
-
-**Example (fails — STATE005):**
-```clean
-// cln migrate: keep (fails: STATE005)
-start:
-	print(count)
-
-state:
-	integer count = 0
-
-	always:
-		count + 1    // not a condition
-```
-
-> **Decided:** state checks are an `always:` block inside `state:` (decision 3.4, STA-16, STA-17); a `guard` line and a state `rules:` block are `SYN002`.
-
-> **Differs from new:** new lists `STATE005` as retired ("state has no validation construct"); the old compiler uses the number for the state `always:` block that decision 3.4 added. Gap SMB-01.
-
-### STATE006 — Computed State Changes State
-**Condition:** Reading a computed value never changes the program. A computed body may not assign a state variable, write one of its elements (`items[0] = x`) or change it in place (`items.add(x)`).
-
-**Message (old):** `Computed state '<computed>' changes state variable '<name>'`, help `A computed value only reads state: change the state in a function and let the computed value read it`.
-
-**Example (fails — STATE006):**
-```clean
-// cln migrate: keep (fails: STATE006)
-start:
-	print(fullName)
-
-state:
-	string first = "a"
-	computed:
-		string fullName
-			first = "z"         // a computed body only reads state
-			return first
-```
-
-> **Decided:** a computed body may not change state (decision STA-14).
-
-> **Differs from new:** new lists `STATE006` as retired (screen state); the old compiler uses the number for a computed body that changes state. Gap SMB-01.
-
 ### STATE007 — State Changed Outside Its File
-**Condition:** Code in a file that imports another file assigns one of its state variables, writes one of its elements (`cart.items[0] = x`) or changes it in place (`cart.items.add(x)`, `remove`, `removeLast`, `insert`, `clear`). State belongs to the file that declares it: other files read and watch its `public:` state and change it only through that file's public functions ([State Ownership](state.md#state-ownership)). `reset` reaches only the file's own state: `reset cart.total` does not parse (`SYN001`).
+**Condition:** Code in a file that imports another file assigns one of its state variables, writes one of its elements (`cart.items[0] = x`) or changes it in place (`cart.items.add(x)`, `remove`, `removeLast`, `insert`, `clear`). State belongs to the file that declares it: other files read and watch its `public:` state and change it only through that file's public functions ([State Ownership](state.md#state-ownership)). `reset` reaches only the file's own state: `reset cart.total` does not parse (`SYN002`).
 
 **Message (old):** ``state `<name>` belongs to `<module>`; change it through that file's functions``, help `this changes state declared in another file: call one of its public functions instead`.
 
@@ -2441,12 +2399,72 @@ start:
 
 > **Decided:** an importer never changes another file's state (decisions MOD-16, STA-04, 3.3).
 
+### STATE008 — State `always:` Condition Must Be Boolean
+**Condition:** Every line of the `always:` block at the end of `state:` is a condition, `true` or `false`. The conditions are checked after every change to the file's state (an assignment, an element write, a `reset`), before any `watch` runs. A false one is the contract failure [`RUN005`](#run005--assertion-failure). `stripChecks` removes the checks ([State Invariants](state.md#state-invariants-always), [Contracts §6](types/contracts.md#6-runtime-cost-and-stripchecks)).
+
+**Message (old):** ``A state `always:` condition must be true or false, found <type>``, help `Each line of the state's always: block is a condition`.
+
+**Example (passes):**
+```clean
+start:
+	count = 3
+	print(count)
+
+state:
+	integer count = 0
+
+	always:
+		count >= 0
+```
+
+**Example (fails — STATE008):**
+```clean
+// cln migrate: keep (fails: STATE008)
+start:
+	print(count)
+
+state:
+	integer count = 0
+
+	always:
+		count + 1    // not a condition
+```
+
+> **Decided:** state checks are an `always:` block inside `state:` (decision 3.4, STA-16, STA-17); a `guard` line and a state `rules:` block are `SYN002`.
+
+> **Decided:** new retired `STATE005` for ever, so the state `always:` check took the fresh number `STATE008` (it was `STATE005` before compiler 0.33.238; decision 1.10). Feedback ECR-F3 asks new to register it.
+
+### STATE009 — Computed State Changes State
+**Condition:** Reading a computed value never changes the program. A computed body may not assign a state variable, write one of its elements (`items[0] = x`) or change it in place (`items.add(x)`).
+
+**Message (old):** `Computed state '<computed>' changes state variable '<name>'`, help `A computed value only reads state: change the state in a function and let the computed value read it`.
+
+**Example (fails — STATE009):**
+```clean
+// cln migrate: keep (fails: STATE009)
+start:
+	print(fullName)
+
+state:
+	string first = "a"
+	computed:
+		string fullName
+			first = "z"         // a computed body only reads state
+			return first
+```
+
+> **Decided:** a computed body may not change state (decision STA-14).
+
+> **Decided:** new retired `STATE006` for ever, so this rule took the fresh number `STATE009` (it was `STATE006` before compiler 0.33.238; decision 1.10). Feedback ECR-F3 asks new to register it.
+
 ### Retired STATE codes
 
 | Retired | The condition is |
 |---------|------------------|
 | `STATE001` | gone with `guard`: a `guard` line under a state variable is `SYN002` (``guard` was replaced by an `always:` block in `state:` ``) |
 | `STATE002` | gone with `guard` (it was the rejected update) |
+| `STATE005` | retired with new's meaning (state rules); old's state `always:` check is [`STATE008`](#state008--state-always-condition-must-be-boolean) since 0.33.238 |
+| `STATE006` | retired with new's meaning (screen state); old's computed-body rule is [`STATE009`](#state009--computed-state-changes-state) since 0.33.238 |
 
 State `rules:` is `SYN002` (``State `rules:` were replaced by an `always:` block in `state:` ``). The `screen` block is `SYN002` too, so there is no screen-state code; old `SCOPE005` is retired.
 
@@ -2514,9 +2532,9 @@ start:
 ```
 
 ### IMPORT004 — Duplicate Import Item
-**Condition:** The same file appears more than once in one `import:` section.
+**Condition:** The same file appears more than once in one `import:` section, or the same library more than once in the `libraries:` line.
 
-**Message (old):** `Duplicate import item 'app/utils'`, help `Remove the repeated line from the import: block`.
+**Messages (old):** `Duplicate import item 'app/utils'`, help `Remove the repeated line from the import: block`; `` `server` is listed twice in `libraries:` ``.
 
 **Example (fails — IMPORT004):**
 ```clean
@@ -2530,24 +2548,22 @@ start:
 ```
 
 ### IMPORT005 — Ambiguous Imported Name
-**Condition:** A name used in a file could mean two declarations. Imported functions and state are always written with their file name (`utils.add`, `report.add`), so a file's own `add` and an imported `utils.add` never clash. The code existed for single-name imports, which were removed (decision 2.3), so the old compiler no longer reports it from source.
+**Condition:** A name used in a file could mean two declarations. Imported functions and state are always written with their file name (`utils.add`, `report.add`), so a file's own `add` and an imported `utils.add` never clash. Classes are used by their plain name: when two files of the program (two imported files, or the file and an imported file) declare a class with the same name, the old compiler reports `IMPORT005` at the second declaration.
 
-**Message (old, unreachable):** `'<name>' is imported from both '<a>' and '<b>'`; `'<name>' is both declared in this file and imported from '<module>'`.
-
-Classes are used by their plain name. When two imported files (or the file and an imported file) declare a class with the same name, the old compiler reports `SEM003` `Class 'Row' is already defined` as soon as both are imported, even if the name is never used.
+**Message (old):** `'<name>' is declared in both '<a>' and '<b>'`.
 
 ```clean
-// cln migrate: keep (fails: SEM003)
+// cln migrate: keep (fails: IMPORT005)
 // app/invoice.cln and app/report.cln both declare a class Row
 import:
 	app/invoice
 	app/report
 
 start:
-	print("ok")                  // SEM003 even without a use of Row
+	print("ok")                  // IMPORT005, also without a use of Row
 ```
 
-> **Decided:** both declarations are allowed and only a use of the shared name is an error, `IMPORT005` at the use (decision MOD-17). The old compiler still reports `SEM003` at the import for classes.
+> **Decided:** both declarations are allowed and only a use of the shared name is an error, `IMPORT005` at the use (decisions MOD-17, MOD-19). The old compiler gives the right code but still at the second declaration, also when the name is never used; implementation pending, issue filed (`clean-language-compiler-old`).
 
 ### IMPORT006 — Start Block in an Imported File
 **Condition:** Only the program's entry file has `start:`. Importing a file never runs code. A file of the package manifest's `shared:` folders is no exception.
@@ -2595,7 +2611,7 @@ There is no `clean.toml`, no `[dependencies]` or `[folders]` table, no registry,
 #### LIB001 — Library Not Found
 Old counterpart: `PLUGIN001`. A plugin named in `libraries:` is not installed.
 
-**Message (old):** `Plugin error: [PLUGIN001] Failed to load plugins: Plugin 'frame.nosuch' not found. Install with: cleen plugin add frame.nosuch`.
+**Message (old):** `error[PLUGIN001]: Plugin error: Failed to load plugins: Plugin 'frame.nosuch' not found. Install with: cleen plugin add frame.nosuch`.
 
 ```clean
 // cln migrate: keep (fails: PLUGIN001)
@@ -2612,7 +2628,7 @@ Not available in the old toolchain: one version of each plugin is installed at a
 Not available in the old toolchain: plugins do not depend on each other.
 
 #### LIB004 — Library Manifest Invalid
-Not available in the old toolchain as a code. A `plugin.toml` that is not valid TOML stops the build with `malformed plugin.toml at <path>: TOML parse error ...`, without a code.
+Old counterpart: `PLUGIN025`. A `plugin.toml` given with `--plugin-override` that is not valid TOML stops the build with `error[PLUGIN025]: --plugin-override <name>=<path> — malformed plugin.toml at <path>: TOML parse error ...`.
 
 ### 10.2 Blocks and Handlers
 
@@ -2620,13 +2636,12 @@ Not available in the old toolchain as a code. A `plugin.toml` that is not valid 
 Not available in the old toolchain: `[handles] blocks` and the plugin's exports are not cross-checked.
 
 #### LIB020 — Block Name Unresolved
-Old counterpart: a block that no plugin of the file handles.
+Old counterpart: `PLUGIN023`, a block that no plugin of the file handles, with or without a `libraries:` line. A line that looks like the removed `plugins:` line is `SYN002` instead.
 
-- With no `libraries:` line: `SYN001` `No library handles block 'jobs:'. Name the owning library in the file's `libraries:` line (e.g. `libraries: canvas`) or remove the block.`
-- With a `libraries:` line that does not name the owner: `Plugin error: No plugin registered for block type 'jobs:'`, without a code.
+**Message (old):** ``No library handles block 'jobs:'. Name the owning library in the file's `libraries:` line or remove the block``
 
 ```clean
-// cln migrate: keep (fails: SYN001)
+// cln migrate: keep (fails: PLUGIN023)
 start:
 	print("x")
 
@@ -2636,7 +2651,7 @@ jobs:
 ```
 
 #### LIB021 — Reserved Block Name
-Not available in the old toolchain.
+Old counterpart: `PLUGIN024`. A plugin whose `plugin.toml` registers a reserved block name — a keyword, a section name (`state`, `functions`, ...) or a core type name — is refused when it loads. Not reachable from application source with the installed plugins.
 
 ### 10.3 Compile-time Execution
 
@@ -2655,7 +2670,9 @@ Old counterpart: `PLUGIN009`, the plugin's `expand_block_typed` trapped. Not rea
 #### LIB026 — Invalid Handler Diagnostic
 Not available in the old toolchain. A plugin's error is reported as `PLUGIN003` with the plugin's own code in the text, at the user's block:
 
-**Message (old):** ``Plugin error: PLUGIN003: Plugin 'frame.jobs' failed to expand 'jobs:': plugin `frame.jobs` failed typed typed emission of block `jobs` (return=1, errors: [FRAME-JOBS-E007] ChargeOrder: retry maxAttempts must be 1 to 100, got `500`)``.
+**Message (old):** ``error[PLUGIN003]: Plugin error: Plugin 'frame.jobs' failed to expand 'jobs:': plugin `frame.jobs` failed typed emission of block `jobs` (return=1, errors: [FRAME-JOBS-E007] ChargeOrder: retry maxAttempts must be 1 to 100, got `500`)``.
+
+A plugin that runs past its time limit, or calls a function the plugin sandbox does not offer (``file.read` is not available inside a plugin: the plugin sandbox has no file access``), is `PLUGIN003` too.
 
 ```clean
 // cln migrate: keep (fails: PLUGIN003)
@@ -2703,7 +2720,7 @@ Not available in the old toolchain: there is no `[folders]` table. A plugin's `[
 #### LIB018 — Folder Scope Ambiguous
 Old counterpart: `PLUGIN002`, two loaded plugins handle the same block name.
 
-**Message (old):** `Plugin error: [PLUGIN002] Failed to load plugins: Failed to build plugin registry: PLUGIN002: Registration conflict for 'jobs:': already handled by 'frame.jobs', cannot register 'frame.storage'`. The installed plugins never conflict; it was checked with a test copy of a plugin.
+**Message (old):** `error[PLUGIN002]: Plugin error: Failed to load plugins: Failed to build plugin registry: Registration conflict for 'jobs:': already handled by 'frame.jobs', cannot register 'frame.storage'`. The installed plugins never conflict; it was checked with a test copy of a plugin.
 
 ### 10.7 Plugin and request-context codes (old only)
 
@@ -2729,10 +2746,20 @@ These codes have no section in the new layout. `PLUGIN001`, `PLUGIN002`, `PLUGIN
 | `PLUGIN017` | `InvalidEmissionArgument` | An emission call got an argument it cannot use |
 | `PLUGIN018` | `AssembleTypedIllegalBridge` | A structural emission call was made inside `assemble_typed` |
 | `PLUGIN019` | `PluginHelperNotEmitted` | A plugin function that needs a generated helper is called, but no block made the plugin emit it |
-| `CONC002` | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, most `auth.*`) outside a request handler |
+| `PLUGIN020` | `ArtifactKindUnsupported` | A plugin artifact declares a source kind the compiler does not support (was `PLUGIN-ARTIFACT-UNSUPPORTED`) |
+| `PLUGIN021` | `CallbackTargetMissing` | A bridge declares a callback whose `plugin_target` plugin is not loaded (was `PLUGIN-CALLBACK-TARGET-MISSING`) |
+| `PLUGIN022` | `CallbackConflict` | Two plugins declare a callback for the same bridge function and purpose (was `PLUGIN-CALLBACK-CONFLICT`) |
+| `PLUGIN023` | `BlockNameUnresolved` | A block no plugin of the file handles (§10.2) |
+| `PLUGIN024` | `ReservedBlockName` | A plugin registers a reserved block name (§10.2) |
+| `PLUGIN025` | `PluginManifestInvalid` | A `plugin.toml` is not valid TOML (§10.1, `LIB004`) |
+| `PLUGIN026` | `BridgeHostMismatch` | A call reaches a bridge function declared for other hosts than the build target (`LIB012`) |
+| `PLUGIN027` | `ArtifactEmissionFailed` | A plugin artifact could not be produced |
+| `CONC002` | `RequestContextOutsideHandler` | A request-context call or field (`req.*`, `res.*`, `session.*`, most `auth.*`) outside a request handler |
 | `CONC001` | retired | A `state:` variable may be used in a `background` line |
 
-`PLUGIN001` and `PLUGIN003` carry their code in the message text only (`cln compile --json` gives `"code": null`).
+Plugin errors carry their code like every other diagnostic: `error[PLUGIN003]: ...` in the text form, and the `code` field and the block's line with `cln compile --json`.
+
+> **Decided:** the `PLUGIN` and `CONC` codes exist only in old: plugins are old's library mechanism (new's library packages and `LIB` codes are class D), and request data outside a handler is a compiler check in old (SMB-02). Feedback asks new to define them (feedback-to-new, error codes).
 
 #### PLUGIN019 — Plugin Helper Not Emitted
 **Condition:** A plugin function marked `maps_to_helper` in `plugin.toml` (for example `auth.consumeResetToken`, helper `__auth_consumeResetToken`) is called, but no block of the program made the plugin emit the helper.
@@ -2749,9 +2776,9 @@ endpoints:
 ```
 
 #### CONC002 — Request Context Outside a Handler
-**Condition:** A request-context call (`req.*`, `res.*`, `session.*`, `auth.*` except `auth.hashPassword`, `auth.verifyPassword`, `auth.hasPermission`, `auth.createResetToken`, `auth.consumeResetToken`) outside a request handler. A function is a handler when it is a generated route function, has a parameter named `req` / `request` or of type `Request`, or is registered through a bridge that declares `registers_handler_at_arg`. A local variable of that name hides the namespace.
+**Condition:** A request-context call (`req.*`, `res.*`, `session.*`, `auth.*` except `auth.hashPassword`, `auth.verifyPassword`, `auth.hasPermission`, `auth.createResetToken`, `auth.consumeResetToken`) outside a request handler. A function is a handler when it is a generated route function, has a parameter named `req` / `request` or of type `Request`, is registered through a bridge that declares `registers_handler_at_arg`, or is emitted by a plugin with the request-handler flag (`_emit_function` flag 16, such as a `middleware Name` step). A local variable of that name hides the namespace.
 
-**Message (old):** `Request-context builtin 'session.get' is used outside a request handler (CONC002). Request-context values are only available inside endpoint handler functions (...). Move this call into a handler or pass the needed value as a parameter.`
+**Message (old):** `Request-context builtin 'session.get' is used outside a request handler. Request-context values are only available inside endpoint handler functions (...). Move this call into a handler or pass the needed value as a parameter.`
 
 ```clean
 // cln migrate: keep (fails: CONC002)
@@ -2761,15 +2788,15 @@ start:
 	print(session.get("x"))
 ```
 
-The check covers calls only: the field forms `req.path`, `req.params.id`, `req.headers` outside a handler are not reported.
+The field forms `req.path`, `req.params.id`, `req.headers` outside a handler are `CONC002` too.
 
-> **Differs from new:** new has no compiler code for request data outside a handler; in new it would be the server library's own diagnostic. Gap SMB-02.
+> **Not ported (class D):** in new, request data outside a handler would be the server library's own diagnostic, which needs the new library architecture.
 
 ---
 
 ## 11. Compilation Rules (COM)
 
-These codes report a fault inside the compiler, not in the program. None of `COM001`–`COM004` and `COM006` is reachable from valid or invalid source in the old compiler: every source error is reported earlier with its own code.
+These codes report a fault inside the compiler, or a source file it cannot read. None of `COM001`–`COM004` and `COM006` is reachable from valid or invalid source in the old compiler: every source error is reported earlier with its own code.
 
 ### COM001 — WASM Generation Error
 **Condition:** The code generator failed to produce valid WASM for a construct. Not reachable from source in the old compiler.
@@ -2784,16 +2811,7 @@ These codes report a fault inside the compiler, not in the program. None of `COM
 **Condition:** Multi-file compilation failed to resolve module dependencies. A missing import is `IMPORT002`, never `COM004`. The old compiler uses it only inside `cln migrate` (a quoted import of a missing file is noted as `Module error: Imported file '<path>' not found`); not reachable from `cln check` or `cln compile`.
 
 ### COM005 — Target Feature Unsupported
-**Condition (old):** The entry file of a package manifest cannot be read. `cln compile --json` reports it as `COM005` with the message `Package entry <path>: No such file or directory (os error 2)`. A missing file given on the command line is reported without a code (`Failed to read entry file: No such file or directory`).
-
-```text
-package: MyApp
-	entry: app/nothere.cln       // COM005: the entry file does not exist
-```
-
-There is no check that a build target supports a feature: there are no worlds, and a plugin or bridge function that a host lacks shows only when that host loads the program.
-
-> **Differs from new:** new's `COM005` is a target-world feature check; the old compiler uses the code for an entry file it cannot read. Gap SMB-03.
+Not available in the old toolchain: there is no check that a build target supports a feature. There are no worlds, and a plugin or bridge function that a host lacks shows only when that host loads the program. An entry file that cannot be read, which old reported as `COM005` before 0.33.238, is [`COM015`](#com015--source-file-unreadable).
 
 ### COM008 — Target Size Budget Exceeded
 Not available in the old toolchain: there is no size budget.
@@ -2802,7 +2820,7 @@ Not available in the old toolchain: there is no size budget.
 **Condition:** A function that passed semantic analysis could not be located during code generation. Defined but never emitted by the old compiler.
 
 ### COM009 — Internal Compiler Error
-Not available in the old toolchain as a code. An internal fault is reported as `COM001` or `COM003`, or the compiler stops with a Rust panic.
+**Condition:** The compiler broke one of its own rules: a check inside the compiler that has no code of its own failed. Always a compiler bug; report it. A Rust panic still prints a panic message without a code.
 
 ### COM010 — WIT Signature Mismatch
 Not available in the old toolchain: there is no WIT. The host contract is the bridge function list ([Host Bridge](../../spec/platform/HOST_BRIDGE.md), [function registry](../../spec/platform/function-registry.toml)).
@@ -2819,6 +2837,18 @@ Not available in the old toolchain: there is no `[security] allowedImports`.
 ### COM014 — Deprecated Interface Member
 Not available in the old toolchain.
 
+### COM015 — Source File Unreadable
+**Condition (old only):** The entry file given on the command line (`cln compile nothere.cln`) or in the package manifest's `entry:` cannot be read.
+
+**Messages (old):** `Failed to read entry file: No such file or directory (os error 2)`; `Package entry <path>: No such file or directory (os error 2)`
+
+```text
+package: MyApp
+	entry: app/nothere.cln       // COM015: the entry file does not exist
+```
+
+> **Decided:** new's `COM005` is a target-feature check, so old moved its unreadable-file case to the fresh number `COM015` (decision 1.10). Feedback asks new to register it.
+
 ### Retired COM codes
 
 `COM007` was never assigned in the old toolchain.
@@ -2831,12 +2861,12 @@ The new build-limit codes `BLD001`–`BLD003` (source file size, import depth, c
 
 The old multi-file compiler has two layout codes of its own:
 
-### BLD-LAYOUT — Obsolete Render Target Layout
+### BLD010 — Obsolete Render Target Layout
 **Condition:** The project still has `app/web/pages/`, has no `app/ui/web/pages/`, and an active plugin (`frame.ui`) owns folders under `app/ui/web`. Compilation stops.
 
 **Message (old):** ``Folder layout out of date: `app/web/` is no longer recognized. Move: `app/web/` → `app/ui/web/`, `app/ui/` (any non-target content) → `app/ui/shared/`. Update `entry:` in main.cln accordingly.``
 
-### BLD-MANIFEST — Code After Package Manifest
+### BLD011 — Code After Package Manifest
 **Condition:** A file whose first line is `package:` is the project manifest: it holds build settings only (`entry:`, `shared:`, `target:`, `plugins:`, `stripChecks:`), all indented under `package:`, and is never compiled itself. A second top-level line such as `start:` or `functions:` is this error.
 
 **Message (old):** ``` `start:` follows the `package:` manifest. A manifest file holds only build configuration; code after it is never compiled.```
@@ -2845,17 +2875,17 @@ The old multi-file compiler has two layout codes of its own:
 package: MyApp
 	entry: app/main.cln
 
-start:                           // BLD-MANIFEST
+start:                           // BLD011
 	print("x")
 ```
 
-> **Differs from new:** `BLD-LAYOUT` and `BLD-MANIFEST` do not follow the `PREFIX###` code form; new has neither (its project manifest is `clean.toml`). Gap SMB-04.
+> **Decided:** the `app/web/` layout check and the `package:` manifest are old's project layout (SMB-04), so old keeps both codes. They were `BLD-LAYOUT` and `BLD-MANIFEST` before 0.33.238 and took fresh numbers in the `PREFIX###` form (decision 1.10). New has neither (its project manifest is `clean.toml`); feedback asks new to register them.
 
 ---
 
 ## 13. Runtime Rules (RUN)
 
-A **trap** prints its message and stops the program; `onError` never sees it. A **failure** is handled by `onError`, and `error.code` gives its code ([Failures and traps](errors.md#failures-and-traps)). The old runtime prints a trap's message without its code.
+A **trap** prints its message and stops the program; `onError` never sees it. A **failure** is handled by `onError`, and `error.code` gives its code ([Failures and traps](errors.md#failures-and-traps)). A trap prints its code with its message: `error[RUN003]: division by zero`.
 
 ### RUN001 — Memory Violation
 **Condition:** WASM execution accessed memory outside its bounds. A trap. Not reachable from source in the old compiler: index and position errors are `RUN022`.
@@ -2864,9 +2894,9 @@ A **trap** prints its message and stops the program; `onError` never sees it. A 
 **Condition:** WASM stack overflow or underflow, for example recursion without an end. A trap; the runtime prints `wasm trap: call stack exhausted`.
 
 ### RUN003 — Arithmetic Error
-**Condition:** Integer `/` or `%` by zero (any integer size), and integer `^` with base 0 and a negative exponent, print `division by zero` and stop the program. A `number` divided by zero is not an error: `1.0 / 0.0` is infinity, `0.0 / 0.0` is not-a-number ([Arithmetic Operators](syntax/expressions.md#arithmetic-operators)).
+**Condition:** Integer `/` or `%` by zero (any integer size), and integer `^` with base 0 and a negative exponent, print `error[RUN003]: division by zero` and stop the program. A `number` divided by zero is not an error: `1.0 / 0.0` is infinity, `0.0 / 0.0` is not-a-number ([Arithmetic Operators](syntax/expressions.md#arithmetic-operators)).
 
-Integer arithmetic never wraps. On `integer` (64-bit), `integer:32u` and `integer:64u`, a `+`, `-`, `*`, `^`, unary `-` or `math.abs` result outside the type, and `MIN / -1`, print `integer overflow` and stop the program. Storing a run-time value into a sized integer type it does not fit is a catchable failure, `300 does not fit in integer:8`; with a constant it is `SEM001` at compile time.
+Integer arithmetic never wraps: an overflow is the trap [`RUN012`](#run012--integer-overflow). Storing a run-time value into a sized integer type it does not fit is a catchable failure, `300 does not fit in integer:8`; with a constant it is `SEM001` at compile time.
 
 ```clean
 start:
@@ -2878,16 +2908,16 @@ start:
 > **Decided:** division by zero and integer overflow are traps; a value that does not fit a sized type is a failure (decision 2.1, gaps ERR-01, ERR-03).
 
 ### RUN004 — Reference Error
-**Condition:** `value!` on a `none` value. A trap: `Reference error: `!` was applied to none`.
+**Condition:** `value!` on a `none` value. A trap: ``error[RUN004]: Reference error: `!` was applied to none``.
 
 ### RUN005 — Assertion Failure
 **Condition:** A contract was false at run time: a `before:` line when the function was called, an `after:` line when it returned, a class's `always:` after the constructor or before or after a public method, or a state's `always:` after a change ([Contracts](types/contracts.md)). A trap.
 
-**Messages (old):** `Contract violation: before failed at <function>:<line>` / `after failed at <function>:<line>`, `always failed in <Class> before|after <method>`, `always failed in state after <name> changed`; then `  Expression: <condition>` and, for state, `  Actual: <name> = <value>`.
+**Messages (old):** `error[RUN005]: Contract violation: before failed at <function>:<line>` / `after failed at <function>:<line>`, `always failed in <Class> before|after <method>`, `always failed in state after <name> changed`; then `  Expression: <condition>` and, for state, `  Actual: <name> = <value>`.
 
 ```clean
 start:
-	print(half(-2))        // Contract violation: before failed at half:7
+	print(half(-2))        // error[RUN005]: Contract violation: before failed at half:7
 
 functions:
 	integer half(integer n)
@@ -2919,7 +2949,34 @@ start:
 	print("parsed")
 ```
 
-The implementation-defined JSONTestSuite inputs are pinned in `clean-language-compiler/tests/cln/stdlib/json/implementation-defined.md`. `cln run` reports every JSON failure as `RUN006`; `clean-server` gives the codes above.
+The implementation-defined JSONTestSuite inputs are pinned in `clean-language-compiler/tests/cln/stdlib/json/implementation-defined.md`. `cln run` (clean-runner 0.2.13 or later) and `clean-server` give the codes above.
+
+### RUN012 — Integer Overflow
+**Condition:** On `integer` (64-bit), `integer:32u` and `integer:64u`, a `+`, `-`, `*`, `^`, unary `-` or `math.abs` result outside the type, and `MIN / -1`. A trap: `error[RUN012]: integer overflow`. (Integer overflow was part of `RUN003` before compiler 0.33.238.)
+
+```clean
+start:
+	integer big = 9223372036854775807
+	print(big + 1)        // error[RUN012]: integer overflow
+```
+
+> **Decided:** every integer overflow is a trap (decision 2.1), and new's `RUN012` names only signed-division overflow; old uses `RUN012` for all of them (decision 1.10). Feedback asks new to widen `RUN012`.
+
+### RUN013 — Invalid Integer Conversion
+**Condition:** `.toInteger()` of a `number` that is not-a-number or does not fit the integer type. A failure, not a trap: `onError` handles it and `error.code` is `"RUN013"`.
+
+**Message (old):** `NaN does not fit in integer` (or `<value> does not fit in integer`)
+
+```clean
+start:
+	number n = 0.0 / 0.0
+	integer i = n.toInteger() onError:
+		print(error.code default "none")      // RUN013
+		return
+	print(i)
+```
+
+> **Decided:** a conversion that does not fit is a failure the program can handle (TYP-05); new's `RUN013` is a trap. Feedback ECR-F1 asks new to make it a failure.
 
 ### RUN021 — `any` Conversion Failed
 **Condition:** A conversion out of `any` (`asInteger()`, `asNumber()`, `asString()`, `asBoolean()`, `asBytes()`, `asList()`, `asPairs()`, or `ClassName.fromData(value)`) found a type tag it does not accept ([The `any` type](types/type-system.md#the-any-type)). A failure.
@@ -2936,17 +2993,17 @@ start:
 ### RUN022 — Index Out of Range
 **Condition:** A position outside its value. A trap.
 
-- A list read, written or shrunk at an index outside `0` to `length() - 1` (`items[i]`, `items[i] = v`, `items.remove(i)`): `index <i> is outside a list of length <n>`. A matrix row index outside the matrix gives the same list message.
+- A list read, written or shrunk at an index outside `0` to `length() - 1` (`items[i]`, `items[i] = v`, `items.remove(i)`): `error[RUN022]: index <i> is outside a list of length <n>`. A matrix row index outside the matrix gives the same list message (open bug, issue filed: it should name the matrix).
 - A text position outside the text: `charAt(i)` and `charCodeAt(i)` need `0 <= i < length()`, `substring(start, end)` needs `0 <= start <= end <= length()`: `index <i> is outside a text of length <n>`, or `substring end <e> is before its start <s>`. Nothing is clamped.
 - A `bytes` read `data[i]` outside `0` to `length() - 1`: `index <i> is outside bytes of length <n>`. `data.slice(start, end)` clamps and never traps.
-- `first()` or `last()` on an empty list stops the program, without a message.
+- `first()` or `last()` on an empty list: `index 0 is outside a list of length 0`.
 
 Reading a missing element of an `any` value is not this code: it gives `none`.
 
 ### RUN023 — Matrix Size Mismatch
 **Condition:** A matrix operation got sizes it cannot combine. A trap.
 
-**Messages (old):** `matrix sizes do not match` (`+`, `-`, `*`), `matrix is not square` (`determinant()`, `inverse()`). A literal with rows of different lengths is `SEM001` at compile time (`The rows of a matrix have one length: row 0 has 1 items, row 1 has 2`). A square matrix with no inverse is not `RUN023`: `inverse()` raises the failure `matrix is singular`.
+**Messages (old):** `error[RUN023]: matrix sizes do not match` (`+`, `-`, `*`), `matrix is not square` (`determinant()`, `inverse()`). A literal with rows of different lengths is `SEM001` at compile time (`The rows of a matrix have one length: row 0 has 1 items, row 1 has 2`). A square matrix with no inverse is not `RUN023`: `inverse()` raises the failure `matrix is singular`.
 
 ### Other traps without a code
 

@@ -1,0 +1,12 @@
+// Test: bugfixes/codes_if_without_condition_is_syn005
+// Grammar: if_statement
+// Semantic: SYN005 — an incomplete construct
+// Fixed in: compiler 0.33.238
+// Issue: #160
+// Expected output:
+// Expected error:
+//   error[SYN005]: incomplete `if`: the condition is missing
+
+start:
+	if
+		print("x")

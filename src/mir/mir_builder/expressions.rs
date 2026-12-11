@@ -1726,9 +1726,10 @@ impl MirBuilder {
                         let default_id = self.build_expression(context, &default_expr)?;
                         mir_arguments.push(MirOperand::Value(default_id));
                     } else {
-                        return Err(vec![CompilerError::validation_error(
+                        return Err(vec![CompilerError::validation_error_with_code(
                             format!("Missing required argument for parameter '{}'", param_name),
                             expression.location.clone(),
+                            "FUNC002",
                         )]);
                     }
                 }
@@ -1759,12 +1760,11 @@ impl MirBuilder {
                     let given = mir_arguments.len().saturating_sub(1);
                     for (param_type, default) in constructor_params.into_iter().skip(given) {
                         let Some(default_expr) = default else {
-                            return Err(vec![CompilerError::validation_error(
+                            return Err(vec![CompilerError::validation_error_with_code(
                                 format!(
                                     "Missing a constructor argument of type {param_type:?}: the field has no starting value"
                                 ),
-                                expression.location.clone(),
-                            )]);
+                                expression.location.clone(), "FUNC002")]);
                         };
                         mir_arguments.push(MirOperand::Value(
                             self.build_expression(context, &default_expr)?,
@@ -2721,10 +2721,9 @@ impl MirBuilder {
                         _ => None,
                     };
                     let Some(pattern_id) = pattern_id else {
-                        return Err(vec![CompilerError::validation_error(
+                        return Err(vec![CompilerError::validation_error_with_code(
                             "string.matches() needs one of the supported pattern names as a string literal",
-                            expression.location.clone(),
-                        )]);
+                            expression.location.clone(), "SEM010")]);
                     };
 
                     let result_id = ValueId(context.function.next_value_id);
@@ -3548,12 +3547,13 @@ impl MirBuilder {
                         (ConcreteType::Any, "get") => {
                             // Get the key/index argument
                             if arguments.len() != 1 {
-                                return Err(vec![CompilerError::validation_error(
+                                return Err(vec![CompilerError::validation_error_with_code(
                                     format!(
                                         "any.get() expects 1 argument, got {}",
                                         arguments.len()
                                     ),
                                     expression.location.clone(),
+                                    "FUNC002",
                                 )]);
                             }
 
@@ -3716,7 +3716,7 @@ impl MirBuilder {
                             return Ok(result_id);
                         }
                         // The type checker accepts only the methods above on
-                        // an `any` (FUNC001); the fallback below would call
+                        // an `any` (SEM022); the fallback below would call
                         // an unrelated function.
                         (ConcreteType::Any, other) => {
                             return Err(vec![CompilerError::semantic_error_with_code(
@@ -3727,7 +3727,7 @@ impl MirBuilder {
                                         .to_string(),
                                 ),
                                 Some(expression.location.clone()),
-                                "FUNC001",
+                                "SEM022",
                             )]);
                         }
                         // For other built-in methods, fall back to treating as instance method

@@ -126,4 +126,4 @@ start:
 	print("hello")
 ```
 
-The invalid form is reported as `SYN001: Unexpected identifier at top level: "integer"`, with the help `Expected 'functions:', 'class', 'start:', or framework block`.
+The invalid form is reported as `SYN002: Unexpected identifier at top level: "integer"`, with the help `Expected 'functions:', 'class', 'start:', or framework block`.

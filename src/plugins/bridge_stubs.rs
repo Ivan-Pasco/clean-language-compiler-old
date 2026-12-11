@@ -10,7 +10,7 @@
 //! Fix: each linker registers **trap-on-call stubs** for every name owned
 //! by the other surface. Instantiation succeeds; a plugin that calls the
 //! wrong-context bridge (e.g. `_emit_function` from inside
-//! `lint_project`) traps with a `BRIDGE-WRONG-CONTEXT` diagnostic that
+//! `lint_project`) traps with a `PLUGIN017` diagnostic that
 //! Contract 5 §5 already routes into the LINT001 / expand-error surface.
 //!
 //! Reference: cross-component prompt `f9ee2728-8597-11f1-9d55-da25a95a496b`.
@@ -50,7 +50,7 @@ pub fn register_lint_stubs(linker: &mut Linker<PluginState>, context: &'static s
 }
 
 /// Register `name` as an `(i32 × arity) -> i32` import whose every call
-/// fails with a `BRIDGE-WRONG-CONTEXT` trap. The error is returned from the
+/// fails with a `PLUGIN017` trap. The error is returned from the
 /// host function (a wasm trap the caller reports), never raised as a panic:
 /// wasmtime resumes a host-function panic in the caller, which would crash
 /// the compiler instead of producing the diagnostic.
@@ -67,7 +67,7 @@ fn register_trap_stub(
     );
     linker.func_new("env", name, ty, move |_caller, _params, _results| {
         Err(wasmtime::Error::msg(format!(
-            "BRIDGE-WRONG-CONTEXT: `{name}` called during {context} pass"
+            "PLUGIN017: `{name}` called during {context} pass"
         )))
     })?;
     Ok(())
@@ -326,7 +326,7 @@ mod tests {
     }
 
     /// Calling a wrong-context bridge must fail the plugin call with the
-    /// BRIDGE-WRONG-CONTEXT trap, not panic the host.
+    /// PLUGIN017 trap, not panic the host.
     #[test]
     fn wrong_context_call_traps_without_panicking() {
         let engine = Engine::default();
@@ -357,7 +357,8 @@ mod tests {
             .expect_err("a wrong-context call must trap");
         assert!(
             format!("{err:?}")
-                .contains("BRIDGE-WRONG-CONTEXT: `_emit_function` called during lint"),
+                // Updated: convergence decision 01-core-syntax.md 1.10 — the trap carries PLUGIN017.
+                .contains("PLUGIN017: `_emit_function` called during lint"),
             "unexpected error: {err:?}"
         );
     }

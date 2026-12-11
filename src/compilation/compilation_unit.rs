@@ -99,6 +99,11 @@ pub struct CompiledModule {
     /// on plugin-emitted functions can point at the block.
     pub plugin_function_blocks: std::collections::HashMap<String, SourceLocation>,
 
+    /// Names of the functions a plugin emitted with the request-handler
+    /// flag (`_emit_function` flag 16): they run while a request is handled,
+    /// so request-context reads in them are not CONC002.
+    pub plugin_request_handlers: std::collections::HashSet<String>,
+
     /// Source location for error reporting
     pub location: SourceLocation,
 }
@@ -127,6 +132,7 @@ impl CompiledModule {
             plugin_expansion: None,
             plugin_generated: false,
             plugin_function_blocks: std::collections::HashMap::new(),
+            plugin_request_handlers: std::collections::HashSet::new(),
             location: SourceLocation {
                 file: file_path.to_string_lossy().to_string(),
                 line: 1,

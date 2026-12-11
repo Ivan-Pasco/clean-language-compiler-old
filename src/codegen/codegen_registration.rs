@@ -869,6 +869,20 @@ impl super::CodeGenerator {
         // to an integer: NaN and out-of-range values raise
         // "<value> does not fit in <type>" instead of saturating.
         let float_to_string_idx = required(self, "float_to_string")?;
+        // The failure carries the code RUN013 (InvalidIntegerConversion):
+        // `error.code` names it (decisions TYP-05, 1.10; gap ECR-13).
+        let raise_code_idx = required(self, "__err_raise_code")?;
+        let run013 = self.get_or_create_string_offset("RUN013")?;
+        let raise_run013_idx = self.register_function(
+            "__err_raise_run013",
+            &[WasmType::I32],
+            None,
+            &[
+                wasm_encoder::Instruction::LocalGet(0),
+                wasm_encoder::Instruction::I32Const(run013 as i32),
+                wasm_encoder::Instruction::Call(raise_code_idx),
+            ],
+        )?;
         for (name, wide, type_name) in [
             ("__number_to_integer", false, "integer:32"),
             ("__number_to_integer64", true, "integer"),
@@ -883,7 +897,7 @@ impl super::CodeGenerator {
                     wide,
                     float_to_string_idx,
                     concat_idx,
-                    err_raise_idx,
+                    raise_run013_idx,
                     message,
                 ),
             )?;
@@ -1577,6 +1591,18 @@ impl super::CodeGenerator {
             &pairs_has_instructions,
         )?;
         self.add_function_alias("pairs.has", pairs_has_idx);
+
+        // __pairs_remove(map_ptr: i32, key_ptr: i32)
+        // Removes the key's entry; a missing key changes nothing.
+        let pairs_remove_instructions = native_stdlib::pairs_ops::gen_pairs_remove(str_eq_idx);
+        let pairs_remove_idx = self.register_function_with_locals(
+            "__pairs_remove",
+            &[WasmType::I32, WasmType::I32],
+            None,
+            &[WasmType::I32, WasmType::I32, WasmType::I32], // count, i, entry_ptr
+            &pairs_remove_instructions,
+        )?;
+        self.add_function_alias("pairs.remove", pairs_remove_idx);
 
         // __pairs_len(map_ptr: i32) -> i32
         // Returns the number of entries currently stored.

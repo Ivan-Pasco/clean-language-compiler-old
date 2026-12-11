@@ -45,7 +45,7 @@ start:
 	print(utils.multiply(4, 2))    // 8
 ```
 
-Writing `add(5, 3)` here is `SEM007` "Function 'add' is not in scope". Class names are used without a prefix.
+Writing `add(5, 3)` here is `FUNC001` "Function 'add' is not in scope". Class names are used without a prefix.
 
 ### Import Section Syntax
 
@@ -86,7 +86,7 @@ These forms are errors:
 
 **Other rules:**
 
-- There is no single-line form: `import "utils.cln"` is `SYN001` "Expected ':' after 'import'. Use the block form". `import: utils` on one line is also `SYN001`.
+- There is no single-line form: `import "utils.cln"` is `SYN002` "Expected ':' after 'import'. Use the block form". `import: utils` on one line is also `SYN002`.
 - An item listed twice in one `import:` section is `IMPORT004` "Duplicate import item".
 - Relative paths (`./utils`, `../lib/utils`) are not import paths.
 
@@ -109,7 +109,7 @@ cln build main.cln -O3
 
 When the file given is a package manifest (first line `package:`), the compiler reads its `entry:` and `shared:` settings and compiles the entry module; the manifest itself is never compiled. Its `stripChecks: true` line removes the `after:` and `always:` checks from every build of the project, whichever file the build starts from ([Contracts §6](types/contracts.md#6-runtime-cost-and-stripchecks)).
 
-**`shared:` only says which folders are compiled with the program.** Their files are compiled, and libraries find their pages, components and data models there, but a file of a `shared:` folder is a file like any other: a file that uses its names lists it in `import:`, its functions are called through its file name (`utils.add()`), and its classes keep their names (`Box(2)`). A file of the program that uses a name of another file it does not import is `SEM007` ("Class 'Box' is declared in app/lib/Box, which this file does not import"); `cln migrate` adds the import and the file name.
+**`shared:` only says which folders are compiled with the program.** Their files are compiled, and libraries find their pages, components and data models there, but a file of a `shared:` folder is a file like any other: a file that uses its names lists it in `import:`, its functions are called through its file name (`utils.add()`), and its classes keep their names (`Box(2)`). A file of the program that uses a name of another file it does not import is `SEM020` ("Class 'Box' is declared in app/lib/Box, which this file does not import"); `cln migrate` adds the import and the file name.
 
 > **Not ported (class D):** new compiles every `.cln` file under `app/` plus the library sources in `clean.lock`; `cln build` takes no file argument and has no `-L` or `-O` flags. This needs the new project model (batch 2 "Not ported"). Gap MOD-08.
 
@@ -159,7 +159,7 @@ start:
 	print(counter.one())     // 1
 ```
 
-**A file sees only what it imports.** If `main.cln` imports `app/mathHelpers`, and `mathHelpers.cln` imports `app/utils`, then `main.cln` cannot call `utils.add()` until it lists `app/utils` itself. Using it is `SEM007` "'utils' is not imported in this file, so 'utils.add' is not in scope".
+**A file sees only what it imports.** If `main.cln` imports `app/mathHelpers`, and `mathHelpers.cln` imports `app/utils`, then `main.cln` cannot call `utils.add()` until it lists `app/utils` itself. Using it is `SEM002` "'utils' is not imported in this file, so 'utils.add' is not in scope".
 
 > **Decided:** only the entry file may have `start:`; a `start:` in an imported file is an error (decision 2.4, batch 2).
 

@@ -1,0 +1,16 @@
+// Test: bugfixes/codes_undeclared_class_is_sem020
+// Grammar: function_call
+// Semantic: SEM020 — calling a class that is not declared
+// Fixed in: compiler 0.33.238
+// Issue: #160, #167
+// Expected output:
+// Expected error:
+//   error[SEM020]: Class 'Users' is not declared
+
+start:
+	User u = Users()
+	print(u.name)
+
+class User
+	public:
+		string name = ""

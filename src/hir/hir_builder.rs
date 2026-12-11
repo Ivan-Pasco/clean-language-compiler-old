@@ -181,6 +181,10 @@ pub struct HirBuilder {
     /// The automatic constructor of each class that declares none
     /// (decision 2.10), by class name.
     automatic_constructors: std::collections::HashMap<String, Constructor>,
+    /// Classes declared in the other files of the build, by name: a child
+    /// whose parent is in another file gets its automatic constructor from
+    /// the whole chain (decision 2.10).
+    external_classes: std::collections::HashMap<String, crate::ast::Class>,
     /// Nesting depth: 0 = top-level, >0 = inside a function/block.
     /// Used to enforce that apply blocks and import statements may only
     /// appear at the top level of a program.
@@ -290,6 +294,7 @@ impl HirBuilder {
             constant_bindings: std::collections::HashSet::new(),
             file_constants: std::collections::HashMap::new(),
             automatic_constructors: std::collections::HashMap::new(),
+            external_classes: std::collections::HashMap::new(),
             scope_depth: 0,
             named_arg_registry: std::collections::HashMap::new(),
             validator_fields: std::collections::HashMap::new(),
@@ -322,8 +327,9 @@ impl HirBuilder {
     /// of the same build.
     pub fn collect_signatures(
         program: &Program,
+        external_classes: &std::collections::HashMap<String, crate::ast::Class>,
     ) -> std::collections::HashMap<String, CallableSignature> {
-        let mut builder = HirBuilder::new();
+        let mut builder = HirBuilder::new().with_external_classes(external_classes.clone());
         let _ = builder.collect_automatic_constructors(program);
         builder.prescan_signatures(program);
         builder.named_arg_registry
@@ -332,6 +338,16 @@ impl HirBuilder {
     /// Signatures declared in the other files of the build: a call with
     /// named arguments to a function or class of another file reorders
     /// them like a call in the same file. The file's own declarations win.
+    /// Install the classes of the other files of the build (see
+    /// `external_classes`).
+    pub fn with_external_classes(
+        mut self,
+        classes: std::collections::HashMap<String, crate::ast::Class>,
+    ) -> Self {
+        self.external_classes = classes;
+        self
+    }
+
     pub fn with_external_signatures(
         mut self,
         signatures: std::collections::HashMap<String, CallableSignature>,
@@ -502,7 +518,7 @@ impl HirBuilder {
                     format!("{name}(req)")
                 };
                 return Err(CompilerError::semantic_error_with_code(
-                    format!("FUNC011: {name} takes the request first: write {form}"),
+                    format!("{name} takes the request first: write {form}"),
                     Some(form),
                     Some(location),
                     "FUNC011",
@@ -732,7 +748,7 @@ impl HirBuilder {
                 // Unknown callee — named args not supported (FUNC008).
                 Err(CompilerError::semantic_error_with_code(
                     format!(
-                        "FUNC008: named arguments are not supported for unknown or built-in \
+                        "named arguments are not supported for unknown or built-in \
                          function `{}`; only user-defined functions with known parameter lists \
                          support named arguments",
                         callee
@@ -775,11 +791,23 @@ impl HirBuilder {
     /// must declare one and call `base(...)`, CLASS011), when the parent is
     /// not declared in this file, or when the class has no fields.
     fn collect_automatic_constructors(&mut self, program: &Program) -> Result<(), CompilerError> {
-        let classes: HashMap<&str, &Class> = program
-            .classes
+        let external = std::mem::take(&mut self.external_classes);
+        let result = self.collect_automatic_constructors_with(program, &external);
+        self.external_classes = external;
+        result
+    }
+
+    fn collect_automatic_constructors_with(
+        &mut self,
+        program: &Program,
+        external: &std::collections::HashMap<String, crate::ast::Class>,
+    ) -> Result<(), CompilerError> {
+        // The file's own classes win over another file's of the same name.
+        let mut classes: HashMap<&str, &Class> = external
             .iter()
-            .map(|c| (c.name.as_str(), c))
+            .map(|(name, c)| (name.as_str(), c))
             .collect();
+        classes.extend(program.classes.iter().map(|c| (c.name.as_str(), c)));
         for class in &program.classes {
             if let Some(constructor) = &class.constructor {
                 if constructor.body.is_empty() {
@@ -1549,10 +1577,17 @@ impl HirBuilder {
                             ),
                         )
                     };
-                    return Err(CompilerError::syntax_error(
+                    // A block no library handles is PLUGIN023 (gap BH-04);
+                    // a misspelled `libraries:` header is a syntax error.
+                    return Err(CompilerError::syntax_error_with_code(
                         msg,
                         Some(help),
                         location.clone(),
+                        if looks_like_plugins_alias {
+                            "SYN002"
+                        } else {
+                            "PLUGIN023"
+                        },
                     ));
                 }
                 // `build: stripChecks = ...` is read by `resolve_build_setting`,
@@ -2505,10 +2540,9 @@ impl HirBuilder {
             // (grammar.ebnf line ~426: statement includes apply_block).
             if let Statement::Import { location, .. } = stmt {
                 let loc = location.clone().unwrap_or_default();
-                return Err(CompilerError::validation_error(
+                return Err(CompilerError::validation_error_with_code(
                     "import statements must appear at the top level of a program, not inside a function or block",
-                    loc,
-                ));
+                    loc, "SYN002"));
             }
 
             // Special handling for TypeApplyBlock - expand into multiple statements
@@ -3340,7 +3374,7 @@ impl HirBuilder {
                         "a `later` line with an `onError:` block needs its type: `later integer n = start f() onError:`".to_string(),
                         None,
                         Some(at.clone()),
-                        "SYN001",
+                        "SYN005",
                     ));
                 }
                 let hir_expr = self.build_expression(expression)?;
@@ -3977,7 +4011,7 @@ impl HirBuilder {
                 label, location, ..
             } => Err(CompilerError::semantic_error_with_code(
                 format!(
-                    "FUNC008: named argument `{}:` used outside of a function call argument list",
+                    "named argument `{}:` used outside of a function call argument list",
                     label
                 ),
                 Some(

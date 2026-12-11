@@ -874,7 +874,7 @@ impl WasmPluginAdapter {
         let error_summary = self.route_typed_diagnostics(what, &diagnostics);
         if status != 0 || saw_error {
             return Err(anyhow!(
-                "plugin `{}` failed typed {} (return={}, errors: {})",
+                "plugin `{}` failed {} (return={}, errors: {})",
                 self.name,
                 what,
                 status,
@@ -893,7 +893,7 @@ impl WasmPluginAdapter {
     ) -> Option<String> {
         for diag in diagnostics {
             if diag.severity >= 2 {
-                tracing::error!(
+                tracing::debug!(
                     target: "compiler::plugins::typed_emission",
                     plugin = %self.name,
                     call = what,
@@ -2647,63 +2647,48 @@ impl WasmPluginAdapter {
     // FILE NAMESPACE - File operations (stubs)
     // =========================================
     fn register_file_functions(linker: &mut Linker<PluginState>) -> Result<()> {
-        // env.file_write
+        // The plugin sandbox has no file access: a plugin that calls a
+        // file function fails with a plugin error naming the function,
+        // instead of reading "" or pretending a write succeeded.
+        fn no_file_access(function: &str) -> wasmtime::Error {
+            wasmtime::Error::new(PluginRaisedError(format!(
+                "`file.{}` is not available inside a plugin: the plugin sandbox has no file access",
+                function
+            )))
+        }
         linker.func_wrap(
             "env",
             "file_write",
-            |_: Caller<'_, PluginState>,
-             _path_ptr: i32,
-             _path_len: i32,
-             _content_ptr: i32,
-             _content_len: i32|
-             -> i32 {
-                0 // Success
+            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("write"))
             },
         )?;
-
-        // env.file_read
         linker.func_wrap(
             "env",
             "file_read",
-            |mut caller: Caller<'_, PluginState>,
-             _path_ptr: i32,
-             _path_len: i32,
-             _buf_ptr: i32|
-             -> i32 {
-                // Return empty content
-                write_clean_string(&mut caller, b"")
+            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("read"))
             },
         )?;
-
-        // env.file_exists
         linker.func_wrap(
             "env",
             "file_exists",
-            |_: Caller<'_, PluginState>, _path_ptr: i32, _path_len: i32| -> i32 {
-                0 // File does not exist
+            |_: Caller<'_, PluginState>, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("exists"))
             },
         )?;
-
-        // env.file_delete
         linker.func_wrap(
             "env",
             "file_delete",
-            |_: Caller<'_, PluginState>, _path_ptr: i32, _path_len: i32| -> i32 {
-                0 // Success
+            |_: Caller<'_, PluginState>, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("delete"))
             },
         )?;
-
-        // env.file_append
         linker.func_wrap(
             "env",
             "file_append",
-            |_: Caller<'_, PluginState>,
-             _path_ptr: i32,
-             _path_len: i32,
-             _content_ptr: i32,
-             _content_len: i32|
-             -> i32 {
-                0 // Success
+            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("append"))
             },
         )?;
 
@@ -4318,17 +4303,12 @@ fn describe_plugin_trap(err: &wasmtime::Error, context: &str) -> String {
     if matches!(trap, Some(wasmtime::Trap::Interrupt)) {
         let timeout = super::wasm_loader::plugin_timeout_secs();
         format!(
-            "{}\n\n\
-            note: this plugin call exceeded the configured timeout ({} s).\n\
-                  the WASM backtrace above shows where the plugin was\n\
-                  running when the deadline expired — that path is either\n\
-                  in an infinite loop or genuinely too slow for this\n\
-                  workload. raise the budget with CLN_PLUGIN_TIMEOUT_SECS=N\n\
-                  (or CLN_PLUGIN_TIMEOUT_SECS=0 to disable the deadline)\n\
-                  and re-run to confirm. report a compiler bug if the\n\
-                  backtrace points at a small plugin function that\n\
-                  obviously terminates on the given input.",
-            base, timeout,
+            "plugin call {} did not finish within the configured timeout ({} s)\n\n\
+            note: the plugin is either in an endless loop or too slow for this\n\
+                  input. Raise the budget with CLN_PLUGIN_TIMEOUT_SECS=N\n\
+                  (or CLN_PLUGIN_TIMEOUT_SECS=0 to disable the deadline) and\n\
+                  re-run to confirm.",
+            context, timeout,
         )
     } else {
         base

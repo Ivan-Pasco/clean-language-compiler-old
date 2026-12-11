@@ -222,7 +222,7 @@ functions:
 - The focused element is kept when it has a counterpart in the new HTML.
 - Elements with `data-component` are compared by attributes only.
 
-**Browser only.** A call reached from server code is a compile error (`BRIDGE-HOST-MISMATCH`, §31.3).
+**Browser only.** A call reached from server code is a compile error (`PLUGIN026`, §31.3).
 
 ---
 
@@ -264,7 +264,7 @@ component UserList:
 
 **The browser part of a component stays out of a server build.** A component's handler exports and hydration exports (`<n>_mount`, `<n>_select`, `<n>_mounted`, `<n>_refresh`, ...) are browser-only code: a server build leaves them out, and the browser module `frontend.wasm` holds them. A build is classified `server` or `browser` by `--target`, or by the bridge functions it reaches.
 
-**A call to a browser function from server code is a compile error.** The browser functions (`ui.*` except the rendering helpers, `storage.local.*`, `storage.session.*`, `toast.*`) are declared `hosts = ["browser"]`. When code a server build runs (`start:`, an endpoint, a page companion, a function they call) reaches one, the build fails with `BRIDGE-HOST-MISMATCH: bridge function `_ui_add_class` is declared for hosts ["browser"], but this build targets host class `server``. A component's methods are compiled into the server module for rendering, but only the browser calls its handlers, so a handler may call browser functions. clean-server registers no stub for any browser function.
+**A call to a browser function from server code is a compile error.** The browser functions (`ui.*` except the rendering helpers, `storage.local.*`, `storage.session.*`, `toast.*`) are declared `hosts = ["browser"]`. When code a server build runs (`start:`, an endpoint, a page companion, a function they call) reaches one, the build fails with `PLUGIN026: bridge function `_ui_add_class` is declared for hosts ["browser"], but this build targets host class `server``. A component's methods are compiled into the server module for rendering, but only the browser calls its handlers, so a handler may call browser functions. clean-server registers no stub for any browser function.
 
 ### 31.4 Typed signatures for tooling
 

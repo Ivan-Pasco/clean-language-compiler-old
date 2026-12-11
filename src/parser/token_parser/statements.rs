@@ -273,6 +273,22 @@ impl TokenParser {
         missing_name: &str,
     ) -> Result<Statement, CompilerError> {
         let Some(name) = self.try_extract_var_name() else {
+            // A keyword where the name goes is a reserved name (SYN009,
+            // decision 1.10): `integer for = 3`.
+            // `require` / `ensure` are removed forms, not reserved words.
+            let spelling = self.current_kind().to_string();
+            let removed_form =
+                matches!(self.current_kind(), TokenKind::Require | TokenKind::Ensure);
+            if !removed_form
+                && crate::lexer::specification_token::Keywords::lookup(&spelling).is_some()
+            {
+                return Err(CompilerError::syntax_error_with_code(
+                    format!("`{spelling}` is reserved and cannot be used as a name"),
+                    Some("Choose another name for the variable".to_string()),
+                    Some(self.current().location.clone()),
+                    "SYN009",
+                ));
+            }
             return Err(CompilerError::parse_error(
                 missing_name.to_string(),
                 Some(self.current().location.clone()),
@@ -392,7 +408,7 @@ impl TokenParser {
                     "Write `ValidationResult result = {first_name}.check(input)` and test `result.ok`"
                 )),
                 Some(first_location),
-                "SYN001",
+                "SYN002",
             ));
         }
 
@@ -411,7 +427,7 @@ impl TokenParser {
                 "a `validator` block is declared at the top level of a file".to_string(),
                 Some("Move the block out of the function, above `functions:`".to_string()),
                 Some(location),
-                "SYN001",
+                "SYN002",
             ));
         }
 
@@ -813,6 +829,7 @@ impl TokenParser {
         let if_indent_level = self.get_current_indent_level();
 
         let if_token = self.expect(&TokenKind::If)?;
+        self.require_condition("if")?;
         self.skip_whitespace();
 
         let condition = self.parse_expression()?;
@@ -848,6 +865,25 @@ impl TokenParser {
         })
     }
 
+    /// The condition of an `if` or `while` is on its header line: a header
+    /// that ends right after the keyword is SYN005 (decision 1.10).
+    fn require_condition(&self, keyword: &str) -> Result<(), CompilerError> {
+        if matches!(
+            self.current_kind(),
+            TokenKind::Newline | TokenKind::Indent(_) | TokenKind::Dedent(_) | TokenKind::Eof
+        ) {
+            return Err(CompilerError::syntax_error_with_code(
+                format!("incomplete `{keyword}`: the condition is missing"),
+                Some(format!(
+                    "Write the condition after `{keyword}`, e.g. `{keyword} count > 0`"
+                )),
+                Some(self.current().location.clone()),
+                "SYN005",
+            ));
+        }
+        Ok(())
+    }
+
     /// Parse while statement: while condition
     ///     body
     pub(super) fn parse_while(&mut self) -> Result<Statement, CompilerError> {
@@ -855,6 +891,7 @@ impl TokenParser {
         let while_indent_level = self.get_current_indent_level();
 
         let while_token = self.expect(&TokenKind::While)?;
+        self.require_condition("while")?;
         self.skip_whitespace();
 
         let condition = self.parse_expression()?;

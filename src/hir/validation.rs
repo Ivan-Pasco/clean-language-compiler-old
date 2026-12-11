@@ -86,7 +86,25 @@ pub struct ValidationContext {
     /// Validation errors and warnings
     pub errors: Vec<CompilerError>,
     pub warnings: Vec<CompilerError>,
+
+    /// Undefined-variable errors (SEM002) of the function being validated:
+    /// the name and the index of its error. A later declaration of the name
+    /// turns the error into SCOPE001 (used before its declaration).
+    pub undefined_uses: Vec<(String, usize)>,
+
+    /// Loops around the statement being validated in the current function:
+    /// `break` / `continue` with none is SEM027, the same check code
+    /// generation makes, so `cln check` reports it too.
+    pub loop_depth: usize,
+
+    /// Blocks open around the statement being validated (a function body
+    /// is the first). More than `MAX_BLOCK_NESTING` nested blocks is SCOPE003.
+    pub block_depth: usize,
 }
+
+/// The deepest block nesting a function may use (SCOPE003): a function
+/// body holds at most this many blocks inside one another.
+pub const MAX_BLOCK_NESTING: usize = 50;
 
 impl Default for ValidationContext {
     fn default() -> Self {
@@ -113,6 +131,9 @@ impl ValidationContext {
             registered_literals: HashMap::new(),
             literal_uses: Vec::new(),
             errors: Vec::new(),
+            undefined_uses: Vec::new(),
+            loop_depth: 0,
+            block_depth: 0,
             warnings: Vec::new(),
         }
     }
@@ -239,7 +260,7 @@ impl HirValidator {
     /// available so every plugin declaring `registers_handler_at_arg` in
     /// plugin.toml is honored.
     ///
-    /// On success returns the warnings found (FUNC005, CLASS004, ...);
+    /// On success returns the warnings found (FUNC005, ...);
     /// on failure returns the errors.
     pub fn validate(hir: &HirProgram) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
         Self::validate_with_handler_bridges(hir, &[])
@@ -261,7 +282,13 @@ impl HirValidator {
         hir: &HirProgram,
         extra_handler_bridges: &[(String, usize)],
     ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
-        Self::validate_with_plugin_rules(hir, extra_handler_bridges, &[], &HashSet::new())
+        Self::validate_with_plugin_rules(
+            hir,
+            extra_handler_bridges,
+            &[],
+            &HashSet::new(),
+            &HashSet::new(),
+        )
     }
 
     /// Same as [`validate_with_handler_bridges`], also given the plugins'
@@ -273,9 +300,15 @@ impl HirValidator {
         extra_handler_bridges: &[(String, usize)],
         literal_rules: &[(Vec<String>, crate::plugins::RegisteredLiteralRule)],
         removed_namespaces: &HashSet<String>,
+        plugin_request_handlers: &HashSet<String>,
     ) -> Result<Vec<CompilerError>, Vec<CompilerError>> {
         let mut context = ValidationContext::new();
         context.handler_bridges = extra_handler_bridges.to_vec();
+        // Functions a plugin emitted with the request-handler flag
+        // (`_emit_function` flag 16, plugin-contract.md) are handlers too.
+        context
+            .plugin_registered_handlers
+            .extend(plugin_request_handlers.iter().cloned());
         context
             .plugin_namespaces
             .extend(removed_namespaces.iter().cloned());
@@ -359,13 +392,28 @@ impl HirValidator {
 
         // Collect classes
         for class in &hir.classes {
-            if context.classes.contains_key(&class.name) {
-                // SEM003: class declared more than once.
-                context.error_with_code(
-                    &format!("Class '{}' is already defined", class.name),
-                    class.location.clone(),
-                    "SEM003",
-                );
+            if let Some(existing) = context.classes.get(&class.name) {
+                let first_file = existing.location.file.clone();
+                let this_file = class.location.file.clone();
+                if !first_file.is_empty() && !this_file.is_empty() && first_file != this_file {
+                    // IMPORT005: two files of the program declare the same
+                    // class name (decision MOD-17).
+                    context.error_with_code(
+                        &format!(
+                            "'{}' is declared in both '{}' and '{}'",
+                            class.name, first_file, this_file
+                        ),
+                        class.location.clone(),
+                        "IMPORT005",
+                    );
+                } else {
+                    // SEM003: class declared more than once in one file.
+                    context.error_with_code(
+                        &format!("Class '{}' is already defined", class.name),
+                        class.location.clone(),
+                        "SEM003",
+                    );
+                }
             } else {
                 context.classes.insert(class.name.clone(), class.clone());
             }
@@ -797,9 +845,10 @@ impl HirValidator {
     fn validate_import(context: &mut ValidationContext, import: &HirImport) {
         // Basic validation - ensure module name is not empty
         if import.module_name.is_empty() {
-            context.error(
+            context.error_with_code(
                 "Import module name cannot be empty",
                 import.location.clone(),
+                "SYN005",
             );
         }
 
@@ -851,6 +900,8 @@ impl HirValidator {
 
     /// Validate a function
     fn validate_function(context: &mut ValidationContext, function: &HirFunction) {
+        context.undefined_uses.clear();
+        context.loop_depth = 0;
         // Set return type context
         let old_return_type = context.current_return_type.clone();
         context.current_return_type = function.return_type.clone();
@@ -929,6 +980,8 @@ impl HirValidator {
 
     /// Validate the start function
     fn validate_start_function(context: &mut ValidationContext, function: &HirFunction) {
+        context.undefined_uses.clear();
+        context.loop_depth = 0;
         // Start function must have no parameters
         if !function.parameters.is_empty() {
             context.error_with_code(
@@ -1040,20 +1093,11 @@ impl HirValidator {
         }
 
         // Validate constructor
+        // Every class has a constructor, its own or the automatic one, also
+        // when its parent is in another file (decision 2.10): the old
+        // CLASS004 warning is retired.
         if let Some(constructor) = &class.constructor {
             Self::validate_constructor(context, constructor, &class.name);
-        } else if !class.fields.is_empty() && class.fields.iter().any(|f| f.initializer.is_none()) {
-            // CLASS004: class has uninitialized fields but declares no constructor.
-            // This is a warning because the compiler may synthesize a default constructor,
-            // but the programmer should be explicit about field initialization.
-            context.warning_with_code(
-                &format!(
-                    "Class '{}' has fields without initializers but declares no constructor",
-                    class.name
-                ),
-                class.location.clone(),
-                "CLASS004",
-            );
         }
 
         // CLASS003 (CLS-15): a field and a method may not share a name; a
@@ -1083,7 +1127,7 @@ impl HirValidator {
                         class.name
                     ),
                     method.location.clone(),
-                    "SEM006",
+                    "CLASS013",
                 );
             }
         }
@@ -1191,6 +1235,8 @@ impl HirValidator {
 
     /// Validate a method
     fn validate_method(context: &mut ValidationContext, method: &HirMethod) {
+        context.undefined_uses.clear();
+        context.loop_depth = 0;
         let old_return_type = context.current_return_type.clone();
         context.current_return_type = Some(method.return_type.clone());
 
@@ -1258,6 +1304,24 @@ impl HirValidator {
 
     /// Validate a block of statements
     fn validate_block(context: &mut ValidationContext, block: &HirBlock) {
+        // The function body is depth 1; each block inside it one more.
+        if context.block_depth > MAX_BLOCK_NESTING {
+            context.error_with_code(
+                &format!(
+                    "Blocks are nested more than {MAX_BLOCK_NESTING} levels deep; \
+                     move the inner part into a function"
+                ),
+                block.location.clone(),
+                "SCOPE003",
+            );
+            return;
+        }
+        context.block_depth += 1;
+        Self::validate_block_statements(context, block);
+        context.block_depth -= 1;
+    }
+
+    fn validate_block_statements(context: &mut ValidationContext, block: &HirBlock) {
         // CLASS005: `ensure` must appear before any non-require/non-ensure logic.
         // Track whether we have seen a statement that is neither `require` nor `ensure`.
         let mut seen_non_contract = false;
@@ -1287,6 +1351,28 @@ impl HirValidator {
     }
 
     /// Validate a statement
+    /// `name` is declared here: an earlier "Undefined variable" for it in the
+    /// same function was a use before its declaration (SCOPE001, decision
+    /// 1.10).
+    fn mark_used_before_declaration(context: &mut ValidationContext, name: &str) {
+        let uses: Vec<usize> = context
+            .undefined_uses
+            .iter()
+            .filter(|(used, _)| used == name)
+            .map(|(_, index)| *index)
+            .collect();
+        context.undefined_uses.retain(|(used, _)| used != name);
+        for index in uses {
+            if let Some(CompilerError::Validation { context: error }) =
+                context.errors.get_mut(index)
+            {
+                error.message = format!("Variable '{name}' is used before its declaration");
+                error.help = Some(format!("Declare `{name}` before the line that uses it"));
+                error.error_code = Some("SCOPE001".to_string());
+            }
+        }
+    }
+
     fn validate_statement(context: &mut ValidationContext, statement: &HirStatement) {
         match statement {
             HirStatement::VariableDeclaration {
@@ -1313,6 +1399,7 @@ impl HirValidator {
                     }
                 }
 
+                Self::mark_used_before_declaration(context, name);
                 context.declare_variable(name.clone(), var_type.clone());
             }
 
@@ -1382,7 +1469,9 @@ impl HirValidator {
                         location: body.location.clone(),
                     },
                 );
+                context.loop_depth += 1;
                 Self::validate_block(context, body);
+                context.loop_depth -= 1;
                 context.pop_scope();
             }
 
@@ -1392,7 +1481,9 @@ impl HirValidator {
                 Self::validate_expression(context, condition);
 
                 context.push_scope();
+                context.loop_depth += 1;
                 Self::validate_block(context, body);
+                context.loop_depth -= 1;
                 context.pop_scope();
             }
 
@@ -1432,15 +1523,27 @@ impl HirValidator {
                 let _ = location;
             }
 
-            HirStatement::Break { .. } => {
-                // Break statements are validated for loop context at compile time
-                // No additional validation needed here
+            HirStatement::Break { location } | HirStatement::Continue { location }
+                if context.loop_depth == 0 =>
+            {
+                let keyword = if matches!(statement, HirStatement::Break { .. }) {
+                    "break"
+                } else {
+                    "continue"
+                };
+                context.errors.push(CompilerError::semantic_error_with_code(
+                    format!("`{keyword}` is outside a loop"),
+                    Some(if keyword == "break" {
+                        "there is no loop here to leave; `return` ends the function".to_string()
+                    } else {
+                        "there is no loop here to continue; `return` ends the function".to_string()
+                    }),
+                    Some(location.clone()),
+                    "SEM027",
+                ));
             }
 
-            HirStatement::Continue { .. } => {
-                // Continue statements are validated for loop context at compile time
-                // No additional validation needed here
-            }
+            HirStatement::Break { .. } | HirStatement::Continue { .. } => {}
 
             HirStatement::Require { condition, .. } => {
                 // Validate the condition expression
@@ -1530,9 +1633,9 @@ impl HirValidator {
                     && !is_class_field
                     && !Self::is_registry_alias_namespace(name)
                 {
-                    // SEM007: emit a context-aware message for well-known
-                    // plugin-injected implicit variables so developers get
-                    // actionable guidance rather than a generic error.
+                    // SEM002 (decision 1.10, gap ECR-08): a context-aware
+                    // message for well-known plugin-injected implicit
+                    // variables so developers get actionable guidance.
                     const SERVER_IMPLICIT_VARS: &[&str] = &["req", "res", "session"];
                     if SERVER_IMPLICIT_VARS.contains(&name.as_str()) {
                         context.error_with_code(
@@ -1545,7 +1648,7 @@ impl HirValidator {
                                 name, name
                             ),
                             location.clone(),
-                            "SEM007",
+                            "SEM002",
                         );
                     } else {
                         context.error_with_code(
@@ -1553,6 +1656,8 @@ impl HirValidator {
                             location.clone(),
                             "SEM002",
                         );
+                        let index = context.errors.len() - 1;
+                        context.undefined_uses.push((name.clone(), index));
                     }
                 }
             }
@@ -1668,7 +1773,7 @@ impl HirValidator {
                             context.error_with_code(
                                 &format!(
                                     "Request-context builtin '{}.{}' is used outside a request \
-                                     handler (CONC002). Request-context values are only available \
+                                     handler. Request-context values are only available \
                                      inside endpoint handler functions (e.g. `GET /path:`, \
                                      `POST /path:`, or functions that receive a `Request` \
                                      parameter). Move this call into a handler or pass the needed \
@@ -1699,7 +1804,11 @@ impl HirValidator {
 
                 // Basic method name validation (detailed type checking in Stage 5)
                 if method.is_empty() {
-                    context.error("Method name cannot be empty", location.clone());
+                    context.error_with_code(
+                        "Method name cannot be empty",
+                        location.clone(),
+                        "SYN005",
+                    );
                 }
             }
 
@@ -1708,10 +1817,46 @@ impl HirValidator {
                 field,
                 location,
             } => {
+                // CONC002 also covers request data read as a field
+                // (`req.path`, `req.params.id`), not only calls.
+                if !context.inside_request_handler {
+                    if let HirExpression::Variable {
+                        name: recv_name, ..
+                    } = object.as_ref()
+                    {
+                        let is_class_field = context
+                            .current_class
+                            .as_deref()
+                            .map(|cn| {
+                                Self::class_has_field_in_hierarchy(&context.classes, cn, recv_name)
+                            })
+                            .unwrap_or(false);
+                        if Self::is_request_context_call(recv_name, field)
+                            && context.lookup_variable(recv_name).is_none()
+                            && !is_class_field
+                        {
+                            context.error_with_code(
+                                &format!(
+                                    "Request-context value '{}.{}' is used outside a request \
+                                     handler. Request-context values are only available \
+                                     inside endpoint handler functions. Move this read into a \
+                                     handler or pass the needed value as a parameter.",
+                                    recv_name, field
+                                ),
+                                location.clone(),
+                                "CONC002",
+                            );
+                        }
+                    }
+                }
                 Self::validate_expression(context, object);
 
                 if field.is_empty() {
-                    context.error("Field name cannot be empty", location.clone());
+                    context.error_with_code(
+                        "Field name cannot be empty",
+                        location.clone(),
+                        "SYN005",
+                    );
                 }
             }
 
@@ -1775,8 +1920,8 @@ impl HirValidator {
                 {
                     context.error_with_code(
                         &format!(
-                            "Request-context builtin '{}.{}' is used outside a request handler \
-                             (CONC002). Request-context values are only available inside \
+                            "Request-context builtin '{}.{}' is used outside a request handler. \
+                             Request-context values are only available inside \
                              endpoint handler functions (e.g. `GET /path:`, `POST /path:`, or \
                              functions that receive a `Request` parameter). Move this call into \
                              a handler or pass the needed value as a parameter.",
@@ -1862,6 +2007,8 @@ impl HirValidator {
                         location.clone(),
                         "SEM002",
                     );
+                    let index = context.errors.len() - 1;
+                    context.undefined_uses.push((name.clone(), index));
                 }
             }
 
@@ -1873,7 +2020,11 @@ impl HirValidator {
                 Self::validate_expression(context, object);
 
                 if field.is_empty() {
-                    context.error("Field name cannot be empty", location.clone());
+                    context.error_with_code(
+                        "Field name cannot be empty",
+                        location.clone(),
+                        "SYN005",
+                    );
                 }
             }
 
@@ -2424,6 +2575,8 @@ mod class005_tests {
 /// CONC002 (request-context builtins used outside a request handler).
 #[cfg(test)]
 mod concurrency_tests {
+    // Updated: convergence decision 01-core-syntax.md 1.10 — the code is no
+    // longer repeated in the message text, so the tests read `e.code()`.
     use super::*;
 
     fn loc() -> SourceLocation {
@@ -2584,7 +2737,9 @@ mod concurrency_tests {
         );
         let errors = result.unwrap_err();
         assert!(
-            errors.iter().any(|e| e.to_string().contains("CONC002")),
+            errors
+                .iter()
+                .any(|e| e.code().as_deref() == Some("CONC002")),
             "Expected CONC002 error, got: {:?}",
             errors
         );
@@ -2645,7 +2800,9 @@ mod concurrency_tests {
         let result = HirValidator::validate(&program);
         if let Err(ref errors) = result {
             assert!(
-                !errors.iter().any(|e| e.to_string().contains("CONC002")),
+                !errors
+                    .iter()
+                    .any(|e| e.code().as_deref() == Some("CONC002")),
                 "Unexpected CONC002 inside a legitimate request handler: {:?}",
                 errors
             );
@@ -2697,7 +2854,9 @@ mod concurrency_tests {
         let result = HirValidator::validate(&program);
         if let Err(ref errors) = result {
             assert!(
-                !errors.iter().any(|e| e.to_string().contains("CONC002")),
+                !errors
+                    .iter()
+                    .any(|e| e.code().as_deref() == Some("CONC002")),
                 "Unexpected CONC002 inside a route handler: {:?}",
                 errors
             );
@@ -2838,7 +2997,9 @@ mod concurrency_tests {
         let errors = HirValidator::validate(&program)
             .expect_err("an undeclared bridge must not register a request handler");
         assert!(
-            errors.iter().any(|e| e.to_string().contains("CONC002")),
+            errors
+                .iter()
+                .any(|e| e.code().as_deref() == Some("CONC002")),
             "Expected CONC002, got: {:?}",
             errors
         );
@@ -2956,7 +3117,9 @@ mod concurrency_tests {
         let result = HirValidator::validate_with_handler_bridges(&program, &route_bridges());
         if let Err(ref errors) = result {
             assert!(
-                !errors.iter().any(|e| e.to_string().contains("CONC002")),
+                !errors
+                    .iter()
+                    .any(|e| e.code().as_deref() == Some("CONC002")),
                 "Unexpected CONC002 inside a plugin-registered handler: {:?}",
                 errors
             );
@@ -2990,7 +3153,9 @@ mod concurrency_tests {
             let result = HirValidator::validate_with_handler_bridges(&program, &route_bridges());
             if let Err(ref errors) = result {
                 assert!(
-                    !errors.iter().any(|e| e.to_string().contains("CONC002")),
+                    !errors
+                        .iter()
+                        .any(|e| e.code().as_deref() == Some("CONC002")),
                     "Unexpected CONC002 for req.{} inside protected handler: {:?}",
                     method,
                     errors
@@ -3059,7 +3224,9 @@ mod concurrency_tests {
         let result = HirValidator::validate_with_handler_bridges(&program, &route_bridges());
         if let Err(ref errors) = result {
             assert!(
-                !errors.iter().any(|e| e.to_string().contains("CONC002")),
+                !errors
+                    .iter()
+                    .any(|e| e.code().as_deref() == Some("CONC002")),
                 "Unexpected CONC002 inside string-literal-registered handler: {:?}",
                 errors
             );
@@ -3097,9 +3264,81 @@ mod concurrency_tests {
         );
         let errors = result.unwrap_err();
         assert!(
-            errors.iter().any(|e| e.to_string().contains("CONC002")),
+            errors
+                .iter()
+                .any(|e| e.code().as_deref() == Some("CONC002")),
             "Expected CONC002 error on the unregistered function, got: {:?}",
             errors
+        );
+    }
+
+    /// A function a plugin emitted with the request-handler flag
+    /// (`_emit_function` flag 16, e.g. a `middleware Name` step a route
+    /// calls) may read request data such as `req.path`; the same function
+    /// without the flag is CONC002.
+    #[test]
+    fn test_conc002_plugin_flagged_request_handler_reads_fields() {
+        let reads_path = |name: &str| HirFunction {
+            name: name.to_string(),
+            parameters: vec![],
+            return_type: Some(HirType::String),
+            body: HirBlock {
+                statements: vec![HirStatement::Return {
+                    value: Some(HirExpression::FieldAccess {
+                        object: Box::new(HirExpression::Variable {
+                            name: "req".to_string(),
+                            location: loc(),
+                        }),
+                        field: "path".to_string(),
+                        location: loc(),
+                    }),
+                    location: loc(),
+                }],
+                location: loc(),
+            },
+            is_start: false,
+            is_private: false,
+            owner_screen: None,
+            location: loc(),
+        };
+        let program = |name: &str| HirProgram {
+            strip_checks: false,
+            functions: vec![reads_path(name)],
+            classes: vec![],
+            start_function: None,
+            imports: vec![],
+            tests: vec![],
+            state: None,
+            watch_blocks: vec![],
+            externals: vec![],
+            capabilities: vec![],
+            screen_blocks: vec![],
+            location: loc(),
+        };
+        let flagged: HashSet<String> = ["__middleware_Inspect".to_string()].into();
+        let result = HirValidator::validate_with_plugin_rules(
+            &program("__middleware_Inspect"),
+            &[],
+            &[],
+            &HashSet::new(),
+            &flagged,
+        );
+        assert!(
+            !matches!(&result, Err(errors) if errors.iter().any(|e| e.code().as_deref() == Some("CONC002"))),
+            "a flagged plugin request handler may read req.path, got: {:?}",
+            result.err()
+        );
+        let result = HirValidator::validate_with_plugin_rules(
+            &program("__helper"),
+            &[],
+            &[],
+            &HashSet::new(),
+            &flagged,
+        );
+        assert!(
+            matches!(&result, Err(errors) if errors.iter().any(|e| e.code().as_deref() == Some("CONC002"))),
+            "an unflagged function reading req.path is CONC002, got: {:?}",
+            result
         );
     }
 
@@ -3178,7 +3417,7 @@ mod concurrency_tests {
             baseline
                 .unwrap_err()
                 .iter()
-                .any(|e| e.to_string().contains("CONC002")),
+                .any(|e| e.code().as_deref() == Some("CONC002")),
             "Baseline: expected CONC002 for the unregistered handler"
         );
 
@@ -3190,7 +3429,9 @@ mod concurrency_tests {
         let recognised = HirValidator::validate_with_handler_bridges(&program, &extra);
         if let Err(ref errors) = recognised {
             assert!(
-                !errors.iter().any(|e| e.to_string().contains("CONC002")),
+                !errors
+                    .iter()
+                    .any(|e| e.code().as_deref() == Some("CONC002")),
                 "With plugin-declared handler bridge, req.body inside the \
                  registered handler must NOT raise CONC002. Got errors: {:?}",
                 errors
@@ -3297,6 +3538,7 @@ mod literal_rule_tests {
             &program(statements),
             &[],
             &rules(),
+            &HashSet::new(),
             &HashSet::new(),
         ) {
             Ok(_) => vec![],

@@ -787,7 +787,7 @@ impl NameResolver {
                             signature(method)
                         )),
                         method.location.clone(),
-                        "SEM006",
+                        "CLASS013",
                     );
                 } else if is_private(self, method.symbol_id) {
                     self.error_with_help(
@@ -800,7 +800,7 @@ impl NameResolver {
                             method.name, class.name
                         )),
                         method.location.clone(),
-                        "SEM006",
+                        "CLASS013",
                     );
                 }
             }
@@ -1309,7 +1309,8 @@ impl NameResolver {
         // with an app-level one (spec §23 "State in Screens").
         for screen in &hir.screen_blocks {
             if self.screen_names.contains(&screen.name) {
-                self.error(
+                self.error_coded(
+                    "SEM003",
                     &format!("Screen '{}' is declared more than once", screen.name),
                     screen.location.clone(),
                 );
@@ -1338,7 +1339,8 @@ impl NameResolver {
                 for (name, var_type, is_computed, location) in entries {
                     let qualified = format!("{}.{}", screen.name, name);
                     if self.symbol_table.has_symbol_in_current_scope(&qualified) {
-                        self.error(
+                        self.error_coded(
+                            "SCOPE002",
                             &format!(
                                 "State variable '{}' is declared more than once in screen '{}'",
                                 name, screen.name
@@ -1775,7 +1777,8 @@ impl NameResolver {
                 .symbol_table
                 .lookup_symbol(parent_name)
                 .ok_or_else(|| {
-                    self.error(
+                    self.error_coded(
+                        "CLASS001",
                         &format!("Parent class '{}' not found", parent_name),
                         class.location.clone(),
                     );
@@ -2536,7 +2539,7 @@ impl NameResolver {
         // the main thread's stack.
         const MAX_EXPRESSION_RECURSION: usize = 1000;
         if self.expression_recursion_depth >= MAX_EXPRESSION_RECURSION {
-            self.error(
+            self.error_coded("SCOPE003", 
                 &format!(
                     "Expression is nested too deeply (more than {} levels); split it into intermediate variables",
                     MAX_EXPRESSION_RECURSION
@@ -2740,7 +2743,8 @@ impl NameResolver {
                 });
             }
             // `this` outside a class context is an error
-            self.error(
+            self.error_coded(
+                "SEM002",
                 "'this' can only be used inside a class method",
                 location.clone(),
             );
@@ -3209,7 +3213,25 @@ impl NameResolver {
                         .unwrap_or_else(|| Self::undeclared_function_hint(&function)),
                 ),
             };
-            self.error_with_help(&msg, hint, location.clone(), "SEM002");
+            // An undeclared class called like a constructor is SEM020, an
+            // undeclared function FUNC001 (decision 1.10, gap ECR-06).
+            if function
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_uppercase())
+            {
+                self.error_with_help(
+                    &format!("Class '{}' is not declared", function),
+                    Some(format!(
+                        "Declare `class {}` in this file or import the file that declares it",
+                        function
+                    )),
+                    location.clone(),
+                    "SEM020",
+                );
+                return;
+            }
+            self.error_with_help(&msg, hint, location.clone(), "FUNC001");
         })?;
 
         let mut resolved_arguments = Vec::new();
@@ -3329,7 +3351,8 @@ impl NameResolver {
                         location: location.clone(),
                     });
                 }
-                self.error(
+                self.error_coded(
+                    "FUNC003",
                     &format!(
                         "'{}' is a namespace, not a function — use '{}.function_name()' syntax",
                         function, function
@@ -3350,7 +3373,8 @@ impl NameResolver {
                     .symbol_table
                     .lookup_symbol(&constructor_name)
                     .ok_or_else(|| {
-                        self.error(
+                        self.error_coded(
+                            "SEM020",
                             &format!("Constructor for class '{}' not found", function),
                             location.clone(),
                         );
@@ -4196,7 +4220,8 @@ impl NameResolver {
         location: &SourceLocation,
     ) -> Result<ResolvedHirExpression, ()> {
         let class_symbol_id = self.symbol_table.lookup_symbol(class_name).ok_or_else(|| {
-            self.error(
+            self.error_coded(
+                "SEM020",
                 &format!("Class '{}' not found", class_name),
                 location.clone(),
             );
@@ -4208,7 +4233,8 @@ impl NameResolver {
             .symbol_table
             .lookup_symbol(&constructor_name)
             .ok_or_else(|| {
-                self.error(
+                self.error_coded(
+                    "SEM020",
                     &format!("Constructor for class '{}' not found", class_name),
                     location.clone(),
                 );
@@ -4500,7 +4526,8 @@ impl NameResolver {
                             location: location.clone(),
                         });
                     } else {
-                        self.error(
+                        self.error_coded(
+                            "SEM022",
                             &format!(
                                 "Static method '{}' not found in class '{}'",
                                 function, namespace
@@ -4605,7 +4632,7 @@ impl NameResolver {
             }
             self.error_with_code(
                 &format!("Function '{}' not found in module '{}'", function, module),
-                "SEM007",
+                "FUNC001",
                 location.clone(),
             );
             return Some(Err(()));
@@ -4815,13 +4842,18 @@ impl NameResolver {
             if let Some(class_symbol) = self.symbol_table.get_symbol(current_class_id) {
                 if let SymbolKind::Class { parent, .. } = &class_symbol.kind {
                     parent.ok_or_else(|| {
-                        self.error(
+                        self.error_coded(
+                            "CLASS014",
                             "base() can only be called in a derived class constructor",
                             location.clone(),
                         );
                     })?
                 } else {
-                    self.error("base() can only be called inside a class", location.clone());
+                    self.error_coded(
+                        "CLASS014",
+                        "base() can only be called inside a class",
+                        location.clone(),
+                    );
                     return Err(());
                 }
             } else {
@@ -4829,7 +4861,8 @@ impl NameResolver {
                 return Err(());
             }
         } else {
-            self.error(
+            self.error_coded(
+                "CLASS014",
                 "base() can only be called inside a class constructor",
                 location.clone(),
             );
@@ -5039,6 +5072,11 @@ impl NameResolver {
     fn error(&mut self, message: &str, location: SourceLocation) {
         self.errors
             .push(CompilerError::validation_error(message, location));
+    }
+
+    /// Report an error with its code first (`self.error_coded("SEM020", ...)`).
+    fn error_coded(&mut self, code: &str, message: &str, location: SourceLocation) {
+        self.error_with_code(message, code, location);
     }
 
     /// Report an error with a specific error code (e.g. "SCOPE001").

@@ -4,10 +4,10 @@
 //   RUN004: `value!` on none halts with a reference error. It prints a message
 //   and stops the program; onError does not catch it. It used to stop with a
 //   bare `unreachable` and no message.
-// Fixed in: compiler 0.33.190
+// Fixed in: compiler 0.33.190 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   before
-//   Reference error: `!` was applied to none
+//   error[RUN004]: Reference error: `!` was applied to none
 
 start:
 	string? e = none

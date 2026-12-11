@@ -3,10 +3,10 @@
 // Semantic: contracts.md §3 (decision 2.8, CON-10/11): `always:` is checked
 //   before and after every public method; a private helper may pass through
 //   a broken state inside a public call. A broken object is caught on entry.
-// Fixed in: compiler 0.33.202
+// Fixed in: compiler 0.33.202 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   2
-//   Contract violation: always failed in Account before fix
+//   error[RUN005]: Contract violation: always failed in Account before fix
 //     Expression: balance >= 0
 
 start:

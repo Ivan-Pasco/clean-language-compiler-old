@@ -1,10 +1,10 @@
 // Test: bugfixes/bare_sqrt_is_not_a_builtin
 // Semantic: SEM002 — `sqrt(...)` is not in the standard library; the spec form is math.sqrt(x)
-// Fixed in: compiler 0.33.190
+// Fixed in: compiler 0.33.190 (Updated: convergence decision 01-core-syntax.md 1.10 — an undefined function is FUNC001)
 // Fixed: 0.33.195 reports an undefined function as SEM002 (semantic-rules.md SEM002), was SEM007
 // Expected output:
 // Expected error:
-//   SEM002
+//   FUNC001
 //   Function 'sqrt' not found
 //
 // Regression (#51): the resolver registered a bare `sqrt` built-in that no

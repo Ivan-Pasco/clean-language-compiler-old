@@ -622,3 +622,101 @@ pub fn gen_pairs_len() -> Vec<Instruction<'static>> {
         }),
     ]
 }
+
+/// Generate WASM instructions for __pairs_remove(map_ptr: i32, key_ptr: i32)
+///
+/// Removes the entry with `key_ptr` from the map, if there is one. The
+/// entries after it move down one place, so the remaining entries keep the
+/// order they were added in. A missing key changes nothing.
+///
+/// Parameters:
+///   local 0 = map_ptr (i32)
+///   local 1 = key_ptr (i32)
+///
+/// Extra locals (declared via register_function_with_locals):
+///   local 2 = count     (i32)
+///   local 3 = i         (i32)
+///   local 4 = entry_ptr (i32)
+pub fn gen_pairs_remove(str_eq_idx: u32) -> Vec<Instruction<'static>> {
+    let word = |offset: u32| MemArg {
+        offset: offset as u64,
+        align: 2,
+        memory_index: 0,
+    };
+    let entry = MemArg {
+        offset: 0,
+        align: 2,
+        memory_index: 0,
+    };
+    vec![
+        // count = map.count
+        Instruction::LocalGet(0),
+        Instruction::I32Load(word(PAIRS_COUNT_OFFSET)),
+        Instruction::LocalSet(2),
+        Instruction::I32Const(0),
+        Instruction::LocalSet(3),
+        Instruction::Block(BlockType::Empty), // $done
+        // find the entry: i = index of the key, or leave when there is none
+        Instruction::Loop(BlockType::Empty), // $find
+        Instruction::LocalGet(3),
+        Instruction::LocalGet(2),
+        Instruction::I32GeS,
+        Instruction::BrIf(1), // not found: $done
+        // entry_ptr = map.entries + i * 8
+        Instruction::LocalGet(0),
+        Instruction::I32Load(word(PAIRS_ENTRIES_PTR_OFFSET)),
+        Instruction::LocalGet(3),
+        Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
+        Instruction::I32Mul,
+        Instruction::I32Add,
+        Instruction::LocalSet(4),
+        Instruction::LocalGet(4),
+        Instruction::I32Load(word(PAIRS_KEY_OFFSET)),
+        Instruction::LocalGet(1),
+        Instruction::Call(str_eq_idx),
+        Instruction::I32Eqz,
+        Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(3),
+        Instruction::I32Const(1),
+        Instruction::I32Add,
+        Instruction::LocalSet(3),
+        Instruction::Br(1), // next entry: $find
+        Instruction::End,
+        // found at i: move entries i+1 .. count-1 down one place
+        Instruction::Loop(BlockType::Empty), // $shift
+        Instruction::LocalGet(3),
+        Instruction::I32Const(1),
+        Instruction::I32Add,
+        Instruction::LocalGet(2),
+        Instruction::I32LtS,
+        Instruction::If(BlockType::Empty),
+        // entries[i] = entries[i + 1] (key and value, 8 bytes)
+        Instruction::LocalGet(4),
+        Instruction::LocalGet(4),
+        Instruction::I64Load(MemArg {
+            offset: PAIRS_ENTRY_SIZE as u64,
+            ..entry
+        }),
+        Instruction::I64Store(entry),
+        Instruction::LocalGet(4),
+        Instruction::I32Const(PAIRS_ENTRY_SIZE as i32),
+        Instruction::I32Add,
+        Instruction::LocalSet(4),
+        Instruction::LocalGet(3),
+        Instruction::I32Const(1),
+        Instruction::I32Add,
+        Instruction::LocalSet(3),
+        Instruction::Br(1), // $shift
+        Instruction::End,
+        Instruction::End, // end $shift
+        // map.count = count - 1
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(2),
+        Instruction::I32Const(1),
+        Instruction::I32Sub,
+        Instruction::I32Store(word(PAIRS_COUNT_OFFSET)),
+        Instruction::Br(1), // $done
+        Instruction::End,   // end $find
+        Instruction::End,   // end $done
+    ]
+}

@@ -61,7 +61,7 @@ pub(super) fn contract_violation_message(
     line: usize,
     condition_text: &str,
 ) -> String {
-    format!("Contract violation: {kind} failed at {owner}:{line}\n  Expression: {condition_text}")
+    format!("error[RUN005]: Contract violation: {kind} failed at {owner}:{line}\n  Expression: {condition_text}")
 }
 
 /// The report of a broken `always:` invariant of a class: `Contract
@@ -75,7 +75,7 @@ pub(super) fn invariant_violation_message(
     condition_text: &str,
 ) -> String {
     format!(
-        "Contract violation: always failed in {class_name} {when} {method}\n  Expression: {condition_text}"
+        "error[RUN005]: Contract violation: always failed in {class_name} {when} {method}\n  Expression: {condition_text}"
     )
 }
 
@@ -518,12 +518,13 @@ impl MirBuilder {
 
             let class_id = self.next_class_id;
             if class_id > crate::mir::mir_types::MAX_CLASS_ID {
-                return Err(vec![CompilerError::validation_error(
+                return Err(vec![CompilerError::validation_error_with_code(
                     format!(
                         "Too many classes: a program can declare at most {} classes",
                         crate::mir::mir_types::MAX_CLASS_ID
                     ),
                     SourceLocation::default(),
+                    "COM003",
                 )]);
             }
             self.next_class_id += 1;

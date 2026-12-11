@@ -1,0 +1,17 @@
+// Test: bugfixes/codes_before_not_boolean_is_class006
+// Grammar: before_block
+// Semantic: CLASS006 — a contract line that is not true or false
+// Fixed in: compiler 0.33.238
+// Issue: #160, #167 (readable type name)
+// Expected output:
+// Expected error:
+//   error[CLASS006]: before: condition must be boolean, found integer
+
+start:
+	print(half(4))
+
+functions:
+	integer half(integer n)
+		before:
+			n + 1
+		return n / 2

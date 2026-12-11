@@ -1,0 +1,15 @@
+// Test: bugfixes/codes_unknown_block_is_plugin023
+// Grammar: framework_block
+// Semantic: PLUGIN023 — no library handles the block (was PLG000 / SYN001)
+// Fixed in: compiler 0.33.238
+// Issue: #168
+// Expected output:
+// Expected error:
+//   error[PLUGIN023]
+//   No library handles block 'greeting:'
+
+start:
+	print("x")
+
+greeting:
+	hello

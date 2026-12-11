@@ -66,11 +66,16 @@ impl<'a> TypeInference<'a> {
         let shown = self
             .clean_type_name(other)
             .unwrap_or_else(|| other.to_string());
+        let shown = if shown.starts_with(['a', 'e', 'i', 'o', 'u']) {
+            format!("an {shown}")
+        } else {
+            format!("a {shown}")
+        };
         self.errors.push(CompilerError::Validation {
             context: Box::new(
                 ErrorContext::new(
                     format!(
-                        "`+` joins text with text only, not with a {shown}: put the value in a \
+                        "`+` joins text with text only, not with {shown}: put the value in a \
                          placeholder, `\"Age: {{age}}\"`"
                     ),
                     Some(

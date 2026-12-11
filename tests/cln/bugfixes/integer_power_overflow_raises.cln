@@ -3,7 +3,7 @@
 //   integer `^` whose result is outside its type is an "integer overflow"
 //   that stops the program; an in-range `integer:32u` power is unsigned
 //   (issue #50)
-// Fixed in: compiler 0.33.190
+// Fixed in: compiler 0.33.190 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   2147483648
 //   true
@@ -23,7 +23,7 @@
 //   1099511627776
 //   1000000000000000000
 //   1
-//   integer overflow
+//   error[RUN012]: integer overflow
 //
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit, so the
 // powers that overflowed 32 bits are values now.

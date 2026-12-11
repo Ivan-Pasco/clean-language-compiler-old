@@ -1,0 +1,11 @@
+// Test: bugfixes/codes_undefined_function_is_func001
+// Grammar: function_call
+// Semantic: FUNC001 — a function that is not declared
+// Fixed in: compiler 0.33.238
+// Issue: #160
+// Expected output:
+// Expected error:
+//   error[FUNC001]: Function 'lenght' not found
+
+start:
+	print(lenght("abc"))

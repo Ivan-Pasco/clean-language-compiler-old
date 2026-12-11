@@ -590,15 +590,13 @@ pub fn type_check_with_external_plugins(
     })
 }
 
-/// The message for a plugin that failed to load: PLUGIN002 when two plugins
-/// conflict (plugin-contract.md §1.2 rules 5 and 6), PLUGIN001 otherwise.
+/// The message for a plugin that failed to load: the code the registry gave
+/// the failure (PLUGIN002 when two plugins conflict, plugin-contract.md §1.2
+/// rules 5 and 6; PLUGIN024 for a reserved block name), PLUGIN001 otherwise.
 fn plugin_load_failure(error: &anyhow::Error) -> String {
     let text = error.to_string();
-    let code = if text.contains("PLUGIN002") {
-        "PLUGIN002"
-    } else {
-        "PLUGIN001"
-    };
+    let code = crate::error::plugin_message_code(&text).unwrap_or("PLUGIN001");
+    let text = text.replacen(&format!("{code}: "), "", 1);
     format!("[{}] Failed to load plugins: {}", code, text)
 }
 
@@ -1357,7 +1355,7 @@ fn extend_with_source_plugin_bridges(
             tracing::warn!(
                 path = %path.display(),
                 error = %e,
-                "PLUGIN-BUILD-STATE-CROSS-PLUGIN-BOOTSTRAP-BLOCKED: source plugin.toml \
+                "source plugin.toml \
                  found but failed to parse — falling back to installed-registry bridges only"
             );
             return;
@@ -2123,6 +2121,10 @@ fn run_multi_file_frontend(
     // for function-level diagnostics (compiler-old #142).
     let mut plugin_function_blocks: std::collections::HashMap<String, ast::SourceLocation> =
         std::collections::HashMap::new();
+    // Plugin-emitted functions that run while a request is handled
+    // (`_emit_function` flag 16), for CONC002.
+    let mut plugin_request_handlers: std::collections::HashSet<String> =
+        std::collections::HashSet::new();
 
     // Step 2: Merge all HIR programs into a single unified program
     let mut merged_hir = {
@@ -2397,6 +2399,7 @@ fn run_multi_file_frontend(
                         .entry(name.clone())
                         .or_insert_with(|| location.clone());
                 }
+                plugin_request_handlers.extend(module.plugin_request_handlers.iter().cloned());
                 // Client-mode filter: drop server-only modules before merging their HIR.
                 //
                 // The entry module is exempt. Its `start_function` is now
@@ -3009,6 +3012,7 @@ fn run_multi_file_frontend(
         &handler_bridges,
         &literal_rules,
         &removed_namespaces,
+        &plugin_request_handlers,
     )?;
     tracing::debug!("Stage 3b complete: HIR validation passed");
 

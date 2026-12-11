@@ -21,7 +21,7 @@
 | `bytes`    | Binary data ([below](#the-bytes-type)) | variable | *(no literal)* |
 | `void`     | No value | 0 bytes | *(return type only)* |
 
-> **Not ported (class D):** new has eight core types, adding `datetime` and `duration`. The old compiler has neither (`datetime` is SEM009 "Undefined type", `2s` is SYN001); they need the new time library (batch 1 Group 3, batch 2 "Not ported"). Gaps TYP-03, TYP-04.
+> **Not ported (class D):** new has eight core types, adding `datetime` and `duration`. The old compiler has neither (`datetime` is SEM009 "Undefined type", `2s` is SYN002); they need the new time library (batch 1 Group 3, batch 2 "Not ported"). Gaps TYP-03, TYP-04.
 
 - `bytes` has no literal. It is built with `bytes.fromList(...)` or `text.toBytes()`.
 - There is no `datetime` type. `time.now()` returns an `integer`: Unix time in seconds.
@@ -76,7 +76,7 @@ bytes raw = bytes.fromList([0, 255]) onError "".toBytes()
 
 Not available in the old toolchain.
 
-There is no `duration` type and no duration literal: `duration d = 2s` is SYN001 "Expected a new line after the statement, found Identifier("s")". Time spans are plain `integer` values, in milliseconds for delays and timeouts and in seconds for `time.*` timestamps. There is no `datetime` type either: `time.now()` returns an `integer` of Unix seconds.
+There is no `duration` type and no duration literal: `duration d = 2s` is SYN002 "Expected a new line after the statement, found Identifier("s")". Time spans are plain `integer` values, in milliseconds for delays and timeouts and in seconds for `time.*` timestamps. There is no `datetime` type either: `time.now()` returns an `integer` of Unix seconds.
 
 ```clean
 integer timeoutMs = 2500
@@ -90,7 +90,7 @@ integer expires = started + 3600       // one hour later, in seconds
 
 **A size suffix after `integer` or `number` picks another size: `integer:8`, `integer:32u`, `number:32`.**
 
-A suffix ending in `u` is unsigned: it holds only zero and positive values, and uses unsigned arithmetic and comparison. `integer` takes 8, 16, 32 or 64; `number` takes 32 or 64. Any other size is SYN001.
+A suffix ending in `u` is unsigned: it holds only zero and positive values, and uses unsigned arithmetic and comparison. `integer` takes 8, 16, 32 or 64; `number` takes 32 or 64. Any other size is SYN002.
 
 ### Integer Precision Modifiers
 
@@ -343,7 +343,7 @@ functions:
 
 A field of another type (a `pairs` of class instances, a matrix, a sized integer) is a compile error at the class.
 
-The class's `always:` invariants are checked on the finished object, as after a constructor: a broken one stops the program with `Contract violation: always failed in User after fromData` ([Contracts](contracts.md)).
+The class's `always:` invariants are checked on the finished object, as after a constructor: a broken one stops the program with `error[RUN005]: Contract violation: always failed in User after fromData` ([Contracts](contracts.md)).
 
 ## List Behaviors — Collection Behavior Modifiers
 
@@ -367,7 +367,7 @@ The canonical behavior suffixes are:
 - `.line.unique` — FIFO queue with uniqueness
 - `.pile.unique` — LIFO stack with uniqueness
 
-The suffixes may be written in any order (`.unique.line` is accepted). `.line` together with `.pile` is SYN001 "A list cannot be both .line and .pile".
+The suffixes may be written in any order (`.unique.line` is accepted). `.line` together with `.pile` is SYN002 "A list cannot be both .line and .pile".
 
 **The behavior is part of the type.**
 A list keeps the behavior its variable, parameter or field was declared with. Storing it in a variable of another behavior — `list<integer>.pile p = q` or `list<integer> plain = q` when `q` is a `list<integer>.line` — is SEM001: copy the items into a new list instead. A new list (a literal, the result of a call) fits any behavior.

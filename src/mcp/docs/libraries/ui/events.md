@@ -334,6 +334,6 @@ component AppShell:
 		<div id="canvas"><p>{status}</p></div>
 ```
 
-A list literal holding a call inside a component method (`shortcuts = [ui.shortcut(...)]`, even `[one()]`) fails to expand (`SYN001` in the plugin) — old bug, so the ids are kept one by one here.
+A list literal holding a call inside a component method (`shortcuts = [ui.shortcut(...)]`, even `[one()]`) fails to expand (`SYN002` in the plugin) — old bug, so the ids are kept one by one here.
 
 **A component's shortcuts end with it.** When an element unmounts, the runtime runs its `onUnmount()` and then removes the shortcuts its instance registered and did not remove (tested in `test_loader_runtime.mjs`). Removing them in `onUnmount()` with `ui.removeShortcut(id)`, as above, is still fine.

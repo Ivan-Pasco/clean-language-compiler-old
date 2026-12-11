@@ -54,7 +54,7 @@ functions:
 
 **Error on violation:**
 ```text
-Contract violation: before failed at divide:4
+error[RUN005]: Contract violation: before failed at divide:4
   Expression: b != 0
 ```
 
@@ -101,7 +101,7 @@ functions:
 
 **Error on violation:**
 ```text
-Contract violation: after failed at absoluteValue:4
+error[RUN005]: Contract violation: after failed at absoluteValue:4
   Expression: result >= 0
 ```
 
@@ -153,7 +153,7 @@ class BankAccount
 
 **Error on violation:**
 ```text
-Contract violation: always failed in BankAccount after withdraw
+error[RUN005]: Contract violation: always failed in BankAccount after withdraw
   Expression: balance >= 0
 ```
 

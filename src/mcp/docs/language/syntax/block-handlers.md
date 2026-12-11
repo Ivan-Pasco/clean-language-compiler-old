@@ -104,12 +104,11 @@ Resolution then follows these rules:
 
 1. **Single plugin.** If one loaded plugin registers the name, its handler runs.
 2. **Several plugins.** If two loaded plugins register the same block name, the build stops when the plugins are loaded, whether or not the block is used: `PLUGIN002` "Registration conflict for 'greet:': already handled by 'frame.greet', cannot register 'acme.dup'".
-3. **No plugin.** A top-level block that no loaded plugin handles is an error at the block:
-	- with no plugin loaded for the name, `SYN001` "No library handles block 'greet:'. Name the owning library in the file's `libraries:` line", with that help;
-	- when the file names other libraries, "Plugin error: No plugin registered for block type 'greet:'" (reported with the code `PLG000`, which `cln explain` does not know).
+3. **No plugin.** A top-level block that no loaded plugin handles is `PLUGIN023` at the block, whether or not the file has a `libraries:` line: "No library handles block 'greet:'. Name the owning library in the file's `libraries:` line or remove the block".
+4. **Empty body.** A block with no indented lines has an empty body; the next top-level section is never taken as its body.
 
 ```clean
-// cln migrate: keep (fails: SYN001)
+// cln migrate: keep (fails: PLUGIN023)
 greet:
 	World
 
@@ -119,20 +118,20 @@ start:
 
 Inside `start:` or a function body, a `name:` line is a plugin block only when a loaded plugin registers `name`; otherwise it is an [apply-block](apply-blocks.md) that calls a function `name` for each line.
 
-> **Differs from new:** new names one code for an unresolved block (`LIB020`) and reports two libraries claiming a name (`LIB018`) per folder scope. Old has two messages for an unresolved block (`SYN001`, or `PLG000` presented as a toolchain bug) and reports a name conflict at plugin load as `PLUGIN002`. Folder scope (`clean.toml [folders]`) is not ported (gap MOD-13). Gaps BH-02, BH-03, BH-04.
+> **Decided:** plugins are old's library mechanism, so the codes are old's `PLUGIN` codes where new has `LIB` codes: an unresolved block is `PLUGIN023` (new `LIB020`), two plugins claiming a name is `PLUGIN002` at plugin load (new `LIB018`), a reserved name is `PLUGIN024` (new `LIB021`). Decision 1.10; feedback asks new to define them.
+
+> **Not ported (class D):** new checks name conflicts per folder scope (`clean.toml [folders]`, gap MOD-13); library packages and `library.toml` need the new architecture.
 
 **Block headers.** Besides `name:`, a block header may carry:
 
 - a name or text after the block keyword: `data UserData:`, `greet "Title":`. The plugin receives it as the attribute `model_name`. A plugin keyword may also open a block with no colon (`data User` in frame.data);
-- header attributes `name="value"` before the colon, only those the block lists in `[blocks.<name>].attributes` (`html var="card":`). Any other `name=` there, or the same one twice, is `SYN002` ("`color` is not a header attribute of the `greet` block").
+- header attributes `name="value"` before the colon, only those the block lists in `[blocks.<name>].attributes` (`html var="card":`), also after header text (`greet "Title" style="loud":`). Any other `name=` there, or the same one twice, is `SYN002` ("`color` is not a header attribute of the `greet` block").
 
 **Qualified names.** Not available in the old toolchain. A block name is one word; `hello.query:` at the top level is `SYN002` ("An apply block like `hello.query:` must be inside `start:` or a function body").
 
-> **Differs from new:** new looks up dotted block names (`data.query UserQuery:`) as one exact string. Gap BH-05.
+> **Not ported (class D):** new looks up dotted block names (`data.query UserQuery:`) as one exact string, a name a library package registers; old plugins register one-word names.
 
-**Name reservation.** The core sections (`import`, `start`, `state`, `functions`, `tests`, `class`, `watch`, `source`, `external`, `screen`, …) are parsed before any plugin is asked, so a plugin can never take them over. The loader does not reject a `plugin.toml` that lists one: such a registration is accepted and never used.
-
-> **Differs from new:** new rejects a library that registers a reserved name (`LIB021`) and reserves every keyword, core type name and built-in module name. Gap BH-06.
+**Name reservation.** The core sections (`import`, `start`, `state`, `functions`, `tests`, `class`, `watch`, `source`, `external`, …), every keyword and every core type name are reserved. A `plugin.toml` that registers one is refused when the plugin loads: `PLUGIN024` ("Plugin 'acme.dup' registers the block name 'state:', which the language reserves").
 
 ---
 
@@ -168,7 +167,7 @@ greet style="loud":
 
 Here the plugin receives `{"cache":"ttl: 300","style":"loud"}`. No official `frame.*` plugin reads `@` attributes.
 
-> **Differs from new:** new writes an attribute as a keyword line at the top of the block body (`deprecated "Use X instead"`) and has no `@` sigil. Header attributes before the colon stay (`html var="card":`, decided Old, gap UI-26). Gap BH-08.
+> **Not ported (class D):** new writes an attribute as a keyword line at the top of the block body (`deprecated "Use X instead"`) and has no `@` sigil; those lines reach the handler through the typed `BlockAST` (§3), which needs the new block-handler architecture. Header attributes before the colon stay (`html var="card":`, decided Old, gap UI-26).
 
 ### 3.2 Structured Lines (`BlockLine`)
 
@@ -213,7 +212,7 @@ Not available in the old toolchain as a plugin-controlled feature.
 
 - An error in validating or expanding a block is placed at the block header (file, line, column).
 - In a v3 plugin, a user-written fragment the plugin passes through (`_emit_stmt_from_source` with its offset) keeps the user's location: `return server.json({ ok: true }, "x")` inside a route is `SEM001` at that line and column.
-- In a v1 plugin, an error in the returned code is placed in the plugin's output, not in the user's file: `--> <plugin:acme.greet>:2:10`.
+- In a v1 plugin, an error in the returned code is placed in the plugin's output, not in the user's file: `--> <plugin:acme.greet>:2:10`. The plugin contract says locations map back to the user's block; this is an open bug (issue filed).
 
 > **Not ported (class D):** new carries a span on every IR node and lets the handler set it with `ir.withSpan`. Gap BH-11.
 
@@ -223,7 +222,7 @@ Not available in the old toolchain as a plugin-controlled feature.
 
 **A plugin reports a problem with the user's block as an error; it has no warnings of its own in v1.**
 
-- **v1:** `validate` returns a message: `PLUGIN003: Plugin 'acme.greet' validation failed: greet: write a name below greet:`, at the block header. The message has no code of the plugin's own.
+- **v1:** `validate` returns a message: `error[PLUGIN003]: Plugin error: Plugin 'acme.greet' validation failed: greet: write a name below greet:`, at the block header. The message has no code of the plugin's own.
 - **v3:** the plugin calls `_emit_error(ctx, severity, code, message, span)` with severity `0` info, `1` warning, `2` error and a code of its own, such as `FRAME-SERVER-E003`. An error fails the block; the compiler reports it as `PLUGIN003` with the plugin's code in the message: "Plugin 'frame.server' failed to expand 'endpoints:': … [FRAME-SERVER-E003] route GET "/hi" is declared more than once".
 - A failed block fails the build.
 
@@ -238,7 +237,8 @@ Not available in the old toolchain as a plugin-controlled feature.
 | `PLUGIN009` | A v3 plugin trapped during typed emission. |
 | `PLUGIN010` | The plugin's manifest has no `[lifecycle]` section. |
 | `PLUGIN011` | Expansion still produces blocks after 8 passes. |
-| `SYN001` | A block no loaded plugin handles (§2). |
+| `PLUGIN023` | A block no loaded plugin handles (§2). |
+| `PLUGIN024` | A plugin registers a reserved block name (§2). |
 | `SYN002` | An undeclared or repeated header attribute; a full name in `libraries:`. |
 
 The v3 emission errors (`PLUGIN007`, `PLUGIN008`, `PLUGIN012`–`PLUGIN018`) are listed in [Typed emission](../../../spec/framework/contracts/typed-emission.md) and [Error codes](../../platform/error-codes.md).
@@ -251,8 +251,8 @@ The v3 emission errors (`PLUGIN007`, `PLUGIN008`, `PLUGIN012`–`PLUGIN018`) are
 
 **A plugin runs inside the compiler, in a wasmtime sandbox.** Each call gets a fresh instance.
 
-- **Time limit.** Each plugin call has 30 seconds (`CLN_PLUGIN_TIMEOUT_SECS`, `0` turns the limit off). Running past it, or any trap, is `PLUGIN003` "Plugin trap in expand block … [wasm trap: interrupt]".
-- **No outside world.** The sandbox gives the plugin no files or network: `file.read(...)` inside a plugin returns `""` instead of the file's text.
+- **Time limit.** Each plugin call has 30 seconds (`CLN_PLUGIN_TIMEOUT_SECS`, `0` turns the limit off). Running past it is `PLUGIN003` "plugin call … did not finish within the configured timeout (30 s)", with a note on raising the limit; any other trap is `PLUGIN003` "Plugin trap in …".
+- **No outside world.** The sandbox gives the plugin no files or network: a `file.*` call inside a plugin fails the block with `PLUGIN003` ("`file.read` is not available inside a plugin: the plugin sandbox has no file access").
 - **Shared build state.** Plugins may keep text in a build-wide key store (`_build_state_set` / `_build_state_get`) that lasts for one compilation, so one block can leave a note another block or plugin reads.
 - The compiler calls `validate` once and expand once per block, in source order, and does not cache results between builds.
 

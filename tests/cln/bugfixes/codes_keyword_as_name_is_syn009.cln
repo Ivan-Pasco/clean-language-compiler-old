@@ -1,0 +1,13 @@
+// Test: bugfixes/codes_keyword_as_name_is_syn009
+// Grammar: variable_declaration
+// Semantic: SYN009 — a reserved word used as a name
+// Fixed in: compiler 0.33.238
+// Issue: #160, #166 (one error, no cascade)
+// Expected output:
+// Expected error:
+//   error[SYN009]: `for` is reserved and cannot be used as a name
+//   Summary: 1 error found
+
+start:
+	integer for = 3
+	print("x")

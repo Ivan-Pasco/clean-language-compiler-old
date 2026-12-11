@@ -19,6 +19,7 @@
 //!   - `--target=server` → explicit override wins, compile fails
 //!     with BRIDGE-HOST-MISMATCH.
 
+// Updated: convergence decision 01-core-syntax.md 1.10 — BRIDGE-HOST-MISMATCH is PLUGIN026.
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -70,7 +71,7 @@ fn no_target_infers_browser_when_only_browser_bridges_reached() {
     );
     let combined = format!("{}\n{}", stdout, stderr);
     assert!(
-        !combined.contains("BRIDGE-HOST-MISMATCH"),
+        !combined.contains("PLUGIN026"),
         "must not emit BRIDGE-HOST-MISMATCH when inference picks browser: {}",
         combined
     );
@@ -93,7 +94,7 @@ fn explicit_target_server_still_reports_mismatch() {
         stderr
     );
     assert!(
-        combined.contains("BRIDGE-HOST-MISMATCH"),
+        combined.contains("PLUGIN026"),
         "diagnostic must carry BRIDGE-HOST-MISMATCH: {}",
         combined
     );

@@ -729,7 +729,9 @@ impl GlobalSymbolTable {
         scope_id: ScopeId,
         depth: usize,
     ) -> Option<SymbolId> {
-        const MAX_SCOPE_DEPTH: usize = 50; // Prevent infinite recursion in scope chains
+        // Guards a broken scope chain only: block nesting is limited to 50
+        // levels by validation (SCOPE003), so a real chain is far shorter.
+        const MAX_SCOPE_DEPTH: usize = 10_000;
 
         if depth > MAX_SCOPE_DEPTH {
             let msg = format!(

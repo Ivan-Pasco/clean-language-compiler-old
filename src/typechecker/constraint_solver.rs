@@ -128,8 +128,22 @@ impl<'a> ConstraintSolver<'a> {
             } => {
                 self.role = role;
                 let result = self.check_subtype(&subtype, &supertype, &location);
-                self.role = AssignRole::Other;
-                result
+                let role = std::mem::take(&mut self.role);
+                // A mismatch in an argument or a returned value has its own
+                // code (SEM016, SEM015; decision 1.10, gap ECR-06).
+                result.map_err(|mut error| {
+                    let code = match role {
+                        AssignRole::Argument { .. } => Some("SEM016"),
+                        AssignRole::Return { .. } => Some("SEM015"),
+                        _ => None,
+                    };
+                    if let (Some(code), CompilerError::Type { context }) = (code, &mut error) {
+                        if context.error_code.as_deref() == Some("SEM001") {
+                            context.error_code = Some(code.to_string());
+                        }
+                    }
+                    error
+                })
             }
         }
     }

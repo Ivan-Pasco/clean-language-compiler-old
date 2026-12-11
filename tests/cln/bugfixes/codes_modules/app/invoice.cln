@@ -1,0 +1,8 @@
+// Test: bugfixes/codes_modules/app/invoice
+// Semantic: helper module imported by the bugfix pins (IMPORT005, CLASS011)
+// Fixed in: compiler 0.33.238
+// Expected output:
+
+class Row
+	public:
+		integer n = 1

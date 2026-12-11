@@ -3,11 +3,11 @@
 // Semantic: TYP-18 - `ClassName.fromData(value)` checks the class's `always:`
 //   invariants on the finished object; a broken one stops the program
 //   (`Contract violation: always failed in Account after fromData`)
-// Fixed in: compiler 0.33.231
+// Fixed in: compiler 0.33.231 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   Ana 10
 //   loading the second
-//   Contract violation: always failed in Account after fromData
+//   error[RUN005]: Contract violation: always failed in Account after fromData
 //     Expression: balance >= 0
 
 start:

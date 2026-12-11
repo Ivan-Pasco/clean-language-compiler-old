@@ -35,6 +35,12 @@ pub enum PluginError {
         message: String,
         location: Option<SourceLocation>,
     },
+    /// A plugin registers a block name the language reserves (PLUGIN024,
+    /// plugin-contract.md §6.4, gap BH-06).
+    ReservedBlockName {
+        block_name: String,
+        plugin_name: String,
+    },
     /// Plugin registration conflict
     RegistrationConflict {
         block_name: String,
@@ -74,6 +80,36 @@ pub enum PluginError {
     },
 }
 
+/// Names a plugin may not register as a block (plugin-contract.md §6.4):
+/// the core sections, the keywords and the core type names.
+pub fn is_reserved_block_name(name: &str) -> bool {
+    const SECTIONS: &[&str] = &[
+        "import",
+        "start",
+        "state",
+        "functions",
+        "tests",
+        "constant",
+        "private",
+        "external",
+        "watch",
+        "screen",
+        "class",
+        "build",
+        "source",
+        "print",
+        "libraries",
+        "plugins",
+    ];
+    const TYPES: &[&str] = &[
+        "boolean", "integer", "number", "string", "void", "any", "null", "handler", "list",
+        "matrix", "pairs", "future", "bytes",
+    ];
+    SECTIONS.contains(&name)
+        || TYPES.contains(&name)
+        || crate::lexer::Keywords::lookup(name).is_some()
+}
+
 impl fmt::Display for PluginError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -81,7 +117,14 @@ impl fmt::Display for PluginError {
                 block_name,
                 location,
             } => {
-                write!(f, "No plugin registered for block type '{}:'", block_name)?;
+                // One code and one message for a block no library handles,
+                // with or without a `libraries:` line (PLUGIN023, gap BH-04).
+                write!(
+                    f,
+                    "PLUGIN023: No library handles block '{}:'. Name the owning library in \
+                     the file's `libraries:` line or remove the block",
+                    block_name
+                )?;
                 if let Some(loc) = location {
                     write!(f, " at {}", loc)?;
                 }
@@ -114,6 +157,14 @@ impl fmt::Display for PluginError {
                 }
                 Ok(())
             }
+            PluginError::ReservedBlockName {
+                block_name,
+                plugin_name,
+            } => write!(
+                f,
+                "PLUGIN024: Plugin '{}' registers the block name '{}:', which the language reserves",
+                plugin_name, block_name
+            ),
             PluginError::RegistrationConflict {
                 block_name,
                 existing_plugin,
@@ -1352,6 +1403,18 @@ impl PluginRegistryBuilder {
         for plugin in self.plugins {
             let plugin_name = plugin.name().to_string();
 
+            // A reserved name can never be a library block (PLUGIN024).
+            if let Some(block_name) = plugin
+                .handles()
+                .iter()
+                .find(|name| is_reserved_block_name(name))
+            {
+                return Err(PluginError::ReservedBlockName {
+                    block_name: block_name.to_string(),
+                    plugin_name,
+                });
+            }
+
             // Check for conflicts first
             for block_name in plugin.handles() {
                 if let Some(existing) = handlers.get(*block_name) {
@@ -1440,8 +1503,8 @@ impl PluginRegistryBuilder {
 
         // Plugin Contracts v2 — validate callback contracts.
         // For each [bridge.functions.callback] block:
-        //   1. plugin_target must reference a loaded plugin (PLUGIN-CALLBACK-TARGET-MISSING).
-        //   2. (bridge_function, purpose) must not collide across plugins (PLUGIN-CALLBACK-CONFLICT).
+        //   1. plugin_target must reference a loaded plugin (PLUGIN021).
+        //   2. (bridge_function, purpose) must not collide across plugins (PLUGIN022).
         // See foundation/spec/plugins/contracts/bridge-host-classes.md §4.
         //
         // "Loaded" includes plugins that supplied a manifest via `add_manifest`
@@ -1465,7 +1528,7 @@ impl PluginRegistryBuilder {
                     return Err(PluginError::ValidationFailed {
                         plugin_name: declaring_plugin.clone(),
                         message: format!(
-                            "PLUGIN-CALLBACK-TARGET-MISSING: bridge `{}` declares callback with plugin_target = `{}`, but that plugin is not loaded. Add it to plugins: in app.cln or remove the callback declaration.",
+                            "PLUGIN021: bridge `{}` declares callback with plugin_target = `{}`, but that plugin is not loaded. Add it to plugins: in app.cln or remove the callback declaration.",
                             bridge.name, cb.plugin_target
                         ),
                         location: None,
@@ -1477,7 +1540,7 @@ impl PluginRegistryBuilder {
                     return Err(PluginError::ValidationFailed {
                         plugin_name: declaring_plugin.clone(),
                         message: format!(
-                            "PLUGIN-CALLBACK-CONFLICT: bridge `{}` purpose `{}` is declared by both `{}` and `{}`. A given (bridge, purpose) pair may have at most one callback contract.",
+                            "PLUGIN022: bridge `{}` purpose `{}` is declared by both `{}` and `{}`. A given (bridge, purpose) pair may have at most one callback contract.",
                             bridge.name, cb.purpose, prior, declaring_plugin
                         ),
                         location: None,
@@ -1608,17 +1671,19 @@ mod tests {
         }
     }
 
+    // Updated: convergence decision 01-core-syntax.md 1.10 (PLUGIN024) — `test`
+    // is a keyword, so a plugin may not register it; the fixtures use `greeting`.
     #[test]
     fn test_register_plugin() {
         let registry = PluginRegistry::builder()
             .add(TestPlugin {
                 name: "test.plugin",
-                handles: &["test"],
+                handles: &["greeting"],
             })
             .build()
             .expect("a single plugin registers");
 
-        assert!(registry.handles("test"));
+        assert!(registry.handles("greeting"));
         assert!(!registry.handles("unknown"));
     }
 
@@ -1627,11 +1692,11 @@ mod tests {
         let result = PluginRegistry::builder()
             .add(TestPlugin {
                 name: "plugin1",
-                handles: &["test"],
+                handles: &["greeting"],
             })
             .add(TestPlugin {
                 name: "plugin2",
-                handles: &["test"],
+                handles: &["greeting"],
             })
             .build();
         assert!(matches!(
@@ -2232,7 +2297,7 @@ mod tests {
 
         let msg = format!("{}", err);
         assert!(
-            msg.contains("PLUGIN-CALLBACK-TARGET-MISSING"),
+            msg.contains("PLUGIN021"),
             "diagnostic must cite the error code; got: {}",
             msg
         );
@@ -2263,7 +2328,7 @@ mod tests {
             .expect_err("conflicting (bridge, purpose) must fail to build");
 
         let msg = format!("{}", err);
-        assert!(msg.contains("PLUGIN-CALLBACK-CONFLICT"));
+        assert!(msg.contains("PLUGIN022"));
         assert!(msg.contains("_shared_bridge"));
         assert!(msg.contains("component_tag_render"));
     }

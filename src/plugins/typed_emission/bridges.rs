@@ -1035,7 +1035,7 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
                     let end = origin + source.len();
                     a.emit_diagnostic(EmitDiagnostic {
                         severity: 2,
-                        code: "SYN001".to_string(),
+                        code: "SYN002".to_string(),
                         message: format!(
                             "syntax error in user-authored fragment passed to \
                              _emit_stmt_from_source: {} (fragment: `{}`)",
@@ -1227,7 +1227,8 @@ fn flatten_block(stmt: Statement) -> Vec<Statement> {
 
 fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()> {
     // _emit_function(ctx, name_lp, params_json_lp, return_type_handle, body_stmt_handle, flags)
-    // flags: bit 0 = exported, bit 1 = BFS root, bit 2 = inline
+    // flags: bit 0 = exported, bit 1 = BFS root, bit 2 = inline,
+    //        bit 3 (8) = browser only, bit 4 (16) = request handler
     // return_type_handle = 0 → void
     // body_stmt_handle must be a block or single stmt
     linker.func_wrap(
@@ -1421,6 +1422,12 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
             // bit 3 (8) = browser only: left out of server builds (gap UI-12).
             if flags & 8 != 0 {
                 func.modifier = crate::ast::FunctionModifier::BrowserOnly;
+            }
+            // bit 4 (16) = request handler: the function runs while a
+            // request is handled (a middleware step a route calls), so it
+            // may read request-context values (CONC002).
+            if flags & 16 != 0 {
+                func.modifier = crate::ast::FunctionModifier::RequestHandler;
             }
             // bit 1 = async/background root — not directly mapped; ignored for now.
             // bit 2 = inline — FunctionModifier::Inline if we ever add it.

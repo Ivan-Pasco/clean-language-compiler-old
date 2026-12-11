@@ -390,8 +390,10 @@ impl MathClass {
                 None,
             )
         })?;
-        let overflow = codegen.get_or_create_string_offset("integer overflow")? as i32;
-        let division_by_zero = codegen.get_or_create_string_offset("division by zero")? as i32;
+        let overflow =
+            codegen.get_or_create_string_offset("error[RUN012]: integer overflow")? as i32;
+        let division_by_zero =
+            codegen.get_or_create_string_offset("error[RUN003]: division by zero")? as i32;
 
         // math.abs(integer x) -> integer. The absolute value of the smallest
         // integer is outside the type: "integer overflow", as `-x` stops.

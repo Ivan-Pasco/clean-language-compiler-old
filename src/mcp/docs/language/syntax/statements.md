@@ -49,7 +49,7 @@ obj.property = val  // Property assignment
 box.items[0] = val  // Element of a list or pairs field
 ```
 
-Only a variable, one index on a variable (`xs[i]`), a property path (`obj.a.b`) or one index on a property path (`obj.items[i]`, `box.tags["k"]`) can be assigned. `m[0][1] = v` and `f()[0] = v` are `SYN001` ("Unsupported assignment target").
+Only a variable, one index on a variable (`xs[i]`), a property path (`obj.a.b`) or one index on a property path (`obj.items[i]`, `box.tags["k"]`) can be assigned. `m[0][1] = v` and `f()[0] = v` are `SYN002` ("Unsupported assignment target").
 
 ## Print Statements
 
@@ -127,7 +127,7 @@ The same text is produced by `print(x)`, string interpolation `"{x}"`, `+` with 
 
 **Custom Classes:**
 
-**A `toString()` override is public.** Declare it under `public:` in the class's `functions:` block; a `toString()` declared without `public:` is `SEM006` ("Method 'toString' of class 'Secret' overrides the built-in public `toString()` but is private").
+**A `toString()` override is public.** Declare it under `public:` in the class's `functions:` block; a `toString()` declared without `public:` is `CLASS013` ("Method 'toString' of class 'Secret' overrides the built-in public `toString()` but is private").
 
 ```clean
 start:

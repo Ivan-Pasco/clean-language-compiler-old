@@ -1,0 +1,14 @@
+// Test: bugfixes/codes_state_initializer_is_sem017
+// Grammar: state_block
+// Semantic: SEM017 — a state initializer of the wrong type
+// Fixed in: compiler 0.33.238
+// Issue: #160
+// Expected output:
+// Expected error:
+//   error[SEM017]: Type mismatch in state variable 'count': expected integer, found string
+
+start:
+	print(count)
+
+state:
+	integer count = "zero"

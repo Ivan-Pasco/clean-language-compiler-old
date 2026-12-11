@@ -65,12 +65,12 @@ impl std::fmt::Display for ArtifactError {
             ),
             ArtifactError::UnsupportedSource { artifact, reason } => write!(
                 f,
-                "PLUGIN-ARTIFACT-UNSUPPORTED: artifact `{}` declares an unsupported source: {}",
+                "PLUGIN020: artifact `{}` declares an unsupported source: {}",
                 artifact, reason
             ),
             ArtifactError::EmissionFailed { artifact, reason } => write!(
                 f,
-                "PLUGIN-ARTIFACT-EMIT-FAILED: artifact `{}` could not be produced: {}",
+                "PLUGIN027: artifact `{}` could not be produced: {}",
                 artifact, reason
             ),
         }
@@ -909,7 +909,7 @@ mod tests {
         let err = emit_artifact_bytes(&artifact, "test.plugin", &ctx, &mut Vec::new())
             .expect_err("must error");
         let msg = format!("{}", err);
-        assert!(msg.contains("PLUGIN-ARTIFACT-UNSUPPORTED"));
+        assert!(msg.contains("PLUGIN020"));
         assert!(msg.contains("backend.wasm"));
         assert!(msg.contains("server_only_build"));
     }

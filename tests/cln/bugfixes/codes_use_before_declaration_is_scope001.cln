@@ -1,0 +1,12 @@
+// Test: bugfixes/codes_use_before_declaration_is_scope001
+// Grammar: variable_declaration
+// Semantic: SCOPE001 — a variable used before its declaration
+// Fixed in: compiler 0.33.238
+// Issue: #160
+// Expected output:
+// Expected error:
+//   error[SCOPE001]: Variable 'total' is used before its declaration
+
+start:
+	print(total)
+	integer total = 0

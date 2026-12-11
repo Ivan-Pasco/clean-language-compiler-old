@@ -2,10 +2,10 @@
 // Grammar: function_call
 // Semantic: SEM002 undefined symbol (reported as SEM002; was SEM007 before 0.33.195);
 //   the error names the line of the call and says how to declare the name
-// Fixed in: compiler 0.33.172
+// Fixed in: compiler 0.33.172 (Updated: convergence decision 01-core-syntax.md 1.10 — an undefined function is FUNC001)
 // Expected output:
 // Expected error:
-//   error[SEM002]: Function 'notDeclared' not found
+//   error[FUNC001]: Function 'notDeclared' not found
 //   sem007_unknown_function_points_at_call.cln:15:
 //   help: Nothing declares 'notDeclared'
 

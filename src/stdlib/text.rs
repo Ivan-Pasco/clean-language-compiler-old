@@ -749,7 +749,7 @@ pub fn register_text_functions(codegen: &mut CodeGenerator) -> Result<(), Compil
     let copy = register_stdlib_function(codegen, COPY, &i32x(3), None, gen_copy())?;
 
     // RUN022: "index <i> is outside a text of length <n>".
-    let index_prefix = codegen.get_or_create_string_offset("index ")? as i32;
+    let index_prefix = codegen.get_or_create_string_offset("error[RUN022]: index ")? as i32;
     let index_middle = codegen.get_or_create_string_offset(" is outside a text of length ")? as i32;
     let index_error = register_stdlib_function(
         codegen,

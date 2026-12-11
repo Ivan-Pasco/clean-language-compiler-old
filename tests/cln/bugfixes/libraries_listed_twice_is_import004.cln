@@ -1,0 +1,13 @@
+// Test: bugfixes/libraries_listed_twice_is_import004
+// Grammar: libraries_line
+// Semantic: IMPORT004 — a library listed twice
+// Fixed in: compiler 0.33.238
+// Issue: #173
+// Expected output:
+// Expected error:
+//   error[IMPORT004]: `server` is listed twice in `libraries:`
+
+libraries: server, server
+
+start:
+	print("x")

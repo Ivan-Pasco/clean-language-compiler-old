@@ -1,0 +1,20 @@
+// Test: bugfixes/class_parent_in_imported_file_automatic_constructor
+// Grammar: class_declaration, import_block
+// Semantic: CLASS011 applies only when the parent has a written constructor
+// Fixed in: compiler 0.33.238
+// Issue: #165
+// Expected output:
+//   2
+//   x
+
+import:
+	codes_modules/app/animal
+
+start:
+	Dog d = Dog()
+	print(d.age)
+	print(d.name)
+
+class Dog is Animal
+	public:
+		integer age = 2

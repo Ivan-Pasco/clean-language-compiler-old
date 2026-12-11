@@ -3,7 +3,7 @@
 //   and `MIN / -1` whose result is outside `integer` (64-bit) are an
 //   "integer overflow" that stops the program instead of wrapping
 //   (developer decision, compiler 0.33.184)
-// Fixed in: compiler 0.33.184
+// Fixed in: compiler 0.33.184 (Updated: convergence decision 01-core-syntax.md 1.10 — a trap prints its code (`error[RUNxxx]: ...`))
 // Expected output:
 //   2147483648
 //   -2147483649
@@ -16,7 +16,7 @@
 //   3
 //   last 2147483649
 //   2.5
-//   integer overflow
+//   error[RUN012]: integer overflow
 //
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit: the
 // 32-bit boundaries are values, the overflow is at the 64-bit ones.

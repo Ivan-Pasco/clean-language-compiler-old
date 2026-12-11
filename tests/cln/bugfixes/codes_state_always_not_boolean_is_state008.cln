@@ -1,0 +1,16 @@
+// Test: bugfixes/codes_state_always_not_boolean_is_state008
+// Grammar: state_block (always:)
+// Semantic: STATE008 — a state always: line that is not true or false (was STATE005)
+// Fixed in: compiler 0.33.238
+// Issue: #161
+// Expected output:
+// Expected error:
+//   error[STATE008]
+
+start:
+	print(count)
+
+state:
+	integer count = 0
+	always:
+		count + 1

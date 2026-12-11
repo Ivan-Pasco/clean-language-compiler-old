@@ -1,6 +1,6 @@
 # Error Code Registry
 
-**Status:** Old toolchain (compiler 0.33.236)
+**Status:** Old toolchain (compiler 0.33.238)
 **Mirrors:** new specs platform/error-codes.md (working specs copied 2026-12-04)
 **Audience:** Anyone who emits, looks up or adds a diagnostic code in the old toolchain
 **Scope:** Every diagnostic code the old compiler, its plugins and the old runtime (`clean-server`) use: family, owner, severity, phase and where the rule is described
@@ -20,17 +20,11 @@ The full rule behind each compile-time code — its condition, message and a fai
 - The number is `001` to `999`. `000` is never shown to a user.
 - The compiler prints the code in brackets: `error[SEM001]: ...`. With `--json` it is the `code` field of the diagnostic.
 
-**Codes of another form.** The old toolchain still has codes that do not follow `PREFIX###`:
+**Every compiler and runtime code follows this form.** The old project-layout codes `BLD-LAYOUT` and `BLD-MANIFEST` are now `BLD010` and `BLD011`, the three plugin-loader codes written in the message text are now `PLUGIN020`–`PLUGIN022`, `BRIDGE-HOST-MISMATCH` is `PLUGIN026`, `PLUGIN-ARTIFACT-EMIT-FAILED` is `PLUGIN027` and the plugin-sandbox trap `BRIDGE-WRONG-CONTEXT` is `PLUGIN017` (decision 1.10, compiler 0.33.238).
 
-- `BLD-LAYOUT` and `BLD-MANIFEST` (project layout, [§5.11](#511-build-limits-bld)).
-- Three plugin-loader codes written only inside the message text: `PLUGIN-ARTIFACT-UNSUPPORTED`, `PLUGIN-CALLBACK-TARGET-MISSING`, `PLUGIN-CALLBACK-CONFLICT` ([§5.22](#522-plugins-plugin-old-toolchain-only)).
-- The plugins' own diagnostics, which use the plugin name and a hyphen: `FRAME-UI-E001`, `FRAME-DATA-E028`, `FRAME-SERVER-E003`, `FRAME-AUTH-E...`, `FRAME-CANVAS-E...`, and so on.
+**Plugin diagnostics.** A plugin reports a problem with one of your blocks as `PLUGIN003`, and the plugin's own code (`FRAME-UI-E012`, ...) is part of the message text. Plugin errors carry their `PLUGIN` code in the text form (`error[PLUGIN003]: Plugin error: ...`) and in the JSON `code` field, with the line of the block.
 
-> **Differs from new:** new allows only `PREFIX###` and calls hyphenated forms such as `DATA-E028` prohibited; old still has `BLD-LAYOUT`, `BLD-MANIFEST`, three hyphenated `PLUGIN-*` codes and `FRAME-<NAME>-E###` plugin codes. Gap ECR-01.
-
-**Plugin diagnostics.** A plugin reports a problem with one of your blocks as `PLUGIN003`, and the plugin's own code (`FRAME-UI-E012`, ...) is part of the message text. There is no plugin manifest list of codes and no `diagnosticPrefix`. Plugin errors carry their code inside the message, and the JSON `code` field is `null` for them (known gap).
-
-> **Differs from new:** new libraries declare a `diagnosticPrefix` and list their codes in `library.toml`; old plugins have neither (library packages are new-architecture work, decision batch 4 Group 1, class D). The `null` JSON code of plugin errors is Gap ECR-02.
+> **Not ported (class D):** the plugins' own codes keep the plugin name and a hyphen (`FRAME-UI-E001`, `FRAME-DATA-E028`, `FRAME-SERVER-E003`, ...). New libraries declare a `diagnosticPrefix` and list their codes in `library.toml`; old plugins have neither, and library packages are new-architecture work (decision batch 4 Group 1).
 
 **Stability.** A code keeps its meaning once assigned. A code no longer used is listed in [§6](#6-reserved-codes) and is not given a new meaning. Convergence (decision 1.10, "error codes aligned to new codes") moved some numbers to the new registry's meaning on purpose; each move is noted in the code's row.
 
@@ -67,11 +61,13 @@ The full rule behind each compile-time code — its condition, message and a fai
 | `CONC` | Request context (old only) | compiler | [Semantic Rules](../language/semantics.md) |
 | `VAL` | `validator` block (old only) | compiler | [Validator](../libraries/validator.md) |
 
-> **Differs from new:** old has three families new does not: `PLUGIN` (plugin loading and expansion), `CONC` (request-context calls outside a handler) and `VAL` (the `validator` block, built into the compiler). Gap ECR-03. New's families for the compiler request, libraries, project manifest, framework, manager, reporting, memory tiers, hosts, bridges and the embedded world belong to the new architecture and are not ported (class D).
+> **Decided:** old keeps three families new does not have, because the features behind them are old's own: `PLUGIN` (plugin loading and expansion — the plugin system is old's library mechanism), `CONC` (request data used outside a handler, SMB-02) and `VAL` (the `validator` block, built into the compiler). Feedback asks new to define them (feedback-to-new, error codes).
 
-**Internal errors.** The old toolchain has no internal-error code. A compiler panic prints a Rust panic message; a runtime fault in `clean-server` prints its own log line.
+> **Not ported (class D):** new's families for the compiler request, libraries, project manifest, framework, manager, reporting, memory tiers, hosts, bridges and the embedded world belong to the new architecture.
 
-> **Differs from new:** new gives each component one internal-error code (`COM009`, `FRM004`, `MGR013`, `RUN019`); old has none. Class D (part of the new error-reporting architecture).
+**Internal errors.** The compiler reports a broken internal rule — a check that has no code of its own, an invariant the compiler itself violated — as `COM009` (`InternalCompilerError`). A Rust panic still prints a panic message. A runtime fault in `clean-server` prints its own log line.
+
+> **Not ported (class D):** new's internal-error codes for the framework, manager and runtime (`FRM004`, `MGR013`, `RUN019`) belong to components old does not have.
 
 ### 2.1 Reserved core prefixes
 
@@ -81,7 +77,7 @@ The old toolchain reserves the family prefixes above for the compiler and runtim
 
 ## 3. Severity and Phase
 
-**Severity** is `error` or `warning`; the compiler prints it before the code (`error[SEM001]`, `warning[CLASS004]`) and in the JSON `severity` field. A code has one fixed severity. Every code of the old toolchain is an `error` except `CLASS004`, a `warning`. There is no `info` or `help` severity; a hint is printed as a `help:` line under the diagnostic.
+**Severity** is `error` or `warning`; the compiler prints it before the code (`error[SEM001]`) and in the JSON `severity` field. A code has one fixed severity. Every code of the old toolchain is an `error`. There is no `info` or `help` severity; a hint is printed as a `help:` line under the diagnostic.
 
 **Phase** says when the code is produced and so who produces it. The old toolchain has two:
 
@@ -92,9 +88,9 @@ The old toolchain reserves the family prefixes above for the compiler and runtim
 
 A diagnostic does not carry its phase as a field. With `--json` a diagnostic has `severity`, `message`, `file`, `line`, `column`, `code` and, when known, `byte_start`.
 
-A run-time code reaches the program in one of two ways. A **failure** (`RUN006`–`RUN010`, `RUN021`) is handled with `onError`, and the handler reads its code as `error.code`. A **trap** (`RUN001`–`RUN005`, `RUN022`, `RUN023`) stops the program: it prints a message such as `division by zero` and the WebAssembly backtrace. The code itself is not printed; it is the name this registry gives that message.
+A run-time code reaches the program in one of two ways. A **failure** (`RUN006`–`RUN010`, `RUN021`) is handled with `onError`, and the handler reads its code as `error.code`. A **trap** (`RUN001`–`RUN005`, `RUN012`, `RUN022`, `RUN023`) stops the program and prints its code with its message, such as `error[RUN003]: division by zero`; a stack overflow or an out-of-bounds memory access still prints only the WebAssembly trap.
 
-> **Differs from new:** new has the severities `error`, `warning`, `info`, `help` and eleven phases; old has `error` and `warning` and the two phases above (the others belong to the new architecture, class D). A trap in old prints its message without the code. Gap ECR-04.
+> **Not ported (class D):** new has the severities `info` and `help` and eleven phases; old has `error` and `warning` and the two phases above. The other phases belong to the new architecture.
 
 ---
 
@@ -113,7 +109,7 @@ Every code in §5 has one rule, and every rule has a row in §5.
 
 ## 5. Code Index
 
-**Every code of the old toolchain has one row, grouped by family.** Rows were checked against compiler 0.33.236: each SYN, SEM, SCOPE, FUNC, CLASS, IDX, STATE and IMPORT code marked as emitted was triggered by a test program (scratch folder in the gap report). Where the compiler never produces a documented code, the row says so.
+**Every code of the old toolchain has one row, grouped by family.** Rows were checked against compiler 0.33.236 and updated for the code changes of 0.33.238: each SYN, SEM, SCOPE, FUNC, CLASS, IDX, STATE and IMPORT code marked as emitted was triggered by a test program (scratch folder in the gap report). Where the compiler never produces a documented code, the row says so.
 
 ### 5.1 Syntax (SYN)
 
@@ -123,23 +119,23 @@ Every code in §5 has one rule, and every rule has a row in §5.
 
 | Code | Name | Meaning |
 |---|---|---|
-| SYN001 | `InvalidToken` | A character valid in no lexical context (`$`); a declared name that starts with `_`. Also used today for most "unexpected token" parse errors (`Unexpected token in expression`, `Expected identifier`, `Unexpected token at top level`) |
-| SYN002 | `UnexpectedToken` | A token where the grammar does not allow it, for the forms the parser checks by name: a removed form (`plugins:`, `intent`, `guard`, `build:`, a single-function import, a body in a `can:` block, `+x`), an expression that goes on to the next line outside brackets, a block header attribute that is unknown or given twice |
+| SYN001 | `InvalidToken` | A character valid in no lexical context (`$`); a declared name that starts with `_` |
+| SYN002 | `UnexpectedToken` | A token where the grammar does not allow it (`Unexpected token in expression`, `Expected identifier`, `Unexpected token at top level`), including the forms the parser checks by name: a removed form (`plugins:`, `intent`, `guard`, `build:`, a single-function import, `+x`), an expression that goes on to the next line outside brackets, a block header attribute that is unknown or given twice |
 | SYN003 | `InvalidIndentation` | Spaces instead of tabs, inconsistent nesting, or a line more than one tab deeper than the line that opens its block |
 | SYN004 | `UnterminatedConstruct` | A string or comment not closed; a `(` `[` `{` never closed (`this parenthesis is never closed`) |
-| SYN005 | `MalformedConstruct` | A number literal that cannot be read, such as an integer literal above the 64-bit range (`Invalid number format '...'`) |
+| SYN005 | `MalformedConstruct` | A construct missing a required part: `if` or `while` without a condition (``incomplete `if`: the condition is missing``), an empty name, a number literal that cannot be read, such as an integer literal above the 64-bit range (`Invalid number format '...'`) |
 | SYN007 | `SectionOutOfOrder` | Top-level sections out of the order `libraries → import → source → start → state and constant → can → class → functions → watch → tests` |
 | SYN008 | `InvalidPrintBlock` | A `print:` block with no expressions, or with an item that is not an expression |
-| SYN009 | `ReservedNameUsed` | A reserved word, type name or module name used as the name of a variable, parameter, constant, function or class (`` `list` is reserved ``); a value or operator word used as a class member name |
+| SYN009 | `ReservedNameUsed` | A reserved word, keyword, type name or module name used as the name of a variable, parameter, constant, function or class (`` `list` is reserved ``, `` `for` is reserved and cannot be used as a name ``); a value or operator word used as a class member name |
 | SYN010 | — | Not available in the old toolchain: there are no duration literals |
 | SYN011 | `PlaceholderNotAName` | A `{…}` placeholder holds more than a name or field path, or a `{` in text opens no valid placeholder (write `\{`) |
 | SYN012 | `DuplicateStartBlock` | A second `start:` block in a program |
 | SYN100 | `MissingSpecPath` | A `spec` line without its string path |
 | SYN102 | `AbsoluteSpecPath` | A `spec` path that is absolute; spec paths are written from the project root |
 
-> **Differs from new:** old gives `SYN001` for most unexpected-token errors, which new gives `SYN002`; new's `SYN001` is an invalid character only. Gap ECR-05 (decided: 1.10).
+A removed form gives one `SYN002`; the parser then skips to the next top-level line, so no cascade of follow-up errors is printed.
 
-> **Differs from new:** `SYN010` (duration literals) does not exist in old; durations are not ported (decision batch 1 Group 3).
+> **Decided:** `SYN010` (duration literals) does not exist in old; durations are not ported (decision batch 1 Group 3).
 
 ### 5.2 Semantics (SEM)
 
@@ -147,25 +143,25 @@ Every code in §5 has one rule, and every rule has a row in §5.
 
 | Code | Name | Meaning |
 |---|---|---|
-| SEM001 | `TypeMismatch` | A value's type does not fit where it is used: a declaration or assignment (`Type annotation 'integer' contradicts the inferred type 'string'`), a return or argument (other than the `T?` cases of SEM015/SEM016), a state initializer, a field initializer; `none` stored into a plain type; an implicit narrowing; a void call used as a value; a condition that is not `boolean`; a non-integer range bound; `string` used as `bytes` and the reverse; a non-boolean `before:` / `after:` line |
-| SEM002 | `UndefinedSymbol` | A variable, function or class that is not declared (`Undefined variable 'x'`, `Function 'f' not found`); also a variable used before its declaration, and a call `Name()` of a class that does not exist |
-| SEM003 | `SymbolRedefinition` | A function, class, state, computed state or `external:` name declared twice (two imported files that declare the same class included); a key written twice in a pairs literal |
+| SEM001 | `TypeMismatch` | A value's type does not fit where it is used: a declaration or assignment (`Type annotation 'integer' contradicts the inferred type 'string'`), a field initializer; `none` stored into a plain type; an implicit narrowing; a void call used as a value; a condition that is not `boolean`; a non-integer range bound; `string` used as `bytes` and the reverse. Returns, arguments and state initializers have their own codes (`SEM015`–`SEM017`) |
+| SEM002 | `UndefinedSymbol` | A variable, state or namespace name that is not declared (`Undefined variable 'x'`); `req` / `res` / `session` used as a variable outside a handler |
+| SEM003 | `SymbolRedefinition` | A function, class, state, computed state or `external:` name declared twice in one file; a key written twice in a pairs literal |
 | SEM004 | `InvalidOperationForType` | An operator or operation on a type that does not support it (`"a" - "b"`, an operator on a `T?`, `+` joining text with a non-text value, `== none`, `.line.pile`, iterating a non-list, a literal `step 0`, most operations on `bytes`, operations on a type-parameter value) |
 | SEM005 | `AccessViolation` | A private member (not under `public:`) used from outside its class or file, or by a subclass |
-| SEM006 | `InheritanceError` | An invalid method override: a different signature than the parent's public method, an override that is not `public:`, a private `toString()` |
-| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of an imported file's function or state (`Function 'add' is not in scope`: write `utils.add()`), a file not imported here, `req`/`res`/`session` outside a handler; a type parameter that appears only in the return type; other validation errors without their own code (`base()` outside a constructor) |
+| SEM006 | — | Reserved ([§6](#6-reserved-codes)); an invalid override is `CLASS013` |
+| SEM007 | `GenericTypeError` | A type parameter of a generic function used in a way the rules forbid, such as one that appears only in the return type. Its old catch-all uses moved: a name out of reach is `FUNC001` or `SEM002`, `base()` misuse is `CLASS014`, a check without its own code is `COM009` |
 | SEM008 | `InheritanceCycle` | A class inherits from itself, directly or through other classes |
 | SEM009 | `InvalidTypeSpecification` | A type name that names no type (`Undefined type 'FooBar'`) |
 | SEM010 | `InvalidMatchPattern` | The argument of `text.matches()` is not a string literal naming a pattern of the pattern list |
 | SEM011 | `MissingCapabilityMethod` | A class claims `can C` but does not implement one of C's methods, or implements it as private |
 | SEM012 | `UndefinedCapability` | A `can` clause names a capability that is not declared |
 | SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with another signature |
-| SEM014 | — | Retired ([§6](#6-reserved-codes)); a body in a `can:` block is `SYN002` |
-| SEM015 | `ReturnTypeMismatch` | A `T?` returned from a function that returns a plain `T`. Other return mismatches are `SEM001` |
-| SEM016 | `ArgumentTypeMismatch` | A `T?` passed for a parameter of plain type `T`; the arguments of a generic call give one type parameter two types, or none. Other argument mismatches are `SEM001` |
-| SEM017 | — | Not assigned in old: a state initializer of the wrong type is `SEM001` |
-| SEM020 | — | Not assigned in old: `Name()` of an undeclared class is `SEM002` (`Function 'Name' not found`) |
-| SEM022 | `NextItemWithoutBehavior` | `remove()` or `peek()` without an index on a list that is not `.line` or `.pile`. Any other missing method is `FUNC001` |
+| SEM014 | `CapabilityBodyNotAllowed` | A method in a `can:` block has a body; a capability lists signatures only |
+| SEM015 | `ReturnTypeMismatch` | A returned value's type does not match the declared return type (a `T?` returned where plain `T` is declared included) |
+| SEM016 | `ArgumentTypeMismatch` | An argument's type does not match its parameter (a `T?` passed for plain `T` included); the arguments of a generic call give one type parameter two types, or none |
+| SEM017 | `StateInitializerTypeMismatch` | A `state:` initializer's type does not match the declared state type |
+| SEM020 | `UndefinedClass` | `Name()` where no class `Name` is declared in the file or its imports (`Class 'Nope' is not declared`) |
+| SEM022 | `UndefinedMethod` | A method the receiver's type or class does not have (`Method 'nope' not found on class 'Box'`); `remove()` or `peek()` without an index on a list that is not `.line` or `.pile` |
 | SEM023 | `AnyUsedWithoutConversion` | An `any` value used where a typed value is needed, before `asX()`, `is` or `ClassName.fromData` |
 | SEM024 | `OnErrorBlockFallsThrough` | An `onError` handler guards a value that is used and can reach its end |
 | SEM025 | `ClassNameTooShort` | A one-letter class name |
@@ -174,13 +170,7 @@ Every code in §5 has one rule, and every rule has a row in §5.
 | SEM028 | `UnreachableAfterReturningBlock` | A statement after a nested plugin block that returns from the function (an `html:` block without `var=`). Was `SEM015` before 0.33.214 |
 | SEM029 | `ConstantNotFixed` | A top-level `constant:` value not known at build time, one that overflows or divides by zero, or a constant type other than integer, number, string, boolean. Was `SEM016` before 0.33.214 |
 
-> **Differs from new:** old reports several cases under a broader code than new: return and argument mismatches (other than `T?`) and state initializers are `SEM001` (new `SEM015`, `SEM016`, `SEM017`), an undeclared class is `SEM002` (new `SEM020`), and a missing method is `FUNC001` (new `SEM022`, which old uses only for `remove()` / `peek()`). Gap ECR-06 (decided: 1.10, TYP-11).
-
-> **Differs from new:** old `SEM006` is the code for invalid overrides; new retires `SEM006` (use `CLASS001`) and has no code for override rules. Gap ECR-07.
-
-> **Differs from new:** old `SEM007` is a catch-all for names out of reach and for validation errors without a code; new `SEM007` is only the generic-function error. Gap ECR-08.
-
-> **Differs from new:** `SEM028` and `SEM029` exist only in old. Gap ECR-09.
+> **Decided:** `SEM028` and `SEM029` exist only in old: the returning `html:` block and top-level constants are old features kept by decision (SMR-15, SMR-16). Feedback asks new to define the codes (feedback-to-new, error codes).
 
 ### 5.3 Scope (SCOPE)
 
@@ -188,15 +178,15 @@ Every code in §5 has one rule, and every rule has a row in §5.
 
 | Code | Name | Meaning |
 |---|---|---|
-| SCOPE001 | `UseBeforeDeclaration` | A variable not found by the resolver (`Variable 'x' not found`). A variable used before its declaration is normally reported earlier as `SEM002`; in 0.33.236 `SCOPE001` appears only when nesting is deeper than 50 levels, for a variable that is declared (old bug) |
+| SCOPE001 | `UseBeforeDeclaration` | A variable used before its declaration (`Variable 'x' is used before its declaration`) |
 | SCOPE002 | `RedeclarationInScope` | A variable declared twice in one scope |
-| SCOPE003 | `MaxScopeDepthExceeded` | Nesting deeper than 50 levels. Not shown in 0.33.236: the case is reported as `SCOPE001` (old bug) |
+| SCOPE003 | `MaxScopeDepthExceeded` | Blocks nested more than 50 levels deep (`cln check` reports it too) |
 | SCOPE004 | `WatchTargetNotState` | A `watch` target that is not a state variable |
 | SCOPE005 | — | Retired ([§6](#6-reserved-codes)) |
 | SCOPE006 | `ReadBeforeSet` | A variable declared without a value is read where some path has not set it. (Was constant assignment before 0.33.204) |
 | SCOPE007 | `ReadOnlyAssignment` | Assignment to a constant, or to the loop name of `iterate` inside its loop |
 
-> **Differs from new:** old reports a variable used before its declaration as `SEM002`, new as `SCOPE001` (decided: 1.10). `SCOPE007` exists only in old; feedback CF-F9 asks new for a read-only-assignment code. Gap ECR-10.
+> **Decided:** `SCOPE007` exists only in old: assigning a constant or a loop name is an error by decision (SMR-19); feedback CF-F9 asks new for a read-only-assignment code.
 
 ### 5.4 Functions (FUNC)
 
@@ -204,7 +194,7 @@ Every code in §5 has one rule, and every rule has a row in §5.
 
 | Code | Name | Meaning |
 |---|---|---|
-| FUNC001 | `FunctionNotDefined` | A namespace function no built-in and no loaded plugin declares (`time.bogusThing`); a method a type or class does not have (`Method 'nope' not found on class 'Box'`); a removed name (`string.length(t)`, `.size()`, `.push()`, `math.pow`, `json.encode`, ...). A plain undefined function is `SEM002` |
+| FUNC001 | `FunctionNotDefined` | A function that is not defined in scope: a plain undefined function, the short name of an imported file's function (write `utils.add()`), a namespace function no built-in and no loaded plugin declares (`time.bogusThing`), a removed name (`string.length(t)`, `.size()`, `.push()`, `math.pow`, `json.encode`, ...) |
 | FUNC002 | `ArgumentCountMismatch` | Argument count does not match parameter count (also `Class()` when a field has no starting value) |
 | FUNC003 | `CallOnNonFunction` | `x(...)` where `x` is not a function |
 | FUNC004 | `MissingReturn` | A non-void function that does not return a value on every path, or ends with a value instead of `return` |
@@ -219,9 +209,7 @@ Every code in §5 has one rule, and every rule has a row in §5.
 | FUNC013 | `DefaultBeforeRequired` | A parameter with a default before one without |
 | FUNC014 | — | Not available in the old toolchain: `background` is written at the call, never on a function (`background` before a non-call is `SYN002`) |
 
-> **Differs from new:** old `FUNC001` covers missing methods and namespace functions but not a plain undefined function (`SEM002`). Gap ECR-06 (decided: 1.10).
-
-> **Differs from new:** new `FUNC014` checks `background` functions; old has no `background` mark on functions. Decided: batch 2 decision 2.7 (Old, feedback sent).
+> **Decided:** new `FUNC014` checks `background` functions; old has no `background` mark on functions (batch 2 decision 2.7, Old, feedback sent).
 
 ### 5.5 Classes (CLASS)
 
@@ -232,17 +220,19 @@ Every code in §5 has one rule, and every rule has a row in §5.
 | CLASS001 | `ParentClassNotFound` | The parent in `is ParentName` is not a class of the program (also `is integer`) |
 | CLASS002 | `DuplicateField` | Two fields of a class share a name |
 | CLASS003 | `DuplicateMethod` | Two methods share a name, a field and a method share a name, or a second constructor |
-| CLASS004 | `MissingConstructor` | **Warning.** A class with fields without starting values gets no constructor (its parent is in another file). Not reachable in 0.33.236: that case is reported as `CLASS011` (old bug) |
+| CLASS004 | — | Retired ([§6](#6-reserved-codes)): every class has a constructor, its own or the automatic one |
 | CLASS005 | `HeaderOutOfOrder` | Function header lines out of order: `description` not first, `before:` / `after:` after code or in the wrong order, a contract block in `start:` or a test |
-| CLASS006 | `AlwaysConditionNotBoolean` | A line of a class's `always:` block is not boolean. A non-boolean `before:` / `after:` line is `SEM001` |
+| CLASS006 | `ContractConditionNotBoolean` | A line of a `before:`, `after:` or a class's `always:` block is not boolean (`before: condition must be boolean, found integer`) |
 | CLASS007 | `ResultNameTaken` | A parameter or variable named `result` in a function with `after:` (CLASS011 before 0.33.231) |
 | CLASS008 | `ParameterNamedLikeField` | A parameter of a method, or of a constructor with a body, named like a field of its class (CLASS007 before 0.33.231) |
 | CLASS009 | `StaticCallUsesFields` | `ClassName.method()` calls a method that uses the object (CLASS008 before 0.33.231) |
 | CLASS010 | `ContractHasSideEffect` | A contract condition performs I/O or changes state, directly or through a call |
 | CLASS011 | `MissingBaseCall` | A child constructor does not call `base(...)` while the parent has a written constructor, or the child declares no constructor in that case (CLASS009 before 0.33.231) |
 | CLASS012 | `FieldNotSetByConstructor` | A written constructor leaves a field without a starting value unset on some path |
+| CLASS013 | `InvalidOverride` | An invalid method override: a different signature than the parent's public method, an override that is not `public:`, a private `toString()`. Was `SEM006` before 0.33.238 |
+| CLASS014 | `BaseCallMisplaced` | `base(...)` outside the constructor of a child class, or used in a way the base-call rules forbid. Was `SEM007` before 0.33.238 |
 
-> **Differs from new:** new retires `CLASS004` (every class has a constructor); old still has the warning (decided: 2.10). New's `CLASS006` covers `before:`, `after:` and `always` lines; old uses `SEM001` for `before:` / `after:` (decided: 1.10). `CLASS011` and `CLASS012` exist only in old (decided: 2.10, 2.11; feedback sent).
+> **Decided:** `CLASS011`–`CLASS014` exist only in old. Constructors and base calls follow decisions 2.10 and 2.11; the override rules were kept by decision CLS-17. Feedback asks new to define the codes (feedback-to-new, error codes).
 
 ### 5.6 Index Access (IDX)
 
@@ -266,11 +256,13 @@ Every code in §5 has one rule, and every rule has a row in §5.
 | STATE002 | — | Retired ([§6](#6-reserved-codes)) |
 | STATE003 | `ComputedReturnTypeMismatch` | A computed state body returns another type than declared, or computed values depend on each other in a circle |
 | STATE004 | `ComputedStateAssignment` | Assignment to a computed state variable |
-| STATE005 | `StateAlwaysNotBoolean` | A line of the `always:` block of `state:` is not boolean |
-| STATE006 | `ComputedChangesState` | A computed state body assigns, element-writes or changes in place a state variable |
+| STATE005 | — | Reserved ([§6](#6-reserved-codes)) |
+| STATE006 | — | Reserved ([§6](#6-reserved-codes)) |
 | STATE007 | `StateWrittenOutsideFile` | Code in another file assigns, element-writes or changes in place a state variable |
+| STATE008 | `StateAlwaysNotBoolean` | A line of the `always:` block of `state:` is not boolean. Was `STATE005` before 0.33.238 |
+| STATE009 | `ComputedChangesState` | A computed state body assigns, element-writes or changes in place a state variable. Was `STATE006` before 0.33.238 |
 
-> **Differs from new:** old gives `STATE005` and `STATE006` meanings new has retired for ever (new: `RulesExpressionNotBoolean`, `ScreenStateShadows`, never reused). Gap ECR-11.
+> **Decided:** `STATE008` and `STATE009` exist only in old, for the state `always:` block (decision 3.4) and the rule that a computed body may not change state (STA-14). New retired `STATE005` / `STATE006` for ever, so old took fresh numbers; feedback ECR-F3 asks new to register them.
 
 ### 5.8 Imports (IMPORT)
 
@@ -281,11 +273,11 @@ Every code in §5 has one rule, and every rule has a row in §5.
 | IMPORT001 | `CircularDependency` | Files import each other in a cycle (`Circular dependency detected: a -> b -> a`) |
 | IMPORT002 | `ModuleNotFound` | An import names no file under the project root, or names a built-in module (`math`) or a library |
 | IMPORT003 | — | Retired ([§6](#6-reserved-codes)) |
-| IMPORT004 | `DuplicateImportItem` | The same file listed twice in one `import:` section |
-| IMPORT005 | `AmbiguousImportedName` | A short name brought in by two single-name imports, or both declared in the file and imported. Not reachable in 0.33.236: single-name imports were removed, and two imported classes of one name are `SEM003` at the declaration |
+| IMPORT004 | `DuplicateImportItem` | The same file listed twice in one `import:` section, or the same library twice in `libraries:` (`` `server` is listed twice in `libraries:` ``) |
+| IMPORT005 | `AmbiguousImportedName` | Two files of the program declare a class with the same name (`'Row' is declared in both 'app/invoice.cln' and 'app/report.cln'`), reported at the second declaration |
 | IMPORT006 | `StartInImportedFile` | A `start:` block in an imported file |
 
-> **Differs from new:** new reports a clash of two imported names as `IMPORT005` where the name is used; old reports two imported classes of one name as `SEM003`, even when the name is never used. Gap ECR-12 (decided: MOD-19). `IMPORT006` exists only in old (decided: 2.4, feedback MOD-10 sent).
+> **Decided:** a clash of two imported names is allowed and only a use of the shared name is an error, `IMPORT005` at the use (MOD-17, MOD-19). The old compiler reports the right code but still at the second declaration, also when the name is never used; implementation pending, issue filed (`clean-language-compiler-old`). `IMPORT006` exists only in old (decided: 2.4, feedback MOD-10 sent).
 
 ### 5.9 Compilation (COM)
 
@@ -299,8 +291,12 @@ Every code in §5 has one rule, and every rule has a row in §5.
 | COM004 | `ModuleResolutionError` | Multi-file compilation could not resolve module dependencies (a missing import is `IMPORT002`) |
 | COM005 | `TargetSpecificError` | The compilation target does not support a feature the source uses |
 | COM006 | `FunctionNotFoundDuringCompilation` | A function passed checking but was not found in code generation. Never emitted by 0.33.236 |
+| COM009 | `InternalCompilerError` | The compiler broke one of its own rules: a check without a code of its own failed, or emitted code failed validation; always a compiler bug |
+| COM015 | `SourceFileUnreadable` | The entry file given on the command line or in the package manifest cannot be read (`Failed to read entry file: No such file or directory`) |
 
-New's `COM007`–`COM014` (component model, WIT linking, size budgets, an internal-error code) are not available in the old toolchain; they need the new architecture (class D).
+> **Not ported (class D):** new's `COM007`, `COM008` and `COM010`–`COM014` (component model, WIT linking, size budgets) need the new architecture.
+
+> **Decided:** `COM015` exists only in old: new's `COM005` is a target-feature check, so old moved its unreadable-file case to a fresh number (decision 1.10). Feedback asks new to register it.
 
 ### 5.10 Compiler Request (REQ)
 
@@ -313,10 +309,12 @@ Not available in the old toolchain. The old compiler reads `.cln` files and comm
 | Code | Name | Meaning |
 |---|---|---|
 | BLD001 | — | Retired ([§6](#6-reserved-codes)) |
-| BLD-LAYOUT | `ObsoleteRenderTargetLayout` | The project uses the old `app/web/` folder while the loaded plugins expect `app/ui/web/` |
-| BLD-MANIFEST | `CodeAfterPackageManifest` | A `package:` manifest file has a top-level section (`start:`, `functions:`, ...) after the manifest |
+| BLD010 | `ObsoleteRenderTargetLayout` | The project uses the old `app/web/` folder while the loaded plugins expect `app/ui/web/`. Was `BLD-LAYOUT` before 0.33.238 |
+| BLD011 | `CodeAfterPackageManifest` | A `package:` manifest file has a top-level section (`start:`, `functions:`, ...) after the manifest. Was `BLD-MANIFEST` before 0.33.238 |
 
-> **Differs from new:** new `BLD001`–`BLD004` are build limits (file size, import depth, compile time, edge provider); old has none of them, and its two layout codes are hyphenated. Gap ECR-01 (code form); the limits are class D.
+> **Not ported (class D):** new `BLD001`–`BLD004` are build limits (file size, import depth, compile time, edge provider) of the new architecture.
+
+> **Decided:** `BLD010` and `BLD011` exist only in old: the `app/web/` layout check and the `package:` manifest are old's project layout (SMB-04). Feedback asks new to register them.
 
 ### 5.12 Libraries (LIB)
 
@@ -324,7 +322,7 @@ Not available in the old toolchain. Libraries are plugins (`frame.server`, ...);
 
 ### 5.13 Project Manifest (CFG)
 
-Not available in the old toolchain. The old package manifest is a `main.cln` file that starts with `package:`; code after it is `BLD-MANIFEST`. There is no `clean.toml`.
+Not available in the old toolchain. The old package manifest is a `main.cln` file that starts with `package:`; code after it is `BLD011`. There is no `clean.toml`.
 
 ### 5.14 Framework (FRM)
 
@@ -350,23 +348,25 @@ Not available in the old toolchain. There are no memory tiers; running out of me
 |---|---|---|---|
 | RUN001 | `MemoryViolation` | trap | Memory accessed outside its bounds |
 | RUN002 | `StackError` | trap | Stack overflow, for example endless recursion (prints only the backtrace) |
-| RUN003 | `ArithmeticError` | trap | Integer `/` or `%` by zero, integer `^` with base 0 and a negative exponent (`division by zero`), and integer overflow of `+`, `-`, `*`, `^`, unary `-`, `math.abs` and `MIN / -1` (`integer overflow`) |
-| RUN004 | `ReferenceError` | trap | `!` applied to `none` (``Reference error: `!` was applied to none``) |
-| RUN005 | `AssertionFailure` | trap | A contract was false: `before:`, `after:`, a class's or a state's `always:` (`Contract violation: before failed at f:7`) |
+| RUN003 | `ArithmeticError` | trap | Integer `/` or `%` by zero, integer `^` with base 0 and a negative exponent (`error[RUN003]: division by zero`) |
+| RUN004 | `ReferenceError` | trap | `!` applied to `none` (``error[RUN004]: Reference error: `!` was applied to none``) |
+| RUN005 | `AssertionFailure` | trap | A contract was false: `before:`, `after:`, a class's or a state's `always:` (`error[RUN005]: Contract violation: before failed at f:7`) |
 | RUN006 | `JsonParseError` | failure | `json.textToData` on malformed JSON no other code covers |
 | RUN007 | `JsonInvalidNumber` | failure | `json.textToData`: an invalid number, or one outside the 64-bit float range |
 | RUN008 | `JsonInvalidString` | failure | `json.textToData`: a bad escape, a control character, a lone surrogate, or text that is not UTF-8 |
 | RUN009 | `JsonInvalidStructure` | failure | `json.textToData`: a misplaced or missing `,` `:` `]` `}`, or text after the value |
 | RUN010 | `JsonDepthExceeded` | failure | `json.textToData`: nesting deeper than 1000 levels |
+| RUN012 | `IntegerOverflow` | trap | Integer overflow of `+`, `-`, `*`, `^`, unary `-`, `math.abs` and `MIN / -1` (`error[RUN012]: integer overflow`) |
+| RUN013 | `InvalidIntegerConversion` | failure | `.toInteger()` of a number that is NaN or does not fit the integer type (`NaN does not fit in integer`); `onError` handles it and `error.code` is `"RUN013"` |
 | RUN021 | `AnyConversionFailed` | failure | A conversion out of `any` (`asInteger()` and its siblings, `ClassName.fromData`) found a type tag it does not accept (`expected integer, got string`) |
-| RUN022 | `IndexOutOfRange` | trap | A list or `bytes` index outside `0` to `length() - 1`; a text position outside the text for `charAt`, `charCodeAt`, `substring` (`index 5 is outside a list of length 3`) |
-| RUN023 | `MatrixSizeMismatch` | trap | Matrix sizes that do not fit (`matrix sizes do not match`, `matrix is not square`, `matrix rows differ in length`) |
+| RUN022 | `IndexOutOfRange` | trap | A list or `bytes` index outside `0` to `length() - 1`, `first()` / `last()` of an empty list; a text position outside the text for `charAt`, `charCodeAt`, `substring` (`error[RUN022]: index 5 is outside a list of length 3`). A matrix row index out of range also says "list" (open bug, issue filed) |
+| RUN023 | `MatrixSizeMismatch` | trap | Matrix sizes that do not fit (`error[RUN023]: matrix sizes do not match`, `matrix is not square`, `matrix rows differ in length`) |
 
-A failure with one of these codes gives `error.code` the code as text (`"RUN006"`, `"RUN021"`). Every other failure — `error(...)`, a bad `toInteger()`, a value that does not fit an integer type (`NaN does not fit in integer`), a failed `file.*` or `http.*` call — has `error.code` equal to `none`. A host function's failure is a failure of the call ([Host Bridge](../../spec/platform/HOST_BRIDGE.md)); the bridge's own result codes (`VALIDATION_ERROR`, `FS_ERROR`, `CONNECTION_ERROR`, ...) stay inside the host and are not `RUN` codes.
+A failure with one of these codes gives `error.code` the code as text (`"RUN006"`, `"RUN013"`, `"RUN021"`). Every other failure — `error(...)`, a failed `file.*` or `http.*` call — has `error.code` equal to `none`. A host function's failure is a failure of the call ([Host Bridge](../../spec/platform/HOST_BRIDGE.md)); the bridge's own result codes (`VALIDATION_ERROR`, `FS_ERROR`, `CONNECTION_ERROR`, ...) stay inside the host and are not `RUN` codes.
 
-> **Differs from new:** old `RUN003` also covers integer overflow; new lists only signed-division overflow, as `RUN012`. Decided: batch 2 decision 2.1 (overflow is a trap, feedback sent naming the gap). New's `RUN011`–`RUN020` (component instantiation, other trap kinds, deadlines, start-up, the reload socket, the internal error) are not available in old (class D); a float that does not fit an integer, new's trap `RUN013`, is a catchable failure without a code in old. Gap ECR-13.
+> **Decided:** `RUN012` covers every integer overflow, not only signed division (batch 2 decision 2.1: overflow is a trap), and `RUN013` is a failure `onError` handles, not a trap (TYP-05). Feedback ECR-F1 and the overflow row ask new to match.
 
-> **Differs from new:** a trap prints its message and the backtrace, not its code. Gap ECR-04.
+> **Not ported (class D):** new's `RUN011` and `RUN014`–`RUN020` (component instantiation, other trap kinds, deadlines, start-up, the reload socket, the internal error) belong to the new runtime.
 
 ### 5.19 Server, Worker and Edge Hosts (SRV)
 
@@ -388,7 +388,7 @@ Not available in the old toolchain. There is no embedded world.
 |---|---|---|
 | PLUGIN001 | `PluginNotFound` | A plugin named in `libraries:` is not installed (`Plugin 'frame.nosuch' not found`) |
 | PLUGIN002 | `PluginRegistrationConflict` | Two plugins handle the same block, or declare one bridge function with different signatures |
-| PLUGIN003 | `PluginExpansionFailed` | A plugin's `expand` or `validate` export returned an error for one of your blocks; points at the block. The plugin's own code (`FRAME-UI-E012`) is in the message |
+| PLUGIN003 | `PluginExpansionFailed` | A plugin's `expand` or `validate` export returned an error for one of your blocks, trapped, ran past its time limit, or called a function the plugin sandbox does not offer (`` `file.read` is not available inside a plugin ``); points at the block. The plugin's own code (`FRAME-UI-E012`) is in the message |
 | PLUGIN004 | `ArtifactBuildCycle` | Building a plugin artifact would build itself again |
 | PLUGIN006 | `UnsupportedExpansionVersion` | A plugin declares a higher `expansion_version` than the compiler supports, or was built against other typed-emission ops |
 | PLUGIN007 | `BridgeHostClassMismatchInEmission` | A plugin emitted a host import for another build target (a server-only bridge in a browser build) |
@@ -401,12 +401,19 @@ Not available in the old toolchain. There is no embedded world.
 | PLUGIN014 | `StickyErrorTripped` | A typed-emission bridge failed and set the arena's error flag |
 | PLUGIN015 | `InvalidExpressionSource` | Source given to `_emit_expr_from_source` is not a valid expression |
 | PLUGIN016 | `StatementInExpressionContext` | Source given to `_emit_expr_from_source` is a statement, not an expression |
-| PLUGIN017 | `InvalidEmissionArgument` | A typed-emission bridge got an argument it cannot use (bad context, empty name, malformed `params_json`, unresolvable handle) |
+| PLUGIN017 | `InvalidEmissionArgument` | A typed-emission bridge got an argument it cannot use, or was called in the wrong pass (was `BRIDGE-WRONG-CONTEXT`) (bad context, empty name, malformed `params_json`, unresolvable handle) |
 | PLUGIN018 | `AssembleTypedIllegalBridge` | A structural typed-emission bridge was called inside `assemble_typed` |
 | PLUGIN019 | `PluginHelperNotEmitted` | A call to a plugin function whose helper no block of the program emitted (`auth.consumeResetToken` without an `auth:` block) |
-| PLUGIN-ARTIFACT-UNSUPPORTED | — | A plugin artifact declares a source kind the compiler does not support. Written only in the message text |
-| PLUGIN-CALLBACK-TARGET-MISSING | — | A bridge declares a callback whose `plugin_target` plugin is not loaded. Written only in the message text |
-| PLUGIN-CALLBACK-CONFLICT | — | Two plugins declare a callback for the same bridge function and purpose. Written only in the message text |
+| PLUGIN020 | `ArtifactKindUnsupported` | A plugin artifact declares a source kind the compiler does not support. Was `PLUGIN-ARTIFACT-UNSUPPORTED` |
+| PLUGIN021 | `CallbackTargetMissing` | A bridge declares a callback whose `plugin_target` plugin is not loaded. Was `PLUGIN-CALLBACK-TARGET-MISSING` |
+| PLUGIN022 | `CallbackConflict` | Two plugins declare a callback for the same bridge function and purpose. Was `PLUGIN-CALLBACK-CONFLICT` |
+| PLUGIN023 | `BlockNameUnresolved` | A block no loaded library handles (``No library handles block 'x:'. Name the owning library in the file's `libraries:` line or remove the block``). Was `PLG000` or `SYN001` |
+| PLUGIN024 | `ReservedBlockName` | A plugin registers a block name that is reserved: a keyword, a section name or a core type name; reported when the plugin loads |
+| PLUGIN025 | `PluginManifestInvalid` | A `plugin.toml` given with `--plugin-override` is not valid TOML. Stands where new has `LIB004` |
+| PLUGIN026 | `BridgeHostMismatch` | A call reaches a bridge function declared for other hosts than the build target (a browser-only `ui.*` function in server code). Was `BRIDGE-HOST-MISMATCH`; stands where new has `LIB012` |
+| PLUGIN027 | `ArtifactEmissionFailed` | A plugin artifact could not be produced. Was `PLUGIN-ARTIFACT-EMIT-FAILED` |
+
+> **Decided:** the `PLUGIN` family exists only in old: plugins are old's library mechanism, and library packages with `LIB` codes are new-architecture work (class D). `PLUGIN023`, `PLUGIN024`, `PLUGIN025` and `PLUGIN026` stand where new has `LIB020`, `LIB021`, `LIB004` and `LIB012`. Feedback asks new to define the codes.
 
 ### 5.23 Request Context (CONC, old toolchain only)
 
@@ -415,7 +422,7 @@ Not available in the old toolchain. There is no embedded world.
 | Code | Name | Meaning |
 |---|---|---|
 | CONC001 | — | Retired ([§6](#6-reserved-codes)) |
-| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, most `auth.*`) outside a request handler. A bare `req` / `res` / `session` variable outside a handler is `SEM007` |
+| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, most `auth.*`) outside a request handler. A field of the request (`req.path`, `req.headers`) outside a handler is `CONC002` too. A bare `req` / `res` / `session` variable outside a handler is `SEM002` |
 
 ### 5.24 Validator (VAL, old toolchain only)
 
@@ -444,14 +451,18 @@ Retired — never reused with another meaning.
 | Code | Name | Use instead |
 |------|------|-------------|
 | `SYN006` | `IndentationError` | `SYN003` (the compiler never emits `SYN006`) |
-| `SYN101` | `MissingIntentDescription` | none: `intent` was removed, it is `SYN002`; a function's purpose is its `description` line. 0.33.236 still prints `SYN101` next to the `SYN002` for a bare `intent` (old bug) |
-| `SEM014` | `CapabilityDefaultUnknownMember` | none: a `can:` block lists signatures only; a body there is `SYN002` |
+| `SYN101` | `MissingIntentDescription` | none: `intent` was removed, it is `SYN002`; a function's purpose is its `description` line |
+| `SEM006` | `InheritanceError` | `CLASS001` for a missing parent; an invalid override is `CLASS013` (old only) |
+| `CLASS004` | `MissingConstructor` | none: every class has a constructor, its own or the automatic one |
+| `STATE005` | `RulesExpressionNotBoolean` | none (new's meaning); old's state `always:` check is `STATE008` |
+| `STATE006` | `ScreenStateShadows` | none (new's meaning); old's computed-body rule is `STATE009` |
+| `PLG000` | — | `PLUGIN023`; `PLG000` was never a registered code |
 | `SCOPE005` | `ScreenStateAccess` | none: `screen` blocks were removed (`SYN002`) |
 | `STATE001` | `GuardConditionNotPure` | none: `guard` was replaced by the `always:` block of `state:` (`SYN002`) |
 | `STATE002` | `GuardRejection` | none: as `STATE001` |
 | `IMPORT003` | `SymbolNotInModule` | none: an `import:` line names a whole file; a single-function import is `SYN002` |
 | `CONC001` | — | none: a `state:` variable may be used in a `background` line |
-| `BLD001` | `InvalidBuildConfiguration` | none: the `build:` block was removed (`SYN002`); `stripChecks` is a package-manifest setting. 0.33.236 still prints `BLD001` next to the `SYN002` for a bad `stripChecks` value in a `build:` block (old bug) |
+| `BLD001` | `InvalidBuildConfiguration` | none: the `build:` block was removed (`SYN002`); `stripChecks` is a package-manifest setting |
 | `PLUGIN005` | — | none: never assigned |
 
-> **Differs from new:** new also reserves `SEM006`, `SEM018`, `SEM019`, `SEM021`, `CLASS004`, `STATE005`, `STATE006`, `COM007`, `LIB005`, `LIB010`, `LIB015`, `CFG011`, `SRV005`. Old uses `SEM006`, `CLASS004`, `STATE005` and `STATE006` with live meanings (Gaps ECR-07, ECR-11; `CLASS004` decided 2.10); the other numbers were never assigned in old.
+New also reserves `SEM018`, `SEM019`, `SEM021`, `COM007`, `LIB005`, `LIB010`, `LIB015`, `CFG011` and `SRV005`; old never assigned those numbers and does not use them.

@@ -80,8 +80,9 @@ fn registry_alias_call_resolves_to_canonical_bridge() {
 fn unknown_underscore_call_still_fails_sem007() {
     let err = compile_err("start:\n\tprint(_this_is_definitely_not_a_bridge())\n");
     assert!(
-        err.contains("_this_is_definitely_not_a_bridge") && err.contains("SEM002"),
-        "unknown _prefixed name must still fail SEM002. Got: {err}"
+        // Updated: convergence decision 01-core-syntax.md 1.10 — an undefined function is FUNC001.
+        err.contains("_this_is_definitely_not_a_bridge") && err.contains("FUNC001"),
+        "unknown _prefixed name must still fail FUNC001. Got: {err}"
     );
 }
 

@@ -86,7 +86,8 @@ fn http_headers_argument_calls_the_with_headers_host_functions() {
 fn http_headers_must_be_pairs_of_text() {
     let error = compile_error("start:\n\tprint(http.get(\"https://example.com\", 5))\n");
     assert!(
-        error.contains("SEM001") || error.contains("cannot be used"),
+        // Updated: convergence decision 01-core-syntax.md 1.10 — an argument is SEM016.
+        error.contains("SEM016") || error.contains("cannot be used"),
         "{error}"
     );
 }

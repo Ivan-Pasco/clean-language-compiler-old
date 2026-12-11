@@ -109,7 +109,7 @@ For a value whose type is not known until the program runs, use `any` ([The `any
 
 ## Functions Are Not Values
 
-**A function is called, never stored or passed.** There are no lambdas (`(x) => x + 1` is `SYN001`), no function return type and no function-typed variable or parameter. The `handler` type of earlier versions was removed: `handler h = sayHi` is `SYN002` ("The `handler` type was removed: functions are not values; call the function by name"). Code that a library plugs in is a class that claims a capability.
+**A function is called, never stored or passed.** There are no lambdas (`(x) => x + 1` is `SYN002`), no function return type and no function-typed variable or parameter. The `handler` type of earlier versions was removed: `handler h = sayHi` is `SYN002` ("The `handler` type was removed: functions are not values; call the function by name"). Code that a library plugs in is a class that claims a capability.
 
 > **Decided:** functions are not values; the `handler` type was removed (decision 2.6 of batch 2, FUN-04).
 
@@ -158,7 +158,7 @@ A function without a return type is `SYN002`: ``Function `hello` has no return t
 
 **A capability method signature is written type-first too, with no body,** inside a `can` block (example above).
 
-There is one signature form; there is no arrow and no `returns` clause. `-> integer` and `returns integer` after the parameter list are both `SYN001`.
+There is one signature form; there is no arrow and no `returns` clause. `-> integer` and `returns integer` after the parameter list are both `SYN002`.
 
 ## Function Header
 
@@ -184,7 +184,7 @@ functions:
 		return a / b
 ```
 
-A broken `before:` line stops the program: `Contract violation: before failed at divide:9` ([Contracts](types/contracts.md)).
+A broken `before:` line stops the program: `error[RUN005]: Contract violation: before failed at divide:9` ([Contracts](types/contracts.md)).
 
 The contract blocks have a fixed place: `before:` then `after:`, after `description` and `spec`, before any code; out of place is `CLASS005`. `description` comes first: a `description` after a `spec`, after code or a second time is `CLASS005` ("`description` must come first in the function header, before `spec`, `before:`, `after:` and the code"). A `spec` line anywhere but the header is `SYN002` ([AI-Assisted Development](ai.md)). The one-line `require` / `ensure` were removed: `require b != 0` is `SYN002` ("`require` was removed: write the condition in a `before:` block at the top of the function"); `cln migrate` moves them into the blocks.
 
@@ -323,6 +323,6 @@ This prints `after` then `sync`.
 
 ## Keyword-Prefixed Function Forms
 
-Not available in the old toolchain. `compiletime integer f()` is `SYN001` ("Unexpected identifier at top level"), and there are no `host interface` blocks or `host function` declarations. Host bridge functions are declared in a plugin's `plugin.toml` `[bridge]` section instead.
+Not available in the old toolchain. `compiletime integer f()` is `SYN002` ("Unexpected identifier at top level"), and there are no `host interface` blocks or `host function` declarations. Host bridge functions are declared in a plugin's `plugin.toml` `[bridge]` section instead.
 
 > **Not ported (class D):** new has `compiletime` block handlers and `host function` declarations in `host_bridge.cln`. These need the new library architecture (batch 1, Group 3; batch 2 "Not ported"). Gap FUN-15.

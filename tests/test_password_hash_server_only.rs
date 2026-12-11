@@ -6,6 +6,7 @@
 //! fail at compile time with BRIDGE-HOST-MISMATCH (bridge-host-classes.md §6),
 //! and a server build must still compile.
 
+// Updated: convergence decision 01-core-syntax.md 1.10 — BRIDGE-HOST-MISMATCH is PLUGIN026.
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -42,7 +43,7 @@ fn browser_build_calling_password_hash_fails_with_host_mismatch() {
         combined
     );
     assert!(
-        combined.contains("BRIDGE-HOST-MISMATCH"),
+        combined.contains("PLUGIN026"),
         "diagnostic must carry BRIDGE-HOST-MISMATCH: {}",
         combined
     );

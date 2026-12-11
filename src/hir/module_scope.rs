@@ -1,7 +1,7 @@
 //! Names a file reaches through its `import:` items (spec 18, the Go model).
 //!
 //! * `import: utils` -> `utils.add()` and `utils.count`; the short names are
-//!   not in scope (a bare `add()` is SEM007).
+//!   not in scope (a bare `add()` is FUNC001).
 //! * `import: utils as U` -> only `U.add()`.
 //! * `import: data.models` (data/models.cln) -> `models.fn()`, the last
 //!   segment.
@@ -96,7 +96,7 @@ pub struct ImportScope<'a> {
     function_symbols: HashMap<String, String>,
     /// Imported symbol (as written locally) -> internal state name.
     state_symbols: HashMap<String, String>,
-    /// Unqualified function name -> help for the SEM007 it raises.
+    /// Unqualified function name -> help for the FUNC001 it raises.
     hidden_functions: HashMap<String, String>,
     hidden_state: HashMap<String, String>,
     /// Imported symbol (as written locally) -> the modules (as written) of
@@ -313,7 +313,16 @@ impl<'a> Walker<'_, 'a> {
         self.scope.namespaces.get(name).copied()
     }
 
-    fn report(&mut self, message: String, help: String, location: &SourceLocation) {
+    /// Report a name out of reach with the code of its kind (decision 1.10,
+    /// gap ECR-08): a function is FUNC001, a class SEM020, any other name
+    /// SEM002.
+    fn report(
+        &mut self,
+        message: String,
+        help: String,
+        location: &SourceLocation,
+        code: &'static str,
+    ) {
         if !crate::ast::is_user_source_location(location) {
             return;
         }
@@ -328,7 +337,7 @@ impl<'a> Walker<'_, 'a> {
             message,
             Some(help),
             Some(location.clone()),
-            "SEM007",
+            code,
         ));
     }
 
@@ -349,6 +358,7 @@ impl<'a> Walker<'_, 'a> {
                     format!("Function '{}' not found in module '{}'", name, module),
                     format!("Module '{}' declares no function '{}'", module, name),
                     location,
+                    "FUNC001",
                 );
             }
             return Some(found);
@@ -373,6 +383,7 @@ impl<'a> Walker<'_, 'a> {
                     format!("'{}' not found in module '{}'", name, module),
                     format!("Module '{}' declares no state variable '{}'", module, name),
                     location,
+                    "SEM002",
                 );
             }
             return Some(found);
@@ -454,6 +465,7 @@ impl<'a> Walker<'_, 'a> {
                     ),
                     format!("add `{path}` to this file's import: section"),
                     location,
+                    "SEM002",
                 );
             }
             return;
@@ -469,6 +481,7 @@ impl<'a> Walker<'_, 'a> {
             format!("'{ns}' is not imported as a module, so '{ns}.{name}' is not in scope"),
             format!("write import: {ns} to use {ns}.{name}, or import: {ns}.{name}"),
             location,
+            "SEM002",
         );
     }
 
@@ -536,16 +549,16 @@ impl<'a> Walker<'_, 'a> {
         if let Some(help) = self.scope.hidden_functions.get(name.as_str()) {
             let message = format!("Function '{}' is not in scope", name);
             let help = help.clone();
-            self.report(message, help, location);
+            self.report(message, help, location, "FUNC001");
             return;
         }
-        self.foreign_name(name, location);
+        self.foreign_name(name, location, "FUNC001");
     }
 
     /// A public function or state name of a file this file does not import
     /// (decisions MOD-17, MOD-19): the file is added to `import:` and the
     /// name is reached through the file name.
-    fn foreign_name(&mut self, name: &str, location: &SourceLocation) {
+    fn foreign_name(&mut self, name: &str, location: &SourceLocation, code: &'static str) {
         let Some((stem, path)) = self.scope.foreign_names.get(name).cloned() else {
             return;
         };
@@ -573,6 +586,7 @@ impl<'a> Walker<'_, 'a> {
             format!("'{name}' is declared in {path}, which this file does not import"),
             format!("add `{path}` to this file's import: section and write {stem}.{name}"),
             location,
+            code,
         );
     }
 
@@ -602,6 +616,7 @@ impl<'a> Walker<'_, 'a> {
             format!("Class '{name}' is declared in {path}, which this file does not import"),
             format!("add `{path}` to this file's import: section"),
             location,
+            "SEM020",
         );
     }
 
@@ -648,10 +663,10 @@ impl<'a> Walker<'_, 'a> {
         if let Some(help) = self.scope.hidden_state.get(name.as_str()) {
             let message = format!("Variable '{}' is not in scope", name);
             let help = help.clone();
-            self.report(message, help, location);
+            self.report(message, help, location, "SEM002");
             return;
         }
-        self.foreign_name(name, location);
+        self.foreign_name(name, location, "SEM002");
     }
 
     /// A bare name used as a value: a local, a state variable or a function

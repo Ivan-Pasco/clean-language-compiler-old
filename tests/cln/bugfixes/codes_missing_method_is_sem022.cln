@@ -1,0 +1,12 @@
+// Test: bugfixes/codes_missing_method_is_sem022
+// Grammar: method_call
+// Semantic: SEM022 — a method the type does not have
+// Fixed in: compiler 0.33.238
+// Issue: #160
+// Expected output:
+// Expected error:
+//   error[SEM022]: Method 'lenght' not found on a string value
+
+start:
+	string s = "abc"
+	print(s.lenght())

@@ -917,13 +917,17 @@ impl TokenParser {
         //
         // Fixes CODEGEN-PLUGIN-EMITTED-HELPER-BRIDGE-DROP (fp c2c6e33d).
         let block_name = keyword.clone();
-        let attributes = vec![FrameworkAttribute {
+        let mut attributes = vec![FrameworkAttribute {
             name: "model_name".to_string(),
             value: Some(decl_name),
             location: Some(start_location.clone()),
         }];
 
         self.skip_whitespace();
+        // Header attributes after the header text (`hello Title style="x":`)
+        // are read like those after the block name; an undeclared one is
+        // SYN002.
+        attributes.extend(self.parse_block_header_attributes(&block_name)?);
 
         // Optional colon (some plugin declarations might still use it)
         if matches!(self.current_kind(), TokenKind::Colon) {
@@ -939,7 +943,13 @@ impl TokenParser {
 
         // Extract raw content from source using byte positions
         let body_location = self.block_body_location(block_indent_level);
-        let content = self.extract_block_content_raw(block_indent_level);
+        // A block whose next line is not indented under it has an empty
+        // body: the next section is not part of it.
+        let content = if self.is_at_end() || self.at_top_level_line_start() {
+            String::new()
+        } else {
+            self.extract_block_content_raw(block_indent_level)
+        };
 
         debug!(
             block_name = %block_name,
@@ -1076,7 +1086,13 @@ impl TokenParser {
                 self.skip_whitespace();
                 Some(arg)
             }
-            TokenKind::Identifier(id) if self.peek_kind() == Some(&TokenKind::Colon) => {
+            // `data Todo:`, and header text followed by header attributes
+            // (`hello Title style="x":`).
+            TokenKind::Identifier(id)
+                if self.peek_kind() == Some(&TokenKind::Colon)
+                    || (matches!(self.peek_kind(), Some(TokenKind::Identifier(_)))
+                        && matches!(self.look_ahead(2).kind, TokenKind::Assign)) =>
+            {
                 let arg = id.clone();
                 self.bump();
                 self.skip_whitespace();
@@ -1125,7 +1141,13 @@ impl TokenParser {
 
         // Extract raw content from source using byte positions
         let body_location = self.block_body_location(block_indent_level);
-        let content = self.extract_block_content_raw(block_indent_level);
+        // A block whose next line is not indented under it has an empty
+        // body: the next section is not part of it.
+        let content = if self.is_at_end() || self.at_top_level_line_start() {
+            String::new()
+        } else {
+            self.extract_block_content_raw(block_indent_level)
+        };
 
         debug!(
             block_name = %block_name,
@@ -1895,14 +1917,11 @@ impl TokenParser {
             });
         }
 
-        Err(CompilerError::Syntax {
-            context: Box::new(crate::error::ErrorContext {
-                message: "Expected string literal after 'intent'".to_string(),
-                location: Some(self.current().location.clone()),
-                error_code: Some("SYN101".to_string()),
-                severity: crate::error::ErrorSeverity::Error,
-                ..Default::default()
-            }),
+        // `intent` was removed (reported above as SYN002); a line without
+        // its text gets no second error (SYN101 is retired).
+        Ok(Statement::Intent {
+            description: String::new(),
+            location: Some(intent_token.location),
         })
     }
 
@@ -1920,7 +1939,17 @@ impl TokenParser {
         let build_token = self.current().clone();
         let location = build_token.location.clone();
         // FS-11: the setting lives in the package manifest now.
+        let errors_before = self.errors.len();
         self.reject_build_block(&location);
+        if self.errors.len() > errors_before {
+            // The block is reported once (SYN002); its lines are not read,
+            // so no follow-on error names them.
+            self.skip_to_next_top_level_line();
+            return Ok(Statement::BuildBlock {
+                strip_checks: false,
+                location: Some(location),
+            });
+        }
 
         // Consume the 'build' keyword
         self.bump();
@@ -2000,7 +2029,7 @@ impl TokenParser {
                                         .to_string(),
                                 ),
                                 Some(token.location.clone()),
-                                "BLD001",
+                                "SYN002",
                             ));
                         }
                     };
@@ -2018,7 +2047,7 @@ impl TokenParser {
                                 .to_string(),
                         ),
                         Some(token.location.clone()),
-                        "BLD001",
+                        "SYN002",
                     ));
                 }
                 TokenKind::Indent(_) | TokenKind::Newline => {
@@ -3094,7 +3123,18 @@ impl TokenParser {
                             location,
                         ));
                     }
-                    names.push(super::old_forms::library_plugin_name(&name));
+                    let plugin = super::old_forms::library_plugin_name(&name);
+                    // A library is named once (IMPORT004, like a file
+                    // imported twice).
+                    if names.contains(&plugin) {
+                        return Err(CompilerError::syntax_error_with_code(
+                            format!("`{name}` is listed twice in `libraries:`"),
+                            Some("Name each library once".to_string()),
+                            Some(location),
+                            "IMPORT004",
+                        ));
+                    }
+                    names.push(plugin);
                 }
                 TokenKind::Newline | TokenKind::Eof | TokenKind::Comment(_) => break,
                 _ => {
@@ -3534,7 +3574,7 @@ impl TokenParser {
                     .to_string(),
             ),
             Some(location),
-            "SYN001",
+            "SYN002",
         )
     }
 

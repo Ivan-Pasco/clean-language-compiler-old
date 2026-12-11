@@ -15,17 +15,17 @@ Something going wrong at runtime is one of two kinds:
 - **A failure** is an error `onError` can handle. It is raised by `error(...)`, by a built-in conversion or JSON function, or by the runtime for the operations listed below.
 - **A trap** ends the program at once; `onError` never sees it.
 
-**These are traps in the old toolchain:**
+**These are traps in the old toolchain.** A trap prints its code with its message, such as `error[RUN003]: division by zero`:
 
 | Code (old) | Cause |
 |---|---|
 | `RUN001` | memory violation |
 | `RUN002` | stack overflow / underflow |
-| `RUN004` | `!` on `none` (prints `Reference error: `!` was applied to none` and stops) |
+| `RUN004` | `!` on `none` (prints ``error[RUN004]: Reference error: `!` was applied to none`` and stops) |
 | `RUN005` | a broken contract (`before:` / `require`, `after:` / `ensure`, `always:`) |
-| `RUN003` | integer `/` or `%` by zero on any integer size, and integer `^` with base 0 and a negative exponent (prints `division by zero` and stops) |
-| `RUN003` | integer overflow: `+`, `-`, `*`, `^`, unary `-`, `math.abs` or `MIN / -1` whose result is outside the integer type (prints `integer overflow` and stops) |
-| `RUN022` | a list index outside `0` to `length() - 1` for `xs[i]`, `xs[i] = v`, `get`, `set` and `remove(i)` (prints e.g. `index 5 is outside a list of length 3`); a text position outside the text for `charAt`, `charCodeAt` and `substring` (`index 3 is outside a text of length 3`, `substring end 1 is before its start 2`) |
+| `RUN003` | integer `/` or `%` by zero on any integer size, and integer `^` with base 0 and a negative exponent (prints `error[RUN003]: division by zero` and stops) |
+| `RUN012` | integer overflow: `+`, `-`, `*`, `^`, unary `-`, `math.abs` or `MIN / -1` whose result is outside the integer type (prints `error[RUN012]: integer overflow` and stops) |
+| `RUN022` | a list index outside `0` to `length() - 1` for `xs[i]`, `xs[i] = v`, `get`, `set` and `remove(i)` (prints e.g. `error[RUN022]: index 5 is outside a list of length 3`), also `first()` / `last()` on an empty list; a text position outside the text for `charAt`, `charCodeAt` and `substring` (`index 3 is outside a text of length 3`, `substring end 1 is before its start 2`) |
 | `RUN023` | matrix sizes that do not fit: `matrix sizes do not match`, `matrix is not square`, `matrix rows differ in length` |
 | — | a range `step` that is 0 when the loop starts (`range step is 0`) |
 | — | `string.fromCharCode(code)` with a code that is not a Unicode character |
@@ -35,6 +35,7 @@ Something going wrong at runtime is one of two kinds:
 | Operation | Message |
 |---|---|
 | Storing a value into an integer type it does not fit | e.g. `300 does not fit in integer:8` |
+| `number.toInteger()` of a value that is not-a-number or does not fit (code `RUN013`) | e.g. `NaN does not fit in integer` |
 | `text.toInteger()`, `text.toNumber()`, `text.toBoolean()` on bad text | e.g. `'x' is not a valid integer`, `'yes' is not a valid boolean` |
 | A conversion out of `any` (`asInteger()` and its siblings, `ClassName.fromData`) that does not accept the value's tag (code `RUN021`) | e.g. `expected integer, got string` |
 | The inverse of a square matrix that has none | `matrix is singular` |
@@ -54,13 +55,13 @@ Number (decimal) arithmetic never fails: `1.0 / 0.0` is infinity. A constant tha
 
 > **Decided:** division by zero, an index or text position out of range, integer overflow and matrix sizes that do not fit stop the program and `onError` does not catch them; a value that does not fit a sized integer type and a singular matrix stay catchable failures (decision 02 2.1, gaps ERR-01, ERR-02, ERR-03).
 
-**Failures with a code.** A failure raised by `json.textToData` carries its JSON code (`RUN006` malformed, `RUN007` number, `RUN008` string, `RUN009` structure, `RUN010` nesting deeper than 1000 levels), and a failed conversion out of `any` carries `RUN021`. Every other failure, including `error(...)`, has no code: `error.code` is `none` (decision 1.10, gap ERR-15).
+**Failures with a code.** A failure raised by `json.textToData` carries its JSON code (`RUN006` malformed, `RUN007` number, `RUN008` string, `RUN009` structure, `RUN010` nesting deeper than 1000 levels), a failed conversion out of `any` carries `RUN021`, and a `number.toInteger()` that does not fit carries `RUN013` (TYP-05). Every other failure, including `error(...)`, has no code: `error.code` is `none` (decision 1.10, gap ERR-15).
 
 **A host function that fails raises a failure.** An `http.*` request that gets no response (refused connection, DNS failure, timeout, invalid URL) and a `locale` number or currency format with an unknown locale or option raise a failure where they are called, so `http.get(url) onError "E"` gives `"E"` (clean-server 1.9.131 and compiler 0.33.200; HOST_BRIDGE.md "Host function failures"). An HTTP error status such as 404 is a response, not a failure. Library functions raise their failures the same way: `storage.read` of a missing file raises `storage.read: notFound: ...` (frame.storage 2.0.0, decision STO-02). `file.read` of a missing file raises `cannot read the file <path>`, and `file.write`, `file.append` and `file.delete` return nothing and raise when they fail (clean-server 1.9.150, compiler 0.33.233; decisions ERR-13, STD-24, STD-25).
 
 ## Raising a failure
 
-**`error(message)` raises a failure with the given message and ends the current function.** The message must be a `string`; `error(5)` is `SEM001` and `error()` is `SYN001`.
+**`error(message)` raises a failure with the given message and ends the current function.** The message must be a `string`; `error(5)` is `SEM001` and `error()` is `SYN002`.
 
 ```clean
 start:

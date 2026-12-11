@@ -88,7 +88,8 @@ fn integer_division_by_zero_without_on_error_stops_with_message() {
     let (output, completed) =
         run("start:\n\tinteger zero = 0\n\tinteger n = 7 / zero\n\tprint(\"after\")\n");
     assert!(!completed, "the program must stop");
-    assert_eq!(output, "division by zero\n");
+    // Updated: convergence decision 01-core-syntax.md 1.10 — the trap prints its code.
+    assert_eq!(output, "error[RUN003]: division by zero\n");
 }
 
 #[test]
@@ -96,7 +97,8 @@ fn integer_remainder_by_zero_without_on_error_stops_with_message() {
     let (output, completed) =
         run("start:\n\tinteger zero = 0\n\tinteger n = 7 % zero\n\tprint(\"after\")\n");
     assert!(!completed, "the program must stop");
-    assert_eq!(output, "division by zero\n");
+    // Updated: convergence decision 01-core-syntax.md 1.10 — the trap prints its code.
+    assert_eq!(output, "error[RUN003]: division by zero\n");
 }
 
 #[test]
@@ -126,7 +128,8 @@ fn integer_overflow_without_on_error_stops_with_message() {
         // `onError` (`integer_overflow_stops_even_inside_on_error`).
         run("start:\n\tinteger top = 9223372036854775807\n\tinteger n = top + 1\n\tprint(\"after\")\n");
     assert!(!completed, "the program must stop");
-    assert_eq!(output, "integer overflow\n");
+    // Updated: convergence decision 01-core-syntax.md 1.10 — the trap prints its code.
+    assert_eq!(output, "error[RUN012]: integer overflow\n");
 }
 
 #[test]
@@ -159,5 +162,6 @@ fn integer_overflow_stops_even_inside_on_error() {
         "start:\n\tinteger top = 9223372036854775807\n\tinteger n = top + 1 onError -1\n\tprint(n.toString())\n\tprint(\"after\")\n",
     );
     assert!(!completed, "the program must stop");
-    assert_eq!(output, "integer overflow\n");
+    // Updated: convergence decision 01-core-syntax.md 1.10 — the trap prints its code.
+    assert_eq!(output, "error[RUN012]: integer overflow\n");
 }

@@ -7,11 +7,11 @@
 //   content parameter of its helper is `string`.
 // Updated: convergence decision 02 TYP-02 (gap STO-01) — the content is
 //   `bytes` now, so the errors name bytes.
-// Fixed in: compiler 0.33.200
+// Fixed in: compiler 0.33.200 (Updated: convergence decision 01-core-syntax.md 1.10 — an argument of the wrong type is SEM016)
 // Expected output:
 // Expected error:
-//   error[SEM001]: A value of type integer cannot be used as bytes
-//   error[SEM001]: A value of type boolean cannot be used as bytes
+//   error[SEM016]: A value of type integer cannot be used as bytes
+//   error[SEM016]: A value of type boolean cannot be used as bytes
 
 libraries: storage
 

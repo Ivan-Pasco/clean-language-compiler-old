@@ -1217,7 +1217,7 @@ impl MirCodeGenerator<'_> {
             }
 
             let message = format!(
-                "BRIDGE-HOST-MISMATCH: bridge function `{}` is declared for hosts {:?}, \
+                "bridge function `{}` is declared for hosts {:?}, \
                  but this build targets host class `{}`. \
                  Calling this function on the wrong host will fail at runtime. \
                  See foundation/spec/plugins/contracts/bridge-host-classes.md §6.",
@@ -1226,7 +1226,7 @@ impl MirCodeGenerator<'_> {
             diagnostics.push(CompilerError::Validation {
                 context: Box::new(
                     ErrorContext::new(message, None, ErrorType::Validation, None)
-                        .with_error_code("BRIDGE-HOST-MISMATCH"),
+                        .with_error_code("PLUGIN026"),
                 ),
             });
         }
@@ -2736,7 +2736,8 @@ mod host_class_enforcement_tests {
         let diags = gen.check_bridge_host_classes(&reachable);
         assert_eq!(diags.len(), 1);
         let msg = format!("{}", diags[0]);
-        assert!(msg.contains("BRIDGE-HOST-MISMATCH"));
+        // Updated: convergence decision 01-core-syntax.md 1.10 — BRIDGE-HOST-MISMATCH is PLUGIN026.
+        assert!(msg.contains("is declared for hosts"));
         assert!(msg.contains("_db_query"));
         assert!(msg.contains("server"));
     }
