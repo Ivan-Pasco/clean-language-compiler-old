@@ -89,7 +89,14 @@ fn tools_call_without_arguments_and_embedded_specification() {
     let toc = responses[1]["result"]["content"][0]["text"]
         .as_str()
         .unwrap();
-    assert!(toc.contains("Overview"), "table of contents: {toc}");
+    // Fixed: was "Overview" (specification 1.0 chapter 01, archived in the
+    // docs switch-over); the embedded spec is now docs/language/, where
+    // design.md ("Language Design") replaced it.
+    assert!(toc.contains("Language Design"), "table of contents: {toc}");
+    assert!(
+        toc.contains("language/syntax/expressions.md"),
+        "table of contents: {toc}"
+    );
     let section = responses[2]["result"]["content"][0]["text"]
         .as_str()
         .unwrap();

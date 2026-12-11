@@ -2802,8 +2802,10 @@ fn handle_explain(
             "success": true,
             "code": entry.code,
             "name": entry.name,
+            "family": entry.family,
             "category": entry.category,
             "severity": entry.severity,
+            "phase": entry.phase,
             "summary": entry.summary,
             "title": entry.title,
             "details": entry.details,
@@ -2817,12 +2819,12 @@ fn handle_explain(
     let reset = output_config.paint("\x1b[0m");
     let title = entry.title.as_deref().unwrap_or(&entry.name);
     println!();
-    println!(
-        "{bold}{}[{}]{reset}: {}",
-        entry.severity.to_lowercase(),
-        entry.code,
-        title
-    );
+    let severity = if entry.severity.is_empty() {
+        "retired".to_string()
+    } else {
+        entry.severity.to_lowercase()
+    };
+    println!("{bold}{}[{}]{reset}: {}", severity, entry.code, title);
     println!();
     println!("{cyan}Category:{reset} {}", entry.category);
     println!("{cyan}Name:{reset}     {}", entry.name);

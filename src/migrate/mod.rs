@@ -46,8 +46,11 @@ pub struct FileReport {
     pub outcome: Outcome,
 }
 
-/// Folders never searched for files.
+/// Folders never searched for files. `archive` holds retired documents and
+/// code kept for history (e.g. `foundation/docs/archive/`, the retired
+/// specification): they show removed forms on purpose.
 const SKIPPED_DIRS: &[&str] = &[
+    "archive",
     ".git",
     "target",
     "node_modules",
@@ -461,5 +464,30 @@ mod keep_marker_tests {
             out.source
         );
         assert!(out.source.contains("keep (fails: SEM001)\nstart:\n\tinteger n = \"x\".toInteger() onError:\n\t\tprint(error)\n"), "{}", out.source);
+    }
+}
+
+#[cfg(test)]
+mod collect_files_tests {
+    use super::*;
+
+    #[test]
+    fn archive_folders_are_not_searched() {
+        let root = std::env::temp_dir().join(format!("cln_migrate_archive_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("archive/old")).unwrap();
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(root.join("archive/old/retired.md"), "# old\n").unwrap();
+        std::fs::write(root.join("docs/page.md"), "# page\n").unwrap();
+        let files = collect_files(std::slice::from_ref(&root));
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            files.iter().any(|f| f.ends_with("docs/page.md")),
+            "{files:?}"
+        );
+        assert!(
+            !files.iter().any(|f| f.ends_with("retired.md")),
+            "{files:?}"
+        );
     }
 }

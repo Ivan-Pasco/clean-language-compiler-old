@@ -139,12 +139,12 @@ if [ -x scripts/spec_coverage.py ]; then
     # was retired 2026-07-25 (external spec repo inaccessible from CI).
     baseline="54.93"
     if true; then
-        # spec_coverage.py needs foundation/spec/ next to the compiler crate.
+        # spec_coverage.py needs foundation/docs/language/ next to the compiler crate.
         # In dev checkouts this is already true. In CI this is set up in the
         # workflow. If it's missing here, warn but don't fail — the CI job
         # will catch a genuine regression.
-        if [ ! -f ../foundation/spec/semantic-rules.md ]; then
-            warn "foundation/spec/semantic-rules.md not found — cannot check coverage locally"
+        if [ ! -f ../foundation/docs/language/semantics.md ]; then
+            warn "foundation/docs/language/semantics.md not found — cannot check coverage locally"
         else
             python3 scripts/spec_coverage.py --json "$LOG_DIR/5-coverage.json" \
                 > "$LOG_DIR/5-coverage.log" 2>&1 || true

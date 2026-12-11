@@ -1,355 +1,457 @@
-# Clean Language Error Code Registry
+# Error Code Registry
 
-**Authority:** This file is the master index of every diagnostic the compiler can emit.
-**Version:** 1.2.0
-**Date:** 2026-12-07
+**Status:** Old toolchain (compiler 0.33.236)
+**Mirrors:** new specs platform/error-codes.md (working specs copied 2026-12-04)
+**Audience:** Anyone who emits, looks up or adds a diagnostic code in the old toolchain
+**Scope:** Every diagnostic code the old compiler, its plugins and the old runtime (`clean-server`) use: family, owner, severity, phase and where the rule is described
+**Related:** [Semantic Rules](../language/semantics.md), [Error Handling](../language/errors.md), [Error Reporting](../../spec/platform/ERROR_REPORTING_SPECIFICATION.md), [Host Bridge](../../spec/platform/HOST_BRIDGE.md)
 
-Every diagnostic the compiler emits carries a unique code. This file provides a navigable index of all codes, their categories, severity levels, and cross-references. For full rule definitions — conditions, examples, and messages — see `spec/semantic-rules.md`.
+This file is the registry of every diagnostic code of the old Clean toolchain. It covers the compiler (`~/.cleen/bin/cln`, including its plugin loader and the `validator` block), the old runtime (`clean-server` and the `cln run` runner) and the code the runtime gives a failure (`error.code`). It replaces the old `spec/error-codes.md` and its companion `docs/errors/error-codes.md`.
 
----
-
-## Code Ranges
-
-| Range | Category | Phase |
-|-------|----------|-------|
-| SYN001–SYN099 | Syntax | Parsing (lexer and parser) |
-| SEM001–SEM099 | Semantic | HIR validation, resolver, type checker |
-| SCOPE001–SCOPE099 | Scope | Resolver — name resolution and visibility |
-| FUNC001–FUNC099 | Function | HIR validation — function definitions and calls |
-| CLASS001–CLASS099 | Class | HIR validation — class definitions and inheritance |
-| IDX001–IDX099 | Index | Type checker — collection access |
-| STATE001–STATE099 | State | HIR validation and runtime — state management |
-| IMPORT001–IMPORT099 | Import | Module resolver — imports and dependencies |
-| PLUGIN001–PLUGIN099 | Plugin | Plugin loader — plugin registration and expansion |
-| CONC001–CONC099 | Concurrency | HIR validation — request context (CONC001 is retired) |
-| COM001–COM099 | Compilation | Code generation — WASM emission |
-| RUN001–RUN099 | Runtime | WASM execution — runtime assertion failures |
-| BLD001–BLD099 | Build configuration | Multi-file compiler — project layout (BLD001 is retired with the `build:` block) |
-| VAL001–VAL009 | Validator | Parser and HIR builder — the `validator` block |
-| BLD-* | Build | Multi-file compiler — project layout and discovery |
+The full rule behind each compile-time code — its condition, message and a failing example — is in [Semantic Rules](../language/semantics.md). How failures and traps behave at run time is in [Error Handling](../language/errors.md).
 
 ---
 
-## Severity Levels
+## 1. Code Format
 
-| Level | Meaning | Compiler behavior |
-|-------|---------|-------------------|
-| **Error** | Code is invalid and cannot be compiled | Compilation stops after the current phase |
-| **Warning** | Code is valid but may be unintentional | Compilation continues; diagnostic is reported |
-| **Runtime** | Condition is checked at runtime, not compile time | Raised during WASM execution |
+**A core code is `PREFIX` followed by exactly three decimal digits: `PREFIX###`.**
 
----
+- `PREFIX` is an uppercase family name from [§2](#2-families): `SYN`, `SEM`, `SCOPE`, `FUNC`, `CLASS`, `IDX`, `STATE`, `IMPORT`, `PLUGIN`, `CONC`, `COM`, `RUN`, `VAL`, `BLD`.
+- The number is `001` to `999`. `000` is never shown to a user.
+- The compiler prints the code in brackets: `error[SEM001]: ...`. With `--json` it is the `code` field of the diagnostic.
 
-## Full Code Index
+**Codes of another form.** The old toolchain still has codes that do not follow `PREFIX###`:
 
-### Syntax Codes (SYN)
+- `BLD-LAYOUT` and `BLD-MANIFEST` (project layout, [§5.11](#511-build-limits-bld)).
+- Three plugin-loader codes written only inside the message text: `PLUGIN-ARTIFACT-UNSUPPORTED`, `PLUGIN-CALLBACK-TARGET-MISSING`, `PLUGIN-CALLBACK-CONFLICT` ([§5.22](#522-plugins-plugin-old-toolchain-only)).
+- The plugins' own diagnostics, which use the plugin name and a hyphen: `FRAME-UI-E001`, `FRAME-DATA-E028`, `FRAME-SERVER-E003`, `FRAME-AUTH-E...`, `FRAME-CANVAS-E...`, and so on.
 
-Emitted during parsing. No semantic information is available at this stage — the compiler has only seen tokens.
+> **Differs from new:** new allows only `PREFIX###` and calls hyphenated forms such as `DATA-E028` prohibited; old still has `BLD-LAYOUT`, `BLD-MANIFEST`, three hyphenated `PLUGIN-*` codes and `FRAME-<NAME>-E###` plugin codes. Gap ECR-01.
 
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| SYN001 | `InvalidToken` | Character is not valid in any lexical context; a declared name that starts with `_` | Error | semantic-rules.md §SYN001 |
-| SYN002 | `UnexpectedToken` | Token appears where the grammar does not allow it (includes a type/apply block at file top level, and a plugin block header attribute the block does not declare or that is given twice) | Error | semantic-rules.md §SYN002 |
-| SYN003 | `InvalidIndentation` | Spaces used instead of tabs, inconsistent nesting level, or a line more than one tab deeper than the line that opens its block (decision 1.11) | Error | semantic-rules.md §SYN003 |
-| SYN004 | `UnterminatedConstruct` | String literal, comment, or block not closed before end of file; a `(`, `[` or `{` left open at the end of its line, or a parenthesis never closed (EXP-03) | Error | semantic-rules.md §SYN004 |
-| SYN005 | `MalformedConstruct` | Partial syntax structure is missing required elements | Error | semantic-rules.md §SYN005 |
-| SYN006 | `IndentationError` | Tab/space mixing detected, or indentation level is wrong for the block | Error | semantic-rules.md §SYN006 |
-| SYN007 | `SectionOutOfOrder` | Top-level sections appear out of the required order: `libraries → import → source → start → state and constant → can → class → functions → watch → tests` (decisions 1.11, 2.1, 2.2); a `build:` block after `start:`, or a second `build:` block in a file | Error | semantic-rules.md §SYN007 |
-| SYN008 | `InvalidPrintBlock` | `print:` block contains no expressions, or a non-expression item | Error | semantic-rules.md §SYN008 |
-| SYN009 | `ReservedNameUsed` | A reserved keyword, type name or module name is the name of a variable, parameter, constant, function or class; a value or operator word names a class member | Error | semantic-rules.md §SYN009 |
-| SYN011 | `InvalidPlaceholder` | A placeholder holds more than a name or field path, or a `{` in text opens no valid placeholder (write `\{`) | Error | semantic-rules.md §SYN011 |
-| SYN012 | `SecondStartBlock` | A second `start:` block in a program | Error | semantic-rules.md §SYN012 |
-| SYN100 | `MissingSpecPath` | `spec` AI-metadata statement is missing its string-literal path | Error | semantic-rules.md §SYN100 |
-| SYN102 | `AbsoluteSpecPath` | A `spec` path is absolute; spec paths are relative to the project root (AI-01) | Error | semantic-rules.md §SYN102 |
-| SYN101 | `MissingIntentDescription` | Retired with the `intent` line (AI-07); `intent` is SYN002 | — | semantic-rules.md §SYN101 |
+**Plugin diagnostics.** A plugin reports a problem with one of your blocks as `PLUGIN003`, and the plugin's own code (`FRAME-UI-E012`, ...) is part of the message text. There is no plugin manifest list of codes and no `diagnosticPrefix`. Plugin errors carry their code inside the message, and the JSON `code` field is `null` for them (known gap).
 
-### Semantic Codes (SEM)
+> **Differs from new:** new libraries declare a `diagnosticPrefix` and list their codes in `library.toml`; old plugins have neither (library packages are new-architecture work, decision batch 4 Group 1, class D). The `null` JSON code of plugin errors is Gap ECR-02.
 
-Emitted during HIR validation, name resolution, and type checking.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| SEM001 | `TypeMismatch` | Expression type does not match the required type (assignment, declaration initializer, return, argument, ...); a condition that is not `boolean` ("A condition must be true or false; this `if` condition is <type>"); a range bound that is not an integer; `string` where `bytes` is expected or the reverse ("A value of type string cannot be used as bytes") | Error | semantic-rules.md §SEM001 |
-| SEM002 | `UndefinedSymbol` | Variable, function or class referenced but not declared | Error | semantic-rules.md §SEM002 |
-| SEM003 | `SymbolRedefinition` | Function, class, state, computed state or `external:` name declared twice, or a function named like the start function (files of one namespace count as one scope; modules imported by name do not). A variable redeclared in one scope is SCOPE002 | Error | semantic-rules.md §SEM003 |
-| SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type (including an operator on a `T?`); a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0`; on `bytes`: an operator other than `==` / `!=`, a comparison with `string`, a text form (`print`, `"{data}"`, `toString()`), an element assignment; inside a generic function, an operator, method call or field on a type-parameter value, or its use as another type (FUN-03) | Error | semantic-rules.md §SEM004 |
-| SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
-| SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` (a `toString()` override included, STM-09) | Error | semantic-rules.md §SEM006 |
-| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; another validation error with no specific code (a `break` / `continue` outside a loop is SEM027); a type parameter of a generic function that appears only in its return type (FUN-03) | Error | semantic-rules.md §SEM007 |
-| SEM008 | `InheritanceCycle` | Class inherits from itself directly or indirectly | Error | semantic-rules.md §SEM008 |
-| SEM009 | `InvalidTypeSpecification` | Type name does not refer to a valid type (`Undefined type '{name}'`) | Error | semantic-rules.md §SEM009 |
-| SEM010 | `InvalidMatchPattern` | Argument to `string.matches()` is not a string literal naming a pattern of the one pattern list (a validator `match:` rule is VAL003) | Error | semantic-rules.md §SEM010 |
-| SEM011 | `MissingCapabilityMethod` | A class claims `can C` but does not implement one of C's required methods | Error | semantic-rules.md §SEM011 |
-| SEM012 | `UndefinedCapability` | A class claims a capability that is not declared | Error | semantic-rules.md §SEM012 |
-| SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with the wrong signature | Error | semantic-rules.md §SEM013 |
-| SEM014 | `CapabilityDefaultUnknownMember` | Retired with capability default bodies (CLS-07): a body in a `can:` block is SYN002 | — | semantic-rules.md §SEM014 |
-| SEM015 | `ReturnTypeMismatch` | A `T?` returned from a function whose return type is a plain `T` (other return mismatches are SEM001) (number taken from the new project, decision 1.10) | Error | semantic-rules.md §SEM015 |
-| SEM016 | `ArgumentTypeMismatch` | A `T?` passed for a parameter of a plain type `T` (other argument mismatches are SEM001) (number taken from the new project, decision 1.10); arguments of a generic-function call that give a type parameter two types or none (FUN-03) | Error | semantic-rules.md §SEM016 |
-| SEM022 | `NextItemWithoutBehavior` | `remove()` or `peek()` without an index on a list that is not `.line` or `.pile` (number taken from the new project) | Error | semantic-rules.md §SEM022 |
-| SEM023 | `AnyUsedWithoutConversion` | An `any` value used without a conversion: an operator, a condition, a method other than `typeName()` / `asX()`, a typed declaration, assignment, argument, return or list item, an index, a range bound, an `iterate` source (number taken from the new project) | Error | semantic-rules.md §SEM023 |
-| SEM024 | `OnErrorFallsThrough` | An `onError` handler guards a value that is used and can reach its end (ERR-06, ERR-07, ERR-09) | Error | semantic-rules.md §SEM024 |
-| SEM025 | `ClassNameTooShort` | A class name is one letter; one-letter type names are type parameters (CLS-04) | Error | semantic-rules.md §SEM025 |
-| SEM026 | `LiteralNeedsDeclaredType` | An empty or mixed list / pairs literal stands where no type is expected (LEX-17, EXP-12) | Error | semantic-rules.md §SEM026 |
-| SEM027 | `BreakOutsideLoop` | `break` or `continue` outside a loop (CF-01) | Error | semantic-rules.md §SEM027 |
-| SEM028 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) (was SEM015 before 0.33.214) | Error | semantic-rules.md §SEM028 |
-| SEM029 | `ConstantNotFixed` | A constant of the top-level `constant:` section has a value not known at build time (not literals, operators and earlier constants), overflows or divides by zero, or a type other than integer, number, string, boolean (was SEM016 before 0.33.214) | Error | semantic-rules.md §SEM029 |
-
-### Scope Codes (SCOPE)
-
-Emitted by the resolver during name resolution.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| SCOPE001 | `UseBeforeDeclaration` | Variable referenced before it is declared | Error | semantic-rules.md §SCOPE001 |
-| SCOPE002 | `RedeclarationInScope` | Variable redeclared in the same scope | Error | semantic-rules.md §SCOPE002 |
-| SCOPE003 | `MaxScopeDepthExceeded` | Scope nesting depth exceeds implementation limit | Error | semantic-rules.md §SCOPE003 |
-| SCOPE004 | `WatchTargetNotState` | Watch block target does not reference a `state:` variable | Error | semantic-rules.md §SCOPE004 |
-| SCOPE005 | `ScreenStateAccess` | Retired with `screen` blocks (STA-02): a `screen Name:` block is SYN002 | — | semantic-rules.md §SCOPE005 |
-| SCOPE006 | `ReadBeforeSet` | A variable declared without a value is read where some path has not set it (was `ConstantAssignment` before compiler 0.33.204) | Error | semantic-rules.md §SCOPE006 |
-| SCOPE007 | `ReadOnlyAssignment` | Assignment to a constant (a `constant:` section or block) or to an `iterate` loop name inside its loop | Error | semantic-rules.md §SCOPE007 |
-
-### Function Codes (FUNC)
-
-Emitted during HIR validation of function definitions and call sites.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| FUNC001 | `FunctionNotDefined` | Function called before it is defined, or a namespace function (`time.bogusThing`, `auth.hasPermission`) no built-in and no loaded plugin declares; a method `bytes` does not have ("`bytes` has no method 'x'"); a removed name such as `req.body_bytes()` | Error | semantic-rules.md §FUNC001 |
-| FUNC002 | `ArgumentCountMismatch` | Argument count does not match parameter count | Error | semantic-rules.md §FUNC002 |
-| FUNC003 | `CallOnNonFunction` | Parenthesis-invocation of a non-function symbol | Error | semantic-rules.md §FUNC003 |
-| FUNC004 | `MissingReturn` | Non-void function has no return on some execution path, or ends with a value instead of `return` (automatic return was removed, decision 2.5 of batch 2) | Error | semantic-rules.md §FUNC004 |
-| FUNC005 | `EmptyReturnInNonVoid` | `return` with no value in a non-void function (FUN-13) | Error | semantic-rules.md §FUNC005 |
-| FUNC006 | `StartBlockHasParameters` | The `start:` entry point block declares parameters | Error | semantic-rules.md §FUNC006 |
-| FUNC007 | `StartReturnsValue` | `return <value>` in `start:` (FUN-01); in another void function it is SEM001 | Error | semantic-rules.md §FUNC007 |
-| FUNC008 | `UnknownNamedArgument` | Named argument label does not match any parameter name | Error | semantic-rules.md §FUNC008 |
-| FUNC009 | `DuplicateNamedArgument` | Same named argument label appears more than once in a call | Error | semantic-rules.md §FUNC009 |
-| FUNC010 | `PositionalAfterNamed` | Positional argument appears after a named argument in a call | Error | semantic-rules.md §FUNC010 |
-| FUNC011 | `NamedArgCoverageError` | Named argument count or coverage does not match parameter count | Error | semantic-rules.md §FUNC011 |
-| FUNC012 | `MethodCallOnStandaloneFunction` | Method syntax (`value.fn()`) used to call a function declared in a `functions:` block, on any receiver, built-in types included (FUN-10) | Error | semantic-rules.md §FUNC012 |
-| FUNC013 | `DefaultBeforeRequired` | A parameter with a default comes before one without (FUN-09) | Error | semantic-rules.md §FUNC013 |
-
-### Class Codes (CLASS)
-
-Emitted during HIR validation of class definitions.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| CLASS001 | `ParentClassNotFound` | Parent named in `is ParentName` is not a class defined in the program (also for a primitive such as `integer`) | Error | semantic-rules.md §CLASS001 |
-| CLASS002 | `DuplicateField` | Two fields in the same class share a name | Error | semantic-rules.md §CLASS002 |
-| CLASS003 | `DuplicateMethod` | Two methods in the same class share a name, a field and a method share a name (CLS-15), or a class declares a second constructor | Error | semantic-rules.md §CLASS003 |
-| CLASS004 | `MissingConstructor` | Class with fields without starting values declares no constructor and gets no automatic one (parent in another file) | Warning | semantic-rules.md §CLASS004 |
-| CLASS005 | `FunctionHeaderOutOfOrder` | A `description` is not the first line of a function body (FUN-06, AI-08); a `before:` / `after:` block is not at the top of a function body in that order, or is in `start:` or a test; an `ensure` after other statements | Error | semantic-rules.md §CLASS005 |
-| CLASS006 | `AlwaysConditionNotBoolean` | Expression inside an `always:` invariant block is not boolean | Error | semantic-rules.md §CLASS006 |
-| CLASS007 | `ResultNameTaken` | A parameter or variable is named `result` in a function with `after:` (CLASS011 before 0.33.231) | Error | semantic-rules.md §CLASS007 |
-| CLASS008 | `ParameterShadowsField` | A method parameter, or a parameter of a constructor with a body, has the name of a field of its class (CLASS007 before 0.33.231) | Error | semantic-rules.md §CLASS008 |
-| CLASS009 | `MethodNeedsObject` | `ClassName.method()` calls a method that uses the object it runs on (a field, or a method of the object that does) (CLASS008 before 0.33.231) | Error | semantic-rules.md §CLASS009 |
-| CLASS010 | `ContractSideEffect` | A contract condition performs I/O or changes state, directly or through a call | Error | semantic-rules.md §CLASS010 |
-| CLASS011 | `MissingBaseCall` | A child constructor does not call `base(...)` while the parent has a written constructor (decision 2.11 of batch 2), or a child of a parent with a constructor declares none (CLASS009 before 0.33.231) | Error | semantic-rules.md §CLASS011 |
-| CLASS012 | `FieldNotSetByConstructor` | A written constructor leaves a field without a starting value unset on some path | Error | semantic-rules.md §CLASS012 |
-
-### Index Access Codes (IDX)
-
-Emitted by the type checker when bracket access is used.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| IDX001 | `ArrayIndexNotInteger` | List or `bytes` bracket access uses a non-integer index | Error | semantic-rules.md §IDX001 |
-| IDX002 | `MatrixIndexNotInteger` | Matrix bracket access uses a non-integer index | Error | semantic-rules.md §IDX002 |
-| IDX003 | `PairsKeyNotString` | Pairs bracket access uses a non-string key, or a `pairs` type names a key type other than `string` (TYP-08) | Error | semantic-rules.md §IDX003 |
-| IDX004 | `IndexOnNonIndexable` | Bracket access on a type that is not `list`, `matrix`, `pairs`, or `any` | Error | semantic-rules.md §IDX004 |
-| IDX005 | `IndexOnNone` | Bracket access on a `T?` that may be `none` there (number taken from the new project, decision 1.10) | Error | semantic-rules.md §IDX005 |
-
-### State Codes (STATE)
-
-Emitted during HIR validation (compile-time) and during WASM execution (runtime).
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| STATE001 | — | Retired: `guard` was replaced by `always:` in `state:` (decision 3.4) | — | semantic-rules.md §STATE001 |
-| STATE002 | — | Retired: `guard` was replaced by `always:` in `state:` (decision 3.4) | — | semantic-rules.md §STATE002 |
-| STATE003 | `ComputedReturnTypeMismatch` | Computed state body returns a type that does not match the declared type, or circular dependency detected | Error | semantic-rules.md §STATE003 |
-| STATE004 | `ComputedStateAssignment` | Assignment to a computed state variable (which is read-only) | Error | semantic-rules.md §STATE004 |
-| STATE005 | `StateAlwaysNotBoolean` | A line of the `always:` block of `state:` is not boolean | Error | semantic-rules.md §STATE005 |
-| STATE006 | `ComputedChangesState` | A computed state body assigns a state variable, writes one of its elements or changes it in place | Error | semantic-rules.md §STATE006 |
-| STATE007 | `StateChangedOutsideItsFile` | Code in another file assigns, element-writes or changes in place a state variable of an imported file (MOD-16, STA-04) | Error | semantic-rules.md §STATE007 |
-
-### Import Codes (IMPORT)
-
-Emitted by the module resolver.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| IMPORT001 | `CircularDependency` | Two or more modules import each other in a cycle (`Circular dependency detected: a -> b -> a`, with a help on breaking the cycle) | Error | semantic-rules.md §IMPORT001 |
-| IMPORT002 | `ModuleNotFound` | The import names no file under the project root (a missing file is always IMPORT002, MOD-07), or names a built-in module (`math` needs no import, MOD-11) or a library | Error | semantic-rules.md §IMPORT002 |
-| IMPORT003 | — | **Retired.** Single-function imports were removed (decision 2.3, batch 2); an import names a whole file. The code is not reused. | — | semantic-rules.md §IMPORT003 |
-| IMPORT004 | `DuplicateImportItem` | Same item appears more than once in an import list | Error | semantic-rules.md §IMPORT004 |
-| IMPORT005 | `AmbiguousImportedName` | A short name brought in by two single-name imports, or both declared in the file and imported, is used | Error | semantic-rules.md §IMPORT005 |
-| IMPORT006 | `StartInImportedFile` | A `start:` block in an imported file: only the program's entry file has `start:` (decision 2.4, batch 2) | Error | semantic-rules.md §IMPORT006 |
-
-### Plugin Codes (PLUGIN)
-
-Emitted by the plugin loader.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| PLUGIN001 | `PluginNotFound` | Referenced plugin is not installed | Error | semantic-rules.md §PLUGIN001 |
-| PLUGIN002 | `PluginRegistrationConflict` | Two plugins handle the same block name, or declare the same bridge function name with different signatures (params, return type or `expand_strings`); the message names both plugins and the function. Identical redeclarations are accepted | Error | semantic-rules.md §PLUGIN002, plugin-contract.md §1.2 |
-| PLUGIN003 | `PluginExpansionFailed` | A plugin could not expand a block: its `expand` (or `validate`) export returned an error for the block. The diagnostic points at the user's block (file, line and column), not at the top of the file | Error | semantic-rules.md §PLUGIN003, plugin-contract.md §5.4 |
-| PLUGIN004 | `ArtifactBuildCycle` | Building a plugin artifact would build itself again (a nested artifact build cycle); the build stops and names the plugin | Error | plugin-contract.md §5 |
-| PLUGIN006 | `UnsupportedExpansionVersion` | Plugin declares `expansion_version` higher than the compiler's `HIGHEST_SUPPORTED_EXPANSION_VERSION`; the compiler refuses to load it rather than silently falling back to a wrong ABI | Error | typed-emission.md §14 |
-| PLUGIN007 | `BridgeHostClassMismatchInEmission` | `_emit_external` was called with a `host_class_lp` that does not match the active build target (e.g. a server-only bridge emitted for a browser build) | Error | typed-emission.md §14 |
-| PLUGIN008 | `ConsumedHandleReuse` | A plugin passed a handle to a constructor that had already consumed it; typed-emission enforces single-ownership on every arena node | Error | typed-emission.md §14 |
-| PLUGIN009 | `PluginTrapDuringTypedEmission` | The plugin's `expand_block_typed` WASM function trapped (unreachable, OOB memory access, etc.) during a v3 typed-emission call | Error | typed-emission.md §14 |
-| PLUGIN010 | `LegacyV1PluginRejected` | A plugin built against the v1 string-emission ABI was refused by a compiler build mode that requires typed emission (e.g. strict mode or a future compiler release that drops v1 support) | Error | typed-emission.md §14 |
-| PLUGIN011 | `ExpansionCycle` | A plugin's expansion keeps producing framework blocks: a block was still being expanded after 8 nested passes, typically because the plugin re-emits its own block. The message names the plugin and the block (`plugin 'frame.x' keeps producing framework blocks: the 'name:' block was still being expanded after 8 passes (a plugin must not re-emit its own block)`) | Error | plugin-contract.md §5.5 |
-| PLUGIN012 | `ExpressionInStatementContext` | The user-authored source fragment passed to `_emit_stmt_from_source` parses as a valid expression but is not a valid statement in a statement context (e.g. bare `1 + 1`) | Error | typed-emission.md §3.11 |
-| PLUGIN013 | `InvalidBatchSpec` | The JSON spec passed to `_emit_helpers_batch` or `_emit_class_full` is malformed, exceeds the 100-function batch limit, contains an unknown statement or expression `kind`, or references an unresolvable type or identifier | Error | typed-emission.md §3.12, §3.13 |
-| PLUGIN014 | `StickyErrorTripped` | A typed-emission bridge failed (null / consumed / out-of-range handle, LP-string malformed, JSON invalid, etc.) and set the arena's sticky-error flag. All subsequent bridge calls short-circuit until the plugin queries `_ctx_had_error(ctx)` and returns, or calls `_ctx_clear_error(ctx)`. The auto-emitted diagnostic uses this code by default; plugins MAY override the (code, message) pair via `_ctx_set_error_context(ctx, code, message)` before the first failure to attribute the diagnostic to a plugin-authored code | Error | typed-emission.md §3.15 (Amendment 5) |
-| PLUGIN015 | `InvalidExpressionSource` | The user-authored source fragment passed to `_emit_expr_from_source` is not a syntactically valid Clean expression | Error | typed-emission.md §3.16 (Amendment 6) |
-| PLUGIN016 | `StatementInExpressionContext` | The user-authored source fragment passed to `_emit_expr_from_source` parses as a valid statement but is not a valid expression in an expression context (e.g. `return 42`, `x = 1`) — symmetric to PLUGIN012 | Error | typed-emission.md §3.16 (Amendment 6) |
-| PLUGIN017 | `InvalidEmissionArgument` | A typed-emission bridge (`_emit_function`, `_emit_capability`) received an argument it cannot use: an invalid arena `ctx` (not called from an active expand/assemble slot), a pointer to unreadable memory or an empty name, a malformed `params_json`, or a type, default-value or body handle that does not resolve. The message names the bridge and, when known, the function (`` _emit_function for `name`: params_json is malformed: ... ``) | Error | typed-emission.md §3.1, §3.18 |
-| PLUGIN018 | `AssembleTypedIllegalBridge` | A structural typed-emission bridge (`_emit_function`, `_emit_class_full`, `_emit_stmt_from_source`, etc.) was called from inside `assemble_typed`. Only `_inject_source_file` is legal in that slot | Error | assemble.md §6.2 |
-| PLUGIN019 | `PluginHelperNotEmitted` | A program calls a plugin function whose `plugin.toml` entry has `maps_to_helper`, but no block of the program made the plugin emit that helper (for example `auth.consumeResetToken` without an `auth:` block). The diagnostic is at the call and names the function, the plugin and the helper | Error | semantic-rules.md §PLUGIN019 |
-
-### Concurrency Codes (CONC)
-
-Emitted during HIR validation.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| CONC001 | — | **Retired.** A `state:` variable may be used in a `background` line: a program runs one task at a time and the call's arguments are taken where the line stands (specification 19). The code is not reused. | — | — |
-| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, `auth.*` except `auth.hashPassword`, `auth.verifyPassword`, `auth.hasPermission`, `auth.createResetToken` and `auth.consumeResetToken`, which take no request) outside a request handler: `"Request-context builtin '{ns}.{fn}' is used outside a request handler (CONC002). ..."`. A function is a handler when it is a generated route wrapper, has a parameter named `req` / `request` or of type `Request`, or is registered through a bridge that declares `registers_handler_at_arg`. A local variable of that name shadows the namespace. (A bare `req` / `res` / `session` variable outside a handler is SEM007.) | Error | plugin-contract.md §3.6 |
-
-### Compilation Codes (COM)
-
-Emitted during WASM code generation.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| COM001 | `WasmGenerationError` | Code generator failed to produce valid WASM for a construct | Error | semantic-rules.md §COM001 |
-| COM002 | `OptimizationError` | Optimization pass produced invalid code | Error | semantic-rules.md §COM002 |
-| COM003 | `MemoryLayoutError` | Memory allocation or layout calculation failed | Error | semantic-rules.md §COM003 |
-| COM004 | `ModuleResolutionError` | Multi-file compilation failed to resolve module dependencies (no longer used for a missing import, which is IMPORT002) | Error | semantic-rules.md §COM004 |
-| COM005 | `TargetSpecificError` | Compilation target does not support a required feature | Error | semantic-rules.md §COM005 |
-| COM006 | `FunctionNotFoundDuringCompilation` | Function passed semantic analysis but could not be located during code generation | Error | semantic-rules.md §COM006 |
-
-### Validator Codes (VAL)
-
-Emitted while reading a `validator` block (parser) and turning it into its class (HIR builder). See `stdlib-validator.md` and `docs/libraries/validator.md` §6.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| VAL001 | `UnknownRule` | A line of a `validator` block that is no line of the block: an unknown rule word (`foo:`, the removed `oneOf:`, `length:`, `messages:`), a `message:` under a rule that never fails or out of place, a line under `extends:` / `check:` | Error | semantic-rules.md §VAL001 |
-| VAL002 | `RuleValueInvalid` | A rule's value of the wrong form: `min:` with text, `type:` with an unknown type, `required: false` / `trim: false`, a bare pattern name, a quoted valid field name, an unknown placeholder or one its rule does not give, a second `check:` line, `sameAs:` / `requiredIf:` naming the field itself | Error | semantic-rules.md §VAL002 |
-| VAL003 | `UnknownPattern` | `match:` names no pattern of the pattern list | Error | semantic-rules.md §VAL003 |
-| VAL004 | `CustomCheckInvalid` | `custom:` names a class that does not claim the capability `Check` (or no class, in a file without imports) | Error | semantic-rules.md §VAL004 |
-| VAL005 | `FieldNameMissing` | A `field` entry without a name or colon, a rule line outside a field entry, or `Rules.checkField("x", …)` with a field the block does not have | Error | semantic-rules.md §VAL005 |
-| VAL006 | `InputCheckInvalid` | `check:` names a class that does not claim the capability `CheckInput` (or no class, in a file without imports) | Error | semantic-rules.md §VAL006 |
-| VAL007 | `NestedRulesUnknown` | `rules:` names no `validator` block | Error | semantic-rules.md §VAL007 |
-| VAL008 | `RulesConflict` | A field combines rules that cannot both hold: `default:` with `required: true`, `items:` without `type: list`, `rules:` without `type: pairs`, a rule on the wrong type, a rule or field written twice, `sameAs:` / `requiredIf:` under `items:` | Error | semantic-rules.md §VAL008 |
-| VAL009 | `ExtendsInvalid` | `extends:` names no `validator` block, appears twice, or a chain of `extends:` comes back to its own block | Error | semantic-rules.md §VAL009 |
-
-### Build Codes (BLD)
-
-BLD001 is retired with the `build:` block (FS-11); the `BLD-*` codes are emitted by the multi-file compiler during project layout discovery.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| BLD001 | `InvalidBuildConfiguration` | Retired with the `build:` block (FS-11): a `build:` block is SYN002; `stripChecks: true` is a package-manifest setting | — | semantic-rules.md §BLD001 |
-| BLD-LAYOUT | `ObsoleteRenderTargetLayout` | Project still uses the pre-frame.ui-2.7 `app/web/` folder convention while the active plugins describe the nested `app/ui/web/` layout | Error | semantic-rules.md §BLD-LAYOUT |
-| BLD-MANIFEST | `CodeAfterPackageManifest` | A `package:` manifest file contains a top-level line (`start:`, `functions:`, ...) after the manifest; that code would never be compiled | Error | semantic-rules.md §BLD-MANIFEST |
-
-### Runtime Codes (RUN)
-
-Not emitted by the compiler. Raised during WASM execution by the host runtime.
-
-| Code | Name | Short Description | Severity | Defined In |
-|------|------|-------------------|----------|------------|
-| RUN001 | `MemoryViolation` | WASM execution accessed memory outside allocated bounds | Runtime | semantic-rules.md §RUN001 |
-| RUN002 | `StackError` | WASM stack overflow or underflow during execution | Runtime | semantic-rules.md §RUN002 |
-| RUN003 | `ArithmeticError` | Integer `/` or `%` by zero, or integer `^` with base 0 and a negative exponent ("division by zero"), and integer overflow ("integer overflow") stop the program and are not catchable (decision 2.1); a value that does not fit its integer type ("<v> does not fit in <type>") is a catchable failure; number arithmetic follows IEEE (inf/NaN) | Runtime | semantic-rules.md §RUN003 |
-| RUN004 | `ReferenceError` | None or invalid reference accessed at runtime (raised by `expr!` on none) | Runtime | semantic-rules.md §RUN004 |
-| RUN005 | `AssertionFailure` | A contract was false at runtime: `before:` / `require`, `after:` / `ensure`, a class's or a state's `always:` (not catchable) | Runtime | semantic-rules.md §RUN005 |
-| RUN006 | `JsonParseError` | `json.textToData` on malformed JSON no other code covers ("JSON parse error: malformed JSON") — catchable, `error.code` is `"RUN006"` | Runtime | semantic-rules.md §RUN006 |
-| RUN007 | `JsonInvalidNumber` | `json.textToData`: an invalid number, or one out of the 64-bit float range ("JSON parse error: invalid number") — catchable | Runtime | semantic-rules.md §RUN006 |
-| RUN008 | `JsonInvalidString` | `json.textToData`: an invalid string (bad escape, control character, lone surrogate) or text that is not UTF-8 ("JSON parse error: invalid string") — catchable | Runtime | semantic-rules.md §RUN006 |
-| RUN009 | `JsonInvalidStructure` | `json.textToData`: a misplaced or missing `,` `:` `]` `}`, or text after the value ("JSON parse error: invalid structure") — catchable | Runtime | semantic-rules.md §RUN006 |
-| RUN010 | `JsonDepthExceeded` | `json.textToData`: nesting deeper than 1000 levels ("JSON parse error: nesting deeper than 1000 levels") — catchable | Runtime | semantic-rules.md §RUN006 |
-| RUN021 | `AnyConversionFailed` | A conversion out of `any` (`asInteger()` and its siblings, including `asBytes()`, or `ClassName.fromData`) found a type tag it does not accept ("expected <T>, got <tag>") — catchable, `error.code` is `"RUN021"` | Runtime | semantic-rules.md §RUN021 |
-| RUN022 | `IndexOutOfRange` | A list index outside `0` to `length() - 1` ("index <i> is outside a list of length <n>"), a `bytes` index outside `0` to `length() - 1` ("index <i> is outside bytes of length <n>") or a text position outside the text for `charAt`, `charCodeAt`, `substring` ("index <i> is outside a text of length <n>", "substring end <e> is before its start <s>") — stops the program, not catchable (was RUN006) | Runtime | semantic-rules.md §RUN022 |
-| RUN023 | `MatrixSizeMismatch` | Matrix sizes that do not fit ("matrix sizes do not match", "matrix is not square", "matrix rows differ in length") — stops the program, not catchable; a singular matrix stays a catchable failure | Runtime | semantic-rules.md §RUN023 |
+**Stability.** A code keeps its meaning once assigned. A code no longer used is listed in [§6](#6-reserved-codes) and is not given a new meaning. Convergence (decision 1.10, "error codes aligned to new codes") moved some numbers to the new registry's meaning on purpose; each move is noted in the code's row.
 
 ---
 
-## Diagnostic Format
+## 2. Families
 
-The command-line compiler prints each diagnostic in this form:
+**Each family has one owning component.** The owner decides which codes the family assigns and keeps each rule's text.
 
-```
-error[<CODE>]: <message>
-  --> <file>:<line>:<column>
-   |
- <n> | <source line>
-     |         ^
-     |         <message, shortened>
-   |
-  help: <hint, when there is one>
-```
+| Prefix | Family | Owning component | Described in |
+|--------|--------|------------------|--------------|
+| `SYN` | Syntax | compiler | [Semantic Rules](../language/semantics.md), [grammar.ebnf](../../spec/grammar/grammar.ebnf) |
+| `SEM` | Semantics: types, names, access | compiler | [Semantic Rules](../language/semantics.md) |
+| `SCOPE` | Scope | compiler | [Semantic Rules](../language/semantics.md) |
+| `FUNC` | Functions and calls | compiler | [Semantic Rules](../language/semantics.md) |
+| `CLASS` | Classes and contracts | compiler | [Semantic Rules](../language/semantics.md) |
+| `IDX` | Index access | compiler | [Semantic Rules](../language/semantics.md) |
+| `STATE` | State | compiler | [Semantic Rules](../language/semantics.md) |
+| `IMPORT` | Imports | compiler | [Semantic Rules](../language/semantics.md) |
+| `COM` | Code generation | compiler | [Semantic Rules](../language/semantics.md) |
+| `REQ` | — | — | Not available in the old toolchain |
+| `BLD` | Project layout | compiler | [Semantic Rules](../language/semantics.md) |
+| `LIB` | — | — | Not available in the old toolchain (see `PLUGIN`) |
+| `CFG` | — | — | Not available in the old toolchain |
+| `FRM` | — | — | Not available in the old toolchain |
+| `MGR` | — | — | Not available in the old toolchain |
+| `REP` | — | — | Not available in the old toolchain |
+| `MEM` | — | — | Not available in the old toolchain |
+| `RUN` | Runtime: failures and traps | runtime (`clean-server`, `cln run` runner) | [Error Handling](../language/errors.md), [Semantic Rules](../language/semantics.md) |
+| `SRV` | — | — | Not available in the old toolchain |
+| `BRG` | — | — | Not available in the old toolchain |
+| `EMB` | — | — | Not available in the old toolchain |
+| `PLUGIN` | Plugin loading and expansion (old only) | compiler | [Semantic Rules](../language/semantics.md) |
+| `CONC` | Request context (old only) | compiler | [Semantic Rules](../language/semantics.md) |
+| `VAL` | `validator` block (old only) | compiler | [Validator](../libraries/validator.md) |
 
-A warning starts with `warning[<CODE>]`. After the last diagnostic the compiler prints a summary (`Summary: 1 error found`).
+> **Differs from new:** old has three families new does not: `PLUGIN` (plugin loading and expansion), `CONC` (request-context calls outside a handler) and `VAL` (the `validator` block, built into the compiler). Gap ECR-03. New's families for the compiler request, libraries, project manifest, framework, manager, reporting, memory tiers, hosts, bridges and the embedded world belong to the new architecture and are not ported (class D).
 
-**Example:**
-```
-error[SEM001]: Type annotation 'integer' contradicts the inferred type 'string' for variable 'x'
-  --> main.cln:2:10
-   |
-   1 | start:
-   2 | 	integer x = "hello"
-     | 	        ^
-     | 	        Type annotation 'integer' contradicts the infer...
-   3 | 	print(x)
-   |
-  help: Change the type annotation to 'string' or change the initializer to produce a 'integer'
-```
+**Internal errors.** The old toolchain has no internal-error code. A compiler panic prints a Rust panic message; a runtime fault in `clean-server` prints its own log line.
 
-With `--json` (for example `cln check --json file.cln`), each diagnostic is an object with `severity`, `message`, `file`, `line`, `column`, `code` and, when known, `byte_start`.
+> **Differs from new:** new gives each component one internal-error code (`COM009`, `FRM004`, `MGR013`, `RUN019`); old has none. Class D (part of the new error-reporting architecture).
 
-Every compiler-produced diagnostic must include a code. A diagnostic without a code is incomplete and violates Principle 4. Known gaps: plugin errors carry their code inside the message text and `code` is `null` in JSON (finding A8-8). A failure reported by a plugin's own expansion is PLUGIN003; it is located at the user's block (plugin-contract.md §5.4), not at the top of the file.
+### 2.1 Reserved core prefixes
+
+The old toolchain reserves the family prefixes above for the compiler and runtime. Plugins do not use them; they use `FRAME-<NAME>-E###` codes inside `PLUGIN003` messages ([§1](#1-code-format)).
 
 ---
 
-## Reserved Ranges
+## 3. Severity and Phase
 
-The following code numbers are reserved for future use. Do not assign them without updating this registry and `spec/semantic-rules.md`.
+**Severity** is `error` or `warning`; the compiler prints it before the code (`error[SEM001]`, `warning[CLASS004]`) and in the JSON `severity` field. A code has one fixed severity. Every code of the old toolchain is an `error` except `CLASS004`, a `warning`. There is no `info` or `help` severity; a hint is printed as a `help:` line under the diagnostic.
 
-| Range | Status |
-|-------|--------|
-| SYN010, SYN013–SYN099 | Reserved |
-| SYN103–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
-| SEM017–SEM021, SEM030–SEM099 | Reserved (SEM015, SEM016 and SEM022–SEM027 take the new project's numbers) |
-| SCOPE008–SCOPE099 | Reserved |
-| FUNC014–FUNC099 | Reserved |
-| CLASS013–CLASS099 | Reserved |
-| IDX006–IDX099 | Reserved |
-| STATE008–STATE099 | Reserved |
-| IMPORT003 | Retired (single-function imports removed); never reassigned |
-| IMPORT007–IMPORT099 | Reserved |
-| PLUGIN003 | Assigned — `PluginExpansionFailed` (plugin-contract.md §5.4) |
-| PLUGIN004 | Assigned — `ArtifactBuildCycle` (nested plugin artifact build) |
-| PLUGIN005 | Reserved |
-| PLUGIN006–PLUGIN010 | Assigned — typed-emission ABI errors (sub-cycle 2, typed-emission.md §14) |
-| PLUGIN011 | Assigned — `ExpansionCycle` (plugin-contract.md §5.5) |
-| PLUGIN012 | Assigned — `ExpressionInStatementContext` (typed-emission.md §3.11) |
-| PLUGIN013 | Assigned — `InvalidBatchSpec` (typed-emission.md §3.12, §3.13; Amendment 3) |
-| PLUGIN014 | Assigned — `StickyErrorTripped` (typed-emission.md §3.15; Amendment 5) |
-| PLUGIN015 | Assigned — `InvalidExpressionSource` (typed-emission.md §3.16; Amendment 6) |
-| PLUGIN016 | Assigned — `StatementInExpressionContext` (typed-emission.md §3.16; Amendment 6) |
-| PLUGIN018 | Assigned — `AssembleTypedIllegalBridge` (assemble.md §6.2) |
-| PLUGIN017 | Assigned — `InvalidEmissionArgument` (typed-emission.md §3.1, §3.18) |
-| PLUGIN019 | Assigned — `PluginHelperNotEmitted` (semantic-rules.md §PLUGIN019) |
-| PLUGIN020–PLUGIN099 | Reserved |
-| CONC001 | Retired (state variables are allowed in `background` lines, specification 19); never reassigned |
-| CONC003–CONC099 | Reserved |
-| BLD002–BLD099 | Reserved |
-| COM007–COM099 | Reserved |
-| RUN011–RUN020, RUN024–RUN099 | Reserved (RUN006–RUN010 and RUN021–RUN023 take the new project's numbers; RUN006 was the catchable list index error before compiler 0.33.204) |
+**Phase** says when the code is produced and so who produces it. The old toolchain has two:
+
+| Phase | When | Emitted by |
+|-------|------|------------|
+| `compile` | Inside `cln compile`, `cln check`, `cln build`, `cln test` or the language server: parsing, plugin loading and block expansion, checking and code generation | compiler |
+| `runtime` | While the compiled program runs | `clean-server` (host functions, JSON parsing) or the generated code itself (traps) |
+
+A diagnostic does not carry its phase as a field. With `--json` a diagnostic has `severity`, `message`, `file`, `line`, `column`, `code` and, when known, `byte_start`.
+
+A run-time code reaches the program in one of two ways. A **failure** (`RUN006`–`RUN010`, `RUN021`) is handled with `onError`, and the handler reads its code as `error.code`. A **trap** (`RUN001`–`RUN005`, `RUN022`, `RUN023`) stops the program: it prints a message such as `division by zero` and the WebAssembly backtrace. The code itself is not printed; it is the name this registry gives that message.
+
+> **Differs from new:** new has the severities `error`, `warning`, `info`, `help` and eleven phases; old has `error` and `warning` and the two phases above (the others belong to the new architecture, class D). A trap in old prints its message without the code. Gap ECR-04.
+
+---
+
+## 4. Adding a Code
+
+**A code is added in four steps, and its number is never reused.**
+
+1. Take the next unused number in the family. A number in §5 or [§6](#6-reserved-codes) is never taken again.
+2. Add the row to [§5](#5-code-index) with name, meaning, severity and phase.
+3. Write the rule in [Semantic Rules](../language/semantics.md): condition, message, a failing and a passing example, and the fix.
+4. Add a test under `clean-language-compiler/tests/cln/` that triggers the code, and update the copies the compiler embeds for `cln explain` and the MCP `explain_error` tool (`clean-language-compiler/src/error/spec/`).
+
+Every code in §5 has one rule, and every rule has a row in §5.
+
+---
+
+## 5. Code Index
+
+**Every code of the old toolchain has one row, grouped by family.** Rows were checked against compiler 0.33.236: each SYN, SEM, SCOPE, FUNC, CLASS, IDX, STATE and IMPORT code marked as emitted was triggered by a test program (scratch folder in the gap report). Where the compiler never produces a documented code, the row says so.
+
+### 5.1 Syntax (SYN)
+
+`SYN100`–`SYN199` is the range of the AI-metadata statements ([AI Metadata](../language/ai.md)).
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| SYN001 | `InvalidToken` | A character valid in no lexical context (`$`); a declared name that starts with `_`. Also used today for most "unexpected token" parse errors (`Unexpected token in expression`, `Expected identifier`, `Unexpected token at top level`) |
+| SYN002 | `UnexpectedToken` | A token where the grammar does not allow it, for the forms the parser checks by name: a removed form (`plugins:`, `intent`, `guard`, `build:`, a single-function import, a body in a `can:` block, `+x`), an expression that goes on to the next line outside brackets, a block header attribute that is unknown or given twice |
+| SYN003 | `InvalidIndentation` | Spaces instead of tabs, inconsistent nesting, or a line more than one tab deeper than the line that opens its block |
+| SYN004 | `UnterminatedConstruct` | A string or comment not closed; a `(` `[` `{` never closed (`this parenthesis is never closed`) |
+| SYN005 | `MalformedConstruct` | A number literal that cannot be read, such as an integer literal above the 64-bit range (`Invalid number format '...'`) |
+| SYN007 | `SectionOutOfOrder` | Top-level sections out of the order `libraries → import → source → start → state and constant → can → class → functions → watch → tests` |
+| SYN008 | `InvalidPrintBlock` | A `print:` block with no expressions, or with an item that is not an expression |
+| SYN009 | `ReservedNameUsed` | A reserved word, type name or module name used as the name of a variable, parameter, constant, function or class (`` `list` is reserved ``); a value or operator word used as a class member name |
+| SYN010 | — | Not available in the old toolchain: there are no duration literals |
+| SYN011 | `PlaceholderNotAName` | A `{…}` placeholder holds more than a name or field path, or a `{` in text opens no valid placeholder (write `\{`) |
+| SYN012 | `DuplicateStartBlock` | A second `start:` block in a program |
+| SYN100 | `MissingSpecPath` | A `spec` line without its string path |
+| SYN102 | `AbsoluteSpecPath` | A `spec` path that is absolute; spec paths are written from the project root |
+
+> **Differs from new:** old gives `SYN001` for most unexpected-token errors, which new gives `SYN002`; new's `SYN001` is an invalid character only. Gap ECR-05 (decided: 1.10).
+
+> **Differs from new:** `SYN010` (duration literals) does not exist in old; durations are not ported (decision batch 1 Group 3).
+
+### 5.2 Semantics (SEM)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| SEM001 | `TypeMismatch` | A value's type does not fit where it is used: a declaration or assignment (`Type annotation 'integer' contradicts the inferred type 'string'`), a return or argument (other than the `T?` cases of SEM015/SEM016), a state initializer, a field initializer; `none` stored into a plain type; an implicit narrowing; a void call used as a value; a condition that is not `boolean`; a non-integer range bound; `string` used as `bytes` and the reverse; a non-boolean `before:` / `after:` line |
+| SEM002 | `UndefinedSymbol` | A variable, function or class that is not declared (`Undefined variable 'x'`, `Function 'f' not found`); also a variable used before its declaration, and a call `Name()` of a class that does not exist |
+| SEM003 | `SymbolRedefinition` | A function, class, state, computed state or `external:` name declared twice (two imported files that declare the same class included); a key written twice in a pairs literal |
+| SEM004 | `InvalidOperationForType` | An operator or operation on a type that does not support it (`"a" - "b"`, an operator on a `T?`, `+` joining text with a non-text value, `== none`, `.line.pile`, iterating a non-list, a literal `step 0`, most operations on `bytes`, operations on a type-parameter value) |
+| SEM005 | `AccessViolation` | A private member (not under `public:`) used from outside its class or file, or by a subclass |
+| SEM006 | `InheritanceError` | An invalid method override: a different signature than the parent's public method, an override that is not `public:`, a private `toString()` |
+| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of an imported file's function or state (`Function 'add' is not in scope`: write `utils.add()`), a file not imported here, `req`/`res`/`session` outside a handler; a type parameter that appears only in the return type; other validation errors without their own code (`base()` outside a constructor) |
+| SEM008 | `InheritanceCycle` | A class inherits from itself, directly or through other classes |
+| SEM009 | `InvalidTypeSpecification` | A type name that names no type (`Undefined type 'FooBar'`) |
+| SEM010 | `InvalidMatchPattern` | The argument of `text.matches()` is not a string literal naming a pattern of the pattern list |
+| SEM011 | `MissingCapabilityMethod` | A class claims `can C` but does not implement one of C's methods, or implements it as private |
+| SEM012 | `UndefinedCapability` | A `can` clause names a capability that is not declared |
+| SEM013 | `CapabilityMethodSignatureMismatch` | A class implements a capability method with another signature |
+| SEM014 | — | Retired ([§6](#6-reserved-codes)); a body in a `can:` block is `SYN002` |
+| SEM015 | `ReturnTypeMismatch` | A `T?` returned from a function that returns a plain `T`. Other return mismatches are `SEM001` |
+| SEM016 | `ArgumentTypeMismatch` | A `T?` passed for a parameter of plain type `T`; the arguments of a generic call give one type parameter two types, or none. Other argument mismatches are `SEM001` |
+| SEM017 | — | Not assigned in old: a state initializer of the wrong type is `SEM001` |
+| SEM020 | — | Not assigned in old: `Name()` of an undeclared class is `SEM002` (`Function 'Name' not found`) |
+| SEM022 | `NextItemWithoutBehavior` | `remove()` or `peek()` without an index on a list that is not `.line` or `.pile`. Any other missing method is `FUNC001` |
+| SEM023 | `AnyUsedWithoutConversion` | An `any` value used where a typed value is needed, before `asX()`, `is` or `ClassName.fromData` |
+| SEM024 | `OnErrorBlockFallsThrough` | An `onError` handler guards a value that is used and can reach its end |
+| SEM025 | `ClassNameTooShort` | A one-letter class name |
+| SEM026 | `LiteralNeedsType` | An empty or mixed list or pairs literal where no type is expected (`[].length()`) |
+| SEM027 | `BreakOutsideLoop` | `break` or `continue` outside an `iterate` or `while` loop |
+| SEM028 | `UnreachableAfterReturningBlock` | A statement after a nested plugin block that returns from the function (an `html:` block without `var=`). Was `SEM015` before 0.33.214 |
+| SEM029 | `ConstantNotFixed` | A top-level `constant:` value not known at build time, one that overflows or divides by zero, or a constant type other than integer, number, string, boolean. Was `SEM016` before 0.33.214 |
+
+> **Differs from new:** old reports several cases under a broader code than new: return and argument mismatches (other than `T?`) and state initializers are `SEM001` (new `SEM015`, `SEM016`, `SEM017`), an undeclared class is `SEM002` (new `SEM020`), and a missing method is `FUNC001` (new `SEM022`, which old uses only for `remove()` / `peek()`). Gap ECR-06 (decided: 1.10, TYP-11).
+
+> **Differs from new:** old `SEM006` is the code for invalid overrides; new retires `SEM006` (use `CLASS001`) and has no code for override rules. Gap ECR-07.
+
+> **Differs from new:** old `SEM007` is a catch-all for names out of reach and for validation errors without a code; new `SEM007` is only the generic-function error. Gap ECR-08.
+
+> **Differs from new:** `SEM028` and `SEM029` exist only in old. Gap ECR-09.
+
+### 5.3 Scope (SCOPE)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| SCOPE001 | `UseBeforeDeclaration` | A variable not found by the resolver (`Variable 'x' not found`). A variable used before its declaration is normally reported earlier as `SEM002`; in 0.33.236 `SCOPE001` appears only when nesting is deeper than 50 levels, for a variable that is declared (old bug) |
+| SCOPE002 | `RedeclarationInScope` | A variable declared twice in one scope |
+| SCOPE003 | `MaxScopeDepthExceeded` | Nesting deeper than 50 levels. Not shown in 0.33.236: the case is reported as `SCOPE001` (old bug) |
+| SCOPE004 | `WatchTargetNotState` | A `watch` target that is not a state variable |
+| SCOPE005 | — | Retired ([§6](#6-reserved-codes)) |
+| SCOPE006 | `ReadBeforeSet` | A variable declared without a value is read where some path has not set it. (Was constant assignment before 0.33.204) |
+| SCOPE007 | `ReadOnlyAssignment` | Assignment to a constant, or to the loop name of `iterate` inside its loop |
+
+> **Differs from new:** old reports a variable used before its declaration as `SEM002`, new as `SCOPE001` (decided: 1.10). `SCOPE007` exists only in old; feedback CF-F9 asks new for a read-only-assignment code. Gap ECR-10.
+
+### 5.4 Functions (FUNC)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| FUNC001 | `FunctionNotDefined` | A namespace function no built-in and no loaded plugin declares (`time.bogusThing`); a method a type or class does not have (`Method 'nope' not found on class 'Box'`); a removed name (`string.length(t)`, `.size()`, `.push()`, `math.pow`, `json.encode`, ...). A plain undefined function is `SEM002` |
+| FUNC002 | `ArgumentCountMismatch` | Argument count does not match parameter count (also `Class()` when a field has no starting value) |
+| FUNC003 | `CallOnNonFunction` | `x(...)` where `x` is not a function |
+| FUNC004 | `MissingReturn` | A non-void function that does not return a value on every path, or ends with a value instead of `return` |
+| FUNC005 | `EmptyReturnInNonVoid` | A bare `return` in a non-void function |
+| FUNC006 | `StartBlockHasParameters` | `start(...)` with parameters |
+| FUNC007 | `StartBlockReturnsValue` | `return <value>` in `start:` |
+| FUNC008 | `UnknownNamedArgument` | A named argument whose label is no parameter name |
+| FUNC009 | `DuplicateNamedArgument` | The same named argument given twice |
+| FUNC010 | `PositionalAfterNamed` | A positional argument after a named one |
+| FUNC011 | `NamedArgCoverageError` | A parameter given twice (by position and by name) or not given |
+| FUNC012 | `MethodCallOnStandaloneFunction` | `value.fn()` where `fn` is a function of a `functions:` block |
+| FUNC013 | `DefaultBeforeRequired` | A parameter with a default before one without |
+| FUNC014 | — | Not available in the old toolchain: `background` is written at the call, never on a function (`background` before a non-call is `SYN002`) |
+
+> **Differs from new:** old `FUNC001` covers missing methods and namespace functions but not a plain undefined function (`SEM002`). Gap ECR-06 (decided: 1.10).
+
+> **Differs from new:** new `FUNC014` checks `background` functions; old has no `background` mark on functions. Decided: batch 2 decision 2.7 (Old, feedback sent).
+
+### 5.5 Classes (CLASS)
+
+*Every code in this table: phase `compile`. Severity `error` unless the row says otherwise.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| CLASS001 | `ParentClassNotFound` | The parent in `is ParentName` is not a class of the program (also `is integer`) |
+| CLASS002 | `DuplicateField` | Two fields of a class share a name |
+| CLASS003 | `DuplicateMethod` | Two methods share a name, a field and a method share a name, or a second constructor |
+| CLASS004 | `MissingConstructor` | **Warning.** A class with fields without starting values gets no constructor (its parent is in another file). Not reachable in 0.33.236: that case is reported as `CLASS011` (old bug) |
+| CLASS005 | `HeaderOutOfOrder` | Function header lines out of order: `description` not first, `before:` / `after:` after code or in the wrong order, a contract block in `start:` or a test |
+| CLASS006 | `AlwaysConditionNotBoolean` | A line of a class's `always:` block is not boolean. A non-boolean `before:` / `after:` line is `SEM001` |
+| CLASS007 | `ResultNameTaken` | A parameter or variable named `result` in a function with `after:` (CLASS011 before 0.33.231) |
+| CLASS008 | `ParameterNamedLikeField` | A parameter of a method, or of a constructor with a body, named like a field of its class (CLASS007 before 0.33.231) |
+| CLASS009 | `StaticCallUsesFields` | `ClassName.method()` calls a method that uses the object (CLASS008 before 0.33.231) |
+| CLASS010 | `ContractHasSideEffect` | A contract condition performs I/O or changes state, directly or through a call |
+| CLASS011 | `MissingBaseCall` | A child constructor does not call `base(...)` while the parent has a written constructor, or the child declares no constructor in that case (CLASS009 before 0.33.231) |
+| CLASS012 | `FieldNotSetByConstructor` | A written constructor leaves a field without a starting value unset on some path |
+
+> **Differs from new:** new retires `CLASS004` (every class has a constructor); old still has the warning (decided: 2.10). New's `CLASS006` covers `before:`, `after:` and `always` lines; old uses `SEM001` for `before:` / `after:` (decided: 1.10). `CLASS011` and `CLASS012` exist only in old (decided: 2.10, 2.11; feedback sent).
+
+### 5.6 Index Access (IDX)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| IDX001 | `ArrayIndexNotInteger` | List or `bytes` bracket access with a non-integer index |
+| IDX002 | `MatrixIndexNotInteger` | Matrix bracket access with a non-integer index |
+| IDX003 | `PairsKeyNotString` | Pairs bracket access with a non-string key, or a `pairs` type whose key type is not `string` |
+| IDX004 | `IndexOnNonIndexable` | Bracket access on a type that is not `list`, `matrix`, `pairs`, `bytes` or `any` |
+| IDX005 | `IndexOnNone` | Bracket access on a `T?` that may be `none` there |
+
+### 5.7 State (STATE)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| STATE001 | — | Retired ([§6](#6-reserved-codes)) |
+| STATE002 | — | Retired ([§6](#6-reserved-codes)) |
+| STATE003 | `ComputedReturnTypeMismatch` | A computed state body returns another type than declared, or computed values depend on each other in a circle |
+| STATE004 | `ComputedStateAssignment` | Assignment to a computed state variable |
+| STATE005 | `StateAlwaysNotBoolean` | A line of the `always:` block of `state:` is not boolean |
+| STATE006 | `ComputedChangesState` | A computed state body assigns, element-writes or changes in place a state variable |
+| STATE007 | `StateWrittenOutsideFile` | Code in another file assigns, element-writes or changes in place a state variable |
+
+> **Differs from new:** old gives `STATE005` and `STATE006` meanings new has retired for ever (new: `RulesExpressionNotBoolean`, `ScreenStateShadows`, never reused). Gap ECR-11.
+
+### 5.8 Imports (IMPORT)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| IMPORT001 | `CircularDependency` | Files import each other in a cycle (`Circular dependency detected: a -> b -> a`) |
+| IMPORT002 | `ModuleNotFound` | An import names no file under the project root, or names a built-in module (`math`) or a library |
+| IMPORT003 | — | Retired ([§6](#6-reserved-codes)) |
+| IMPORT004 | `DuplicateImportItem` | The same file listed twice in one `import:` section |
+| IMPORT005 | `AmbiguousImportedName` | A short name brought in by two single-name imports, or both declared in the file and imported. Not reachable in 0.33.236: single-name imports were removed, and two imported classes of one name are `SEM003` at the declaration |
+| IMPORT006 | `StartInImportedFile` | A `start:` block in an imported file |
+
+> **Differs from new:** new reports a clash of two imported names as `IMPORT005` where the name is used; old reports two imported classes of one name as `SEM003`, even when the name is never used. Gap ECR-12 (decided: MOD-19). `IMPORT006` exists only in old (decided: 2.4, feedback MOD-10 sent).
+
+### 5.9 Compilation (COM)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| COM001 | `WasmGenerationError` | The code generator could not produce valid WebAssembly for a construct |
+| COM002 | `OptimizationError` | An optimization pass produced invalid code. Never emitted by 0.33.236 |
+| COM003 | `MemoryLayoutError` | Memory allocation or layout calculation failed |
+| COM004 | `ModuleResolutionError` | Multi-file compilation could not resolve module dependencies (a missing import is `IMPORT002`) |
+| COM005 | `TargetSpecificError` | The compilation target does not support a feature the source uses |
+| COM006 | `FunctionNotFoundDuringCompilation` | A function passed checking but was not found in code generation. Never emitted by 0.33.236 |
+
+New's `COM007`–`COM014` (component model, WIT linking, size budgets, an internal-error code) are not available in the old toolchain; they need the new architecture (class D).
+
+### 5.10 Compiler Request (REQ)
+
+Not available in the old toolchain. The old compiler reads `.cln` files and command-line flags; there is no request document.
+
+### 5.11 Build Limits (BLD)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| BLD001 | — | Retired ([§6](#6-reserved-codes)) |
+| BLD-LAYOUT | `ObsoleteRenderTargetLayout` | The project uses the old `app/web/` folder while the loaded plugins expect `app/ui/web/` |
+| BLD-MANIFEST | `CodeAfterPackageManifest` | A `package:` manifest file has a top-level section (`start:`, `functions:`, ...) after the manifest |
+
+> **Differs from new:** new `BLD001`–`BLD004` are build limits (file size, import depth, compile time, edge provider); old has none of them, and its two layout codes are hyphenated. Gap ECR-01 (code form); the limits are class D.
+
+### 5.12 Libraries (LIB)
+
+Not available in the old toolchain. Libraries are plugins (`frame.server`, ...); loading and expanding them is reported under `PLUGIN` ([§5.22](#522-plugins-plugin-old-toolchain-only)). Resolution, versions, compile-time functions and host-function declarations of new libraries are new-architecture work (class D).
+
+### 5.13 Project Manifest (CFG)
+
+Not available in the old toolchain. The old package manifest is a `main.cln` file that starts with `package:`; code after it is `BLD-MANIFEST`. There is no `clean.toml`.
+
+### 5.14 Framework (FRM)
+
+Not available in the old toolchain. The MCP server is part of the compiler (`cln mcp-server`); its tool errors are plain messages without a code.
+
+### 5.15 Manager (MGR)
+
+Not available in the old toolchain. The manager `cleen` prints plain error messages without codes (for example a version that is not found or a binary that is missing).
+
+### 5.16 Error Reporting (REP)
+
+Not available in the old toolchain. `cln report` and the MCP `report_error` tool only print a `gh issue create` command; nothing is sent, so there are no reporting errors ([Error Reporting](../../spec/platform/ERROR_REPORTING_SPECIFICATION.md)).
+
+### 5.17 Memory (MEM)
+
+Not available in the old toolchain. There are no memory tiers; running out of memory is a trap of the runtime without a code.
+
+### 5.18 Runtime (RUN)
+
+*Every code in this table: severity `error`, phase `runtime`.*
+
+| Code | Name | Kind | Meaning |
+|---|---|---|---|
+| RUN001 | `MemoryViolation` | trap | Memory accessed outside its bounds |
+| RUN002 | `StackError` | trap | Stack overflow, for example endless recursion (prints only the backtrace) |
+| RUN003 | `ArithmeticError` | trap | Integer `/` or `%` by zero, integer `^` with base 0 and a negative exponent (`division by zero`), and integer overflow of `+`, `-`, `*`, `^`, unary `-`, `math.abs` and `MIN / -1` (`integer overflow`) |
+| RUN004 | `ReferenceError` | trap | `!` applied to `none` (``Reference error: `!` was applied to none``) |
+| RUN005 | `AssertionFailure` | trap | A contract was false: `before:`, `after:`, a class's or a state's `always:` (`Contract violation: before failed at f:7`) |
+| RUN006 | `JsonParseError` | failure | `json.textToData` on malformed JSON no other code covers |
+| RUN007 | `JsonInvalidNumber` | failure | `json.textToData`: an invalid number, or one outside the 64-bit float range |
+| RUN008 | `JsonInvalidString` | failure | `json.textToData`: a bad escape, a control character, a lone surrogate, or text that is not UTF-8 |
+| RUN009 | `JsonInvalidStructure` | failure | `json.textToData`: a misplaced or missing `,` `:` `]` `}`, or text after the value |
+| RUN010 | `JsonDepthExceeded` | failure | `json.textToData`: nesting deeper than 1000 levels |
+| RUN021 | `AnyConversionFailed` | failure | A conversion out of `any` (`asInteger()` and its siblings, `ClassName.fromData`) found a type tag it does not accept (`expected integer, got string`) |
+| RUN022 | `IndexOutOfRange` | trap | A list or `bytes` index outside `0` to `length() - 1`; a text position outside the text for `charAt`, `charCodeAt`, `substring` (`index 5 is outside a list of length 3`) |
+| RUN023 | `MatrixSizeMismatch` | trap | Matrix sizes that do not fit (`matrix sizes do not match`, `matrix is not square`, `matrix rows differ in length`) |
+
+A failure with one of these codes gives `error.code` the code as text (`"RUN006"`, `"RUN021"`). Every other failure — `error(...)`, a bad `toInteger()`, a value that does not fit an integer type (`NaN does not fit in integer`), a failed `file.*` or `http.*` call — has `error.code` equal to `none`. A host function's failure is a failure of the call ([Host Bridge](../../spec/platform/HOST_BRIDGE.md)); the bridge's own result codes (`VALIDATION_ERROR`, `FS_ERROR`, `CONNECTION_ERROR`, ...) stay inside the host and are not `RUN` codes.
+
+> **Differs from new:** old `RUN003` also covers integer overflow; new lists only signed-division overflow, as `RUN012`. Decided: batch 2 decision 2.1 (overflow is a trap, feedback sent naming the gap). New's `RUN011`–`RUN020` (component instantiation, other trap kinds, deadlines, start-up, the reload socket, the internal error) are not available in old (class D); a float that does not fit an integer, new's trap `RUN013`, is a catchable failure without a code in old. Gap ECR-13.
+
+> **Differs from new:** a trap prints its message and the backtrace, not its code. Gap ECR-04.
+
+### 5.19 Server, Worker and Edge Hosts (SRV)
+
+Not available in the old toolchain. `clean-server` reports bad flags, a missing `.wasm` file or a failed start as plain log messages without codes. Storage path checks of `frame.storage` are failures of the call (`storage.read: notFound: ...`), not coded diagnostics.
+
+### 5.20 Capability Bridges (BRG)
+
+Not available in the old toolchain. A host function that cannot reach its backend (database, HTTP) raises a failure in the calling code; inside the host the result carries an uppercase code such as `CONNECTION_ERROR` or `TIMEOUT` ([Host Bridge](../../spec/platform/HOST_BRIDGE.md)).
+
+### 5.21 Embedded (EMB)
+
+Not available in the old toolchain. There is no embedded world.
+
+### 5.22 Plugins (PLUGIN, old toolchain only)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| PLUGIN001 | `PluginNotFound` | A plugin named in `libraries:` is not installed (`Plugin 'frame.nosuch' not found`) |
+| PLUGIN002 | `PluginRegistrationConflict` | Two plugins handle the same block, or declare one bridge function with different signatures |
+| PLUGIN003 | `PluginExpansionFailed` | A plugin's `expand` or `validate` export returned an error for one of your blocks; points at the block. The plugin's own code (`FRAME-UI-E012`) is in the message |
+| PLUGIN004 | `ArtifactBuildCycle` | Building a plugin artifact would build itself again |
+| PLUGIN006 | `UnsupportedExpansionVersion` | A plugin declares a higher `expansion_version` than the compiler supports, or was built against other typed-emission ops |
+| PLUGIN007 | `BridgeHostClassMismatchInEmission` | A plugin emitted a host import for another build target (a server-only bridge in a browser build) |
+| PLUGIN008 | `ConsumedHandleReuse` | A plugin reused a typed-emission handle that was already consumed |
+| PLUGIN009 | `PluginTrapDuringTypedEmission` | The plugin's `expand_block_typed` function trapped |
+| PLUGIN010 | `LegacyV1PluginRejected` | A plugin without a `[lifecycle]` section (string-emission ABI) was refused |
+| PLUGIN011 | `ExpansionCycle` | A block was still being expanded after 8 nested passes (a plugin re-emits its own block) |
+| PLUGIN012 | `ExpressionInStatementContext` | Source given to `_emit_stmt_from_source` is an expression, not a statement |
+| PLUGIN013 | `InvalidBatchSpec` | A JSON spec given to `_emit_helpers_batch` or `_emit_class_full` is malformed or too large |
+| PLUGIN014 | `StickyErrorTripped` | A typed-emission bridge failed and set the arena's error flag |
+| PLUGIN015 | `InvalidExpressionSource` | Source given to `_emit_expr_from_source` is not a valid expression |
+| PLUGIN016 | `StatementInExpressionContext` | Source given to `_emit_expr_from_source` is a statement, not an expression |
+| PLUGIN017 | `InvalidEmissionArgument` | A typed-emission bridge got an argument it cannot use (bad context, empty name, malformed `params_json`, unresolvable handle) |
+| PLUGIN018 | `AssembleTypedIllegalBridge` | A structural typed-emission bridge was called inside `assemble_typed` |
+| PLUGIN019 | `PluginHelperNotEmitted` | A call to a plugin function whose helper no block of the program emitted (`auth.consumeResetToken` without an `auth:` block) |
+| PLUGIN-ARTIFACT-UNSUPPORTED | — | A plugin artifact declares a source kind the compiler does not support. Written only in the message text |
+| PLUGIN-CALLBACK-TARGET-MISSING | — | A bridge declares a callback whose `plugin_target` plugin is not loaded. Written only in the message text |
+| PLUGIN-CALLBACK-CONFLICT | — | Two plugins declare a callback for the same bridge function and purpose. Written only in the message text |
+
+### 5.23 Request Context (CONC, old toolchain only)
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| CONC001 | — | Retired ([§6](#6-reserved-codes)) |
+| CONC002 | `RequestContextOutsideHandler` | A request-context call (`req.*`, `res.*`, `session.*`, most `auth.*`) outside a request handler. A bare `req` / `res` / `session` variable outside a handler is `SEM007` |
+
+### 5.24 Validator (VAL, old toolchain only)
+
+The `validator` block is described in [Validator](../libraries/validator.md).
+
+*Every code in this table: severity `error`, phase `compile`.*
+
+| Code | Name | Meaning |
+|---|---|---|
+| VAL001 | `UnknownRule` | A line that is no line of the block: an unknown rule word, a misplaced `message:`, a line under `extends:` / `check:` |
+| VAL002 | `RuleValueInvalid` | A rule value of the wrong form (`min:` with text, an unknown `type:`, `required: false`, a bad placeholder, a second `check:`, `sameAs:` naming its own field) |
+| VAL003 | `UnknownPattern` | `match:` names no pattern of the pattern list |
+| VAL004 | `CustomCheckInvalid` | `custom:` names a class that does not claim `Check` |
+| VAL005 | `FieldNameMissing` | A `field` entry without a name or colon, a rule outside a field, or `checkField` with a field the block does not have |
+| VAL006 | `InputCheckInvalid` | `check:` names a class that does not claim `CheckInput` |
+| VAL007 | `NestedRulesUnknown` | `rules:` names no `validator` block |
+| VAL008 | `RulesConflict` | Rules that cannot both hold (`default:` with `required: true`, `items:` without `type: list`, a rule written twice, ...) |
+| VAL009 | `ExtendsInvalid` | `extends:` names no `validator` block, appears twice, or forms a cycle |
+
+---
+
+## 6. Reserved Codes
+
+Retired — never reused with another meaning.
+
+| Code | Name | Use instead |
+|------|------|-------------|
+| `SYN006` | `IndentationError` | `SYN003` (the compiler never emits `SYN006`) |
+| `SYN101` | `MissingIntentDescription` | none: `intent` was removed, it is `SYN002`; a function's purpose is its `description` line. 0.33.236 still prints `SYN101` next to the `SYN002` for a bare `intent` (old bug) |
+| `SEM014` | `CapabilityDefaultUnknownMember` | none: a `can:` block lists signatures only; a body there is `SYN002` |
+| `SCOPE005` | `ScreenStateAccess` | none: `screen` blocks were removed (`SYN002`) |
+| `STATE001` | `GuardConditionNotPure` | none: `guard` was replaced by the `always:` block of `state:` (`SYN002`) |
+| `STATE002` | `GuardRejection` | none: as `STATE001` |
+| `IMPORT003` | `SymbolNotInModule` | none: an `import:` line names a whole file; a single-function import is `SYN002` |
+| `CONC001` | — | none: a `state:` variable may be used in a `background` line |
+| `BLD001` | `InvalidBuildConfiguration` | none: the `build:` block was removed (`SYN002`); `stripChecks` is a package-manifest setting. 0.33.236 still prints `BLD001` next to the `SYN002` for a bad `stripChecks` value in a `build:` block (old bug) |
+| `PLUGIN005` | — | none: never assigned |
+
+> **Differs from new:** new also reserves `SEM006`, `SEM018`, `SEM019`, `SEM021`, `CLASS004`, `STATE005`, `STATE006`, `COM007`, `LIB005`, `LIB010`, `LIB015`, `CFG011`, `SRV005`. Old uses `SEM006`, `CLASS004`, `STATE005` and `STATE006` with live meanings (Gaps ECR-07, ECR-11; `CLASS004` decided 2.10); the other numbers were never assigned in old.

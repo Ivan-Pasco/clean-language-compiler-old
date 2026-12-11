@@ -20,25 +20,41 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 // Specification
 // ============================================================================
 
-/// The specification chapters (`foundation/docs/specification/NN-*.md`),
-/// embedded at build time from the vendored copies in src/mcp/specification/
-/// so `get_specification` works wherever `cln` is installed.
-const SPEC_CHAPTERS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/spec_chapters.rs"));
+/// The specification pages — `foundation/docs/language/**`,
+/// `foundation/docs/libraries/**`, `foundation/docs/platform/error-codes.md`
+/// and `foundation/docs/glossary.md`, keyed by their path under
+/// `foundation/docs/` — embedded at build time from the vendored copies in
+/// src/mcp/docs/ so `get_specification` and `get_feature_spec` work wherever
+/// `cln` is installed.
+const SPEC_DOCS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/spec_docs.rs"));
+
+/// The text `get_quick_reference` returns.
+const QUICK_REFERENCE: &str = include_str!("quick_reference.md");
 
 #[derive(Debug)]
 struct SpecSection {
-    /// Chapter title, e.g. `06. Expressions`.
+    /// Page title, e.g. `Expressions`.
     title: String,
-    /// Source file of the chapter.
+    /// Path of the page under `foundation/docs/`, e.g. `language/syntax/expressions.md`.
     file: &'static str,
     content: &'static str,
 }
 
-/// One section per chapter, titled by the chapter's top-level heading.
+/// One section per page, titled by the page's top-level heading; language
+/// pages first, then libraries, then the rest, each in path order.
 fn spec_sections() -> &'static [SpecSection] {
     static SECTIONS: std::sync::OnceLock<Vec<SpecSection>> = std::sync::OnceLock::new();
     SECTIONS.get_or_init(|| {
-        SPEC_CHAPTERS
+        let rank = |file: &str| {
+            if file.starts_with("language/") {
+                0
+            } else if file.starts_with("libraries/") {
+                1
+            } else {
+                2
+            }
+        };
+        let mut sections: Vec<SpecSection> = SPEC_DOCS
             .iter()
             .map(|(file, content)| SpecSection {
                 title: content
@@ -49,8 +65,51 @@ fn spec_sections() -> &'static [SpecSection] {
                 file,
                 content,
             })
-            .collect()
+            .collect();
+        sections.sort_by(|x, y| rank(x.file).cmp(&rank(y.file)).then(x.file.cmp(y.file)));
+        sections
     })
+}
+
+/// The page a `ref` names: its path under `foundation/docs/` with or
+/// without `.md` (`language/functions`, `libraries/server`), a folder
+/// (`libraries/ui` gives its README), or a unique title or path fragment.
+fn find_spec_page(reference: &str) -> Option<&'static SpecSection> {
+    let wanted = reference
+        .trim()
+        .trim_start_matches("foundation/")
+        .trim_start_matches("docs/")
+        .trim_end_matches('/')
+        .trim_end_matches(".md")
+        .to_lowercase();
+    if wanted.is_empty() {
+        return None;
+    }
+    let sections = spec_sections();
+    let exact = sections.iter().find(|s| {
+        let path = s.file.trim_end_matches(".md").to_lowercase();
+        path == wanted || path == format!("{wanted}/readme")
+    });
+    if exact.is_some() {
+        return exact;
+    }
+    let matching: Vec<&SpecSection> = sections
+        .iter()
+        .filter(|s| {
+            s.title.to_lowercase() == wanted
+                || s.file.to_lowercase().ends_with(&format!("/{wanted}.md"))
+        })
+        .collect();
+    if matching.len() == 1 {
+        return matching.first().copied();
+    }
+    let loose: Vec<&SpecSection> = sections
+        .iter()
+        .filter(|s| {
+            s.file.to_lowercase().contains(&wanted) || s.title.to_lowercase().contains(&wanted)
+        })
+        .collect();
+    (loose.len() == 1).then(|| loose[0])
 }
 
 /// Run the MCP server main loop
@@ -357,13 +416,13 @@ fn get_available_tools() -> Vec<Tool> {
         },
         Tool {
             name: "explain_error".to_string(),
-            description: "Explain a Clean Language error code in detail. Provides description, examples, and fixes.".to_string(),
+            description: "Explain a Clean Language error code: its registry entry (foundation/docs/platform/error-codes.md) and the full rule with examples (foundation/docs/language/semantics.md). Retired codes say what to use instead.".to_string(),
             input_schema: ToolInputSchema {
                 type_: "object".to_string(),
                 properties: json!({
                     "code": {
                         "type": "string",
-                        "description": "The error code to explain (e.g., SYN001, TYP001)"
+                        "description": "The error code to explain (e.g., SYN001, SEM003, RUN022)"
                     }
                 }),
                 required: vec!["code".to_string()],
@@ -421,13 +480,13 @@ fn get_available_tools() -> Vec<Tool> {
         },
         Tool {
             name: "get_specification".to_string(),
-            description: "Query the Clean Language Specification. Returns table of contents if no params, specific section by name, or sections matching a search query.".to_string(),
+            description: "Query the Clean Language specification: the language docs (foundation/docs/language/), the library docs (foundation/docs/libraries/), the error code registry and the glossary. No params: table of contents (title and path of every page). `section`: pages whose title or path contains it (e.g. \"Expressions\", \"libraries/server\"). `query`: pages whose text contains it.".to_string(),
             input_schema: ToolInputSchema {
                 type_: "object".to_string(),
                 properties: json!({
                     "section": {
                         "type": "string",
-                        "description": "Section name (partial, case-insensitive)"
+                        "description": "Page title or path (partial, case-insensitive), e.g. \"functions\", \"language/syntax/control-flow\", \"libraries/data\""
                     },
                     "query": {
                         "type": "string",
@@ -453,13 +512,13 @@ fn get_available_tools() -> Vec<Tool> {
         },
         Tool {
             name: "list_error_codes".to_string(),
-            description: "List the error codes of the error-code registry (foundation/spec/error-codes.md) with their rule details.".to_string(),
+            description: "List the error codes of the error code registry (foundation/docs/platform/error-codes.md) with their rule details from foundation/docs/language/semantics.md.".to_string(),
             input_schema: ToolInputSchema {
                 type_: "object".to_string(),
                 properties: json!({
                     "category": {
                         "type": "string",
-                        "description": "Filter by category (Syntax, Semantic, Scope, Function, Class, Index Access, State, Import, Plugin, Compilation, Build, Runtime)"
+                        "description": "Filter by family prefix (SYN, SEM, SCOPE, FUNC, CLASS, IDX, STATE, IMPORT, COM, BLD, RUN, PLUGIN, CONC, VAL) or category name (Syntax, Semantics, Scope, Functions, Classes, Index Access, State, Imports, Compilation, Build Limits, Runtime, Plugins, Request Context, Validator, Retired)"
                     }
                 }),
                 required: vec![],
@@ -813,13 +872,13 @@ fn get_available_tools() -> Vec<Tool> {
         },
         Tool {
             name: "get_feature_spec".to_string(),
-            description: "Retrieve the full content of a feature spec document. Look up by doc: ref string (e.g., 'functions/transfer') or by feature name substring. Returns the raw Markdown including frontmatter.".to_string(),
+            description: "Retrieve the full Markdown of one specification page or feature spec. `ref` names a page of the language or library docs by path (e.g. 'language/functions', 'language/syntax/control-flow', 'libraries/server', 'platform/error-codes', 'glossary') or title; a project's own feature specs in docs/features are searched first (doc: ref such as 'functions/transfer' or a feature name substring). `path` reads a .md file inside the project's docs/features.".to_string(),
             input_schema: ToolInputSchema {
                 type_: "object".to_string(),
                 properties: json!({
                     "ref": {
                         "type": "string",
-                        "description": "A doc: ref string (e.g., 'functions/transfer') or a feature name substring to search for"
+                        "description": "A specification page (e.g. 'language/functions', 'libraries/server') or a project feature spec ref (e.g. 'functions/transfer') / feature name substring"
                     },
                     "path": {
                         "type": "string",
@@ -1177,8 +1236,10 @@ fn error_code_json(entry: &crate::error::catalog::ErrorCodeInfo) -> serde_json::
     json!({
         "code": entry.code,
         "name": entry.name,
+        "family": entry.family,
         "category": entry.category,
         "severity": entry.severity,
+        "phase": entry.phase,
         "summary": entry.summary,
         "title": entry.title,
         "details": entry.details,
@@ -1739,7 +1800,10 @@ fn tool_get_specification(id: serde_json::Value, args: &serde_json::Value) -> Js
 
     if let Some(section) = section_query {
         let section_lower = section.to_lowercase();
-        results.retain(|s| s.title.to_lowercase().contains(&section_lower));
+        results.retain(|s| {
+            s.title.to_lowercase().contains(&section_lower)
+                || s.file.to_lowercase().contains(&section_lower)
+        });
     }
 
     if let Some(query) = search_query {
@@ -1879,7 +1943,9 @@ fn tool_list_error_codes(id: serde_json::Value, args: &serde_json::Value) -> Jso
 
     let filtered_codes: Vec<serde_json::Value> = catalog
         .iter()
-        .filter(|entry| category_filter.is_none_or(|cat| entry.category.eq_ignore_ascii_case(cat)))
+        .filter(|entry| {
+            category_filter.is_none_or(|cat| crate::error::catalog::matches_category(entry, cat))
+        })
         .map(error_code_json)
         .collect();
 
@@ -1906,917 +1972,7 @@ fn tool_list_error_codes(id: serde_json::Value, args: &serde_json::Value) -> Jso
 
 /// Tool: get_quick_reference - Concise cheat sheet for writing Clean Language programs
 fn tool_get_quick_reference(id: serde_json::Value) -> JsonRpcResponse {
-    let quick_ref = r#"# Clean Language Quick Reference
-
-## Specification Authority
-
-This reference defines how Clean Language code MUST be written.
-- Every pattern shown here is the ONLY correct way to perform that operation
-- Clean Language follows the "one way to do things" principle — for each operation, there is exactly one correct syntax
-- Do NOT use alternative syntax, underscore bridge names, or workarounds
-- Do NOT invent shortcuts, fallbacks, or compatibility patterns
-- If spec-correct code does not compile, it is a COMPILER BUG — not a code problem
-- When spec-correct code fails: call `report_error` to report the bug, then write the code per spec anyway
-- NEVER modify application code to accommodate compiler limitations
-- NEVER use underscore bridge names (_db_query, _http_respond) in application code — always use the library forms (db.query, server.json, res.text)
-
-## Recommended Application Stack
-Clean Language applications should use Clean Language for ALL layers. Do NOT use JavaScript, TypeScript, or other languages when a Clean Language plugin provides the same capability.
-
-| Layer            | Plugin           | Purpose                                         | Replaces                          |
-|------------------|------------------|-------------------------------------------------|-----------------------------------|
-| HTTP Server      | frame.server | Routing, request/response, middleware, auth      | Express.js, Fastify, Koa          |
-| Database / ORM   | frame.data       | Queries, CRUD, migrations, transactions          | Sequelize, Prisma, Knex           |
-| Frontend UI      | frame.ui         | DOM manipulation, events, hydration, components  | jQuery, vanilla JS, React         |
-| Graphics / Games | frame.canvas     | Canvas rendering, animation, sprites, input      | Phaser, PixiJS, JS Canvas API     |
-| Authentication   | frame.auth       | Sessions, JWT, roles, CSRF, password hashing     | Passport.js, Auth0 SDK            |
-
-### When to use JavaScript
-- NEVER for DOM manipulation (use frame.ui)
-- NEVER for event handling (use frame.ui directives: onclick, oninput, onsubmit)
-- NEVER for form validation (use frame.ui)
-- NEVER for canvas/graphics (use frame.canvas)
-- NEVER for HTTP servers (use frame.server)
-- NEVER for database access (use frame.data)
-- ONLY as a last resort when no Clean Language plugin covers the specific browser API needed
-
-### Naming Convention — IMPORTANT
-Clean Language uses **dot notation** for all function calls: `text.length()`, `math.abs(x)`, `items.add(x)`.
-NEVER use underscore-style names like `_ui_update_element` or `string_compare` in Clean Language code.
-Underscore names are internal host bridge identifiers — they are NOT part of the Clean Language API.
-Always use the dot-notation form shown in the plugin documentation and this reference.
-Use `items.length()` to get the number of elements in a list (`size()` is not a method). List operations are methods (`items.add(x)`, `items.removeLast()`); an element is read with `items[i]` and written with `items[i] = x`. Two lists join with `a + b`, a `list<string>` with `words.join(sep)`; the `list.` namespace has only `list.range` and `list.fill`.
-
-Call `get_stack_recommendation` with a project type for a tailored plugin list and file structure.
-
-## Program Structure
-Every program needs a `start:` block as entry point. Use tabs for indentation.
-
-```
-start:
-	print("Hello, World!")
-```
-
-## Types
-- `integer` — 64-bit signed integer (`integer:32` is the 32-bit form); overflow stops the program
-- Sized forms: `integer:8`, `integer:16u`, `integer:32`, `number:32`, ... — a smaller or differently-signed size is reached only with `.toInteger()` / `.toNumber()` (`integer:8 small = big.toInteger() onError 0`)
-- `number` — 64-bit float
-- `string` — UTF-8 text
-- `bytes` — binary data (no literal): `bytes.fromList([72, 105])`, `"Hi".toBytes()`, `data.length()`, `data[i]` (0–255), `data.slice(start, end)`, `data.toList()`, `data.toText() onError ""`, `a == b`. Text and bytes never mix implicitly; `req.body`, `storage.read(...)` and `UploadedFile.content` are bytes
-- `boolean` — true/false
-- `list<T>` — typed resizable list (e.g., `list<integer>`, `list<string>`)
-- `matrix<T>` — 2D list (e.g., `matrix<number>`)
-- `pairs` — key-value associative container (e.g., `pairs<string, integer>`)
-- `any` — generic type parameter used in function/class definitions
-
-## Variables
-```
-integer age = 25
-number pi = 3.14159
-string name = "Clean"
-boolean active = true
-list<integer> nums = [1, 2, 3]
-matrix<number> grid = [[1.0, 2.0], [3.0, 4.0]]
-pairs<string, integer> scores = {}
-```
-
-## Apply-Blocks
-Apply a function or type to each indented item:
-```
-// Call print on multiple values
-print:
-	"Hello"
-	"World"
-
-// Declare multiple variables of the same type
-integer:
-	count = 0
-	maxSize = 100
-
-// Add multiple items to a list
-nums.add:
-	10
-	20
-	30
-```
-
-## Functions
-Declared in a `functions:` block. Return type comes first.
-```
-functions:
-	integer add(integer a, integer b)
-		return a + b
-
-	string greet(string name)
-		return "Hello, " + name
-
-start:
-	print(add(3, 4).toString())
-	print(greet("World"))
-```
-
-## Control Flow
-```
-// If/else — no parentheses required around condition       // ✓ v0.28.0+
-if x > 0
-	print("positive")
-else if x == 0
-	print("zero")
-else
-	print("negative")
-
-// Iterate over a range                                     // ✓ v0.30.0+
-iterate i in 1 to 10
-	print(i.toString())
-
-// Iterate with step                                        // ✓ v0.30.0+
-iterate k in 10 to 1 step -2
-	print(k.toString())
-
-// Iterate over a list                                      // ✓ v0.30.0+
-iterate item in myList
-	print(item.toString())
-
-// Iterate over a string (one 1-character string per character = Unicode code point, as .length() counts)
-iterate ch in "Clean"
-	print(ch)
-
-// While loop (condition-based)                             // ✓ v0.28.0+
-integer i = 0
-while i < 10
-	print(i.toString())
-	i = i + 1
-
-// Repeat loop (infinite — use break to exit)               // ✓ v0.28.0+
-repeat
-	string line = input.text("Enter text: ")
-	if line == "quit"
-		break
-	print(line)
-```
-
-## None Handling
-```
-// `none` is the empty value (there is no `null`). Only a `T?`
-// holds it; every plain type (integer, string, list, class...) rejects it.
-string? nickname = none
-User? found = findUser(42)
-
-// Test for none: `is none` / `isnt none` (never `== none`); inside `isnt none`
-// the value is a plain T
-if found is none
-	print("no user")
-if nickname isnt none
-	print(nickname.length())     // no `!` needed here
-
-// Fallback with 'default' (the result is a plain T)
-string username = nickname default "Guest"
-string value = primary default secondary default "fallback"
-
-// Required assertion — `!` traps at runtime if the value is none
-User user = found!
-print(found!.name)              // members of a T? are reached through !
-```
-
-## String Operations
-```
-string s = "hello world"
-integer len = s.length()
-string upper = s.toUpperCase()
-string lower = s.toLowerCase()
-string sub = s.substring(0, 5)
-boolean has = s.contains("world")
-string replaced = s.replace("world", "Clean")
-list<string> parts = s.split(" ")
-string trimmed = s.trim()
-integer idx = s.indexOf("world")
-```
-
-## String Interpolation
-Regular double-quoted string literals support `{name}` placeholders — a placeholder holds a name or a field path only (`{user.name}`), never a call or math: put such a value in a variable first. The value is turned into text with `.toString()`. Every `{` in text opens a placeholder: write `\{` and `\}` for literal braces.
-```
-string name = "world"
-string greeting = "hello {name}"          // "hello world"
-integer n = 42
-string msg = "answer: {n}"                // "answer: 42"
-integer size = name.length()
-string method = "len: {size}"             // "len: 5" — calls and math go in a variable first
-string literal = "\{not a var\}"          // "{not a var}" — escaped braces
-string jsonLike = "{\"a\":1}"             // "{\"a\":1}" — `{"` doesn't start an ident, so no interpolation
-```
-If you write `"{ident}"` where `ident` is not a variable in scope, you get error `SEM007: Undefined variable 'ident'` — that's interpolation at work, not a bug. Use `\{ident\}` for a literal.
-
-The same `{var}` and `{!var}` (raw HTML) syntax is used inside `html:` blocks — see §"HTML Generation".
-
-## Math Operations
-```
-number result = math.sqrt(16.0)
-number sine = math.sin(3.14)
-number cosine = math.cos(0.0)
-number power = 2.0 ^ 10.0
-number absolute = math.abs(-5.0)
-number rounded = math.round(3.7)
-number floored = math.floor(3.9)
-number ceiled = math.ceil(3.1)
-number minimum = math.min(5.0, 3.0)
-number maximum = math.max(5.0, 3.0)
-```
-
-## Type Conversions
-```
-integer x = 42
-string s = x.toString()
-number n = x.toNumber()
-integer back = n.toInteger()
-integer parsed = "123".toInteger()
-number fparsed = "3.14".toNumber()
-// Text that is not a number, or is out of range, raises an error:
-integer safe = "abc".toInteger() onError 0
-```
-
-## Print Output
-```
-print("text")              // the only print: one value, always ends the line
-print("value: {x}")        // several values: one text with placeholders
-```
-`print` takes exactly one value and always ends the line. There is no `printl`/`println`, no `print x`, no `print(a, b)` and no `print(x) +`: build the whole line first, then print it. `+` joins text with text only — `"Age: " + age` is an error; write `"Age: {age}"`.
-
-## Lists
-```
-list<integer> nums = [1, 2, 3, 4, 5]
-integer first = nums[0]
-integer len = nums.length()
-nums.add(6)                // add to end
-nums.remove(0)             // remove at index
-boolean has = nums.contains(3)
-list<integer> sorted = nums.sort()
-
-// List behaviors — declared as a TYPE SUFFIX on the list type
-list<string>.line queue = []      // FIFO queue: add to back, remove from front
-list<string>.pile stack = []      // LIFO stack: add/remove from top
-list<string>.unique names = []    // Set: no duplicates allowed
-
-// Combined behaviors (canonical order: .line then .unique then .pile)
-list<integer>.line.unique uniqueQueue = []
-
-// remove() / peek() without an index take the next item of a .line or .pile
-// list only (SEM022 elsewhere); on any list: removeLast(), first(), last()
-string next = queue.remove()
-integer last = nums.removeLast()
-// The behavior is part of the type: a .line list cannot be stored in a
-// .pile (or plain) variable (SEM001)
-```
-
-## Classes
-Class fields and methods are **private by default**. To expose members to outside callers, group them inside a single `public:` sub-section. There is no per-member visibility modifier — the absence of `public:` is what makes a member private.
-```
-class Person
-	integer age              // private — internal only
-
-	public:
-		string name          // public — readable as p.name
-
-	constructor(string nameParam, integer ageParam)
-		name = nameParam
-		age = ageParam
-
-	functions:
-		public:
-			string greet()
-				return "I'm " + name
-
-start:
-	Person p = Person("Alice", 30)
-	print(p.greet())     // OK — greet is in public: methods block
-	print(p.name)        // OK — name is in public: fields block
-	// print(p.age)      // ERROR (SEM005) — age is private
-```
-
-A class with no written constructor gets an automatic one taking its fields in order
-(parent's fields first); a field's starting value is the parameter's default, and named
-arguments work: `Point(x: 1, y: 2)`. `Point()` with no arguments needs a starting value on
-every field (FUNC002 otherwise). A written constructor always has a body and must set every
-field that has no starting value on every path (CLASS012). When the parent has a written
-constructor, the child's constructor calls `base(...)` (or `base()`) itself (CLASS011).
-A function or method with a result always writes `return` (the last line is never returned
-by itself, FUNC004). Functions are not values: there is no `handler` type.
-
-## Visibility model
-- **Classes:** Fields and methods are private by default. A `public:` field block exposes fields; a `public:` method block inside `functions:` exposes methods. At most one of each per class.
-- **Modules:** Top-level functions are private to their file by default. A `public:` sub-section inside `functions:` exposes them to importing modules. A file uses another file's functions, state or classes only after listing it in `import:` (`import: app/logic/Tasks`), files of `shared:` folders included; functions are called through the file name (`utils.add()`), classes keep their name.
-- **State:** `state:` declarations are private to their file by default. A `public:` sub-section inside `state:` exposes them to importing modules.
-- **Inheritance:** Subclasses inherit only public members of their parent. Overrides of a parent's public method must themselves live inside the child's `public:` method block.
-- **Error code:** SEM005 — Access Violation.
-
-## Inheritance
-```
-class Animal
-	public:
-		string name
-
-	constructor(string nameParam)
-		name = nameParam
-
-	functions:
-		public:
-			string speak()
-				return name + " speaks"
-
-class Dog is Animal
-	public:
-		string breed
-
-	constructor(string nameParam, string breedParam)
-		base(nameParam)
-		breed = breedParam
-
-	functions:
-		public:
-			string speak()
-				return name + " barks"
-```
-
-## Capabilities (can)
-Capabilities are named method contracts that unrelated classes can claim. Use `can` when the relationship is "can-do" rather than "is-a". A class must explicitly declare `can Name` — nominal, not structural.
-
-**Naming convention: bare verbs.** `can Draw`, `can Print`, `can Close`, `can Serialize`, `can Compare`. Adjective forms like `Drawable` read awkwardly against the `can` keyword. Every capability in the standard library and every example in this reference follows the verb convention.
-
-```
-can Draw:
-	void draw()
-
-can Describe:
-	string describe()
-	string tag()
-
-class Circle is Shape can Draw, Describe
-	public:
-		number radius
-
-	functions:
-		public:
-			void draw()
-				print("circle")
-			string describe()
-				return "circle"
-			string tag()
-				return "[" + describe() + "]"
-
-class Square can Draw
-	functions:
-		public:
-			void draw()
-				print("square")
-```
-
-A `can:` block lists signatures only, each with its return type (`void` included): a body under a signature is SYN002. Behavior two classes share goes in a parent class or a function.
-
-Capability values are usable as parameter/return/variable types. Runtime dispatch is dynamic — the actual class of the value at runtime determines which method runs.
-
-```
-functions:
-	void render(Draw shape)
-		shape.draw()                          // dispatches via runtime class-id
-
-start:
-	render(Circle())                          // prints "circle"
-	render(Square())                          // prints "square"
-```
-
-Header order when both are present: `class Name [is Parent] [can C1, C2, ...]`.
-
-**Compile-time enforcement:**
-- `SEM011` — class claims a capability but doesn't implement one of its required (non-default) methods.
-- `SEM012` — class claims a capability that was never declared.
-- `SEM013` — class implements a capability method with the wrong signature.
-- `SEM014` — a capability default body calls a method that isn't part of the same capability.
-
-## Event Handlers (events: belongs to component:)
-`events:` is a section of a frame.ui `component:` block only (frame-ui.ebnf `events_section`); frame.ui exports each parameterless handler by its bare name for the browser loader. A plain `class` has no `events:` section (SYN002) — give it ordinary methods in `functions:`.
-
-## Environment Variables
-Use `env.get("VAR_NAME")` — the single canonical form for reading environment variables. Do NOT use `$VAR` or `env("VAR")` shortcuts; they were removed in 2026-06-15.
-```
-string dbHost = env.get("DB_HOST")
-string apiKey = env.get("API_KEY") default ""
-```
-This form is also accepted inside plugin config blocks (`frame.auth` JWT secret, `frame.server` mail values, etc.).
-
-## State Management
-Top-level reactive state — persists for app lifetime.
-```
-state:
-	integer count = 0
-	string username = ""
-
-	// Invariants checked after every change to the state (last part of state:)
-	always:
-		count >= 0
-
-	// Computed (auto-updates when dependencies change)
-	computed:
-		string display
-			return "Count: " + count.toString()
-
-// Watch for changes
-watch count:
-	print("Count changed to: " + count.toString())
-
-watch (firstName, lastName):
-	print("Name changed")
-```
-
-## Tests Block
-
-### Expression tests (unit / pure-function)
-```
-tests:
-	"adds numbers": add(2, 3) == 5
-	"squares a number": square(4) == 16
-	"hi".toUpperCase() == "HI"
-	math.abs(-42) == 42
-	"fails": safeDivide(1, 0) == error("Division by zero")
-```
-
-### Body tests (setup and several checks)
-```
-tests:
-	"a queue serves in order":
-		list<integer> queue = [1, 2]
-		queue.add(3)
-		assert queue.length() == 3
-		assert queue == [1, 2, 3]
-		assert safeDivide(1, 0) == error("Division by zero")
-```
-
-Endpoint tests (`test "name"` + `GET "/path"`) were removed: test a handler's logic in a body test.
-
-## Running Tests
-```
-cln test file.cln              # run the tests: block of one file
-cln test src/                  # run every .cln file in a directory
-cln test file.cln square       # run only the tests whose name contains "square"
-```
-Only `cln test` builds a file with its tests: a normal build leaves `tests:` out, and a test run does not run `start:`.
-Output:
-```
-Running tests for file.cln...
-
-✅ adds numbers: add(2, 3) == 5 (PASS)
-❌ squares a number: square(4) == 16 (FAIL: expected 16, got 8)
-✅ "hi".toUpperCase() == "HI" (PASS)
-
-Test Results: 2 passed, 1 failed, 3 total
-```
-
-## Contracts (before: / after: / always:)
-```
-functions:
-	integer divide(integer a, integer b)
-		before:
-			b != 0
-		after:
-			result * b <= a
-		return a / b
-
-class Account
-	always:
-		balance >= 0
-	...
-```
-`before:` then `after:` come first in the body, one condition per line; `result` is the
-return value in `after:`. `always:` is checked after the constructor and around every public
-method. Conditions cannot print, read input or change state (CLASS010). `cln compile --release`
-(or `stripChecks: true` in the package manifest) removes `after:` and `always:` checks, never `before:`.
-
-## Constants
-```
-start:
-	print(MAX_USERS)
-
-constant:
-	integer MAX_USERS = 100            // fixed at build time; literals, operators, earlier constants
-	string API_VERSION = "v" + "2"
-```
-
-## Error Handling (onError)
-```
-functions:
-	integer divide(integer a, integer b)
-		if b == 0
-			error("Cannot divide by zero")
-		return a / b
-
-start:
-	integer result = divide(10, 0) onError 0
-	// In a handler, `error` is the failure: error.message (string) and
-	// error.code (string?: "RUN006".."RUN010" from json.textToData,
-	// "RUN021" from an `any` conversion, none otherwise)
-	any data = json.textToData("[1,") onError:
-		print(error.message + " " + (error.code default ""))
-		return
-	// onError attaches where a task starts too
-	background sendReport() onError print(error.message)
-	// Program bugs are traps, not failures: integer division by zero, an index
-	// outside a list or text, matrix sizes that do not fit and integer overflow
-	// stop the program; onError never sees them. Check first:
-	integer count = 0
-	integer average = 0
-	if count != 0
-		average = 10 / count
-```
-
-## Computed Properties (on classes)
-```
-class Circle
-	number radius
-
-	constructor(number radiusParam)
-		radius = radiusParam
-
-	computed:
-		number area = 3.14159 * radius * radius
-		number circumference = 2.0 * 3.14159 * radius
-```
-
-## JSON Operations                                          // ✓ v0.30.0+
-```
-string jsonStr = json.dataToText(data)
-any parsed = json.textToData(jsonStr)
-any safe = json.textToData(maybeJson) onError none
-
-// Read with dots and brackets: `parsed.user.name`, `parsed["first name"]`,
-// `parsed.items[0]` give `any`; a missing field or element is none
-// (there is no path string: `json.get(data, "a.b")` was removed)
-string city = parsed.user.address.city.asString() onError ""
-
-// Reading an `any`: test it, ask its tag, or convert it (never parses text)
-// Any other use of an `any` (operators, conditions, methods, typed places) is SEM023
-any age = parsed.age
-if age is integer
-	print(age + 1)                                // a tested variable is a plain integer
-string kind = parsed.typeName()                    // "pairs", "string", "integer", ...
-integer age = parsed.age.asInteger() onError 0     // RUN021 "expected integer, got string"
-User user = User.fromData(parsed) onError:         // whole object; error names the field path
-	print(error.message)
-	return
-
-// == on lists and pairs compares contents; `is` is the same object
-boolean same = [1, 2] == [1, 2]                    // true
-```
-
-## Description (documentation)
-```
-functions:
-	integer factorial(integer n)
-		description "Calculates the factorial of n"
-		before:
-			n >= 0
-		if n <= 1
-			return 1
-		return n * factorial(n - 1)
-```
-
-## AI Metadata (description and spec)
-```
-functions:
-	integer divide(integer a, integer b)
-		description "Safely divides two integers"
-		spec "math/division"
-		before:
-			b != 0
-		return a / b
-```
-
-## Available MCP Tools
-- `get_quick_reference` — This guide (call first)
-- `get_architecture` — Execution layers, host bridge, memory model
-- `check` — Type-check code (fast, no WASM)
-- `compile` — Compile to WebAssembly
-- `parse` — Get AST as JSON
-- `diagnostics` — Get detailed errors
-- `explain_error` — Explain an error code
-- `list_functions` — List functions in source
-- `list_types` — List classes in source
-- `list_builtins` — All built-in functions/methods
-- `get_specification` — Full language spec by section
-- `list_error_codes` — All error codes
-- `list_plugins` — Installed plugins with full DSL syntax
-- `list_ecosystem` — Installed plugins with their blocks and bridge functions
-- `get_plugin_examples` — Read plugin example files
-- `get_stack_recommendation` — Recommended plugin stack for a project type
-- `report_error` — Draft a GitHub issue (and its `gh issue create` command) for a likely compiler bug
-- `publish_diagnostic` — Draft a GitHub issue from a local server diagnostic
-- `list_server_diagnostics` — List local runtime errors captured by clean-server
-
-## Workflow
-1. Call `get_quick_reference` (this tool) to learn base syntax
-2. Call `get_stack_recommendation` with your project type (web-app, api, game, cli) — includes best practices for web apps
-3. Call `list_ecosystem` to see the installed plugins
-4. Call `list_plugins` to see installed plugins with full DSL details
-5. Call `get_plugin_examples` to see plugin usage patterns
-6. Write .cln code following the patterns above — spec-correct code ONLY
-7. Call `check` to type-check (fast feedback loop)
-8. Call `compile` when ready for WASM output
-9. If errors occur, call `explain_error` with the code
-10. If the code follows the spec but doesn't compile, call `report_error` immediately — do NOT write workaround code — and give the user the `gh issue create` command it returns
-11. Use `get_specification` for detailed docs on specific features
-12. Call `list_server_diagnostics` to check for runtime errors — if unpublished diagnostics exist, ask the user whether to report them
-13. If user agrees, call `publish_diagnostic` with the SHA and give the user the returned `gh issue create` command
-
-## Bug Lifecycle (for Clean Language development team)
-Bugs are GitHub issues labeled `compiler-old` in the repository that owns the fix:
-1. List open bugs: `gh issue list --repo Ivan-Pasco/clean-language-compiler-old --label compiler-old`
-2. Pick the highest-priority bug and write a failing test
-3. Fix the root cause in the source code
-4. Commit with `fixes #N` in the message; GitHub closes the issue when the commit reaches the default branch
-5. Run `comita` to tag, push and wait for CI
-
-## Plugin Syntax Discovery
-Plugins (like Frame) add custom blocks, keywords, and types.
-Call `list_plugins` to see what each plugin provides:
-- blocks: DSL block names (endpoints:, data:, component:)
-- keywords: Custom keywords (find, where, route)
-- types: Custom types (Model, Endpoint)
-- functions: Plugin functions (Data.tx, Http.route)
-- ai.examples: Example files you can read with `get_plugin_examples`
-
-## Web Application Patterns
-
-### Feature Status (v0.30.27)
-- html: blocks in functions ✓
-- Request fields (req.params.id, req.query.q, req.headers, req.body) ✓
-- iterate i in 0 to count ✓
-- iterate item in list ✓
-- JSON field access with dots and brackets (`json.textToData(text).user.name`) ✓
-- Response helpers (server.json(data, status), server.html(), server.redirect(), server.error()) ✓
-- html: block returns the page it builds ✓
-- {var} and {!var} interpolation in html: blocks ✓
-
-### HTML Generation (Server-Side Rendering)
-
-NEVER build HTML via string concatenation:
-    // WRONG — anti-pattern
-    string page = "<html><head><title>" + title + "</title></head><body>" + content + "</body></html>"
-
-ALWAYS use html: blocks from frame.ui:
-    // CORRECT — spec-compliant
-    html:
-        <html>
-        <head><title>{title}</title></head>
-        <body>{!content}</body>
-        </html>
-
-Rules:
-- {var} for escaped text interpolation (safe for user content)
-- {!var} for raw HTML insertion (pre-built HTML fragments from other html: blocks)
-- html: block at the end of a function returns the HTML it builds (any other result is written with `return`)
-- For intermediate HTML fragments, use helper functions that each return an html: block
-- Double quotes for HTML attributes inside html: blocks (single quotes cause lexer errors)
-
-### Rule A — Entity + Database service first, raw SQL only when necessary (frame.data v2)
-
-Under frame.data v2 there are exactly three places to touch persisted data:
-
-1. **`Entity.data.<method>(args)`** — for reads. `<method>` is declared in the paired data block's `queries:` sub-block and returns `Entity`, `Entity?`, or `list<Entity>`.
-2. **`Database.save(entity)` / `Database.delete(entity)` / `Database.deleteOrFail(entity)` / `Database.saveAll(list)` / `Database.deleteAll(list)`** — for writes.
-3. **`db.queryAs(Type): sql: ... params: ...` / `db.query: sql: ...` / `db.execute: sql: ...`** — raw SQL escape hatch, used inside report classes in `app/data/reports/` when the DSL can't express the query. `db.queryAs` builds each row with `Type.fromData`; `db.query:` gives `list<pairs<string, any>>`; `db.execute:` is a raw write that returns nothing.
-
-**Removed (compile-time error):** the one-class `data M:` form, `M.migrate()`, `Model.insert:` / `insert_id:` / `update:` / `upsert:` / `delete:` block forms (FRAME-DATA-E021), `join:` / `group:` / `having:` query clauses, and the `db.query(sql, json)` / `db.execute(sql, json)` / `db.begin()` / `db.commit()` / `db.rollback()` functions.
-
-**Migration recipes (v1 → v2):**
-
-```
-// WRONG (v1) — Model.insert: block form
-User.insert:
-    email = "a@b.com"
-    status = "pending"
-
-// CORRECT (v2) — construct entity, call Database.save
-User u = User(email: "a@b.com", status: "pending")
-Database.save(u)
-// After save, u.id is mutated in place to the DB-generated primary key.
-
-// WRONG (v1) — Model.update: block form
-User.update:
-    set status = "active"
-    where id == userId
-
-// CORRECT (v2) — load, mutate, save
-User u = User.data.findOrFailById(userId)
-u.status = "active"
-Database.save(u)
-
-// WRONG (v1) — Model.delete: block form
-User.delete:
-    where id == userId
-
-// CORRECT (v2) — load, delete
-User u = User.data.findOrFailById(userId)
-Database.delete(u)       // lenient — no error if already gone
-// or Database.deleteOrFail(u) if the row MUST have existed (raises NOT_FOUND)
-
-// CORRECT (v2) — raw SQL still the escape hatch for aggregates / joins that
-// the DSL can't express. Lives in a report class under app/data/reports/.
-class MonthCount
-    public:
-        string month
-        integer total
-
-class MonthlySignups
-    functions:
-        public:
-            list<MonthCount> byMonth()
-                return db.queryAs(MonthCount):
-                    sql: "SELECT substr(created_at, 1, 7) AS month, COUNT(*) AS total FROM users GROUP BY month"
-```
-
-**Reads use the `.data` accessor** — `Entity.data.<method>` resolves at compile time to a `queries:` method on the paired data block. It cannot be captured (`var q = User.data` is a compile-time error per DAT-A001).
-
-See specs `foundation/spec/framework/frame-data-semantics.md` DAT-S000..S008 (`Database`), DAT-A001..A005 (`.data`), DAT-R001..R003 (report classes) and `foundation/docs/libraries/data.md`.
-
-### Rule B — Compose functions, never duplicate queries
-
-Never repeat a SQL query that another function in the same file already performs. If you need decorated or filtered data from an existing query, call the existing function and transform the result. A second DB round-trip for data you already fetched is a bug.
-
-```
-// WRONG — duplicates the query of User.data.findOrFailById(id)
-string displayName(integer userId)
-    User u = User.findOrFail:
-        where:
-            id == userId
-    return u.firstName + " " + u.lastName
-
-// CORRECT — reuse the existing query, transform the result
-string displayName(integer userId)
-    User u = User.data.findOrFailById(userId)
-    return u.firstName + " " + u.lastName
-```
-
-### Rule C — One resource per endpoints file (frame.server)
-
-Do NOT create a single mega `api.cln` containing every endpoint in the app. Split `endpoints:` blocks by resource/domain so each file owns one noun.
-
-**Thresholds — split a file when ANY is true:**
-- More than **6 endpoint declarations** (`GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `STREAM`, `LIVE`) in one `endpoints:` block
-- File exceeds **150 lines** (excluding blank lines and comments)
-- The file mixes **two or more unrelated resources** (e.g. `/users/*` and `/orders/*` in the same `endpoints:` block)
-
-**Grouping rule:** group by resource **noun**, not by HTTP verb. All `/users/*` routes (GET, POST, PUT, DELETE) belong in the same file regardless of method. Never split by verb (no `users_get.cln`, `users_post.cln`).
-
-**Directory layout:**
-
-    app/server/api/
-        users.cln              — GET/POST/PUT/DELETE /users, /users/:id
-        orders.cln             — all /orders/* routes
-        auth.cln               — login, logout, register
-        _middleware.cln        — shared auth guards, request logging (underscore prefix = not a route file)
-        _types.cln             — shared request/response shapes
-        admin/
-            users.cln          — admin-only /admin/users/* routes
-            metrics.cln        — /admin/metrics/* routes
-
-**Nested resources** get a subfolder when the parent resource itself has its own endpoints AND has child resources with their own endpoints. Otherwise keep child routes in the parent file.
-
-```
-// WRONG — one mega file mixing unrelated resources
-// app/server/api.cln
-endpoints:
-    GET  "/users"              -> list_users()
-    POST "/users"              -> create_user()
-    GET  "/orders"             -> list_orders()
-    POST "/orders"             -> create_order()
-    POST "/auth/login"         -> login()
-    POST "/auth/logout"        -> logout()
-    GET  "/admin/metrics"      -> metrics()
-
-// CORRECT — one file per resource
-// app/server/api/users.cln
-endpoints:
-    GET  "/users"              -> list_users()
-    POST "/users"              -> create_user()
-    GET  "/users/:id"          -> get_user()
-
-// app/server/api/orders.cln
-endpoints:
-    GET  "/orders"             -> list_orders()
-    POST "/orders"             -> create_order()
-
-// app/server/api/auth.cln
-endpoints:
-    POST "/auth/login"         -> login()
-    POST "/auth/logout"        -> logout()
-```
-
-**Cross-cutting concerns** (auth middleware, shared error handlers, shared request/response shapes) live in their own files prefixed with `_` so they sort to the top and signal "not a route file": `_middleware.cln`, `_types.cln`, `_errors.cln`.
-
-**Why split?** Long endpoint files (1) make code review and diff noise unmanageable, (2) force unrelated teams to merge into the same file, (3) hide which resources the API actually exposes, and (4) prevent route-level loading optimisations once the framework supports them.
-
-### Database Queries — Data Only
-
-NEVER generate HTML inside SQL queries:
-    // WRONG — HTML in SQL
-    string sql = "SELECT CONCAT('<div class=''card''><h3>', title, '</h3></div>') as html FROM ..."
-
-ALWAYS query data and render with html: blocks:
-    // CORRECT — data-only SQL
-    string sql = "SELECT CAST(title AS CHAR) as title, CAST(description AS CHAR) as description FROM ..."
-    string result = db.query(sql, params)
-
-    // Render with html: block
-    html:
-        <div class="card">
-            <h3>{title}</h3>
-            <p>{description}</p>
-        </div>
-
-### Iterating Over Database Results
-
-For sections with repeating items (cards, lists, grids):
-
-1. Query data rows (no HTML):
-    string items_sql = "SELECT title, description FROM ... JSON_TABLE(...) ORDER BY ord"
-    string items = db.query(items_sql, params)
-
-2. Query count:
-    string count_sql = "SELECT CAST(COUNT(*) AS CHAR) as cnt FROM ... JSON_TABLE(...)"
-    integer count = json.textToData(db.query(count_sql, params)).data.rows[0].cnt.asString().toInteger()
-
-3. Iterate and render:
-    any rows = json.textToData(items).data.rows
-    string items_html = ""
-    iterate i in 0 to count - 1
-        string title = rows[i].title.asString() onError ""
-        string desc = rows[i].description.asString() onError ""
-        items_html = items_html + render_card(title, desc)
-
-4. Insert into page template:
-    html:
-        <div class="grid">
-            {!items_html}
-        </div>
-
-### Reusable HTML Components
-
-Create small functions with html: blocks for repeated UI patterns:
-
-    string render_card(string title, string description)
-        html:
-            <div class="card">
-                <h3 class="card-title">{title}</h3>
-                <p class="card-description">{description}</p>
-            </div>
-
-Use from page templates:
-    items_html = items_html + render_card(title, desc)
-
-### Page File Structure
-
-Pages live in app/web/pages/ — HTML templates with optional .cln companion adapters:
-
-    app/web/pages/
-        home.cln         — companion adapter (load() returns context data, optional guard())
-        about.html       — HTML template ({var} escaped, {!var} raw HTML)
-        about.cln        — companion adapter for about.html
-        blog/
-            [slug].html  — dynamic route (/blog/:slug)
-            [slug].cln   — companion adapter for dynamic page
-
-Companion .cln example (delegates data-fetching, never queries DB directly):
-    // app/web/pages/blog/[slug].cln
-    functions:
-        any load(Request request)
-            string slug = request.params.slug
-            Post post = posts.getBySlug(slug)
-            return { post: post }
-
-HTML template example:
-    <!-- app/web/pages/blog/[slug].html -->
-    <page layout="main"></page>
-    <article>
-        <h1>{post.title}</h1>
-        <p>{post.content}</p>
-    </article>
-
-Note: app/server/api/ endpoints that return full HTML pages still use html: blocks
-(endpoint-level SSR). Page companions use return { key: value } — the template handles HTML.
-
-### HTTP Response Pattern
-
-For JSON API responses:
-    return server.json(data)                       // 200 JSON
-    return server.json(data, 201)                  // another status
-    return server.error(404, "Not found")          // error envelope
-    return server.notFound()                       // also badRequest, unauthorized, forbidden
-
-For HTML page responses:
-    html:                                          // html: block returns the page
-        <html>...</html>
-
-For other content types:
-    return res.text(xml, "application/xml")        // XML, text/plain, etc. (optional status)
-    res.header("X-Trace", id)                      // a header, before the return
-"#;
+    let quick_ref = QUICK_REFERENCE;
 
     JsonRpcResponse::success(
         id,
@@ -5030,23 +4186,14 @@ fn tool_get_feature_spec(id: serde_json::Value, args: &serde_json::Value) -> Jso
         };
     }
 
-    // Ref-based lookup: scan the docs directory
+    // Ref-based lookup: the project's own feature specs first, then the
+    // specification pages embedded in the compiler.
     let ref_str = ref_arg.unwrap(); // safe: we checked above
 
     let engine = DocSyncEngine::new(docs_dir);
     let specs = engine.scan_specs();
 
-    if specs.is_empty() {
-        return JsonRpcResponse::success(
-            id,
-            json!({
-                "success": false,
-                "error": "No feature spec files found. Provide a 'path' argument to read a specific file."
-            }),
-        );
-    }
-
-    // Search: a spec matches if any of its doc_refs contains the ref_str (case-insensitive),
+    // A spec matches if any of its doc_refs contains the ref_str (case-insensitive),
     // or if the feature name contains the ref_str substring.
     let ref_lower = ref_str.to_lowercase();
 
@@ -5057,8 +4204,8 @@ fn tool_get_feature_spec(id: serde_json::Value, args: &serde_json::Value) -> Jso
             || spec.feature.to_lowercase().contains(&ref_lower)
     });
 
-    match found {
-        Some(spec) => match std::fs::read_to_string(&spec.path) {
+    if let Some(spec) = found {
+        return match std::fs::read_to_string(&spec.path) {
             Ok(content) => JsonRpcResponse::success(
                 id,
                 json!({
@@ -5075,12 +4222,28 @@ fn tool_get_feature_spec(id: serde_json::Value, args: &serde_json::Value) -> Jso
                     "error": format!("Found spec at {:?} but cannot read it: {}", spec.path, e)
                 }),
             ),
-        },
+        };
+    }
+
+    match find_spec_page(ref_str) {
+        Some(page) => JsonRpcResponse::success(
+            id,
+            json!({
+                "success": true,
+                "path": format!("foundation/docs/{}", page.file),
+                "title": page.title,
+                "source": "specification",
+                "content": page.content
+            }),
+        ),
         None => JsonRpcResponse::success(
             id,
             json!({
                 "success": false,
-                "error": format!("No feature spec found matching ref or feature name: '{}'", ref_str)
+                "error": format!(
+                    "No feature spec or specification page matches '{}'. Call get_specification without arguments for the list of pages (e.g. 'language/functions', 'libraries/server').",
+                    ref_str
+                )
             }),
         ),
     }
@@ -5503,6 +4666,145 @@ description = "demo"
         assert!(spec_sections()
             .iter()
             .any(|s| s.title.contains("Expressions")));
+    }
+
+    #[test]
+    fn specification_serves_the_language_and_library_docs() {
+        let files: Vec<&str> = spec_sections().iter().map(|s| s.file).collect();
+        for expected in [
+            "language/README.md",
+            "language/semantics.md",
+            "language/syntax/expressions.md",
+            "language/stdlib/core.md",
+            "libraries/server.md",
+            "libraries/ui/README.md",
+            "platform/error-codes.md",
+            "glossary.md",
+        ] {
+            assert!(files.contains(&expected), "{expected} missing: {files:?}");
+        }
+        // The retired specification 1.0 chapters are not served.
+        assert!(!files.iter().any(|f| f.contains("specification")));
+        assert!(!spec_sections().iter().any(|s| s
+            .content
+            .contains("Part of the Clean Language Specification")));
+        // Language pages come first.
+        assert!(spec_sections()[0].file.starts_with("language/"));
+    }
+
+    #[test]
+    fn get_specification_matches_a_section_by_path() {
+        let resp = tool_get_specification(json!(1), &json!({ "section": "libraries/data" }));
+        let result = resp.result.unwrap();
+        let sections = result["sections"].as_array().unwrap();
+        assert_eq!(sections.len(), 1, "{result}");
+        assert_eq!(sections[0]["file"], json!("libraries/data.md"));
+    }
+
+    #[test]
+    fn feature_spec_falls_back_to_the_specification_pages() {
+        for (reference, file) in [
+            (
+                "language/functions",
+                "foundation/docs/language/functions.md",
+            ),
+            ("libraries/server.md", "foundation/docs/libraries/server.md"),
+            ("libraries/ui", "foundation/docs/libraries/ui/README.md"),
+            ("glossary", "foundation/docs/glossary.md"),
+        ] {
+            let resp = tool_get_feature_spec(json!(1), &json!({ "ref": reference }));
+            let result = resp.result.unwrap();
+            assert_eq!(result["success"], json!(true), "{reference}: {result}");
+            assert_eq!(result["path"], json!(file), "{reference}");
+            assert!(!result["content"].as_str().unwrap().is_empty());
+        }
+        let resp = tool_get_feature_spec(json!(1), &json!({ "ref": "no-such-page-anywhere" }));
+        assert_eq!(resp.result.unwrap()["success"], json!(false));
+    }
+
+    #[test]
+    fn error_tools_read_the_new_registry() {
+        let resp = tool_explain_error(json!(1), &json!({ "code": "run022" }));
+        let result = resp.result.unwrap();
+        assert_eq!(result["success"], json!(true), "{result}");
+        assert_eq!(result["category"], json!("Runtime"));
+        assert_eq!(result["phase"], json!("runtime"));
+        let resp = tool_list_error_codes(json!(1), &json!({ "category": "SEM" }));
+        let result = resp.result.unwrap();
+        let codes = result["error_codes"].as_array().unwrap();
+        assert!(!codes.is_empty());
+        assert!(
+            codes.iter().all(|c| c["family"] == json!("SEM")),
+            "{result}"
+        );
+    }
+
+    /// Every ```clean block of the quick reference compiles with this
+    /// compiler. A block that is not a whole program is checked inside a
+    /// `start:` section; blocks that load libraries need the installed
+    /// plugins and are checked only when the library is installed.
+    #[test]
+    fn quick_reference_examples_compile() {
+        let mut checked = 0;
+        let mut failures = Vec::new();
+        let mut rest = QUICK_REFERENCE;
+        while let Some(start) = rest.find("```clean\n") {
+            let body_start = start + "```clean\n".len();
+            let end = rest[body_start..].find("```").expect("closed fence") + body_start;
+            let body = &rest[body_start..end];
+            rest = &rest[end + 3..];
+            if body.lines().any(|l| l.starts_with("libraries:")) {
+                continue;
+            }
+            let whole = body.lines().any(|l| {
+                let head = l.split_whitespace().next().unwrap_or("");
+                !l.starts_with(['\t', ' '])
+                    && (l.ends_with(':') || head == "class" || head == "can")
+                    && !l.starts_with("//")
+            });
+            let source = if whole {
+                body.to_string()
+            } else {
+                let indented: String = body
+                    .lines()
+                    .map(|l| {
+                        if l.trim().is_empty() {
+                            "\n".to_string()
+                        } else {
+                            format!("\t{l}\n")
+                        }
+                    })
+                    .collect();
+                format!("start:\n{indented}")
+            };
+            checked += 1;
+            if let Err(errors) =
+                crate::type_check_with_external_plugins(&source, "quick_reference.cln")
+            {
+                failures.push(format!(
+                    "{}\n---\n{}",
+                    source,
+                    errors
+                        .iter()
+                        .map(|e| e.to_string())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                ));
+            }
+        }
+        assert!(checked >= 20, "only {checked} blocks found");
+        assert!(
+            failures.is_empty(),
+            "quick reference blocks do not compile:\n{}",
+            failures.join("\n=====\n")
+        );
+    }
+
+    #[test]
+    fn quick_reference_points_at_the_new_docs() {
+        assert!(QUICK_REFERENCE.contains("foundation/docs/language/"));
+        assert!(QUICK_REFERENCE.contains("foundation/docs/libraries/"));
+        assert!(!QUICK_REFERENCE.contains("specification 1.0"));
     }
 
     #[test]

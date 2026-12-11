@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spec-rule coverage report for the Clean Language compiler.
 
-Reads the numbered rule codes out of `foundation/spec/semantic-rules.md`,
+Reads the numbered rule codes out of `foundation/docs/language/semantics.md`,
 scans every `.cln` file under `tests/cln/` for citations, and reports the
 gap. Produces both a human-readable summary and a machine-readable JSON
 artifact for CI.
@@ -52,7 +52,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # The spec lives one level up in foundation/. Fall back to a search if the
 # expected layout ever changes.
-_DEFAULT_SPEC = REPO_ROOT.parent / "foundation" / "spec" / "semantic-rules.md"
+_DEFAULT_SPEC = REPO_ROOT.parent / "foundation" / "docs" / "language" / "semantics.md"
 
 _TESTS_DIR = REPO_ROOT / "tests" / "cln"
 
@@ -179,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
         "--spec",
         type=Path,
         default=_DEFAULT_SPEC,
-        help=f"Path to semantic-rules.md (default: {_DEFAULT_SPEC})",
+        help=f"Path to semantics.md (default: {_DEFAULT_SPEC})",
     )
     p.add_argument(
         "--json",

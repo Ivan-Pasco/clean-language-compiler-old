@@ -42,8 +42,8 @@ forms:
 
 **Citation rules:**
 - `Grammar:` MUST cite production names from `foundation/spec/grammar/grammar.ebnf`
-- `Semantic:` MUST cite rule codes from `foundation/spec/semantic-rules.md` /
-  `foundation/spec/error-codes.md` (prefixes SYN, SEM, SCOPE, FUNC, CLASS, IDX,
+- `Semantic:` MUST cite rule codes from `foundation/docs/language/semantics.md` /
+  `foundation/docs/platform/error-codes.md` (prefixes SYN, SEM, SCOPE, FUNC, CLASS, IDX,
   STATE, IMPORT, PLUGIN, COM, BLD, RUN). The registry grows, so do not copy
   ranges here: `cln explain <CODE>` checks one code, and `cln explain XYZ` or the
   MCP `list_error_codes` tool lists them all. Never invent new codes
@@ -341,7 +341,7 @@ When encountering difficult implementations, use proven escalation:
 ### **Test Failure Analysis Protocol**
 
 **Proven Analysis Process**:
-1. **Syntax Validation**: Check against Language-Specification.md
+1. **Syntax Validation**: Check against the language docs (`foundation/docs/language/`) and `grammar.ebnf`
 2. **Existing Test Search**: Find similar working tests in tests/cln/
 3. **Compiler Debug Mode**: `RUST_LOG=debug` analysis
 4. **AST Inspection**: `--show-ast` verification

@@ -21,16 +21,16 @@ The MCP server is configured in `.mcp.json` (this folder and the parent folder);
 ## Language Specification
 
 The **single source of truth** for the Clean Language is:
-- **[Language docs](../foundation/docs/language/README.md)** and **[Library docs](../foundation/docs/libraries/)** — the user-facing spec in the new layout (convergence, Dec 2026). They replace `foundation/docs/specification 1.0/` chapter by chapter; until a chapter is switched (see `foundation/convergence/STATUS.md`), its `Differs from new` notes mark behavior still to change.
-- **Convergence mode:** work follows `foundation/convergence/ROADMAP.md`; approved decisions are in `foundation/convergence/decisions/`; progress in `foundation/convergence/PROGRESS.md`.
-- **[Prose specification 1.0](../foundation/docs/specification%201.0/README.md)** — previous prose spec, being retired
-- **[`foundation/spec/grammar/grammar.ebnf`](../foundation/spec/grammar/grammar.ebnf)** — formal EBNF grammar (authoritative for syntax)
-- **[`foundation/spec/semantic-rules.md`](../foundation/spec/semantic-rules.md)** — numbered semantic rules
-- **[`foundation/spec/type-system.md`](../foundation/spec/type-system.md)** — type hierarchy and compatibility
-- **[`foundation/spec/stdlib-reference.md`](../foundation/spec/stdlib-reference.md)** — built-in function signatures
-- **[`foundation/spec/framework/grammar/`](../foundation/spec/framework/grammar/)** — plugin grammar extensions (EBNF)
+- **[Language docs](../foundation/docs/language/README.md)** — the language, in the new project's layout, describing what this compiler does: every chapter, every check by error code in [`semantics.md`](../foundation/docs/language/semantics.md), the core library in [`stdlib/core.md`](../foundation/docs/language/stdlib/core.md)
+- **[Library docs](../foundation/docs/libraries/)** — the `frame.*` libraries (plugins)
+- **[Error code registry](../foundation/docs/platform/error-codes.md)** and **[glossary](../foundation/docs/glossary.md)**
+- **[`foundation/spec/grammar/grammar.ebnf`](../foundation/spec/grammar/grammar.ebnf)** and **[`foundation/spec/framework/grammar/`](../foundation/spec/framework/grammar/)** — formal EBNF (authoritative for concrete syntax only)
+- **Convergence mode:** every decision in `foundation/convergence/decisions/` is implemented (0.33.236 and later) and the docs switch-over (Phase 6) is done; status per page in `foundation/convergence/STATUS.md`, plan in `ROADMAP.md`. New work is bug fixes or new recorded decisions.
+- `foundation/docs/archive/` holds the retired `specification 1.0` and the former `foundation/spec/*.md` references (semantic-rules, error-codes, type-system, stdlib-reference). Never cite them.
 
-When resolving syntax ambiguity, `foundation/spec/grammar/grammar.ebnf` takes precedence. If something is not in the spec, propose a spec change before implementing it. When something is added, update both the prose spec and the formal EBNF.
+`build.rs` vendors `docs/platform/error-codes.md` + `docs/language/semantics.md` into `src/error/spec/` (for `cln explain`, `list_error_codes`, `explain_error`) and the language/library pages into `src/mcp/docs/` (for `get_specification`, `get_feature_spec`); commit the refreshed copies with the change. The `get_quick_reference` text is `src/mcp/quick_reference.md` — every ```clean block in it must compile (test `quick_reference_examples_compile`).
+
+When resolving syntax ambiguity, the EBNF takes precedence; on meaning, the language docs win. If something is not in the docs, propose a doc change before implementing it. When something is added, update both the language docs and the EBNF.
 
 See also: **[KNOWLEDGE.md](./KNOWLEDGE.md)** — known fragile areas in compiler code.
 
@@ -161,22 +161,23 @@ If in doubt: it's a bug → GitHub issue.
 
 ## Documentation Sync Protocol
 
-Facts about the language live in `foundation/spec/` (at the project root). Facts about the platform live in `foundation/spec/platform/`. Do not duplicate them here — link to them instead.
+Facts about the language live in `foundation/docs/language/` and `foundation/docs/libraries/` (concrete syntax in `foundation/spec/grammar/`). Facts about the platform live in `foundation/spec/platform/`. Do not duplicate them here — link to them instead.
 
 **When you make a change in this component, update the corresponding spec file in the same commit:**
 
 | Change type | Update required |
 |-------------|-----------------|
-| New language syntax | `foundation/spec/grammar/grammar.ebnf` |
-| New semantic rule or error code | `foundation/spec/semantic-rules.md` + `foundation/spec/error-codes.md` |
-| New or changed type rule | `foundation/spec/type-system.md` |
-| New or changed built-in function | `foundation/spec/stdlib-reference.md` |
+| New language syntax | The chapter in `foundation/docs/language/` + `foundation/spec/grammar/grammar.ebnf` |
+| New semantic rule or error code | `foundation/docs/language/semantics.md` + `foundation/docs/platform/error-codes.md` |
+| New or changed type rule | `foundation/docs/language/types/type-system.md` |
+| New or changed built-in function | `foundation/docs/language/stdlib/core.md` |
+| New or changed library (plugin) block or API | `foundation/docs/libraries/<name>.md` + `foundation/spec/framework/grammar/frame-<name>.ebnf` |
 | New or changed AST node | `foundation/spec/ast.md` |
 | New or changed plugin contract | `foundation/spec/framework/plugin-contract.md` |
 | New or changed host bridge function | `foundation/spec/platform/HOST_BRIDGE.md` |
 | New or changed execution layer | `foundation/spec/platform/EXECUTION_LAYERS.md` |
 
-The spec files are the single source of truth. Component documentation explains implementation — it does not redefine language rules.
+The language and library docs are the single source of truth. Component documentation explains implementation — it does not redefine language rules.
 
 ## Cross-component prompts
 

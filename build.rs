@@ -5,9 +5,9 @@
 //! 1. **Spec vendoring**: copies
 //!    `foundation/spec/platform/function-registry.toml` into
 //!    `src/plugins/function-registry.toml`, the runtime-ABI schema into
-//!    `src/plugins/runtime-abi-v1.toml`, and `foundation/spec/error-codes.md`
-//!    plus `foundation/spec/semantic-rules.md` into `src/error/spec/`, and
-//!    the specification chapters into `src/mcp/specification/` when
+//!    `src/plugins/runtime-abi-v1.toml`, `foundation/docs/platform/error-codes.md`
+//!    plus `foundation/docs/language/semantics.md` into `src/error/spec/`, and
+//!    the language and library docs into `src/mcp/docs/` when
 //!    the sibling foundation workspace is present, so `include_str!` always
 //!    picks up edits during local development.
 //!
@@ -171,16 +171,17 @@ fn main() {
     println!("cargo:rerun-if-changed={}", vendored_abi.display());
 
     // ── 1c. Error-code catalog vendor ───────────────────────────────────────
-    // `cln explain` and the MCP error tools read the error-code registry and
-    // the rule definitions from vendored copies under src/error/spec/
-    // (embedded with `include_str!` in src/error/catalog.rs). Refresh them
-    // from the foundation workspace when it is present.
-    for name in ["error-codes.md", "semantic-rules.md"] {
+    // `cln explain` and the MCP error tools read the error-code registry
+    // (foundation/docs/platform/error-codes.md) and the rule definitions
+    // (foundation/docs/language/semantics.md) from vendored copies under
+    // src/error/spec/ (embedded with `include_str!` in src/error/catalog.rs).
+    // Refresh them from the foundation workspace when it is present.
+    for (name, foundation_path) in [
+        ("error-codes.md", "foundation/docs/platform/error-codes.md"),
+        ("semantics.md", "foundation/docs/language/semantics.md"),
+    ] {
         let vendored = manifest_dir.join("src/error/spec").join(name);
-        if let Some(src) = manifest_dir
-            .parent()
-            .map(|p| p.join("foundation/spec").join(name))
-        {
+        if let Some(src) = manifest_dir.parent().map(|p| p.join(foundation_path)) {
             if src.is_file() {
                 let bytes =
                     std::fs::read(&src).unwrap_or_else(|e| panic!("read {}: {e}", src.display()));
@@ -195,67 +196,90 @@ fn main() {
         println!("cargo:rerun-if-changed={}", vendored.display());
     }
 
-    // ── 1d. Language specification vendor ───────────────────────────────────
-    // The MCP `get_specification` tool serves the specification chapters
-    // embedded from src/mcp/specification/. Refresh the copies from the
-    // foundation workspace when it is present, then generate the list of
-    // embedded chapters for `include!` in src/mcp/server.rs.
-    let vendored_spec = manifest_dir.join("src/mcp/specification");
-    let foundation_spec = manifest_dir.parent().and_then(|p| {
-        [
-            "foundation/docs/specification",
-            "foundation/docs/specification 1.0",
-        ]
-        .iter()
-        .map(|d| p.join(d))
-        .find(|d| d.join("README.md").is_file())
-    });
-    if let Some(src_dir) = foundation_spec {
-        std::fs::create_dir_all(&vendored_spec).expect("create src/mcp/specification");
-        for entry in std::fs::read_dir(&src_dir).expect("read foundation specification") {
-            let path = entry.expect("specification entry").path();
-            if path.extension().and_then(|e| e.to_str()) != Some("md") {
-                continue;
+    // ── 1d. Language and library docs vendor ────────────────────────────────
+    // The MCP `get_specification` and `get_feature_spec` tools serve the
+    // specification pages — foundation/docs/language/**, docs/libraries/**,
+    // docs/platform/error-codes.md and docs/glossary.md — embedded from the
+    // vendored copies in src/mcp/docs/ (same relative paths). Refresh the
+    // copies from the foundation workspace when it is present, then generate
+    // the list of embedded pages for `include!` in src/mcp/server.rs.
+    let vendored_docs = manifest_dir.join("src/mcp/docs");
+    if let Some(foundation_docs) = manifest_dir
+        .parent()
+        .map(|p| p.join("foundation/docs"))
+        .filter(|d| d.join("language/README.md").is_file())
+    {
+        let mut wanted: Vec<PathBuf> = Vec::new();
+        for dir in ["language", "libraries"] {
+            collect_markdown(&foundation_docs.join(dir), &mut wanted);
+        }
+        for file in ["platform/error-codes.md", "glossary.md"] {
+            let path = foundation_docs.join(file);
+            if path.is_file() {
+                wanted.push(path);
             }
+        }
+        // Drop vendored pages the foundation no longer has.
+        let mut existing: Vec<PathBuf> = Vec::new();
+        collect_markdown(&vendored_docs, &mut existing);
+        for old in existing {
+            let rel = old.strip_prefix(&vendored_docs).expect("vendored page");
+            if !foundation_docs.join(rel).is_file() {
+                std::fs::remove_file(&old)
+                    .unwrap_or_else(|e| panic!("remove {}: {e}", old.display()));
+            }
+        }
+        for src in &wanted {
+            let rel = src.strip_prefix(&foundation_docs).expect("foundation page");
+            let target = vendored_docs.join(rel);
             let bytes =
-                std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-            let target = vendored_spec.join(path.file_name().expect("file name"));
+                std::fs::read(src).unwrap_or_else(|e| panic!("read {}: {e}", src.display()));
             if std::fs::read(&target).unwrap_or_default() != bytes {
+                if let Some(parent) = target.parent() {
+                    std::fs::create_dir_all(parent)
+                        .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
+                }
                 std::fs::write(&target, &bytes)
                     .unwrap_or_else(|e| panic!("write {}: {e}", target.display()));
             }
+            println!("cargo:rerun-if-changed={}", src.display());
         }
-        println!("cargo:rerun-if-changed={}", src_dir.display());
+        println!(
+            "cargo:rerun-if-changed={}",
+            foundation_docs.join("language").display()
+        );
+        println!(
+            "cargo:rerun-if-changed={}",
+            foundation_docs.join("libraries").display()
+        );
     }
-    let mut chapters: Vec<PathBuf> = std::fs::read_dir(&vendored_spec)
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| {
-                    p.extension().and_then(|e| e.to_str()) == Some("md")
-                        && p.file_name().and_then(|n| n.to_str()) != Some("README.md")
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    chapters.sort();
+    let mut pages: Vec<PathBuf> = Vec::new();
+    collect_markdown(&vendored_docs, &mut pages);
+    pages.sort();
     let mut generated = String::from("&[\n");
-    for chapter in &chapters {
+    for page in &pages {
+        let rel = page
+            .strip_prefix(&vendored_docs)
+            .expect("vendored page")
+            .to_string_lossy()
+            .replace('\\', "/");
         generated.push_str(&format!(
             "    ({:?}, include_str!({:?})),\n",
-            chapter
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or_default(),
-            chapter.display().to_string()
+            rel,
+            page.display().to_string()
         ));
-        println!("cargo:rerun-if-changed={}", chapter.display());
+        println!("cargo:rerun-if-changed={}", page.display());
     }
     generated.push(']');
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
-    std::fs::write(out_dir.join("spec_chapters.rs"), generated).expect("write spec_chapters.rs");
-    println!("cargo:rerun-if-changed={}", vendored_spec.display());
+    std::fs::write(out_dir.join("spec_docs.rs"), generated).expect("write spec_docs.rs");
+    println!("cargo:rerun-if-changed={}", vendored_docs.display());
+
+    // The quick reference served by `get_quick_reference`.
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("src/mcp/quick_reference.md").display()
+    );
 
     // ── 1d. Example programs for the MCP `list_examples` tool ───────────────
     // The compiler's own examples/*.cln, embedded so an installed `cln`
@@ -348,4 +372,19 @@ fn main() {
     }
     println!("cargo:rerun-if-changed={}", vendored_ops.display());
     println!("cargo:rerun-if-changed=build.rs");
+}
+
+/// Every `.md` file under `dir`, recursively (nothing when `dir` is absent).
+fn collect_markdown(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_markdown(&path, out);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("md") {
+            out.push(path);
+        }
+    }
 }
