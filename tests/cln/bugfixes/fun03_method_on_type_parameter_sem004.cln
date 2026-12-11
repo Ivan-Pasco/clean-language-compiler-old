@@ -1,0 +1,14 @@
+// Test: bugfixes/fun03_method_on_type_parameter_sem004
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: SEM004 — a method call on a T value
+// Fixed in: compiler 0.33.236
+// Expected output:
+// Expected error:
+//   error[SEM004]: the method `toUpperCase()` is not available on a value of type parameter `T`
+
+start:
+	print(up("a"))
+
+functions:
+	T up(T v)
+		return v.toUpperCase()

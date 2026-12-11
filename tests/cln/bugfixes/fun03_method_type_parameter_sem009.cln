@@ -1,0 +1,21 @@
+// Test: bugfixes/fun03_method_type_parameter_sem009
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: SEM009 — only a function has type parameters, not a method
+// Fixed in: compiler 0.33.236
+// Expected output:
+// Expected error:
+//   error[SEM009]: Undefined type 'T': a one-letter type is a type parameter
+
+start:
+	print(1)
+
+class Holder
+	integer n
+
+	constructor(integer value)
+		n = value
+
+	functions:
+		public:
+			T get(T v)
+				return v

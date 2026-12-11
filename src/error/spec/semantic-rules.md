@@ -331,6 +331,8 @@ Also SEM004 (decision TYP-02, type-system.md §9b): an operator other than `==` 
 
 Also SEM004: a range whose `step` is the literal `0` (or `-0`) — `"A range step cannot be 0: the loop would never reach its end"` (CF-05). A step that is 0 at run time stops the program with `"range step is 0"`.
 
+Also SEM004 (decision FUN-03, type-system.md §10): inside a generic function, an operator, a method call or a field on a value of a type parameter — `"an operator is not available on a value of type parameter `T`: not every type has it"`, `"the method `m()` is not available on ..."`, `"the field `f` is not available on ..."` — or the value used where another type is expected — `"a value of type parameter `T` is used where `integer` is expected: `T` can be any type"`.
+
 **Example (fails — SEM004):**
 ```clean
 string result = "hello" - "world"    // subtraction not valid for strings
@@ -454,7 +456,7 @@ class Dog is Animal
 ### SEM007 — Unresolved Name
 A name that is out of reach in the place where it is written, or a check failed that has no more specific code.
 
-The registry first described SEM007 as a generic-type error (bad type arguments, tuple sizes, union types). Those cases cannot happen: the language has no user-defined generics, tuples or union types (type-system.md §10). This section describes what the compiler emits SEM007 for today. An undeclared variable, function or class is SEM002, an unknown type name is SEM009, a variable redeclared in the same scope is SCOPE002, and a duplicate state, computed state, class or external name is SEM003 (a second `start:` is SYN012).
+The registry first described SEM007 as a generic-type error (bad type arguments, tuple sizes, union types). The language has no tuples, union types or generic classes; the one generic-type error is a type parameter of a generic function that appears only in its return type (below). This section describes what the compiler emits SEM007 for today. An undeclared variable, function or class is SEM002, an unknown type name is SEM009, a variable redeclared in the same scope is SCOPE002, and a duplicate state, computed state, class or external name is SEM003 (a second `start:` is SYN012).
 
 **Applies to:**
 - The short name of a function or state variable of an imported file (`import: app/utils`): it must be written `utils.add()` (see §Import Rules). Messages: `"Function '{name}' is not in scope"`, `"Variable '{name}' is not in scope"`
@@ -463,6 +465,7 @@ The registry first described SEM007 as a generic-type error (bad type arguments,
 - No leaking (MOD-09): a file sees only what it imports. `utils.add()` in a file that does not import `utils` itself, when only a file it imports does, is `"'utils' is not imported in this file, so 'utils.add' is not in scope"`, with the help to add the path to the file's `import:` section
 - `req`, `res` or `session` used as a bare variable outside a frame.server endpoint handler — `"Undefined variable '{name}' — '{name}' is provided by the frame.server plugin and is only available inside endpoint handler bodies …"`. (A call such as `req.param(...)` outside a handler is CONC002.)
 - Any other validation error raised without its own code (for example `import:` inside a function, `base()` outside a class constructor). A `break` or `continue` outside a loop is SEM027.
+- A type parameter of a generic function that appears in its return type and in none of its parameters (decision FUN-03): it has nothing to take its type from — ``"type parameter `T` has no parameter to take its type from"``
 
 **Example (fails — SEM007):**
 ```clean
@@ -610,6 +613,8 @@ functions:
 ### SEM016 — Argument Type Mismatch
 
 An argument's type does not match the parameter's declared type, for a `T?` passed where a plain `T` parameter is expected (decision 1.10, gap TYP-11; number and message taken from the new project). Other argument mismatches are SEM001.
+
+Also SEM016 (decision FUN-03, type-system.md §10): the arguments of a call to a generic function give one type parameter two different types — ``"the arguments give type parameter `T` two types: `integer` and `string`"`` — or give it none (an empty list literal) — ``"the arguments do not tell the type of type parameter `T` of `first`"``.
 
 **Message:** `"argument `{n}` of `{function}` has the wrong type: this argument has type `{T}?`, parameter `{name}` is declared with type `{T}`"`
 

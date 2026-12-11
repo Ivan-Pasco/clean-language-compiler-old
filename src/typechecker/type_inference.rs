@@ -27,6 +27,9 @@ use std::collections::HashMap;
 #[path = "old_forms.rs"]
 mod old_forms;
 
+#[path = "generics.rs"]
+mod generics;
+
 /// Type inference engine
 #[derive(Debug)]
 pub struct TypeInference<'a> {
@@ -48,6 +51,17 @@ pub struct TypeInference<'a> {
     param_defaults: HashMap<SymbolId, Vec<Option<TastExpression>>>,
     /// The declared parameter names of each method, for matching named arguments.
     param_names: HashMap<SymbolId, Vec<String>>,
+    /// The type each type parameter stands for while an instance of a
+    /// generic function is checked (FUN-03); empty otherwise, when a type
+    /// parameter is an opaque `Generic` type.
+    type_param_bindings: HashMap<String, ConcreteType>,
+    /// The generic functions of the program, by symbol.
+    generic_functions: HashMap<SymbolId, ResolvedHirFunction>,
+    /// The instance made for each generic function and binding: its symbol
+    /// and name.
+    generic_instances: HashMap<String, (SymbolId, String)>,
+    /// Instances called for and not yet checked.
+    pending_instances: Vec<generics::PendingInstance>,
 
     /// The explicit constructor (with parameters) of each class, for
     /// checking `base(...)` calls against the parent's constructor.
@@ -141,6 +155,10 @@ impl<'a> TypeInference<'a> {
             required_param_counts: HashMap::new(),
             param_defaults: HashMap::new(),
             param_names: HashMap::new(),
+            type_param_bindings: HashMap::new(),
+            generic_functions: HashMap::new(),
+            generic_instances: HashMap::new(),
+            pending_instances: Vec::new(),
             class_constructors: HashMap::new(),
             automatic_constructors: std::collections::HashSet::new(),
             classes_with_constructor: std::collections::HashSet::new(),
@@ -947,8 +965,20 @@ impl<'a> TypeInference<'a> {
             self.register_class_signature(class);
         }
 
-        // Second pass: Infer function bodies
         for function in &program.functions {
+            if !self.type_parameters_of(&function.parameters).is_empty() {
+                self.generic_functions
+                    .insert(function.symbol_id, function.clone());
+            }
+        }
+
+        // Second pass: Infer function bodies. A generic function is checked
+        // once with its type parameters opaque; its instances are what runs.
+        for function in &program.functions {
+            if self.generic_functions.contains_key(&function.symbol_id) {
+                self.check_generic_function(function);
+                continue;
+            }
             match self.infer_function(function) {
                 Ok(tast_function) => {
                     tast_functions.push(tast_function);
@@ -1091,7 +1121,8 @@ impl<'a> TypeInference<'a> {
             }
         }
 
-        // Type inference completed successfully
+        // The instances of the generic functions the program calls.
+        tast_functions.extend(self.check_generic_instances());
 
         TastProgram {
             functions: tast_functions,
@@ -5653,7 +5684,16 @@ impl<'a> TypeInference<'a> {
         // helper's parameter types: its arguments are fitted to them like a
         // user function's (an inline `{...}` claims literal is a
         // `pairs<string, string>`, decision AUT-24).
-        let function_type = self.type_env.get(function_symbol_id).cloned().or_else(|| {
+        // A generic function (FUN-03): the call goes to the instance for
+        // the argument types.
+        let generic_call =
+            self.resolve_generic_call(*function_symbol_id, &tast_arguments, location);
+        let function_type = if let Some(call) = &generic_call {
+            Some(call.function_type.clone())
+        } else {
+            self.type_env.get(function_symbol_id).cloned()
+        };
+        let function_type = function_type.or_else(|| {
             let id = self.symbol_table.lookup_symbol(function)?;
             let symbol = self.symbol_table.get_symbol(id)?;
             if symbol.location.file != "<plugin-language-helper>" {
@@ -5704,12 +5744,15 @@ impl<'a> TypeInference<'a> {
         }
 
         // Look up function type and determine return type
-        let return_type = self.infer_function_return_type(
-            *function_symbol_id,
-            function,
-            &tast_arguments,
-            location,
-        )?;
+        let return_type = match &generic_call {
+            Some(call) => call.return_type.clone(),
+            None => self.infer_function_return_type(
+                *function_symbol_id,
+                function,
+                &tast_arguments,
+                location,
+            )?,
+        };
 
         // Use SymbolId(0) for namespace functions (string.*, math.*, req.*, etc.)
         // This ensures MIR builder creates NamedFunction operands for proper symbol resolution
@@ -5725,13 +5768,17 @@ impl<'a> TypeInference<'a> {
         } else {
             *function_symbol_id
         };
+        let (resolved_symbol_id, called_name) = match generic_call {
+            Some(call) => (call.symbol_id, call.name),
+            None => (resolved_symbol_id, function.to_string()),
+        };
 
         Ok((
             TastExpressionKind::FunctionCall {
                 function: Box::new(TastExpression {
                     kind: TastExpressionKind::Variable {
                         symbol_id: resolved_symbol_id,
-                        name: function.to_string(),
+                        name: called_name,
                     },
                     expr_type: ConcreteType::Function {
                         parameters: tast_arguments.iter().map(|a| a.expr_type.clone()).collect(),
@@ -9808,6 +9855,18 @@ impl<'a> TypeInference<'a> {
                         ConcreteType::Unknown
                     }
                 } else {
+                    // A type parameter (FUN-03): the type it stands for in
+                    // the instance being checked, else an opaque type.
+                    if crate::hir::is_type_parameter_name(name) {
+                        return self
+                            .type_param_bindings
+                            .get(name)
+                            .cloned()
+                            .unwrap_or_else(|| ConcreteType::Generic {
+                                name: name.clone(),
+                                bounds: Vec::new(),
+                            });
+                    }
                     // Check for 'any' type - dynamically typed boxed values
                     if name == "any" {
                         // 'any' is the dynamic type in Clean Language

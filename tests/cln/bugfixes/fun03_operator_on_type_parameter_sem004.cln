@@ -1,0 +1,14 @@
+// Test: bugfixes/fun03_operator_on_type_parameter_sem004
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: SEM004 — an operator on a T value
+// Fixed in: compiler 0.33.236
+// Expected output:
+// Expected error:
+//   error[SEM004]: an operator is not available on a value of type parameter `T`
+
+start:
+	print(dbl(2))
+
+functions:
+	T dbl(T v)
+		return v + v

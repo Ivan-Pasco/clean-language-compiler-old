@@ -1,0 +1,14 @@
+// Test: bugfixes/fun03_type_parameter_unknown_sem016
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: SEM016 — an empty list literal does not tell the type of T
+// Fixed in: compiler 0.33.236
+// Expected output:
+// Expected error:
+//   error[SEM016]: the arguments do not tell the type of type parameter `T` of `first`
+
+start:
+	print(first([]))
+
+functions:
+	T first(list<T> items)
+		return items[0]

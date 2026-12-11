@@ -1,0 +1,104 @@
+// Test: bugfixes/fun03_generic_functions
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: FUN-03 — a type parameter takes the type of the arguments at each
+//   call; the result needs no conversion. Covers list<T>, pairs<string, T>,
+//   a class as T, a generic function calling another, recursion, and a call
+//   from a method.
+// Fixed in: compiler 0.33.236
+// Expected output:
+//   ["ab","ab"]
+//   [7,7]
+//   4
+//   9
+//   yes
+//   2.5
+//   c
+//   3
+//   2
+//   1
+//   x
+//   5
+//   ["in","in"]
+//   hello
+//   3
+//   [0.5,0.5,0.5]
+
+start:
+	print(twice("ab"))
+	print(twice(7))
+	pairs<string, integer> p = single("k", 4)
+	print(p["k"])
+	Point q = identity(Point(9))
+	print(q.getX())
+	print(pick(true, "yes", "no"))
+	print(pick(false, 1.5, 2.5))
+	print(lastOf(["a", "b", "c"]))
+	print(countDown(3, "x"))
+	print(identity(identity(5)))
+	print(Box(2).wrap("in"))
+	string greeting = identity("hello")
+	integer top = first([3, 1, 2])
+	list<number> zeros = repeat(0.5, 3)
+	print(greeting)
+	print(top)
+	print(zeros)
+
+class Point
+	integer x
+
+	constructor(integer initial)
+		x = initial
+
+	functions:
+		public:
+			integer getX()
+				return x
+
+class Box
+	integer size
+
+	constructor(integer initial)
+		size = initial
+
+	functions:
+		public:
+			list<string> wrap(string s)
+				return twice(s)
+
+functions:
+	T identity(T value)
+		return value
+
+	list<T> twice(T value)
+		list<T> out = []
+		out.add(identity(value))
+		out.add(value)
+		return out
+
+	pairs<string, T> single(string key, T value)
+		pairs<string, T> result = {}
+		result[key] = value
+		return result
+
+	T pick(boolean first, T a, T b)
+		if first
+			return a
+		return b
+
+	T lastOf(list<T> items)
+		return items[items.length() - 1]
+
+	T countDown(integer n, T value)
+		if n == 0
+			return value
+		print(n)
+		return countDown(n - 1, value)
+
+	T first(list<T> items)
+		return items[0]
+
+	list<T> repeat(T value, integer times)
+		list<T> result = []
+		iterate i in 1 to times
+			result.add(value)
+		return result

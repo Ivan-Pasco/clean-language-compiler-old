@@ -161,6 +161,26 @@ impl<'a> ConstraintSolver<'a> {
                 if let Ok(var_id) = var_name.parse::<usize>() {
                     let type_var = TypeVarId(var_id);
                     self.bind_type_var(type_var, t.clone(), location)
+                } else if crate::hir::is_type_parameter_name(var_name) {
+                    // A type parameter of a generic function (FUN-03) is
+                    // only itself; `any` holds a value of every type.
+                    if matches!(t, ConcreteType::Any) {
+                        return Ok(());
+                    }
+                    Err(CompilerError::type_error_with_code(
+                        format!(
+                            "a value of type parameter `{var_name}` is used where `{t}` is expected: \
+                             `{var_name}` can be any type"
+                        ),
+                        Some(
+                            "Inside a generic function a `T` value can be stored, passed where \
+                             a `T` is expected, returned, and kept in a `list<T>` or \
+                             `pairs<string, T>`"
+                                .to_string(),
+                        ),
+                        Some(location.clone()),
+                        "SEM004",
+                    ))
                 } else {
                     Err(CompilerError::type_error(
                         format!("Invalid type variable: {}", var_name),

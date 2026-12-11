@@ -196,7 +196,62 @@ pub enum HirType {
     Optional(Box<HirType>),
 }
 
+/// A type parameter of a generic function: a type name of exactly one
+/// uppercase letter (`T`, `K`, `V`; functions.md "Generic Functions",
+/// decision FUN-03).
+pub fn is_type_parameter_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!((chars.next(), chars.next()), (Some(c), None) if c.is_ascii_uppercase())
+}
+
 impl HirType {
+    /// The type parameters this type names, added to `out` in order of
+    /// first appearance.
+    pub fn collect_type_parameters(&self, out: &mut Vec<String>) {
+        match self {
+            HirType::Named { name, .. } if is_type_parameter_name(name) => {
+                if !out.contains(name) {
+                    out.push(name.clone());
+                }
+            }
+            HirType::List(inner) | HirType::Matrix(inner) | HirType::Optional(inner) => {
+                inner.collect_type_parameters(out)
+            }
+            HirType::Pairs(key, value) => {
+                key.collect_type_parameters(out);
+                value.collect_type_parameters(out);
+            }
+            _ => {}
+        }
+    }
+
+    /// This type with every type parameter replaced by its type in
+    /// `bindings` (left as it is when unbound).
+    pub fn substitute_type_parameters(
+        &self,
+        bindings: &std::collections::HashMap<String, HirType>,
+    ) -> HirType {
+        match self {
+            HirType::Named { name, .. } if is_type_parameter_name(name) => {
+                bindings.get(name).cloned().unwrap_or_else(|| self.clone())
+            }
+            HirType::List(inner) => {
+                HirType::List(Box::new(inner.substitute_type_parameters(bindings)))
+            }
+            HirType::Matrix(inner) => {
+                HirType::Matrix(Box::new(inner.substitute_type_parameters(bindings)))
+            }
+            HirType::Optional(inner) => {
+                HirType::Optional(Box::new(inner.substitute_type_parameters(bindings)))
+            }
+            HirType::Pairs(key, value) => HirType::Pairs(
+                Box::new(key.substitute_type_parameters(bindings)),
+                Box::new(value.substitute_type_parameters(bindings)),
+            ),
+            other => other.clone(),
+        }
+    }
+
     /// `integer?`, `number?` or `boolean?` of any width: a pointer to a
     /// boxed value, not the representation of the plain type.
     pub fn is_optional_primitive(&self) -> bool {

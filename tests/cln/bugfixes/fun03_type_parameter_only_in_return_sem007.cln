@@ -1,0 +1,14 @@
+// Test: bugfixes/fun03_type_parameter_only_in_return_sem007
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: SEM007 — a type parameter only in the return type has nothing to take its type from
+// Fixed in: compiler 0.33.236
+// Expected output:
+// Expected error:
+//   error[SEM007]: type parameter `T` has no parameter to take its type from
+
+start:
+	print(make(1))
+
+functions:
+	T make(integer n)
+		return n

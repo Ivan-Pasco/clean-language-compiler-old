@@ -1,0 +1,14 @@
+// Test: bugfixes/fun03_type_parameter_two_types_sem016
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: SEM016 — arguments give one type parameter two types
+// Fixed in: compiler 0.33.236
+// Expected output:
+// Expected error:
+//   error[SEM016]: the arguments give type parameter `T` two types: `integer` and `string`
+
+start:
+	print(same(1, "a"))
+
+functions:
+	T same(T a, T b)
+		return a

@@ -1,0 +1,15 @@
+// Test: bugfixes/fun03_type_parameter_as_other_type_sem004
+// Grammar: function_declaration, type (one-letter type parameter)
+// Semantic: SEM004 — a T value used where another type is expected
+// Fixed in: compiler 0.33.236
+// Expected output:
+// Expected error:
+//   error[SEM004]: a value of type parameter `T` is used where `integer` is expected
+
+start:
+	print(toInt(2))
+
+functions:
+	integer toInt(T v)
+		integer n = v
+		return n

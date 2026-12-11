@@ -42,6 +42,11 @@ pub struct ValidationContext {
     /// Current function return type (for return validation)
     pub current_return_type: Option<HirType>,
 
+    /// The type parameters of the function being validated
+    /// (functions.md "Generic Functions"): the one-letter type names its
+    /// parameter types use.
+    pub type_params: Vec<String>,
+
     /// Plugin-registered namespace prefixes (e.g. "req", "db") derived from
     /// external functions whose names contain a dot (e.g. "req.query").
     /// These are valid as method-call receivers without being declared variables.
@@ -99,6 +104,7 @@ impl ValidationContext {
             variables: vec![HashMap::new()], // Global scope
             current_class: None,
             current_return_type: None,
+            type_params: Vec::new(),
             plugin_namespaces: HashSet::new(),
             inside_request_handler: false,
             plugin_registered_handlers: HashSet::new(),
@@ -861,6 +867,13 @@ impl HirValidator {
         context.push_scope();
 
         Self::check_default_order(context, &function.parameters);
+        let old_type_params = std::mem::take(&mut context.type_params);
+        Self::enter_type_parameters(
+            context,
+            &function.parameters,
+            function.return_type.as_ref(),
+            &function.location,
+        );
         // compiler-old #157: the return type names a type that exists.
         if let Some(return_type) = &function.return_type {
             Self::validate_type(context, return_type, &function.location);
@@ -879,6 +892,39 @@ impl HirValidator {
         context.pop_scope();
         context.current_return_type = old_return_type;
         context.inside_request_handler = old_inside_handler;
+        context.type_params = old_type_params;
+    }
+
+    /// The type parameters of a function: the one-letter type
+    /// names of its parameter types (functions.md "Generic Functions",
+    /// decision FUN-03). One that appears only in the return type has
+    /// nothing to take its type from: SEM007.
+    fn enter_type_parameters(
+        context: &mut ValidationContext,
+        parameters: &[HirParameter],
+        return_type: Option<&HirType>,
+        location: &SourceLocation,
+    ) {
+        let mut names = Vec::new();
+        for param in parameters {
+            param.param_type.collect_type_parameters(&mut names);
+        }
+        if let Some(return_type) = return_type {
+            let mut returned = Vec::new();
+            return_type.collect_type_parameters(&mut returned);
+            for name in returned {
+                if !names.contains(&name) && !context.classes.contains_key(&name) {
+                    context.error_with_code(
+                        &format!("type parameter `{name}` has no parameter to take its type from"),
+                        location.clone(),
+                        "SEM007",
+                    );
+                    // Reported once: the return type is not also SEM009.
+                    names.push(name);
+                }
+            }
+        }
+        context.type_params = names;
     }
 
     /// Validate the start function
@@ -1155,6 +1201,9 @@ impl HirValidator {
         context.declare_variable("this".to_string(), HirType::Any);
 
         Self::check_default_order(context, &method.parameters);
+        // Only a function is generic (classes.md "There are no generic
+        // classes"): a method's one-letter type name names no type.
+        let old_type_params = std::mem::take(&mut context.type_params);
         Self::validate_type(context, &method.return_type, &method.location);
         // Add method parameters to scope
         for param in &method.parameters {
@@ -1168,6 +1217,7 @@ impl HirValidator {
 
         context.pop_scope();
         context.current_return_type = old_return_type;
+        context.type_params = old_type_params;
     }
 
     /// FUNC013 (FUN-09): a parameter with a default comes after every
@@ -1842,13 +1892,22 @@ impl HirValidator {
     ) {
         match hir_type {
             HirType::Named { name, .. }
+                if crate::hir::is_type_parameter_name(name)
+                    && context.type_params.contains(name) => {}
+            HirType::Named { name, .. }
                 if !context.classes.contains_key(name) && !context.capabilities.contains(name) =>
             {
-                context.error_with_code(
-                    &format!("Undefined type '{}'", name),
-                    location.clone(),
-                    "SEM009",
-                );
+                let message = if crate::hir::is_type_parameter_name(name) {
+                    // A one-letter type outside a function's signature: only
+                    // a function in a `functions:` block is generic.
+                    format!(
+                        "Undefined type '{name}': a one-letter type is a type parameter, \
+                         and only a function declared in a `functions:` block has type parameters"
+                    )
+                } else {
+                    format!("Undefined type '{}'", name)
+                };
+                context.error_with_code(&message, location.clone(), "SEM009");
             }
             HirType::Named { .. } => {}
 
