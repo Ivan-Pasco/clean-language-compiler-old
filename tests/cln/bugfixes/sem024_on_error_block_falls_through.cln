@@ -1,0 +1,14 @@
+// Test: bugfixes/sem024_on_error_block_falls_through
+// Grammar: on_error_block
+// Semantic: SEM024 — an `onError:` block that can reach its end while the value it guards is used (ERR-09)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SEM024]: this `onError` block can reach its end, but the value it guards is used
+//   sem024_on_error_block_falls_through.cln:12:
+
+start:
+	string s = "x"
+	integer n = s.toInteger() onError:
+		print("bad")
+	print(n)

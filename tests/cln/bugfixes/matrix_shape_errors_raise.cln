@@ -28,12 +28,15 @@ start:
 	matrix<integer> b = [[1, 2, 3]]
 	matrix<number> sing = [[1.0, 2.0], [2.0, 4.0]]
 	matrix<integer> big = [[2000000000, 0], [0, 2000000000]]
-	matrix<number> inv = sing.inverse() onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow
+	sing.inverse() onError:
 		print(error)
 	matrix<integer> doubled = big + big onError:
 		print(error)
+		return
 	print(doubled)
 	print("after")
 	matrix<integer> sum = a + b onError:
 		print(error)
+		return
 	print("not reached")

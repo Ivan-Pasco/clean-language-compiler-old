@@ -1,11 +1,11 @@
-// Test: bugfixes/class009_child_constructor_must_call_base_with_arguments
-// Semantic: semantic-rules.md CLASS009 — a child constructor that does not
+// Test: bugfixes/class009_child_constructor_must_call_base_with_arguments  (Updated: convergence decision 01-core-syntax 1.10 (CLS-05, CON-07): class codes renumbered to the new ones)
+// Semantic: semantic-rules.md CLASS011 — a child constructor that does not
 //   call base(...) while the parent's constructor needs arguments is a
 //   compile error (spec decision C3)
 // Fixed in: compiler 0.33.190
 // Expected output:
 // Expected error:
-//   CLASS009
+//   CLASS011
 //   Constructor of 'Badge' must call base(...): the constructor of 'Labeled' needs arguments (string labelParam)
 //
 // Regression: the compiler accepted the child constructor and never ran the

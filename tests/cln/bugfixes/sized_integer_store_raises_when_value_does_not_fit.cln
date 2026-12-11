@@ -51,8 +51,8 @@ start:
 	Box box = Box()
 	integer i = storeInBox(box, big) onError -7
 	print(i)
-	integer:8 j = big.toInteger() onError:
-		print("caught: " + error)
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
+	narrowOrReport(big)
 	integer:16 k = (70000 - 4465 - 1).toInteger() onError -8
 	print(k)
 	integer wide = 65535
@@ -76,6 +76,12 @@ class Box
 		small = 0
 
 functions:
+	void narrowOrReport(integer value)
+		integer:8 j = value.toInteger() onError:
+			print("caught: " + error)
+			return
+		print(j)
+
 	integer takeSmall(integer:8 value)
 		return value
 

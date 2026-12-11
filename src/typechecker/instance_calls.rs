@@ -1,4 +1,4 @@
-//! CLASS008: `ClassName.method()` only reaches methods that need no object.
+//! CLASS009: `ClassName.method()` only reaches methods that need no object.
 //!
 //! A method needs an object when its body uses the object it runs on — reads
 //! or writes a field, or calls a method of the object that needs one — and
@@ -12,7 +12,7 @@ use crate::error::CompilerError;
 use crate::resolver::SymbolId;
 use std::collections::{HashMap, HashSet};
 
-/// Every CLASS008 call in `program`.
+/// Every CLASS009 call in `program`.
 pub fn check(program: &TastProgram) -> Vec<CompilerError> {
     let needs_object = methods_needing_an_object(program);
     let mut errors = Vec::new();
@@ -56,7 +56,7 @@ fn class008(
             "`{class_name}.{method_name}()` has no object to run on; only methods that use no field or method of the object can be called through the class name"
         )),
         Some(location.clone()),
-        "CLASS008",
+        "CLASS009",
     )
 }
 

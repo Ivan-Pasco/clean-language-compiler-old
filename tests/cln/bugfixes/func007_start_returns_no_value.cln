@@ -1,0 +1,13 @@
+// Test: bugfixes/func007_start_returns_no_value
+// Grammar: start_block, return_statement
+// Semantic: FUNC007 — a `return` with a value in `start:` (decision 1.10, FUN-01); a bare `return` is allowed
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[FUNC007]: `start:` returns no value
+
+start:
+	integer x = 3
+	if x > 5
+		return
+	return 0

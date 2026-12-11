@@ -1,0 +1,18 @@
+// Test: bugfixes/class009_static_call_uses_field
+// Grammar: static_method_call
+// Semantic: CLASS009 — a method called on the class name uses a field (decision 1.10, CLS-05)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[CLASS009]: 'info()' needs a User object
+
+start:
+	print(User.info())
+
+class User
+	string name = "Ana"
+
+	functions:
+		public:
+			string info()
+				return name

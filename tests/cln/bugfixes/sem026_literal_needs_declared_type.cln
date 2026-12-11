@@ -1,0 +1,12 @@
+// Test: bugfixes/sem026_literal_needs_declared_type
+// Grammar: list_literal, pairs_literal
+// Semantic: SEM026 — an empty or mixed literal where no type is expected (decision 1.12, LEX-17, EXP-12)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SEM026]: this literal needs a declared type
+//   error[SEM026]: this literal needs a declared type: List elements must share one type
+
+start:
+	print([].length())
+	print([1, "a"].length())

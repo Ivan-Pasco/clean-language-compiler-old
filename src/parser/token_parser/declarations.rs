@@ -29,6 +29,23 @@ impl TokenParser {
 
         self.skip_whitespace();
 
+        // FUNC006 (decision 1.10, FUN-01): `start:` takes no parameters.
+        if self.check(&TokenKind::LeftParen) {
+            self.errors.push(CompilerError::syntax_error_with_code(
+                "`start:` takes no parameters",
+                Some("remove these parameters: write `start:`".to_string()),
+                Some(self.current().location.clone()),
+                "FUNC006",
+            ));
+            // Skip the parameter list and go on with the block.
+            while !matches!(
+                self.current_kind(),
+                TokenKind::Colon | TokenKind::Newline | TokenKind::Eof
+            ) {
+                self.bump();
+            }
+        }
+
         // Expect colon for block syntax
         self.expect(&TokenKind::Colon)?;
 
@@ -748,7 +765,7 @@ impl TokenParser {
         Ok(conditions)
     }
 
-    /// CLASS011: in a function with an `after:` block, `result` is the
+    /// CLASS007: in a function with an `after:` block, `result` is the
     /// return value, so no parameter or variable takes that name
     /// (decision 2.8, CON-07).
     fn check_result_name_free(
@@ -760,7 +777,7 @@ impl TokenParser {
                 "`result` is the return value in a function with `after:`; choose another name",
                 Some("Rename the variable or parameter, for example to `value`.".to_string()),
                 location,
-                "CLASS011",
+                "CLASS007",
             )
         };
         if parameters.iter().any(|p| p.name == "result") {
@@ -1109,6 +1126,26 @@ impl TokenParser {
                     // always:
                     //     balance >= 0.0
                     //     balance <= 1000000.0
+                    // CON-09: `always:` comes first in the class body, before
+                    // the fields, the constructor and the methods.
+                    if !fields.is_empty() || constructor.is_some() || !methods.is_empty() {
+                        let location = self.current().location.clone();
+                        let message = "`always:` comes first in a class body: move it before the fields, the constructor and the methods".to_string();
+                        let error = super::old_forms::old_form_error(
+                            "SYN002",
+                            message.clone(),
+                            "class Account\n\talways:\n\t\tbalance >= 0\n\tinteger balance = 0",
+                            location.clone(),
+                        );
+                        if let Err(error) = self.old_form(
+                            "always-place",
+                            location,
+                            crate::migrate::collector::SiteKind::Todo { message },
+                            error,
+                        ) {
+                            self.errors.push(error);
+                        }
+                    }
                     let parsed = self.parse_invariant_block()?;
                     invariants.extend(parsed);
                 }

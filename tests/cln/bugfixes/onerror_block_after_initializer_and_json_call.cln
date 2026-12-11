@@ -4,10 +4,8 @@
 // Fixed in: compiler 0.33.177
 // Expected output:
 //   caught declaration
-//   0
 //   5
 //   caught assignment
-//   5
 //   caught json
 //   end
 //
@@ -16,21 +14,33 @@
 // the parser stopped at `onError` ("Expected a new line after the
 // statement").
 
+// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — no silent zero after a failed line: a handler guarding a used value ends the flow, so the zero values this test printed are gone.
+
 start:
-	integer x = risky(true) onError:
-		print("caught declaration")
-	print(x.toString())
+	declared()
 	integer y = risky(false) onError:
 		print("not reached")
+		return
 	print(y.toString())
-	y = risky(true) onError:
-		print("caught assignment")
-	print(y.toString())
+	assigned()
 	json.textToData("\{") onError:
 		print("caught json")
 	print("end")
 
 functions:
+	void declared()
+		integer x = risky(true) onError:
+			print("caught declaration")
+			return
+		print(x.toString())
+
+	void assigned()
+		integer y = 5
+		y = risky(true) onError:
+			print("caught assignment")
+			return
+		print(y.toString())
+
 	integer risky(boolean fail)
 		if fail
 			error("boom")

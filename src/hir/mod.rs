@@ -24,6 +24,39 @@ pub mod validator_gen;
 #[cfg(test)]
 pub mod tests;
 
+/// The calls an apply block (`fn:` / `obj.method:`) expands into, by the
+/// block's location. The type checker rejects such a call whose result is
+/// not `void` (APB-01, batch 3: only targets with no result head an apply
+/// block); each entry is taken when its statement is checked.
+pub mod apply_block_sites {
+    use crate::ast::SourceLocation;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    thread_local! {
+        static SITES: RefCell<HashMap<(String, usize, usize), String>> = RefCell::new(HashMap::new());
+    }
+
+    /// Record an apply block headed by `target` at `location`.
+    pub fn record(location: &SourceLocation, target: &str) {
+        SITES.with(|s| {
+            s.borrow_mut().insert(
+                (location.file.clone(), location.line, location.column),
+                target.to_string(),
+            );
+        });
+    }
+
+    /// The target of the apply block at `location`, if one is recorded there.
+    pub fn target_at(location: &SourceLocation) -> Option<String> {
+        SITES.with(|s| {
+            s.borrow()
+                .get(&(location.file.clone(), location.line, location.column))
+                .cloned()
+        })
+    }
+}
+
 /// HIR Program - the root of the intermediate representation
 #[derive(Debug, Clone)]
 pub struct HirProgram {
@@ -263,7 +296,7 @@ pub struct HirConstructor {
     /// The source constructor has no body, so its parameters name the
     /// fields they are stored in (`constructor(integer x, integer y)`); the
     /// HIR builder generated those stores as the body. Such parameters may
-    /// share a field's name (semantic-rules.md §CLASS007).
+    /// share a field's name (semantic-rules.md §CLASS008).
     pub stores_parameters: bool,
     /// The automatic constructor of a class that declares none (decision
     /// 2.10): it takes the fields, the parent's first, and stores them

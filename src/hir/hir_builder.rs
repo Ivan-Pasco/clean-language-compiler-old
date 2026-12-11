@@ -236,6 +236,11 @@ pub struct HirBuilder {
     statement_location: Option<SourceLocation>,
     /// True for `cln compile --release` (`stripChecks`).
     release_mode: bool,
+    /// The return type of the function or method being lowered, for
+    /// `return f() onError:` + block (ERR-10).
+    current_return_type: Option<Type>,
+    /// Counter for the variables `return f() onError:` lowers into.
+    return_on_error_counter: usize,
 }
 
 /// One `state:` declaration as `reset` needs it: name, initializer and the
@@ -294,6 +299,8 @@ impl HirBuilder {
             language_helper_calls: std::collections::HashMap::new(),
             statement_location: None,
             release_mode: false,
+            current_return_type: None,
+            return_on_error_counter: 0,
         }
     }
 
@@ -759,7 +766,7 @@ impl HirBuilder {
     /// arguments. The constructor stores each argument in its field.
     ///
     /// Not built when the class's parent declares a constructor (the child
-    /// must declare one and call `base(...)`, CLASS009), when the parent is
+    /// must declare one and call `base(...)`, CLASS011), when the parent is
     /// not declared in this file, or when the class has no fields.
     fn collect_automatic_constructors(&mut self, program: &Program) -> Result<(), CompilerError> {
         let classes: HashMap<&str, &Class> = program
@@ -1786,11 +1793,14 @@ impl HirBuilder {
 
     /// Convert AST function to HIR function
     fn build_function(&mut self, func: &Function) -> Result<HirFunction, CompilerError> {
-        let parameters = func
+        let mut parameters = func
             .parameters
             .iter()
             .map(|param| self.build_parameter(param))
             .collect::<Result<Vec<_>, _>>()?;
+        // A parameter without a location of its own is reported at its
+        // function (compiler-old #158).
+        Self::locate_parameters(&mut parameters, func.location.as_ref());
 
         let return_type = if func.return_type == Type::Void {
             None
@@ -1798,7 +1808,10 @@ impl HirBuilder {
             Some(self.build_type(&func.return_type)?)
         };
 
-        let body = self.build_block(&func.body)?;
+        let outer_return = self.current_return_type.replace(func.return_type.clone());
+        let body = self.build_block(&func.body);
+        self.current_return_type = outer_return;
+        let body = body?;
 
         Ok(HirFunction {
             name: func.name.clone(),
@@ -1817,11 +1830,14 @@ impl HirBuilder {
         &mut self,
         ext: &crate::ast::ExternalFunction,
     ) -> Result<HirExternalFunction, CompilerError> {
-        let parameters = ext
+        let mut parameters = ext
             .parameters
             .iter()
             .map(|param| self.build_parameter(param))
             .collect::<Result<Vec<_>, _>>()?;
+        // A parameter without a location of its own is reported at its
+        // function (compiler-old #158).
+        Self::locate_parameters(&mut parameters, ext.location.as_ref());
 
         let return_type = self.build_type(&ext.return_type)?;
 
@@ -1965,11 +1981,14 @@ impl HirBuilder {
         ctor: &Constructor,
         class_fields: &[crate::ast::Field],
     ) -> Result<HirConstructor, CompilerError> {
-        let parameters = ctor
+        let mut parameters = ctor
             .parameters
             .iter()
             .map(|param| self.build_parameter(param))
             .collect::<Result<Vec<_>, _>>()?;
+        // A parameter without a location of its own is reported at its
+        // function (compiler-old #158).
+        Self::locate_parameters(&mut parameters, ctor.location.as_ref());
 
         let mut body = self.build_block(&ctor.body)?;
 
@@ -2018,14 +2037,20 @@ impl HirBuilder {
 
     /// Convert AST method to HIR method  
     fn build_method(&mut self, method: &Function) -> Result<HirMethod, CompilerError> {
-        let parameters = method
+        let mut parameters = method
             .parameters
             .iter()
             .map(|param| self.build_parameter(param))
             .collect::<Result<Vec<_>, _>>()?;
+        // A parameter without a location of its own is reported at its
+        // function (compiler-old #158).
+        Self::locate_parameters(&mut parameters, method.location.as_ref());
 
         let return_type = self.build_type(&method.return_type)?;
-        let body = self.build_block(&method.body)?;
+        let outer_return = self.current_return_type.replace(method.return_type.clone());
+        let body = self.build_block(&method.body);
+        self.current_return_type = outer_return;
+        let body = body?;
 
         Ok(HirMethod {
             name: method.name.clone(),
@@ -2069,6 +2094,19 @@ impl HirBuilder {
             methods,
             location: cap.location.clone().unwrap_or_default(),
         })
+    }
+
+    /// Give every parameter without a location of its own the location of
+    /// the function, constructor or method that declares it.
+    fn locate_parameters(parameters: &mut [HirParameter], owner: Option<&SourceLocation>) {
+        let Some(owner) = owner else {
+            return;
+        };
+        for parameter in parameters {
+            if parameter.location == SourceLocation::default() {
+                parameter.location = owner.clone();
+            }
+        }
     }
 
     /// Convert AST parameter to HIR parameter
@@ -2545,9 +2583,58 @@ impl HirBuilder {
                 ));
                 let handler = self.build_error_handler(error_block, &loc)?;
                 hir_statements.push(Self::error_handler_if(handler, &loc));
+            } else if let Statement::Return {
+                value:
+                    Some(Expression::OnErrorBlock {
+                        expression,
+                        error_handler,
+                        location: value_location,
+                    }),
+                location,
+            } = stmt
+            {
+                // ERR-10: `return f() onError:` + block. The value goes into
+                // a variable of the function's return type inside the error
+                // region; the block ends the flow itself (SEM024).
+                let loc = location.clone().unwrap_or_else(|| value_location.clone());
+                let return_type = self.current_return_type.clone().unwrap_or(Type::Void);
+                let name = format!("__return_on_error_{}", self.return_on_error_counter);
+                self.return_on_error_counter += 1;
+                let lowered = [
+                    Statement::VariableDecl {
+                        name: name.clone(),
+                        type_: return_type,
+                        initializer: Some(Expression::OnErrorBlock {
+                            expression: expression.clone(),
+                            error_handler: error_handler.clone(),
+                            location: value_location.clone(),
+                        }),
+                        location: Some(loc.clone()),
+                    },
+                    Statement::Return {
+                        value: Some(Expression::Variable(name)),
+                        location: Some(loc),
+                    },
+                ];
+                let mut block = self.build_block_inner(&lowered)?;
+                hir_statements.append(&mut block.statements);
             } else if let Some((declaration, assignment, error_handler, loc)) =
                 Self::split_on_error_block_value(stmt)
             {
+                // SEM024 (ERR-06, ERR-09): the value is used, so the block
+                // must end every path with `return`, `break`, `continue` or
+                // `error(...)`: after a failure there is no value to use.
+                if Self::statements_can_fall_through(error_handler) {
+                    return Err(CompilerError::semantic_error_with_code(
+                        "this `onError` block can reach its end, but the value it guards is used",
+                        Some(
+                            "end the block with `return`, `break`, `continue` or `error(...)`; or give a fallback value, `x onError 0`"
+                                .to_string(),
+                        ),
+                        Some(loc.clone()),
+                        "SEM024",
+                    ));
+                }
                 // `T x = expression onError:` + block, `x = expression
                 // onError:` + block: the variable is declared first (with
                 // its zero value), then assigned inside an error region the
@@ -2578,6 +2665,7 @@ impl HirBuilder {
                 // `fn:` + indented items calls `fn(item)` once per item
                 // (grammar.ebnf §6.12 function_apply_block).
                 let loc = location.clone().unwrap_or_default();
+                crate::hir::apply_block_sites::record(&loc, function_name);
                 for item in expressions {
                     let call = Expression::Call(function_name.clone(), vec![item.clone()]);
                     hir_statements.push(self.build_expression_statement(&call, &loc)?);
@@ -2606,6 +2694,10 @@ impl HirBuilder {
                         property: field.clone(),
                         location: loc.clone(),
                     },
+                );
+                crate::hir::apply_block_sites::record(
+                    &loc,
+                    &format!("{}.{}", object_name, method_chain.join(".")),
                 );
                 for item in expressions {
                     let call = Expression::MethodCall {
@@ -2669,6 +2761,35 @@ impl HirBuilder {
             statements: hir_statements,
             location: SourceLocation::default(),
         })
+    }
+
+    /// Whether control can reach the end of `statements`: the last one is
+    /// not `return`, `break`, `continue` or `error(...)`, nor an `if` /
+    /// `else` whose every branch ends that way (SEM024).
+    fn statements_can_fall_through(statements: &[Statement]) -> bool {
+        let Some(last) = statements.iter().rev().find(|s| {
+            !matches!(
+                s,
+                Statement::Description { .. } | Statement::Spec { .. } | Statement::Intent { .. }
+            )
+        }) else {
+            return true;
+        };
+        match last {
+            Statement::Return { .. }
+            | Statement::Break { .. }
+            | Statement::Continue { .. }
+            | Statement::Error { .. } => false,
+            Statement::If {
+                then_branch,
+                else_branch: Some(else_branch),
+                ..
+            } => {
+                Self::statements_can_fall_through(then_branch)
+                    || Self::statements_can_fall_through(else_branch)
+            }
+            _ => true,
+        }
     }
 
     /// A declaration or assignment whose value is `expression onError:` +
@@ -2981,6 +3102,19 @@ impl HirBuilder {
             }
 
             Statement::Expression { expr, location } => {
+                // ERR-08: a fallback value where no value is used does
+                // nothing; the handler is a statement.
+                if let Expression::OnError { location: at, .. } = expr {
+                    return Err(CompilerError::syntax_error_with_code(
+                        "a fallback value after `onError` does nothing here: the value of this call is not used",
+                        Some(
+                            "write a statement after `onError` (`save() onError print(error)`), or an `onError:` block"
+                                .to_string(),
+                        ),
+                        Some(location.clone().unwrap_or_else(|| at.clone())),
+                        "SYN002",
+                    ));
+                }
                 let hir_expr = self.build_expression(expr)?;
                 Ok(HirStatement::Expression {
                     expression: hir_expr,

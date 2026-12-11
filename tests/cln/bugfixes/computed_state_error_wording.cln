@@ -1,0 +1,17 @@
+// Test: bugfixes/computed_state_error_wording
+// Grammar: state_block, computed_block
+// Semantic: STATE003 — headlines of decision 1.10 (STA-15)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[STATE003]: Computed state 'label' body returns string, expected integer
+//   computed_state_error_wording.cln:17:
+
+start:
+	print(label)
+
+state:
+	integer count = 2
+	computed:
+		integer label
+			return "count"

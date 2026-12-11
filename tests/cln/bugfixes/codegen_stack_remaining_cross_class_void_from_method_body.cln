@@ -1,4 +1,4 @@
-// Test: bugfixes/codegen_stack_remaining_cross_class_void_from_method_body
+// Test: bugfixes/codegen_stack_remaining_cross_class_void_from_method_body  (Updated: convergence decision 02-types-functions-modules Group 1 (CLS-04): class names have at least two characters (SEM025))
 // Grammar: static_method_call → ClassName.method(args)  (grammar.ebnf §5
 //   static_method_call) where the *receiver class* of the call is a DIFFERENT
 //   user-defined class than the one whose method body contains the call, and
@@ -15,10 +15,10 @@
 //   Two compounding root causes:
 //
 //   1. Resolver ordering: the resolver processes classes sequentially via
-//      `resolve_class`. Class A's method bodies are resolved BEFORE class B's
-//      method symbols are registered (B's `SymbolKind::Class.methods` list
-//      is still empty during A's Pass 2). When A's body contains
-//      `B.bar(args)` — parsed as `MethodCall { receiver: Variable("B") }`
+//      `resolve_class`. Class Alpha's method bodies are resolved BEFORE class Beta's
+//      method symbols are registered (Beta's `SymbolKind::Class.methods` list
+//      is still empty during Alpha's Pass 2). When Alpha's body contains
+//      `Beta.bar(args)` — parsed as `MethodCall { receiver: Variable("B") }`
 //      and routed through `resolve_method_call_expression`'s class-receiver
 //      shortcut at line 2046 — `lookup_class_member(B_id, "bar")` returns
 //      None and the call is lowered as a `ResolvedHirExpression::StaticMethodCall`
@@ -29,10 +29,10 @@
 //      `generate_call_instruction` cannot prove void via signature
 //      (SymbolId 0 ⇒ no entry in `function_signatures`), via the hardcoded
 //      builtin list ("B.bar" ≠ "print" et al.), via the plugin-bridge
-//      `function_return_types` map (B is not a plugin), or via the WASM-
+//      `function_return_types` map (Beta is not a plugin), or via the WASM-
 //      level last-resort `wasm_function_is_void` (which only sees functions
 //      that have already been *emitted*, but `start:` is generated before
-//      `B.bar` itself). All four checks fall through → spurious `drop` →
+//      `Beta.bar` itself). All four checks fall through → spurious `drop` →
 //      wasmparser reports "expected a type but nothing on stack".
 //
 //   Fix: in `mir_codegen::generate()`, seed `function_return_types` (a
@@ -46,27 +46,33 @@
 //   resolver ordering issue stops mattering for void detection.
 //
 //   Tests the failing pattern minimally: 2 classes, 1 void method each,
-//   class A's method body invokes class B's void method as an
+//   class Alpha's method body invokes class Beta's void method as an
 //   expression-statement. Was the bare minimum case to reproduce the
 //   "call · drop" emission Clean Studio observed at scale across 15
 //   logic classes.
 //
+// Fixed in: compiler 0.30.315
 // Expected output:
-//   from B
-//   from A
+//   from Beta
+//   from Alpha
 //   done
 
 start:
-	A.foo("from A")
+	Alpha.foo("from Alpha")
 	print("done")
 
-class A
+// Updated: methods called through the class name are under `public:` (SEM005)
+// and write their `void` return type; the file now opts in to the regression
+// run with its `Fixed in:` header.
+class Alpha
 	functions:
-		foo(string s)
-			B.bar("from B")
-			print(s)
+		public:
+			void foo(string s)
+				Beta.bar("from Beta")
+				print(s)
 
-class B
+class Beta
 	functions:
-		bar(string s)
-			print(s)
+		public:
+			void bar(string s)
+				print(s)

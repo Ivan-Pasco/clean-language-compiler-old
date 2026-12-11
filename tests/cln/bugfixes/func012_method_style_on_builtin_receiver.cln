@@ -1,0 +1,14 @@
+// Test: bugfixes/func012_method_style_on_builtin_receiver
+// Grammar: method_call
+// Semantic: FUNC012 — a top-level function called with a dot, on a built-in receiver too (FUN-10)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[FUNC012]: `twice` is a standalone function
+
+start:
+	print(4.twice())
+
+functions:
+	integer twice(integer n)
+		return n * 2

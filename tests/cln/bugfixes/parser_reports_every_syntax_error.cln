@@ -1,4 +1,4 @@
-// Test: bugfixes/parser_reports_every_syntax_error
+// Test: bugfixes/parser_reports_every_syntax_error  (Updated: convergence decision 02-types-functions-modules Group 1 (CLS-04): class names have at least two characters (SEM025))
 // Semantic: SYN007 — a section out of order; each one is reported, not only the first
 // Fixed in: compiler 0.33.195
 // Expected output:
@@ -15,7 +15,7 @@
 
 // cln migrate: keep (this pin checks that the old form is rejected)
 
-class A
+class Alpha
 	integer x
 
 state:

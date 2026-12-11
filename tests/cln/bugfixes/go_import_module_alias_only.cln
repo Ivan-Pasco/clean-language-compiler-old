@@ -11,10 +11,12 @@
 // the import is the file's path from the project root and calls take the
 // file name in front (no nicknames or single-function imports).
 
+// Updated: convergence decision 02-types-functions-modules.md MOD-16 / STA-04 — another file's state changes only through its public functions (STATE007)
+
 import:
 	go_import_utils
 
 start:
 	print(go_import_utils.add(2, 3))
-	go_import_utils.count = go_import_utils.count + 1
+	go_import_utils.increment()
 	print(go_import_utils.count)

@@ -18,16 +18,11 @@
 
 start:
 	any a = "x"
-	number n = 0.0
-	n = a.asNumber() onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler that falls through may only guard a value that is not used
+	a.asNumber() onError:
 		print("number caught")
-		n = 1.0
-	boolean b = false
-	b = a.asBoolean() onError:
+	a.asBoolean() onError:
 		print("boolean caught")
-		b = true
-	integer? o = none
-	o = a.asInteger() onError:
+	a.asInteger() onError:
 		print("optional caught")
-		o = none
 	print("done")

@@ -1,0 +1,18 @@
+// Test: bugfixes/tostring_override_must_be_public
+// Grammar: class_functions_block
+// Semantic: SEM006 — a `toString()` override is public (decision 1.9, STM-09)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SEM006]: Method 'toString' of class 'Secret' overrides the built-in public `toString()` but is private
+
+start:
+	Secret s = Secret()
+	print(s)
+
+class Secret
+	string value = "s"
+
+	functions:
+		string toString()
+			return "secret"

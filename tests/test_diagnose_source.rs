@@ -41,19 +41,17 @@ fn a_missing_import_is_an_error_with_a_code_or_message() {
     assert!(result.warnings.is_empty());
 }
 
+// Updated: convergence decision 02-types-functions-modules.md FUN-13 - a bare `return` in a
+// non-void function is the error FUNC005 now, so the warning is IDX004 (an
+// unusual index type on an `any` value).
 #[test]
 fn warnings_are_returned_apart_from_errors_and_carry_codes() {
     let dir = tempfile::tempdir().unwrap();
     let entry = dir.path().join("main.cln");
     let source = "\
 start:
-\tprint(pick(1).toString())
-
-functions:
-\tinteger pick(integer a)
-\t\tif a > 0
-\t\t\treturn 1
-\t\treturn
+\tany d = json.textToData(\"[1]\")
+\tprint(d[true])
 ";
     let result = diagnose_source(source, entry.to_str().unwrap());
     assert!(result.errors.is_empty(), "got {:?}", result.errors);
@@ -63,8 +61,8 @@ functions:
         .filter_map(|w| w.context().and_then(|c| c.error_code.clone()))
         .collect();
     assert!(
-        codes.iter().any(|c| c == "FUNC005"),
-        "expected a FUNC005 warning, got {codes:?}"
+        codes.iter().any(|c| c == "IDX004"),
+        "expected an IDX004 warning, got {codes:?}"
     );
 }
 

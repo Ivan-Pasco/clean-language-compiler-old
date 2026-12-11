@@ -1,0 +1,18 @@
+// Test: bugfixes/computed_state_cycle_wording
+// Grammar: state_block, computed_block
+// Semantic: STATE003 — a computed state that depends on itself (decision 1.10, STA-15)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[STATE003]: Circular dependency in computed state: 'a' depends on itself
+
+start:
+	print(a)
+
+state:
+	integer seed = 1
+	computed:
+		integer a
+			return b + 1
+		integer b
+			return a + 1

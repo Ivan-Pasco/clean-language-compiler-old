@@ -11,6 +11,8 @@
 //   10
 //   11
 
+// Updated: convergence decision 02-types-functions-modules.md MOD-16 / STA-04 — another file's state changes only through its public functions (STATE007)
+
 import:
 	sem005_module_helpers
 
@@ -18,5 +20,5 @@ start:
 	print(sem005_module_helpers.revealed())
 	print(sem005_module_helpers.revealed())
 	print(sem005_module_helpers.total)
-	sem005_module_helpers.total = sem005_module_helpers.total + 1
+	sem005_module_helpers.bump()
 	print(sem005_module_helpers.total)

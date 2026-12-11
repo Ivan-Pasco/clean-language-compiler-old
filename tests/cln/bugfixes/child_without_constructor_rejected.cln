@@ -1,10 +1,10 @@
-// Test: bugfixes/child_without_constructor_rejected
+// Test: bugfixes/child_without_constructor_rejected  (Updated: convergence decision 01-core-syntax 1.10 (CLS-05, CON-07): class codes renumbered to the new ones)
 // Grammar: class_declaration
-// Semantic: CLASS009 - a child of a parent with a written constructor writes its own and calls base(...) (decision 2.11)
+// Semantic: CLASS011 - a child of a parent with a written constructor writes its own and calls base(...) (decision 2.11)
 // Fixed in: compiler 0.33.199
 // Expected output:
 // Expected error:
-//   CLASS009
+//   CLASS011
 //   Class 'Kid' must declare a constructor that calls base(...)
 //
 // Regression (#99): Kid() compiled and the parent's constructor never ran

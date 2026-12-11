@@ -24,19 +24,15 @@
 
 start:
 	any data = json.textToData("{\"n\": \"abc\", \"big\": 30000000000000000000, \"huge\": 1e300, \"ok\": 7}")
-	integer x = data.n.asInteger() onError:
-		print("caught")
-		x = -1
-	print(x)
-	integer y = data.big.asInteger() onError:
-		print("caught")
-		y = -2
-	print(y)
-	integer z = data.huge.asInteger() onError:
-		print("caught")
-		z = -3
-	print(z)
-	integer w = data.ok.asInteger() onError:
-		print("never")
-		w = -4
-	print(w)
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
+	print(convert(data.n, -1))
+	print(convert(data.big, -2))
+	print(convert(data.huge, -3))
+	print(convert(data.ok, -4))
+
+functions:
+	integer convert(any value, integer fallback)
+		integer x = value.asInteger() onError:
+			print("caught")
+			return fallback
+		return x

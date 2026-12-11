@@ -1,4 +1,4 @@
-// Test: bugfixes/bare_field_assignment_converts_integer_parameter
+// Test: bugfixes/bare_field_assignment_converts_integer_parameter  (Updated: convergence decision 02-types-functions-modules Group 1 (CLS-04): class names have at least two characters (SEM025))
 // Grammar: assignment_statement, class_declaration (constructor, functions:)
 // Semantic: type-system.md §5 — an `integer` assigned to a `number` or
 //   `integer:64` field is widened to the field's type
@@ -15,7 +15,7 @@
 // as 4294967293. The store conversion looked up only locals, not parameters.
 
 start:
-	P p = P(-3)
+	Pt p = Pt(-3)
 	print(p.x.toString())
 	print(p.big.toString())
 	p.setX(4)
@@ -23,7 +23,7 @@ start:
 	setOn(p, 5)
 	print(p.x.toString())
 
-class P
+class Pt
 	public:
 		number x
 		integer:64 big
@@ -38,5 +38,5 @@ class P
 				x = v
 
 functions:
-	void setOn(P q, integer v)
+	void setOn(Pt q, integer v)
 		q.x = v

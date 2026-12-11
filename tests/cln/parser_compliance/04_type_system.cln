@@ -27,10 +27,11 @@ start:
 
 	// Pairs types
 	pairs<string, integer> str_int_pairs = {key1: 1, key2: 2}
-	// Updated: convergence decision 2.9 — no number keys in a pairs literal.
-	pairs<integer, boolean> int_bool_pairs = {}
-	int_bool_pairs[1] = true
-	int_bool_pairs[2] = false
+	// Updated: convergence decision 2.9 — no number keys in a pairs literal;
+	// a key is a `string` (TYP-08, IDX003).
+	pairs<string, boolean> int_bool_pairs = {}
+	int_bool_pairs["1"] = true
+	int_bool_pairs["2"] = false
 
 	// Nested generic types
 	// list<list<integer> > nested_list = [[1, 2], [3, 4]]  // Matrix parsing issue

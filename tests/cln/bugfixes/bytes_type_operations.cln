@@ -45,6 +45,7 @@ start:
 	print(bytes.fromList([0, 1, 2, 3]).slice(-5, 99).length())
 	print("".toBytes().length())
 	string message = "none"
-	bytes failed = bytes.fromList([5, 300]) onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler that falls through may only guard a value that is not used
+	bytes.fromList([5, 300]) onError:
 		message = error
 	print(message)

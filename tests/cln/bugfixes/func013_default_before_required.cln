@@ -1,0 +1,14 @@
+// Test: bugfixes/func013_default_before_required
+// Grammar: parameter_list, default_value
+// Semantic: FUNC013 — a parameter with a default comes after every parameter without one (FUN-09)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[FUNC013]: parameter `currency` has a default, but `amount` after it does not
+
+start:
+	print(price("USD", 2))
+
+functions:
+	string price(string currency = "USD", integer amount)
+		return currency

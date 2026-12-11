@@ -80,7 +80,14 @@ Indentation uses spaces instead of tabs, or the nesting level is inconsistent wi
 **One tab per level (decision 1.11, LEX-09).** A block is exactly one tab deeper than the line that opens it. A deeper line is SYN003: `"This line is {n} tabs deep: a block is one tab deeper than the line that opens it ({m} tabs)"`. Lines inside an open `(`, `[` or `{` continue an expression and may be indented freely; a continuation line outside brackets is read as an over-indented line (SYN003) or a new statement (decision 2.10). The body text of a plugin block (for example an `html:` block) belongs to the plugin and is not checked.
 
 ### SYN004 — Unterminated Construct
-A string literal, comment, or block was opened but not closed before end of file. A `(`, `[` or `{` still open at the end of an expression's line is SYN004 too (decision 1.10, EXP-03).
+A string literal, comment, or block was opened but not closed before end of file. A `(`, `[` or `{` still open at the end of an expression's line is SYN004 too, and so is a parenthesis whose expression runs onto the next line without closing it: `"this parenthesis is never closed"`, at the opening parenthesis (decision 1.10, EXP-03).
+
+**Example (fails — SYN004):**
+```clean
+start:
+	integer a = (1 + 2
+	print(a)
+```
 
 ### SYN005 — Malformed Construct
 A syntax structure is partially correct but missing required elements.
@@ -198,6 +205,24 @@ functions:
 
 ---
 
+### SYN102 — Absolute Spec Path
+
+A `spec` path is absolute. A spec path is relative to the project root, so the project builds the same on every machine (decision 1.10, AI-01).
+
+**Message:** ``"spec path `{path}` is absolute: write this path from the project root"``
+
+**Example (fails — SYN102):**
+```clean
+functions:
+	integer pay()
+		spec "/Users/ana/project/specs/payment.md"
+		return 1
+```
+
+**Fix:** `spec "specs/payment.md"`.
+
+---
+
 ### SYN101 — Missing Intent Description (retired)
 
 Retired with the `intent` line (AI-07): `intent "..."` is SYN002 ("`intent` was removed: state the function's purpose with `description \"...\"` as the first line of its body").
@@ -221,7 +246,7 @@ The type of an expression does not match what the context requires.
 - An implicit narrowing (decision TYP-05): a value stored into a smaller size or the other signedness without `.toInteger()` / `.toNumber()` — `"Narrowing assignment: `{from}` is not narrowed to `{to}` on its own: write `{name}.toInteger()`"`. A constant that fits, a value whose declared type fits and arithmetic on such values are not narrowings
 - A `T?` stored into a plain `T` (a declaration, an assignment, a field initializer, a list item) — `"type mismatch in assignment: `{name}` is declared with type `{T}`, this expression has type `{T}?`"` — or its field read or method called without `!` / `default` (decision 1.10, gap TYP-11). The same value passed as an argument is SEM016, returned is SEM015, used with an operator is SEM004, indexed is IDX005
 - The result of a call to a `void` function used as a value ("returns nothing (void)")
-- `return <value>` in `start:`, in a `void` function or in a `void` method ("A void function cannot return a value (got <type>)"). A bare `return` is fine. (This replaces the retired warning FUNC007.)
+- `return <value>` in a `void` function or in a `void` method ("A void function cannot return a value (got <type>)"). A bare `return` is fine. In `start:` a returned value is FUNC007.
 - The two sides of `==`, `!=` or `is` have unrelated types — the same check as for `<`, `>`, `<=`, `>=`. Compatible pairs are: the same type; types with an implicit conversion between them (`integer` and `number`, a child class and its parent, a class and a capability it claims); `T?` and `T`; and `T?` and `none`. `true == 1`, `"5" == 5` and `[1] == 1` are SEM001 ("Cannot unify types: boolean and integer"). An `any` operand is SEM023, not SEM001
 - The condition of `if`, `else if` or `while` is not `boolean` — `"A condition must be true or false; this `if` condition is {type}"` (`while` for a `while` condition) (decision 02 Group 1, CF-08). An `any` condition is SEM023
 - A range bound or step is not an integer — `"The start of a range must be an integer, not number"` (CF-07)
@@ -401,6 +426,7 @@ A missing parent class, or a parent that is not a class (such as `integer`), is 
 **Applies to:**
 - A method that overrides a parent's public method has different parameter types or a different return type — `"Method '{method}' of class '{class}' overrides '{parent}.{method}' with a different signature"`
 - A method that overrides a parent's public method is not under `public:` — `"Method '{method}' of class '{class}' overrides the public method '{parent}.{method}' but is private"`. (A subclass method named like a parent's *private* method is a new method, not an override.)
+- A `toString()` override that is not under `public:` — `"Method 'toString' of class '{class}' overrides the built-in public `toString()` but is private: add it under `public:` in the `functions:` block"` (decision 1.9, STM-09).
 
 **Example (fails — SEM006):**
 ```clean
@@ -428,7 +454,7 @@ The registry first described SEM007 as a generic-type error (bad type arguments,
 - `ns.name` where `ns` is not imported as a module — `"'{ns}' is not imported as a module, so '{ns}.{name}' is not in scope"`
 - No leaking (MOD-09): a file sees only what it imports. `utils.add()` in a file that does not import `utils` itself, when only a file it imports does, is `"'utils' is not imported in this file, so 'utils.add' is not in scope"`, with the help to add the path to the file's `import:` section
 - `req`, `res` or `session` used as a bare variable outside a frame.server endpoint handler — `"Undefined variable '{name}' — '{name}' is provided by the frame.server plugin and is only available inside endpoint handler bodies …"`. (A call such as `req.param(...)` outside a handler is CONC002.)
-- Any other validation error raised without its own code (for example `import:` inside a function, `break` or `continue` outside a loop, `base()` outside a class constructor)
+- Any other validation error raised without its own code (for example `import:` inside a function, `base()` outside a class constructor). A `break` or `continue` outside a loop is SEM027.
 
 **Example (fails — SEM007):**
 ```clean
@@ -450,6 +476,8 @@ class B is A    // circular
 
 ### SEM009 — Invalid Type Specification
 A type name does not refer to a valid type — `"Undefined type '{name}'"`.
+
+A function's or method's return type is checked too (`Foo make()` with no class `Foo`, compiler-old #157). An undefined parameter type is reported at its function when the parameter has no position of its own (compiler-old #158).
 
 **Example (fails — SEM009):**
 ```clean
@@ -628,6 +656,65 @@ integer ok = data.age.asInteger() onError 0 // fine
 ```
 
 ---
+
+### SEM024 — `onError` Block Falls Through
+
+An `onError` handler guards a value that is used — assigned, declared or returned — and can reach its end. After a failure there is no value to use, so the handler ends every path with `return`, `break`, `continue` or `error(...)` (decisions ERR-06, ERR-07, ERR-09 of batch 2). The one-line form `x onError <statement>` follows the same rule: `integer a = f() onError return -1` is fine, `integer a = f() onError print(error)` is SEM024. A fallback value (`x onError 0`) gives the value instead.
+
+**Message:** ``"this `onError` block can reach its end, but the value it guards is used"``
+
+**Example (fails — SEM024):**
+```clean
+start:
+	integer n = text.toInteger() onError:
+		print(error)            // the block ends here, and n has no value
+```
+
+**Example (passes):**
+```clean
+functions:
+	integer parse(string text)
+		return text.toInteger() onError:
+			print(error)
+			return -1
+```
+
+### SEM025 — Class Name Too Short
+
+A class is declared with a one-letter name. A one-letter type name is a type parameter, so a class name has at least two characters (CLS-04).
+
+**Message:** ``"class name `{name}` is one letter; a one-letter type name is a type parameter: class names have at least two characters"``
+
+**Example (fails — SEM025):**
+```clean
+class P
+	integer x = 1
+```
+
+### SEM026 — Literal Needs a Declared Type
+
+A list or pairs literal stands where no type is expected — the receiver of a method, an index base, the source of `iterate` — and its type cannot be read from it: it is empty (`[]`, `{}`), or a list's items have more than one type (decision 1.12, LEX-17, EXP-12). A literal stored into a typed place takes that type (`list<string> names = []`); one stored into `any`, or passed to an `any` parameter such as `print`'s, is a `list<any>` / `pairs<string, any>`.
+
+**Messages:** ``"this literal needs a declared type"``, ``"this literal needs a declared type: List elements must share one type: found {a} and {b}"``
+
+**Example (fails — SEM026):**
+```clean
+start:
+	print([].length())            // a list of what?
+	print([1, "a"].length())      // two item types and no declared type
+```
+
+### SEM027 — Break Outside a Loop
+
+A `break` or `continue` stands outside the body of an `iterate` or `while` loop. An `onError:` block counts as inside the loop that contains it (decision 1.10, CF-01).
+
+**Message:** ``"`{keyword}` is outside a loop"``
+
+**Example (fails — SEM027):**
+```clean
+start:
+	break
+```
 
 ### SEM028 — Code After a Returning Block
 
@@ -815,10 +902,25 @@ functions:
 ```
 
 ### FUNC005 — Empty Return in Non-Void Function
-A return statement in a function with a non-void return type must provide a value. (Warning)
+A return statement in a function with a non-void return type must provide a value; a bare `return` there is an error, never a silent zero value (FUN-13).
+
+**Message:** ``"this function returns a value; this `return` gives no value"``
 
 ### FUNC006 — Start Block Cannot Have Parameters
-The `start:` entry point block does not accept parameters.
+The `start:` entry point block does not accept parameters (decision 1.10, FUN-01).
+
+**Message:** ``"`start:` takes no parameters"``
+
+### FUNC007 — Start Block Returns No Value
+`start:` returns no value: a `return` with a value inside it is FUNC007. A bare `return` is allowed and ends the start (decision 1.10, FUN-01). In another void function a returned value is SEM001.
+
+**Message:** ``"`start:` returns no value"``
+
+**Example (fails — FUNC007):**
+```clean
+start:
+	return 0
+```
 
 ### FUNC008 — Named Argument Label Must Match Parameter
 The identifier in a named argument must exactly match a parameter name of the called function or constructor.
@@ -892,7 +994,19 @@ functions:
 		return 2
 ```
 
-Not yet implemented for receivers of a built-in type: `4.twice()` with a top-level `twice` is reported as FUNC001 ("Method 'twice' not found on a integer value"). See finding A8-3.
+A receiver of a built-in type is the same mistake: `4.twice()` with a top-level `twice` is FUNC012 too (FUN-10).
+
+### FUNC013 — Default Before Required Parameter
+A parameter with a default value comes before a parameter without one. Parameters with defaults come last, so a positional call can leave them out (FUN-09). The check applies to functions, methods and constructors.
+
+**Message:** ``"parameter `{name}` has a default, but `{next}` after it does not: parameters with defaults come last"``
+
+**Example (fails — FUNC013):**
+```clean
+functions:
+	string price(string currency = "USD", integer amount)
+		return currency
+```
 
 ---
 
@@ -916,13 +1030,13 @@ class Count is integer              // integer is not a class
 Field names within a class must be unique.
 
 ### CLASS003 — Duplicate Method in Class
-Method names within a class must be unique. A class has one constructor: a second `constructor` is CLASS003 (`"A class has only one constructor: this is a second one"`); optional arguments come from default parameter values.
+Method names within a class must be unique. A class has one constructor: a second `constructor` is CLASS003 (`"A class has only one constructor: this is a second one"`); optional arguments come from default parameter values. A field and a method may not share a name either, inherited fields included: a plain name inside the class means one thing (CLS-15, `"'{name}' in class '{class}' names both a field and a method: give one of them another name"`).
 
 ### CLASS004 — Constructor Must Exist for Instantiation
 A class that is instantiated must have a constructor: its own, or the automatic one (decision 2.10). The warning `"Class '{name}' has fields without initializers but declares no constructor"` remains only for a class that gets no automatic constructor (its parent is declared in another file).
 
 ### CLASS005 — Function Header Out of Order
-A function's contract header is `before:` then `after:`, both before the function's code (decision 2.8, CON-05, CON-06). A `before:` or `after:` block after code, `before:` after `after:`, a second block of a kind, or a block in `start:` or a test is CLASS005 (`"`before:` is out of place: a function's `before:` and `after:` blocks come first in its body, `before:` then `after:`, before any code"`). Old form: an `ensure` after other statements is CLASS005 too (`"`ensure` must appear before other statements in the function body"`).
+A function body opens with its header lines, each optional, in this order: `description`, `spec`, `before:`, `after:`; the code follows (FUN-06, AI-08). A `description` that is not the first line of the body is CLASS005 (``"`description` must come first in the function header, before `spec`, `before:`, `after:` and the code"``); a `spec` outside the header is SYN002 (AI-02). The contract header is `before:` then `after:`, both before the function's code (decision 2.8, CON-05, CON-06). A `before:` or `after:` block after code, `before:` after `after:`, a second block of a kind, or a block in `start:` or a test is CLASS005 (`"`before:` is out of place: a function's `before:` and `after:` blocks come first in its body, `before:` then `after:`, before any code"`). Old form: an `ensure` after other statements is CLASS005 too (`"`ensure` must appear before other statements in the function body"`).
 
 **Example (fails — CLASS005):**
 ```clean
@@ -937,14 +1051,19 @@ functions:
 ```
 
 ### CLASS006 — `always:` Expressions Must Be Boolean
-Every expression inside a class's `always:` block must evaluate to `boolean`. A non-boolean `before:` / `after:` line is SEM001 (`"require condition must be boolean"` / `"ensure condition must be boolean"`) until the error codes are renumbered.
+Every expression inside a class's `always:` block must evaluate to `boolean`. The block comes first in the class body, before the fields, the constructor and the methods; one after them is SYN002 (``"`always:` comes first in a class body: move it before the fields, the constructor and the methods"``, CON-09). A non-boolean `before:` / `after:` line is SEM001 (`"require condition must be boolean"` / `"ensure condition must be boolean"`) until the error codes are renumbered.
 
-### CLASS007 — Parameter Must Not Share a Field's Name
-A parameter of a method, or of a constructor with a body, must not have the same name as a field of its class, including fields inherited from a parent class. Inside the class a field is used by its plain name, so such a parameter would hide the field.
+### CLASS007 — `result` Is Taken in a Function With `after:`
+In a function with an `after:` block, `result` is the return value; no parameter or local variable of the function is named `result` (decision 2.8, CON-07; the code was CLASS011 before compiler 0.33.231, decision 1.10).
+
+**Message:** `"`result` is the return value in a function with `after:`; choose another name"`
+
+### CLASS008 — Parameter Must Not Share a Field's Name
+A parameter of a method, or of a constructor with a body, must not have the same name as a field of its class, including fields inherited from a parent class (the code was CLASS007 before compiler 0.33.231; decision 1.10, CLS-05). Inside the class a field is used by its plain name, so such a parameter would hide the field.
 
 A constructor **without a body** is the exception: its parameters name the fields they set. `constructor(integer x, integer y)` stores its two arguments in the fields `x` and `y`.
 
-**Example (fails — CLASS007):**
+**Example (fails — CLASS008):**
 ```clean
 class Account
     integer balance
@@ -959,12 +1078,12 @@ class Account
 
 **Fix:** give the parameter a different name (`constructor(integer startBalance)` + `balance = startBalance`), or drop the constructor body when it only stores its parameters.
 
-### CLASS008 — Method Called Through the Class Name Needs an Object
-`ClassName.method()` has no object to run on, so it may only call a method that needs none. A method needs an object when its body reads or writes a field of the class (its own or inherited), or calls a method of the object that needs one; `toString()` always needs one. Methods that use no field or method of the object stay callable through the class name, whatever fields the class has.
+### CLASS009 — Method Called Through the Class Name Needs an Object
+(The code was CLASS008 before compiler 0.33.231; decision 1.10, CLS-05.) `ClassName.method()` has no object to run on, so it may only call a method that needs none. A method needs an object when its body reads or writes a field of the class (its own or inherited), or calls a method of the object that needs one; `toString()` always needs one. Methods that use no field or method of the object stay callable through the class name, whatever fields the class has.
 
 **Message:** `"'{method}()' needs a {Class} object: create one (`{Class} {c} = {Class}()`) and call `{c}.{method}()`"` — `{c}` is the class name's first letter in lower case.
 
-**Example (fails — CLASS008):**
+**Example (fails — CLASS009):**
 ```clean
 start:
     print(Box.get())              // get() reads the field size
@@ -985,8 +1104,26 @@ class Box
 - `always:` checks are included in normal builds and removed in release builds (`cln compile --release`).
 - `always:` is checked when a constructor of the class finishes and when each method of the class finishes. A false invariant stops execution (RUN005).
 
-### CLASS009 — Child Constructor Must Call `base(...)` When the Parent Has a Written Constructor
-A child constructor runs its parent's constructor before its own body, through `base(args...)`. When the parent has a written constructor, the child's constructor calls it explicitly — `base()` too when it takes no arguments; leaving the call out is CLASS009 (decision 2.11 of batch 2, CLS-06). When the parent has the automatic constructor (it declares none, decision 2.10), no `base(...)` is needed: the parent's fields hold their starting values. A child that declares no constructor gets the automatic one unless its parent declares one; then it is CLASS009.
+### CLASS010 — Contract With a Side Effect
+A contract condition — a `before:` / `after:` line, or a line of a class's or a state's `always:` block — performs I/O or changes state, directly or through a function or method it calls (decision 2.8, CON-08). I/O is printing, input, and the `file`, `fs`, `http`, `db`, `console`, `session`, `server`, `req`, `auth`, `env` namespaces and plugin bridge calls; a change of state is an assignment to a field or a state variable, a list or pairs method that changes one (`add`, `remove`, `set`, ...), or starting a task.
+
+**Example (fails — CLASS010):**
+```clean
+functions:
+    integer double(integer n)
+        before:
+            loud(n)              // loud prints
+        return n * 2
+
+    boolean loud(integer n)
+        print("checking")
+        return n > 0
+```
+
+**Message:** `"A contract cannot have side effects: this condition calls `{name}`, which {prints | performs I/O | changes a field or state | ...}"`
+
+### CLASS011 — Child Constructor Must Call `base(...)` When the Parent Has a Written Constructor
+(The code was CLASS009 before compiler 0.33.231; the new project gives CLASS009 to the static call, decision 1.10, CLS-05.) A child constructor runs its parent's constructor before its own body, through `base(args...)`. When the parent has a written constructor, the child's constructor calls it explicitly — `base()` too when it takes no arguments; leaving the call out is CLASS011 (decision 2.11 of batch 2, CLS-06). When the parent has the automatic constructor (it declares none, decision 2.10), no `base(...)` is needed: the parent's fields hold their starting values. A child that declares no constructor gets the automatic one unless its parent declares one; then it is CLASS011.
 
 **Messages:** `"Constructor of '{child}' must call `base()` first: '{parent}' has a written constructor"`; `"Constructor of '{child}' must call base(...): the constructor of '{parent}' needs arguments ({params})"`
 
@@ -1007,7 +1144,7 @@ class Circle is Shape
 		radius = radiusParam
 ```
 
-**Example (fails — CLASS009):**
+**Example (fails — CLASS011):**
 ```clean
 class Labeled
 	public:
@@ -1025,34 +1162,11 @@ class Badge is Labeled
 
 **Fix:** call `base(...)` with the parent's arguments: `base("gold")`.
 
-A child that declares **no constructor** while its parent declares one is CLASS009 too: the parent's constructor would never run. The child declares a constructor and calls `base(...)` in it.
+A child that declares **no constructor** while its parent declares one is CLASS011 too: the parent's constructor would never run. The child declares a constructor and calls `base(...)` in it.
 
 **Message:** `"Class '{child}' must declare a constructor that calls base(...): '{parent}' has a constructor"`
 
 ---
-
-### CLASS010 — Contract With a Side Effect
-A contract condition — a `before:` / `after:` line, or a line of a class's or a state's `always:` block — performs I/O or changes state, directly or through a function or method it calls (decision 2.8, CON-08). I/O is printing, input, and the `file`, `fs`, `http`, `db`, `console`, `session`, `server`, `req`, `auth`, `env` namespaces and plugin bridge calls; a change of state is an assignment to a field or a state variable, a list or pairs method that changes one (`add`, `remove`, `set`, ...), or starting a task.
-
-**Example (fails — CLASS010):**
-```clean
-functions:
-    integer double(integer n)
-        before:
-            loud(n)              // loud prints
-        return n * 2
-
-    boolean loud(integer n)
-        print("checking")
-        return n > 0
-```
-
-**Message:** `"A contract cannot have side effects: this condition calls `{name}`, which {prints | performs I/O | changes a field or state | ...}"`
-
-### CLASS011 — `result` Is Taken in a Function With `after:`
-In a function with an `after:` block, `result` is the return value; no parameter or local variable of the function is named `result` (decision 2.8, CON-07).
-
-**Message:** `"`result` is the return value in a function with `after:`; choose another name"`
 
 ### CLASS012 — Constructor Must Set Every Field
 A written constructor sets every field of its class that has no starting value, on every path through its body (decision 2.10, CLS-03). A branch that leaves such a field unset, or a `return` before it is set, is CLASS012; a path that ends with `error(...)` needs nothing. Assignments in a method the constructor calls do not count. A constructor without a body (old form) and the automatic constructor set the fields from their arguments.
@@ -1082,7 +1196,9 @@ Array/list bracket access requires an integer index. The same holds for a `bytes
 Matrix bracket access requires an integer index.
 
 ### IDX003 — Pairs Key Must Be String
-Pairs/map bracket access requires a string key.
+Pairs/map bracket access requires a string key, and a `pairs` type has `string` keys: `pairs<integer, V>` or any other key type is IDX003 (decision 2.9, TYP-08).
+
+**Message (type):** ``"a pairs key must be a `string`: write `pairs<string, V>`"``
 
 ### IDX004 — Cannot Index Non-Indexable Type
 Only list, matrix, pairs, and any types support bracket access.
@@ -1193,6 +1309,24 @@ state:
 ```
 
 **Message:** `"Computed state '{computed}' changes state variable '{name}'"`
+
+### STATE007 — State Changed Outside Its File
+
+Code in a file that imports another file assigns one of its state variables, writes one of its elements (`cart.items[0] = x`) or changes it in place (`cart.items.add(x)`, `remove`, `removeLast`, `insert`, `clear`). State belongs to the file that declares it: other files read and watch its `public:` state and change it only through that file's public functions (decisions MOD-16, STA-04 of batch 2; 3.3 of batch 3).
+
+**Message:** ``"state `{name}` belongs to `{module}`; change it through that file's functions"``
+
+**Example (fails — STATE007):**
+```clean
+// app/main.cln
+import:
+	app/cart
+
+start:
+	cart.count = 10           // count belongs to app/cart.cln
+	cart.addItem("book")      // fine: the owner's public function
+	print(cart.count)         // fine: reading
+```
 
 ---
 

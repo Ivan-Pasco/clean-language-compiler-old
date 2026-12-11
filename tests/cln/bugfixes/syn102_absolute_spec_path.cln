@@ -1,0 +1,15 @@
+// Test: bugfixes/syn102_absolute_spec_path
+// Grammar: spec_statement
+// Semantic: SYN102 — a `spec` path is written from the project root (decision 1.10, AI-01)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SYN102]: spec path `/Users/ana/project/specs/payment.md` is absolute
+
+start:
+	print(pay())
+
+functions:
+	integer pay()
+		spec "/Users/ana/project/specs/payment.md"
+		return 1

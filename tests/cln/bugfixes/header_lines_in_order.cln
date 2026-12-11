@@ -1,0 +1,23 @@
+// Test: bugfixes/header_lines_in_order
+// Grammar: function_header
+// Semantic: CLASS005 — `description` is the first header line; one after `spec` or after the code is out of place (FUN-06, AI-08)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[CLASS005]: `description` must come first in the function header
+//   header_lines_in_order.cln:17:
+//   header_lines_in_order.cln:22:
+
+start:
+	print(a() + b())
+
+functions:
+	integer a()
+		spec "docs/a.md"
+		description "late"
+		return 1
+
+	integer b()
+		integer x = 2
+		description "after the code"
+		return x

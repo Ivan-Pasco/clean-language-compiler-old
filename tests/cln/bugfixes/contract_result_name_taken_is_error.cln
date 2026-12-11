@@ -1,12 +1,12 @@
-// Test: bugfixes/contract_result_name_taken_is_error
+// Test: bugfixes/contract_result_name_taken_is_error  (Updated: convergence decision 01-core-syntax 1.10 (CLS-05, CON-07): class codes renumbered to the new ones)
 // Grammar: after_block
-// Semantic: semantic-rules.md CLASS011 (decision 2.8, CON-07): in a function
+// Semantic: semantic-rules.md CLASS007 (decision 2.8, CON-07): in a function
 //   with `after:`, `result` is the return value; no variable or parameter is
 //   named `result`.
 // Fixed in: compiler 0.33.202
 // Expected output:
 // Expected error:
-//   error[CLASS011]
+//   error[CLASS007]
 //   `result` is the return value in a function with `after:`
 
 start:

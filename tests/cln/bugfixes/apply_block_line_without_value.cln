@@ -1,0 +1,18 @@
+// Test: bugfixes/apply_block_line_without_value
+// Grammar: type_apply_block
+// Semantic: APB-03 — each line follows the single-declaration rules: the value is optional, set before read (batch 3)
+// Fixed in: compiler 0.33.231
+// Expected output:
+//   3
+//   added
+
+start:
+	integer:
+		count
+		other = 2
+	count = 1
+	print(count + other)
+	list<string> words = []
+	words.add:
+		"added"
+	print(words[0])

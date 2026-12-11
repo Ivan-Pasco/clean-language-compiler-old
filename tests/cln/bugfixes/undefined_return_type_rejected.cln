@@ -1,0 +1,19 @@
+// Test: bugfixes/undefined_return_type_rejected
+// Grammar: function_declaration (return type)
+// Semantic: SEM009 — a return type names a type that exists; a parameter's undefined type is reported at its function (compiler-old #157, #158)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SEM009]: Undefined type 'Foo'
+//   undefined_return_type_rejected.cln:15:
+//   undefined_return_type_rejected.cln:18:
+
+start:
+	print("ok")
+
+functions:
+	Foo make()
+		return 1
+
+	integer take(Bar x)
+		return 1

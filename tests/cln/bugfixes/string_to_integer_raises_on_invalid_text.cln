@@ -44,7 +44,8 @@ start:
 	integer g = "-".toInteger() onError -7
 	print(g)
 	string text = "x1"
-	integer h = text.toInteger() onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
+	text.toInteger() onError:
 		print("caught: " + error)
 	integer k = parseCount("1.5") onError -8
 	print(k)

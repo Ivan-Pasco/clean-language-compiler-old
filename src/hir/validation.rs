@@ -860,6 +860,11 @@ impl HirValidator {
         // Create new scope for function parameters and body
         context.push_scope();
 
+        Self::check_default_order(context, &function.parameters);
+        // compiler-old #157: the return type names a type that exists.
+        if let Some(return_type) = &function.return_type {
+            Self::validate_type(context, return_type, &function.location);
+        }
         // Add parameters to scope
         for param in &function.parameters {
             Self::validate_parameter(context, param);
@@ -903,6 +908,19 @@ impl HirValidator {
         let old_class = context.current_class.clone();
         context.current_class = Some(class.name.clone());
 
+        // SEM025 (CLS-04): a one-letter type name is a type parameter, so a
+        // class name has at least two characters.
+        if class.name.chars().count() == 1 {
+            context.error_with_code(
+                &format!(
+                    "class name `{}` is one letter; a one-letter type name is a type parameter: class names have at least two characters",
+                    class.name
+                ),
+                class.location.clone(),
+                "SEM025",
+            );
+        }
+
         // Validate parent class exists if specified
         if let Some(parent_name) = &class.parent {
             if !context.classes.contains_key(parent_name) {
@@ -939,7 +957,7 @@ impl HirValidator {
             Self::validate_field(context, field);
         }
 
-        // CLASS007: a parameter must not take the name of a field of the
+        // CLASS008: a parameter must not take the name of a field of the
         // class (inherited ones included), except in a constructor without
         // a body, whose parameters name the fields they set.
         let all_fields = Self::field_names_with_inherited(&context.classes, class);
@@ -970,7 +988,7 @@ impl HirValidator {
                         param.name, owner, class.name
                     ),
                     location.clone(),
-                    "CLASS007",
+                    "CLASS008",
                 );
             }
         }
@@ -990,6 +1008,38 @@ impl HirValidator {
                 class.location.clone(),
                 "CLASS004",
             );
+        }
+
+        // CLASS003 (CLS-15): a field and a method may not share a name; a
+        // plain name inside the class means one thing.
+        let field_names = Self::field_names_with_inherited(&context.classes, class);
+        let mut reported_shared = HashSet::new();
+        for method in &class.methods {
+            if field_names.contains(&method.name) && reported_shared.insert(method.name.clone()) {
+                context.error_with_code(
+                    &format!(
+                        "'{}' in class '{}' names both a field and a method: give one of them another name",
+                        method.name, class.name
+                    ),
+                    method.location.clone(),
+                    "CLASS003",
+                );
+            }
+        }
+
+        // SEM006 (STM-09, decision 1.9): a `toString()` override replaces a
+        // built-in method any code can call, so it is public too.
+        for method in &class.methods {
+            if method.name == "toString" && method.parameters.is_empty() && method.is_private {
+                context.error_with_code(
+                    &format!(
+                        "Method 'toString' of class '{}' overrides the built-in public `toString()` but is private: add it under `public:` in the `functions:` block",
+                        class.name
+                    ),
+                    method.location.clone(),
+                    "SEM006",
+                );
+            }
         }
 
         // Validate methods
@@ -1076,6 +1126,11 @@ impl HirValidator {
         // `this` is available inside constructors for field assignments.
         context.declare_variable("this".to_string(), HirType::Any);
 
+        // The automatic constructor takes the fields in order; only the
+        // parameters a programmer writes follow the default order (FUN-09).
+        if !constructor.is_automatic {
+            Self::check_default_order(context, &constructor.parameters);
+        }
         // Add constructor parameters to scope
         for param in &constructor.parameters {
             Self::validate_parameter(context, param);
@@ -1099,6 +1154,8 @@ impl HirValidator {
         // explicit `this.field` access does not produce "Undefined variable 'this'".
         context.declare_variable("this".to_string(), HirType::Any);
 
+        Self::check_default_order(context, &method.parameters);
+        Self::validate_type(context, &method.return_type, &method.location);
         // Add method parameters to scope
         for param in &method.parameters {
             Self::validate_parameter(context, param);
@@ -1111,6 +1168,30 @@ impl HirValidator {
 
         context.pop_scope();
         context.current_return_type = old_return_type;
+    }
+
+    /// FUNC013 (FUN-09): a parameter with a default comes after every
+    /// parameter without one.
+    fn check_default_order(context: &mut ValidationContext, parameters: &[HirParameter]) {
+        for (index, param) in parameters.iter().enumerate() {
+            if param.default_value.is_none() {
+                continue;
+            }
+            if let Some(next) = parameters[index + 1..]
+                .iter()
+                .find(|p| p.default_value.is_none())
+            {
+                context.error_with_code(
+                    &format!(
+                        "parameter `{}` has a default, but `{}` after it does not: parameters with defaults come last",
+                        param.name, next.name
+                    ),
+                    param.location.clone(),
+                    "FUNC013",
+                );
+                return;
+            }
+        }
     }
 
     /// Validate a parameter
@@ -1203,9 +1284,11 @@ impl HirValidator {
                     Self::validate_expression(context, return_expr);
                 } else if let Some(expected_type) = &context.current_return_type {
                     if *expected_type != HirType::Void {
-                        // FUNC005: empty return statement in a non-void function
-                        context.warning_with_code(
-                            "Empty return in non-void function",
+                        // FUNC005 (FUN-13): a bare `return` in a non-void
+                        // function is an error; a missing value never
+                        // becomes a silent zero.
+                        context.error_with_code(
+                            "this function returns a value; this `return` gives no value",
                             location.clone(),
                             "FUNC005",
                         );
@@ -1767,6 +1850,21 @@ impl HirValidator {
             | HirType::Matrix(element_type)
             | HirType::Optional(element_type) => {
                 Self::validate_type(context, element_type, location);
+            }
+
+            // IDX003 (TYP-08, decision 2.9): a pairs key is a `string`.
+            HirType::Pairs(key_type, value_type) => {
+                if !matches!(
+                    key_type.as_ref(),
+                    HirType::String | HirType::Inferred { .. }
+                ) {
+                    context.error_with_code(
+                        "a pairs key must be a `string`: write `pairs<string, V>`",
+                        location.clone(),
+                        "IDX003",
+                    );
+                }
+                Self::validate_type(context, value_type, location);
             }
 
             // Primitive types and inferred types are always valid

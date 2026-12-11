@@ -1,0 +1,15 @@
+// Test: bugfixes/sem025_one_letter_class_name
+// Grammar: class_declaration
+// Semantic: SEM025 — a class name has at least two characters (CLS-04)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SEM025]: class name `P` is one letter
+
+start:
+	P p = P()
+	print(p.x)
+
+class P
+	public:
+		integer x = 1

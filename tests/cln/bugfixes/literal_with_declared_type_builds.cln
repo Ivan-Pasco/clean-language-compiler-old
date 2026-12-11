@@ -1,0 +1,16 @@
+// Test: bugfixes/literal_with_declared_type_builds
+// Grammar: list_literal, pairs_literal
+// Semantic: SEM026 — an empty literal takes the declared type; `any` takes any literal (decision 1.12)
+// Fixed in: compiler 0.33.231
+// Expected output:
+//   0
+//   0
+//   ok
+
+start:
+	list<string> names = []
+	pairs<string, integer> counts = {}
+	any anything = []
+	print(names.length())
+	print(counts.length())
+	print("ok")

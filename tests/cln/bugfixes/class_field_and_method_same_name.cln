@@ -5,12 +5,12 @@
 //   `obj.n()` names the method while `obj.n` names the field
 // Fixed in: compiler 0.33.195
 // Expected output:
-//   2
-//   1
-//   2
-//   3
-//   2
+// Expected error:
+//   error[CLASS003]: 'n' in class 'Box' names both a field and a method: give one of them another name
 //
+// Updated: convergence decision 02-types-functions-modules.md CLS-15 — a
+// field and a method may no longer share a name (CLASS003); this pin used to
+// check that both could be reached, and now checks that the pair is rejected.
 // Regression: `b.n()` on a class with a field `n` and a method `n()` failed
 // with "Function 'n' not found in function map" because the method lookup
 // returned the field symbol; `base.n()` in a child failed with SEM002.

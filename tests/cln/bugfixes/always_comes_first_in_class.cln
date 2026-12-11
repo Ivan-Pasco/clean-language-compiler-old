@@ -1,0 +1,21 @@
+// Test: bugfixes/always_comes_first_in_class
+// Grammar: class_body, always_block
+// Semantic: CON-09 — `always:` comes before the fields, the constructor and the methods
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SYN002]: `always:` comes first in a class body
+
+start:
+	Account a = Account(3)
+	print(a.balance)
+
+class Account
+	public:
+		integer balance = 0
+
+	constructor(integer start)
+		balance = start
+
+	always:
+		balance >= 0

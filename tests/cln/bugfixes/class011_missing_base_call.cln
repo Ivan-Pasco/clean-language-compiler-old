@@ -1,0 +1,25 @@
+// Test: bugfixes/class011_missing_base_call
+// Grammar: constructor, base_call
+// Semantic: CLASS011 — a child constructor must call `base(...)` when the parent has a written constructor (decision 1.10, CLS-05; decision 2.11)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[CLASS011]: Constructor of 'Dog' must call base(...)
+
+start:
+	Dog d = Dog("terrier")
+	print(d.breed)
+
+class Animal
+	public:
+		string name
+
+	constructor(string nameParam)
+		name = nameParam
+
+class Dog is Animal
+	public:
+		string breed
+
+	constructor(string breedParam)
+		breed = breedParam

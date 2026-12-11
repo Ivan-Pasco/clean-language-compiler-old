@@ -267,26 +267,24 @@ functions:
     );
 }
 
+// Updated: convergence decision 02-types-functions-modules.md FUN-13 - a bare `return` in a
+// non-void function is the error FUNC005 now, so the warning is IDX004 (an
+// unusual index type on an `any` value).
 #[test]
 fn stage_warnings_are_returned() {
     let source = "\
 start:
-\tprint(pick(1).toString())
-
-functions:
-\tinteger pick(integer a)
-\t\tif a > 0
-\t\t\treturn 1
-\t\treturn
+\tany d = json.textToData(\"[1]\")
+\tprint(d[true])
 ";
     let warnings = pipeline_warnings(source);
     assert_eq!(
         warnings
             .iter()
-            .filter(|w| code(w) == Some("FUNC005"))
+            .filter(|w| code(w) == Some("IDX004"))
             .count(),
         1,
-        "expected exactly one FUNC005 warning, got:\n{}",
+        "expected exactly one IDX004 warning, got:\n{}",
         render(&warnings)
     );
 }
@@ -324,22 +322,20 @@ class Counter
 
 // Fixed: used a missing return (FUNC004) as the warning; FUNC004 is an
 // error now, so the warning is FUNC005 (a bare `return`).
+// Updated: convergence decision 02-types-functions-modules.md FUN-13 - a bare `return` in a
+// non-void function is the error FUNC005 now, so the warning is IDX004 (an
+// unusual index type on an `any` value).
 #[test]
 fn warnings_do_not_fail_compilation() {
     let source = "\
 start:
-\tprint(pick(1).toString())
-
-functions:
-\tinteger pick(integer a)
-\t\tif a > 0
-\t\t\treturn 1
-\t\treturn
+\tany d = json.textToData(\"[1]\")
+\tprint(d[true])
 ";
     let warnings = pipeline_warnings(source);
     assert!(
-        warnings.iter().any(|w| code(w) == Some("FUNC005")),
-        "expected a FUNC005 warning, got:\n{}",
+        warnings.iter().any(|w| code(w) == Some("IDX004")),
+        "expected an IDX004 warning, got:\n{}",
         render(&warnings)
     );
     if let Err(errors) = compile(source) {

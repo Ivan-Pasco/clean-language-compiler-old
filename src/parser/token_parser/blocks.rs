@@ -117,6 +117,24 @@ impl TokenParser {
                     self.bump();
                     self.skip_whitespace();
 
+                    // APB-03 (batch 3): a line follows the single-declaration
+                    // rules, so the value is optional; a variable without one
+                    // is set before it is read.
+                    if matches!(
+                        self.current_kind(),
+                        TokenKind::Newline
+                            | TokenKind::Indent(_)
+                            | TokenKind::Dedent(_)
+                            | TokenKind::Eof
+                            | TokenKind::Comment(_)
+                    ) {
+                        assignments.push(VariableAssignment {
+                            name: var_name.clone(),
+                            initializer: None,
+                        });
+                        continue;
+                    }
+
                     // Expect '='
                     self.expect(&TokenKind::Assign)?;
                     self.skip_whitespace();

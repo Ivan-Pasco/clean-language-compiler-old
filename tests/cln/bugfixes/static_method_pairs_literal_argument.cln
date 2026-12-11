@@ -1,4 +1,4 @@
-// Test: bugfixes/static_method_pairs_literal_argument
+// Test: bugfixes/static_method_pairs_literal_argument  (Updated: convergence decision 02-types-functions-modules Group 1 (CLS-04): class names have at least two characters (SEM025))
 // Grammar: static method call `Class.method(args)` with a pairs_literal argument
 // Semantic: an argument is converted to its parameter's type at every call
 //   form: a pairs literal into a `pairs<string, any>` parameter, a value
@@ -13,10 +13,10 @@
 // conversion, so the literal arrived as `{"":null}`.
 
 start:
-	K.show({role: "boss"})
-	print(K.kind("text"))
+	Kind.show({role: "boss"})
+	print(Kind.kind("text"))
 
-class K
+class Kind
 	functions:
 		public:
 			void show(pairs<string, any> data)

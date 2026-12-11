@@ -22,7 +22,8 @@
 //! convert fails the call with `RUN021`, its message naming the path:
 //! `tags[2]: expected string, got integer`, `address.zip: missing`.
 //! The constructor does not run; keys the class does not declare are
-//! ignored.
+//! ignored. The class's `always:` invariants are checked on the finished
+//! object before it is returned (TYP-18).
 
 use super::*;
 use crate::typechecker::tast::{
@@ -42,7 +43,7 @@ pub(crate) const ALLOC_CALL: &str = "<alloc>";
 
 const VALUE_PARAM: &str = "__fd_value";
 const PATH_PARAM: &str = "__fd_path";
-const RESULT_LOCAL: &str = "__fd_result";
+pub(crate) const RESULT_LOCAL: &str = "__fd_result";
 
 /// Builds the type-checked body of one `__from_data_` function.
 struct Writer {
@@ -631,6 +632,24 @@ impl MirBuilder {
                 location,
             };
             let saved_invariants = std::mem::take(&mut self.pending_class_invariants);
+            // The class's `always:` invariants are checked on the finished
+            // object, like after a constructor (TYP-18); a `stripChecks`
+            // build leaves them out.
+            if !self.release_mode {
+                self.pending_class_invariants = class
+                    .invariants
+                    .iter()
+                    .map(|invariant| ContractCheck {
+                        condition: invariant.condition.clone(),
+                        message: invariant_violation_message(
+                            &class.name,
+                            "after",
+                            "fromData",
+                            &invariant.text,
+                        ),
+                    })
+                    .collect();
+            }
             let built = self.build_function_with_class_context(function, Some(&class));
             self.pending_class_invariants = saved_invariants;
             match built {

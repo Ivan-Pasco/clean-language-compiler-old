@@ -1,0 +1,24 @@
+// Test: bugfixes/on_error_handler_ends_flow_runs
+// Grammar: on_error_block, on_error_statement, return_statement
+// Semantic: ERR-07, ERR-10 — one-line `return` handler, and the block form where the value is returned
+// Fixed in: compiler 0.33.231
+// Expected output:
+//   -5
+//   bad
+//   -1
+//   42
+
+start:
+	print(parseText("x"))
+	print(parseBlock("y"))
+	print(parseBlock("42"))
+
+functions:
+	integer parseText(string s)
+		integer n = s.toInteger() onError return -5
+		return n
+
+	integer parseBlock(string s)
+		return s.toInteger() onError:
+			print("bad")
+			return -1

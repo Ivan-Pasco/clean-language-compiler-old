@@ -1,0 +1,10 @@
+// Test: bugfixes/func006_func007_start_block
+// Grammar: start_block
+// Semantic: FUNC006 — `start:` takes no parameters; FUNC007 — `start:` returns no value (decision 1.10, FUN-01)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[FUNC006]: `start:` takes no parameters
+
+start(string name):
+	print(name)

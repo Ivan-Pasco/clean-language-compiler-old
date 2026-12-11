@@ -8,6 +8,8 @@
 // Updated: convergence decision 2.4 (batch 2) — only the entry file has
 //   `start:`; this module had one that printed when it was imported.
 
+// Updated: convergence decision 02-types-functions-modules.md MOD-16 / STA-04 — another file's state changes only through its public functions (STATE007)
+
 state:
 	integer hits = 1
 	public:
@@ -20,3 +22,6 @@ functions:
 	public:
 		integer revealed()
 			return secretValue() + hits
+
+		void bump()
+			total = total + 1

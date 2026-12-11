@@ -809,6 +809,9 @@ impl<'a> Walker<'_, 'a> {
             }
             HirStatement::Assignment { target, value, .. } => {
                 self.expression(value);
+                if let Some((name, module, location)) = self.imported_state_target(target) {
+                    self.state_changed_outside(&name, &module, &location);
+                }
                 self.lvalue(target);
             }
             HirStatement::Expression { expression, .. }
@@ -866,6 +869,93 @@ impl<'a> Walker<'_, 'a> {
             }
             HirStatement::Break { .. } | HirStatement::Continue { .. } => {}
         }
+    }
+
+    /// `(state name, module)` when `expression` names a state variable of
+    /// an imported file: `cart.count`, or a name imported by itself.
+    fn imported_state(&self, expression: &HirExpression) -> Option<(String, String)> {
+        match expression {
+            HirExpression::FieldAccess { object, field, .. } => {
+                let HirExpression::Variable { name: ns, .. } = object.as_ref() else {
+                    return None;
+                };
+                let members = self.namespace(ns)?;
+                members.state_var(field)?;
+                Some((field.clone(), members.name.clone()))
+            }
+            HirExpression::Variable { name, .. } => self.imported_state_name(name),
+            _ => None,
+        }
+    }
+
+    /// `(state name, module)` for `ns.member` or a bare imported state name.
+    fn imported_state_name(&self, name: &str) -> Option<(String, String)> {
+        if let Some((ns, member)) = name.split_once('.') {
+            let members = self.namespace(ns)?;
+            members.state_var(member)?;
+            return Some((member.to_string(), members.name.clone()));
+        }
+        if self.members.contains(name) || self.is_local(name) || self.scope.own.contains(name) {
+            return None;
+        }
+        self.scope.state_symbols.get(name)?;
+        let module = self
+            .scope
+            .symbol_sources
+            .get(name)
+            .and_then(|m| m.first().cloned())
+            .unwrap_or_default();
+        Some((name.to_string(), module))
+    }
+
+    /// The imported state an assignment target writes: the variable itself
+    /// or one of its elements.
+    fn imported_state_target(
+        &self,
+        target: &HirLValue,
+    ) -> Option<(String, String, SourceLocation)> {
+        match target {
+            HirLValue::Variable { name, location } => self
+                .imported_state_name(name)
+                .map(|(n, m)| (n, m, location.clone())),
+            HirLValue::FieldAccess {
+                object,
+                field,
+                location,
+            } => {
+                let HirExpression::Variable { name: ns, .. } = object.as_ref() else {
+                    return None;
+                };
+                let members = self.namespace(ns)?;
+                members.state_var(field)?;
+                Some((field.clone(), members.name.clone(), location.clone()))
+            }
+            HirLValue::Index {
+                array, location, ..
+            } => self
+                .imported_state(array)
+                .map(|(n, m)| (n, m, location.clone())),
+        }
+    }
+
+    /// STATE007 (STA-04, MOD-16): only the file that declares state changes
+    /// it; other files read and watch it.
+    fn state_changed_outside(&mut self, name: &str, module: &str, location: &SourceLocation) {
+        if !crate::ast::is_user_source_location(location) {
+            return;
+        }
+        self.errors.push(CompilerError::semantic_error_with_code(
+            format!(
+                "state `{}` belongs to `{}`; change it through that file's functions",
+                name, module
+            ),
+            Some(
+                "this changes state declared in another file: call one of its public functions instead"
+                    .to_string(),
+            ),
+            Some(location.clone()),
+            "STATE007",
+        ));
     }
 
     fn lvalue(&mut self, target: &mut HirLValue) {
@@ -1045,8 +1135,20 @@ impl<'a> Walker<'_, 'a> {
             HirExpression::MethodCall {
                 receiver,
                 arguments,
+                method,
+                location,
                 ..
             } => {
+                // STATE007: an in-place change of another file's state.
+                if matches!(
+                    method.as_str(),
+                    "add" | "addAll" | "insert" | "remove" | "removeLast" | "removeAt" | "clear"
+                ) {
+                    if let Some((name, module)) = self.imported_state(receiver) {
+                        let location = location.clone();
+                        self.state_changed_outside(&name, &module, &location);
+                    }
+                }
                 self.expression(receiver);
                 for arg in arguments {
                     self.expression(arg);

@@ -26,9 +26,10 @@ start:
 	print(m * 2)
 	matrix<integer> k = [[1, 2], [3, 4]]
 	print(k * 3)
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow
 	matrix<integer> big = k * 2000000000 onError:
 		print(error)
-		k
+		return
 	print(big)
 	matrix<integer> e = [[]]
 	print(e)
@@ -36,5 +37,5 @@ start:
 	print(e.columns())
 	matrix<integer> over = k * 9223372036854775807 onError:
 		print(error)
-		k
+		return
 	print(over)

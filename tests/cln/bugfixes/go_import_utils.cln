@@ -6,6 +6,8 @@
 // Updated: convergence decision 2.4 (batch 2) — only the entry file has
 //   `start:`; this module had one that printed when it was imported.
 
+// Updated: convergence decision 02-types-functions-modules.md MOD-16 / STA-04 — another file's state changes only through its public functions (STATE007)
+
 state:
 	public:
 		integer count = 5
@@ -17,3 +19,6 @@ functions:
 
 		integer mul(integer a, integer b)
 			return a * b
+
+		void increment()
+			count = count + 1

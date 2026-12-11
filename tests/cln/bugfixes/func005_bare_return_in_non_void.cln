@@ -1,0 +1,16 @@
+// Test: bugfixes/func005_bare_return_in_non_void
+// Grammar: return_statement
+// Semantic: FUNC005 — a bare `return` in a non-void function is an error, not a silent zero (FUN-13)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[FUNC005]: this function returns a value; this `return` gives no value
+
+start:
+	print(pick(1))
+
+functions:
+	integer pick(integer a)
+		if a > 0
+			return 1
+		return

@@ -1,10 +1,10 @@
-// Test: bugfixes/phase4c_base_call_missing_rejected
+// Test: bugfixes/phase4c_base_call_missing_rejected  (Updated: convergence decision 01-core-syntax 1.10 (CLS-05, CON-07): class codes renumbered to the new ones)
 // Grammar: constructor, base_call
-// Semantic: decision 2.11 (batch 2) — a child writes `base(...)` when the parent has a written constructor; CLASS009
+// Semantic: decision 2.11 (batch 2) — a child writes `base(...)` when the parent has a written constructor; CLASS011
 // Fixed in: compiler 0.33.212
 // Expected output:
 // Expected error:
-//   error[CLASS009]: Constructor of 'Dog' must call `base()` first: 'Animal' has a written constructor
+//   error[CLASS011]: Constructor of 'Dog' must call `base()` first: 'Animal' has a written constructor
 
 // cln migrate: keep (this pin checks that the old form is rejected)
 

@@ -188,6 +188,10 @@ impl TokenParser {
                 if let TokenKind::StringLiteral(text) = self.current_kind() {
                     let description_text = text.clone();
                     self.bump(); // consume string
+                                 // CLASS005 (FUN-06, AI-08): a function header opens with
+                                 // `description`; one anywhere else is out of place (the
+                                 // first-line description never reaches here).
+                    self.check_header_line_place(&location, "description");
                     Ok(Statement::Description {
                         text: description_text,
                         location: Some(location),
@@ -696,6 +700,22 @@ impl TokenParser {
             Some(self.parse_expression()?)
         };
 
+        // ERR-10: `return f() onError:` + block, as where any value is used.
+        let value = match value {
+            Some(expression) if self.check(&TokenKind::OnError) => {
+                let value_location = return_token.location.clone();
+                match self.try_parse_on_error_handler()? {
+                    Some((error_handler, _)) => Some(Expression::OnErrorBlock {
+                        expression: Box::new(expression),
+                        error_handler,
+                        location: value_location,
+                    }),
+                    None => Some(expression),
+                }
+            }
+            other => other,
+        };
+
         Ok(Statement::Return {
             value,
             location: Some(return_token.location),
@@ -1115,6 +1135,7 @@ impl TokenParser {
             self.bump(); // 'start'
             self.skip_whitespace();
             let expression = self.parse_expression()?;
+            self.check_started_call(&expression, "start", &value_location);
             let started = Expression::StartExpression {
                 expression: Box::new(expression),
                 location: value_location.clone(),
@@ -1156,7 +1177,9 @@ impl TokenParser {
         self.skip_whitespace();
 
         // Parse the expression
+        let expression_location = self.current().location.clone();
         let expression = self.parse_expression()?;
+        self.check_started_call(&expression, "background", &expression_location);
 
         Ok(Statement::Background {
             expression,

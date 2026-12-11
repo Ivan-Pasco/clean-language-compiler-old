@@ -55,19 +55,17 @@ fn check_accepts_a_multi_file_project_that_compiles() {
 // Fixed: used a missing return (FUNC004) as the warning; FUNC004 is an
 // error now (semantic-rules.md §FUNC004), so the warning is FUNC005 (a bare
 // `return` in a non-void function).
+// Updated: convergence decision 02-types-functions-modules.md FUN-13 - a bare `return` in a
+// non-void function is the error FUNC005 now, so the warning is IDX004 (an
+// unusual index type on an `any` value).
 #[test]
 fn check_reports_type_check_warnings() {
     let dir = tempfile::tempdir().expect("tempdir");
     let entry = dir.path().join("main.cln");
     let source = "\
 start:
-\tprint(pick(1).toString())
-
-functions:
-\tinteger pick(integer a)
-\t\tif a > 0
-\t\t\treturn 1
-\t\treturn
+\tany d = json.textToData(\"[1]\")
+\tprint(d[true])
 ";
     std::fs::write(&entry, source).expect("write source");
 
@@ -79,14 +77,14 @@ functions:
         .filter_map(|w| w.context().and_then(|c| c.error_code.clone()))
         .collect();
     assert!(
-        codes.iter().any(|c| c == "FUNC005"),
-        "expected a FUNC005 warning, got {codes:?}"
+        codes.iter().any(|c| c == "IDX004"),
+        "expected an IDX004 warning, got {codes:?}"
     );
 
     let check = run_cln(&["check", entry.to_str().unwrap()]);
     assert!(check.status.success(), "warnings must not fail cln check");
     assert!(
-        String::from_utf8_lossy(&check.stderr).contains("warning[FUNC005]"),
+        String::from_utf8_lossy(&check.stderr).contains("warning[IDX004]"),
         "cln check must print the warning:\n{}",
         String::from_utf8_lossy(&check.stderr)
     );
@@ -98,7 +96,7 @@ functions:
     assert!(
         diagnostics
             .iter()
-            .any(|d| d["code"] == "FUNC005" && d["severity"] == "warning"),
+            .any(|d| d["code"] == "IDX004" && d["severity"] == "warning"),
         "JSON diagnostics must list the warning: {report}"
     );
 }

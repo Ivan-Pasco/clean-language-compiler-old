@@ -1,0 +1,32 @@
+// Test: bugfixes/from_data_checks_class_always
+// Grammar: static_method_call, invariant_block
+// Semantic: TYP-18 - `ClassName.fromData(value)` checks the class's `always:`
+//   invariants on the finished object; a broken one stops the program
+//   (`Contract violation: always failed in Account after fromData`)
+// Fixed in: compiler 0.33.231
+// Expected output:
+//   Ana 10
+//   loading the second
+//   Contract violation: always failed in Account after fromData
+//     Expression: balance >= 0
+
+start:
+	load("{\"owner\": \"Ana\", \"balance\": 10}")
+	print("loading the second")
+	load("{\"owner\": \"Bo\", \"balance\": -5}")
+	print("not reached")
+
+class Account
+	always:
+		balance >= 0
+
+	public:
+		string owner
+		integer balance
+
+functions:
+	void load(string text)
+		Account a = Account.fromData(json.textToData(text)) onError:
+			print(error)
+			return
+		print("{a.owner} {a.balance}")

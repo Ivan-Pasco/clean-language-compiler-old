@@ -370,6 +370,16 @@ pub const RULES: &[Rule] = &[
         decision: "4.4, CNV-01, CNV-04, CNV-06, CNV-07, CNV-11, CNV-17..CNV-26, CNV-32, CNV-34..CNV-37, CNV-40, CNV-43, CNV-45, CNV-46, CNV-49",
         summary: "a `canvasScene:` with a scene-wide `draw:` / `onFrame:` / handlers → an actor class `Stage` (`can CanvasDraw`) with those methods, `on layer` blocks of `draw:` → one actor per layer, placed by a `scene:` block, `state:` first; `background=` → the colour of the bare `canvas.clear`; `canvas.image src=` / `opacity=` → first value / `alpha=`, `canvas.scale x= y=` → `scaleX= scaleY=`, `r=` / `radiusX=` / `radiusY=` → `radius=` / `rx=` / `ry=`, `filled=false` → `stroke=1 strokeColor=`, `canvas.blendMode` → `canvas.blend`, `canvas.clip` with its shape word, old size / text / tint defaults written out; old easing names → family-first; `audio.masterVolume value=` → `audio.setMasterVolume volume=`; `fade` / `instant` transitions → `fadeOut` / `none`; camera.shake defaults and follow `smoothing` (1 - old); path `curveTo cx= cy=` → `quadTo cpX= cpY=`, `closePath` → `closed = true`, `arcTo` radians → degrees; `orient = true` → the angle variable; `tween \"t\"` steps → `play tween \"t\"`; `->` transitions and ramps → `to`; input polling, `time()`, `fps()`, `camera.setPosition` / `setZoom`, the immediate path API, one-line effects and `crossfade` are to-dos",
     },
+    Rule {
+        id: "always-place",
+        decision: "CON-09",
+        summary: "a class `always:` block after the fields, constructor or methods → a to-do (it comes first in the class body)",
+    },
+    Rule {
+        id: "header-order",
+        decision: "FUN-06, AI-08",
+        summary: "a `description` that is not the first line of the body → a to-do (header order `description`, `spec`, `before:`, `after:`)",
+    },
 ];
 
 /// Rules whose old form the compiler rejects. A rule ships in `cln migrate`
@@ -447,6 +457,8 @@ pub const ENFORCED: &[&str] = &[
     "data-model",
     "ui-calls",
     "canvas-scene",
+    "always-place",
+    "header-order",
 ];
 
 /// Whether the compiler rejects this rule's old form.

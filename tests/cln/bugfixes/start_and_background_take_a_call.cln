@@ -1,0 +1,13 @@
+// Test: bugfixes/start_and_background_take_a_call
+// Grammar: later_assignment, background_statement
+// Semantic: ASY-09 — `start` and `background` go before a function call (batch 3)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SYN002]: `start` goes before a function call
+//   error[SYN002]: `background` goes before a function call
+
+start:
+	later integer x = start 3 + 4
+	background 3 + 4
+	print(x)

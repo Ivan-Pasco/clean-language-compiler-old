@@ -1,0 +1,16 @@
+// Test: bugfixes/sem027_break_continue_outside_loop
+// Grammar: break_statement, continue_statement
+// Semantic: SEM027 — `break` / `continue` outside an `iterate` or `while` loop (decision 1.10, CF-01)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SEM027]: `break` is outside a loop
+//   error[SEM027]: `continue` is outside a loop
+
+start:
+	skip()
+	break
+
+functions:
+	void skip()
+		continue

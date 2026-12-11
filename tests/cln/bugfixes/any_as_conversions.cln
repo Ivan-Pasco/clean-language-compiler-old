@@ -45,11 +45,10 @@ start:
 	print(data.tags.asList().length())
 	print(data.asPairs().length())
 	print(data.whole.asInteger())
-	integer a = data.name.asInteger() onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler that falls through may only guard a value that is not used
+	data.name.asInteger() onError:
 		print(error)
-		0
-	integer b = data.rate.asInteger() onError:
+	data.rate.asInteger() onError:
 		print(error)
-		0
 	integer c = data.name.asInteger() onError -1
 	print(c)

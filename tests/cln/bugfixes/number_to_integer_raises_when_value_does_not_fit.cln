@@ -46,7 +46,8 @@ start:
 	any v = nid(30000000000000000000.0)
 	integer c = v.asInteger() onError -1
 	print(c)
-	integer d = big.toInteger() onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
+	big.toInteger() onError:
 		print("caught: " + error)
 	integer e = nan.toInteger() onError -2
 	print(e)
@@ -71,8 +72,7 @@ start:
 
 	// Sized integer targets: the number must fit the target type.
 	number three = nid(300.0)
-	integer:8 small = three.toInteger() onError:
-		print("caught: " + error)
+	narrowOrReport(three)
 	any wide = nid(3000000000.0)
 	integer:64 w = wide.asInteger() onError 0
 	print(w)
@@ -93,5 +93,11 @@ start:
 	print(ok)
 
 functions:
+	void narrowOrReport(number value)
+		integer:8 small = value.toInteger() onError:
+			print("caught: " + error)
+			return
+		print(small)
+
 	number nid(number v)
 		return v

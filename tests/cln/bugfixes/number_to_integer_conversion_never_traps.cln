@@ -22,10 +22,11 @@
 
 start:
 	number big = nid(30000000000000000000.0)
-	integer a = big.toInteger() onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
+	big.toInteger() onError:
 		print("caught: " + error)
 	number low = nid(-30000000000000000000.0)
-	integer b = low.toInteger() onError:
+	low.toInteger() onError:
 		print("caught: " + error)
 	number nan = nid(0.0) / nid(0.0)
 	integer c = nan.toInteger() onError -1

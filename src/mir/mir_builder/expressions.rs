@@ -48,6 +48,14 @@ impl MirBuilder {
                             return Ok(first_param.value_id);
                         }
                     }
+                    // `fromData` names the object it fills `this` while its
+                    // `always:` invariants are checked on the finished object
+                    // (TYP-18).
+                    for scope in context.scope_stack.iter().rev() {
+                        if let Some(&value_id) = scope.get("this") {
+                            return Ok(value_id);
+                        }
+                    }
                     // Static methods have no `this` parameter. The only place the
                     // typechecker leaves a `this` reference reachable from a static
                     // method body is the implicit receiver of a sibling MethodCall —

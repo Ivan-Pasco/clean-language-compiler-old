@@ -1,12 +1,12 @@
-// Test: bugfixes/class008_instance_method_called_through_class_name
+// Test: bugfixes/class008_instance_method_called_through_class_name  (Updated: convergence decision 01-core-syntax 1.10 (CLS-05, CON-07): class codes renumbered to the new ones)
 // Grammar: static method call `ClassName.method()` (grammar.ebnf §5)
-// Semantic: CLASS008 — `ClassName.method()` has no object to run on, so a
+// Semantic: CLASS009 — `ClassName.method()` has no object to run on, so a
 //   method that reads a field (`get`), or calls a method of the object that
 //   does (`twice`), cannot be called through the class name
 // Fixed in: compiler 0.33.186
 // Expected output:
 // Expected error:
-//   CLASS008
+//   CLASS009
 //   'get()' needs a Box object: create one (`Box b = Box()`) and call `b.get()`
 //   'twice()' needs a Box object: create one (`Box b = Box()`) and call `b.twice()`
 //

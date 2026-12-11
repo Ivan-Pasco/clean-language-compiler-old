@@ -48,13 +48,15 @@ start:
 	print("Always block test passed")
 
 class Counter
+	// Updated: convergence decision 02-types-functions-modules.md CON-09 — `always:` comes first in the class body
+	always:
+		value >= 0
+
 	integer value
 
 	constructor(integer initial)
 		value = initial
 
-	always:
-		value >= 0
 
 	functions:
 		public:

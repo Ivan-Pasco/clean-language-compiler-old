@@ -1,0 +1,12 @@
+// Test: bugfixes/idx003_pairs_key_type_is_string
+// Grammar: generic_type (pairs)
+// Semantic: IDX003 — a pairs key is a `string` (decision 2.9, TYP-08)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[IDX003]: a pairs key must be a `string`
+
+start:
+	pairs<integer, string> names = {}
+	names[1] = "one"
+	print(names[1])

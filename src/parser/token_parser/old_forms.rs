@@ -19,6 +19,12 @@ pub const MIGRATE_IF_FILE: &str = "<migrate-if>";
 /// Text every Phase 4A rejection message contains (one per rule), so a
 /// caller can tell such an error from other parse errors.
 pub const REMOVED_FORM_MESSAGES: &[&str] = &[
+    "is never closed",
+    "goes before a function call: only a call can run",
+    "`start:` takes no parameters",
+    "comes first in a class body",
+    "must come first in the function header",
+    "must come before the function's code",
     "is not a Clean word: write `none`",
     "Test absence with `is",
     "was removed: write `print(x)`",
@@ -35,7 +41,7 @@ pub const REMOVED_FORM_MESSAGES: &[&str] = &[
     "The `handler` type was removed",
     "`intent` was removed",
     "links a function to its document",
-    "A `spec` path starts at the project root",
+    "is absolute: write this path from the project root",
     "block inside a function was removed",
     "`start` only gives a `later` its value",
     "A `later` value is a started call",
@@ -954,6 +960,34 @@ impl TokenParser {
         }
     }
 
+    /// A header line (`description`, or `spec` in a function body) after the
+    /// code or out of the header order `description`, `spec`, `before:`,
+    /// `after:` (FUN-06, AI-08): CLASS005.
+    pub(super) fn check_header_line_place(&mut self, location: &SourceLocation, line: &str) {
+        let message = if line == "description" {
+            "`description` must come first in the function header, before `spec`, `before:`, `after:` and the code".to_string()
+        } else {
+            format!(
+                "`{}` must come before the function's code, in the header order `description`, `spec`, `before:`, `after:`",
+                line
+            )
+        };
+        let error = old_form_error(
+            "CLASS005",
+            message.clone(),
+            "integer divide(integer a, integer b)\n\tdescription \"Divides a by b\"\n\tspec \"docs/divide.md\"\n\tbefore:\n\t\tb != 0\n\treturn a / b",
+            location.clone(),
+        );
+        if let Err(error) = self.old_form(
+            "header-order",
+            location.clone(),
+            SiteKind::Todo { message },
+            error,
+        ) {
+            self.errors.push(error);
+        }
+    }
+
     /// `spec` outside a function header, or with an absolute path (AI-01,
     /// AI-02).
     pub(super) fn check_spec_line(
@@ -962,16 +996,23 @@ impl TokenParser {
         path: &str,
         in_header: bool,
     ) {
-        let message = if !in_header {
-            "`spec` links a function to its document: write it in the function's header, the first lines of its body"
+        // SYN102 (decision 1.10, AI-01): an absolute path.
+        let (code, message) = if !in_header {
+            ("SYN002", "`spec` links a function to its document: write it in the function's header, the first lines of its body".to_string())
         } else if path.starts_with('/') {
-            "A `spec` path starts at the project root: write it without the leading `/` or the absolute folder"
+            (
+                "SYN102",
+                format!(
+                    "spec path `{}` is absolute: write this path from the project root",
+                    path
+                ),
+            )
         } else {
             return;
         };
         let error = old_form_error(
-            "SYN002",
-            message.to_string(),
+            code,
+            message.clone(),
             "spec \"docs/specs/pricing.md\"",
             location.clone(),
         );
@@ -1001,6 +1042,39 @@ impl TokenParser {
         {
             self.errors.push(error);
         }
+    }
+
+    /// ASY-09 (batch 3): `start` and `background` go before a function
+    /// call; anything else would run in place and mislead.
+    pub(super) fn check_started_call(
+        &mut self,
+        expression: &Expression,
+        keyword: &str,
+        location: &SourceLocation,
+    ) {
+        let call = matches!(
+            expression,
+            Expression::Call(..)
+                | Expression::MethodCall { .. }
+                | Expression::StaticMethodCall { .. }
+                | Expression::NamespaceCall { .. }
+        ) || matches!(expression, Expression::OnErrorBlock { expression, .. } | Expression::OnError { expression, .. }
+            if matches!(expression.as_ref(), Expression::Call(..)
+                | Expression::MethodCall { .. }
+                | Expression::StaticMethodCall { .. }
+                | Expression::NamespaceCall { .. }));
+        if call {
+            return;
+        }
+        self.errors.push(old_form_error(
+            "SYN002",
+            format!(
+                "`{}` goes before a function call: only a call can run in the background or later",
+                keyword
+            ),
+            "later integer total = start count()\nbackground save(order)",
+            location.clone(),
+        ));
     }
 
     /// `start f()` that is not the value of a `later` declaration (ASY-08):

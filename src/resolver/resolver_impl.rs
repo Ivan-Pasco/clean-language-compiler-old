@@ -1546,7 +1546,7 @@ impl NameResolver {
 
     /// A child of a parent with a written constructor declares its own
     /// constructor and calls `base(...)` there; without one the parent's
-    /// constructor would never run (decision 2.11, CLS-06): CLASS009.
+    /// constructor would never run (decision 2.11, CLS-06): CLASS011.
     fn require_constructor_for_parent(&mut self, class: &HirClass, classes: &[HirClass]) {
         let Some(parent_name) = class.parent.as_ref() else {
             return;
@@ -1567,7 +1567,7 @@ impl NameResolver {
                 class.name, parent.name
             )),
             class.location.clone(),
-            "CLASS009",
+            "CLASS011",
         );
     }
 
@@ -1576,7 +1576,7 @@ impl NameResolver {
     /// constructor does not call `base(...)` itself, the parent's constructor
     /// runs first, as if `base()` were the first statement; that needs the
     /// parent's constructor to take no required arguments, otherwise the
-    /// compiler cannot supply them: CLASS009.
+    /// compiler cannot supply them: CLASS011.
     fn add_implicit_base_call(&mut self, class: &mut HirClass, classes: &[HirClass]) {
         let Some(parent_name) = class.parent.as_ref() else {
             return;
@@ -1611,7 +1611,7 @@ impl NameResolver {
                         parent.name,
                         required.join(", ")
                     ),
-                    "CLASS009",
+                    "CLASS011",
                     constructor.location.clone(),
                 );
                 return;
@@ -1644,7 +1644,7 @@ impl NameResolver {
                     ),
                     Some("constructor(integer a)\n\tbase()\n\tage = a".to_string()),
                     constructor.location.clone(),
-                    "CLASS009",
+                    "CLASS011",
                 );
                 return;
             }

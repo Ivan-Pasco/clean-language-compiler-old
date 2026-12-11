@@ -3590,14 +3590,16 @@ impl<'a> TypeInference<'a> {
                 self.errors.push(CompilerError::Validation {
                     context: Box::new(
                         crate::error::ErrorContext::new(
+                            // Wording of decision 1.10 (STA-15); the chain
+                            // stays in the help.
                             format!(
-                                "Circular dependency detected in computed state: {}",
+                                "Circular dependency in computed state: '{}' depends on itself",
+                                id_to_name.get(&first_id).copied().unwrap_or("unknown")
+                            ),
+                            Some(format!(
+                                "the chain is {}; computed state variables cannot form dependency cycles",
                                 path_str
-                            ),
-                            Some(
-                                "Computed state variables cannot form dependency cycles"
-                                    .to_string(),
-                            ),
+                            )),
                             crate::error::ErrorType::Validation,
                             location,
                         )
@@ -3926,8 +3928,8 @@ impl<'a> TypeInference<'a> {
                     context: Box::new(
                         crate::error::ErrorContext::new(
                             format!(
-                                "Computed state '{}' declares type {} but body returns {}",
-                                context_name, expected_ty, actual
+                                "Computed state '{}' body returns {}, expected {}",
+                                context_name, actual, expected_ty
                             ),
                             Some(format!(
                                 "Change the return expression to match the declared type {}",
@@ -4013,6 +4015,28 @@ impl<'a> TypeInference<'a> {
                 location,
             } => {
                 let tast_expression = self.infer_expression(expression)?;
+                // APB-01 (batch 3, Third way): only a target with no result
+                // heads an apply block; a dropped result is a mistake.
+                if let Some(target) = crate::hir::apply_block_sites::target_at(location) {
+                    if !matches!(
+                        tast_expression.expr_type,
+                        ConcreteType::Null | ConcreteType::Undefined | ConcreteType::Unknown
+                    ) {
+                        self.errors.push(CompilerError::type_error_with_code(
+                            format!(
+                                "`{}:` returns {}, so it cannot head an apply block: each result would be dropped",
+                                target,
+                                tast_expression.expr_type.source_name(Some(self.symbol_table))
+                            ),
+                            Some(format!(
+                                "call `{}(...)` where its result is used, one call per value",
+                                target
+                            )),
+                            Some(location.clone()),
+                            "SEM001",
+                        ));
+                    }
+                }
                 Ok(TastStatement::Expression {
                     expression: tast_expression,
                     location: location.clone(),
@@ -4183,7 +4207,24 @@ impl<'a> TypeInference<'a> {
                                     | ConcreteType::Unknown
                             ) =>
                         {
-                            self.errors.push(CompilerError::type_error(
+                            let in_start = matches!(
+                                self.return_role(),
+                                AssignRole::Return { ref function } if function == "start"
+                            );
+                            if in_start {
+                                // FUNC007 (decision 1.10, FUN-01): `start:`
+                                // returns no value; a bare `return` ends it.
+                                self.errors.push(CompilerError::type_error_with_code(
+                                    "`start:` returns no value",
+                                    Some(
+                                        "this return gives a value: write `return` without one"
+                                            .to_string(),
+                                    ),
+                                    Some(location.clone()),
+                                    "FUNC007",
+                                ));
+                            } else {
+                                self.errors.push(CompilerError::type_error(
                                 format!(
                                     "A void function cannot return a value (got {})",
                                     tast_expr.expr_type.source_name(Some(self.symbol_table))
@@ -4194,6 +4235,7 @@ impl<'a> TypeInference<'a> {
                                 ),
                                 Some(location.clone()),
                             ));
+                            }
                         }
                         Some(expected_return_type) => {
                             let role = self.return_role();
@@ -4324,6 +4366,7 @@ impl<'a> TypeInference<'a> {
                 location,
             } => {
                 // Infer iterable type
+                self.reject_untyped_empty_literal(iterable);
                 let tast_iterable = self.infer_expression(iterable)?;
 
                 // `iterate x in items` walks a list (a range is a list of
@@ -4663,6 +4706,26 @@ impl<'a> TypeInference<'a> {
                 location,
             } => {
                 let mut tast_expression = self.infer_expression(expression)?;
+
+                // ASY-10 (batch 3): a future of nothing cannot be read; the
+                // call is a `background` call.
+                let void_declared = matches!(declared_type, Some(crate::hir::HirType::Void));
+                if void_declared
+                    || matches!(
+                        tast_expression.expr_type,
+                        ConcreteType::Null | ConcreteType::Undefined
+                    )
+                {
+                    self.errors.push(CompilerError::type_error_with_code(
+                        format!(
+                            "`later {}` needs a value, but this call returns nothing",
+                            variable
+                        ),
+                        Some("run a call with no result with `background f()`".to_string()),
+                        Some(location.clone()),
+                        "SEM001",
+                    ));
+                }
 
                 // `later T x = start f()` (ASY-01): the value is checked
                 // against the written type like any declaration. The old
@@ -5661,6 +5724,7 @@ impl<'a> TypeInference<'a> {
         index: &ResolvedHirExpression,
         location: &SourceLocation,
     ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
+        self.reject_untyped_empty_literal(array);
         let tast_array = self.infer_expression(array)?;
         let tast_index = self.infer_expression(index)?;
         // IDX005 (decision 1.10, gap TYP-11): bracket access on a value
@@ -6131,6 +6195,7 @@ impl<'a> TypeInference<'a> {
         if method == super::tast::TYPE_TEST_METHOD {
             return self.infer_type_test_expression(receiver, arguments, location);
         }
+        self.reject_untyped_empty_literal(receiver);
         let tast_receiver = self.infer_expression(receiver)?;
         self.note_migrate_type(location, &tast_receiver.expr_type);
         self.reject_optional_receiver(
@@ -6621,6 +6686,32 @@ impl<'a> TypeInference<'a> {
         ))
     }
 
+    /// SEM026 (decision 1.12, LEX-17, EXP-12): an empty `[]` or `{}` where
+    /// no type is expected (a method's receiver, an index base, the source
+    /// of `iterate`) has no type to take.
+    fn reject_untyped_empty_literal(&mut self, expr: &ResolvedHirExpression) {
+        let empty = match expr {
+            ResolvedHirExpression::Array { elements, .. } => elements.is_empty(),
+            ResolvedHirExpression::Literal {
+                value: crate::ast::Value::List(elements),
+                ..
+            } => elements.is_empty(),
+            ResolvedHirExpression::ObjectLiteral { fields, .. } => fields.is_empty(),
+            _ => false,
+        };
+        if empty {
+            self.errors.push(CompilerError::type_error_with_code(
+                "this literal needs a declared type",
+                Some(
+                    "the type of this literal cannot be read from its items: declare a variable with a type, `list<string> names = []`"
+                        .to_string(),
+                ),
+                Some(expr.location().clone()),
+                "SEM026",
+            ));
+        }
+    }
+
     /// Record that the list literal `expr` is stored into `target`, so
     /// `infer_array_expression` can use the declared element type.
     fn expect_list_literal_target(&mut self, expr: &ResolvedHirExpression, target: &ConcreteType) {
@@ -6715,7 +6806,9 @@ impl<'a> TypeInference<'a> {
     ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
         // The element type the statement stores this literal into; for a
         // matrix, a row.
-        let expected_element = match self.list_literal_target.take() {
+        let raw_target = self.list_literal_target.take();
+        let has_target = raw_target.is_some();
+        let expected_element = match raw_target {
             Some(ConcreteType::Array(element)) => Some(*element),
             Some(ConcreteType::Matrix(element)) => Some(ConcreteType::Array(element)),
             _ => None,
@@ -6828,14 +6921,25 @@ impl<'a> TypeInference<'a> {
         if !stored_as_any {
             if let Some((current, index)) = mismatch {
                 let element = &tast_elements[index];
-                self.errors.push(CompilerError::type_error(
-                    format!(
-                        "List elements must share one type: found {} and {}",
-                        current, element.expr_type
-                    ),
-                    None,
-                    Some(element.location.clone()),
-                ));
+                let message = format!(
+                    "List elements must share one type: found {} and {}",
+                    current, element.expr_type
+                );
+                // SEM026 (decision 1.12, EXP-12): with no expected type the
+                // literal needs a declared one.
+                self.errors.push(if has_target {
+                    CompilerError::type_error(message, None, Some(element.location.clone()))
+                } else {
+                    CompilerError::type_error_with_code(
+                        format!("this literal needs a declared type: {}", message),
+                        Some(
+                            "declare the variable with a type, `list<any> items = [1, \"a\"]`"
+                                .to_string(),
+                        ),
+                        Some(element.location.clone()),
+                        "SEM026",
+                    )
+                });
             }
         }
 
@@ -8650,6 +8754,25 @@ impl<'a> TypeInference<'a> {
                         )
                     })
                 };
+                // FUNC012 (FUN-10): `4.double()` with a top-level function
+                // `double` is the same mistake on every receiver.
+                let standalone = self.symbol_table.lookup_symbol(method).is_some_and(|id| {
+                    !self.symbol_table.is_builtin(id)
+                        && self.symbol_table.get_symbol(id).is_some_and(|s| {
+                            matches!(
+                                s.kind,
+                                crate::resolver::symbol_table::SymbolKind::Function { .. }
+                            )
+                        })
+                });
+                if standalone {
+                    self.errors
+                        .push(CompilerError::method_call_on_standalone_function(
+                            method,
+                            location.clone(),
+                        ));
+                    return;
+                }
                 self.errors.push(CompilerError::semantic_error_with_code(
                     format!("Method '{}' not found on a {} value", method, type_name),
                     Some(hint),

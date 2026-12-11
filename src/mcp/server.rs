@@ -2197,7 +2197,7 @@ A class with no written constructor gets an automatic one taking its fields in o
 arguments work: `Point(x: 1, y: 2)`. `Point()` with no arguments needs a starting value on
 every field (FUNC002 otherwise). A written constructor always has a body and must set every
 field that has no starting value on every path (CLASS012). When the parent has a written
-constructor, the child's constructor calls `base(...)` (or `base()`) itself (CLASS009).
+constructor, the child's constructor calls `base(...)` (or `base()`) itself (CLASS011).
 A function or method with a result always writes `return` (the last line is never returned
 by itself, FUNC004). Functions are not values: there is no `handler` type.
 

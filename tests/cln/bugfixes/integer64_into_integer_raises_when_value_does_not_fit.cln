@@ -35,8 +35,8 @@ start:
 	any data = json.textToData("{\"n\": 5000000000, \"m\": 77}")
 	integer:32 e = data.n.asInteger().toInteger() onError -4
 	print(e)
-	integer:32 f = big.toInteger() onError:
-		print("caught: " + error)
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow
+	narrowOrReport(big)
 	integer:32 g = data.m.asInteger().toInteger() onError 0
 	print(g)
 	integer:32 h = data.n.asInteger().toInteger() onError -5
@@ -45,5 +45,11 @@ start:
 	print(wide)
 
 functions:
+	void narrowOrReport(integer value)
+		integer:32 f = value.toInteger() onError:
+			print("caught: " + error)
+			return
+		print(f)
+
 	integer:32 takeInteger32(integer:32 value)
 		return value

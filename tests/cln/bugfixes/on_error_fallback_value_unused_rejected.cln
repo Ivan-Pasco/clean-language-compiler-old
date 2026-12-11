@@ -1,0 +1,15 @@
+// Test: bugfixes/on_error_fallback_value_unused_rejected
+// Grammar: on_error_statement
+// Semantic: ERR-08 — a fallback value on a call whose value is not used does nothing
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SYN002]: a fallback value after `onError` does nothing here
+
+start:
+	save() onError 0
+	print("ok")
+
+functions:
+	void save()
+		error("no")

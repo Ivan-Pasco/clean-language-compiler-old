@@ -39,5 +39,6 @@ start:
 	number g = "-1e999".toNumber() onError -7.0
 	print(g)
 	string big = "1e999"
-	number h = big.toNumber() onError:
+	// Updated: convergence decision 02-types-functions-modules.md ERR-06/ERR-09 — a handler guarding a used value ends the flow; one that falls through guards a value that is not used
+	big.toNumber() onError:
 		print("caught: " + error)

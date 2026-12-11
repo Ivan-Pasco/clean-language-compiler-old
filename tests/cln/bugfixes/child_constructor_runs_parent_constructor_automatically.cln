@@ -1,5 +1,5 @@
-// Test: bugfixes/child_constructor_runs_parent_constructor_automatically
-// Semantic: semantic-rules.md CLASS009 — a child constructor that does not
+// Test: bugfixes/child_constructor_runs_parent_constructor_automatically  (Updated: convergence decision 01-core-syntax 1.10 (CLS-05, CON-07): class codes renumbered to the new ones)
+// Semantic: semantic-rules.md CLASS011 — a child constructor that does not
 //   call base(...) runs the parent's constructor first when that
 //   constructor takes no arguments (spec decision C3,
 //   15-classes-and-objects.md "Calling the Parent Constructor")

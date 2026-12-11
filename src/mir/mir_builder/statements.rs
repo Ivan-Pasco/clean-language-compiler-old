@@ -418,6 +418,11 @@ impl MirBuilder {
                 // Add to current scope
                 if let Some(current_scope) = context.scope_stack.last_mut() {
                     current_scope.insert(name.clone(), value_id);
+                    // The object `fromData` fills is the `this` of the class's
+                    // `always:` checks run before it is returned (TYP-18).
+                    if name == super::from_data::RESULT_LOCAL {
+                        current_scope.insert("this".to_string(), value_id);
+                    }
                 }
 
                 // Create local variable entry (skip for Array without initializer - already created)
@@ -2085,9 +2090,14 @@ impl MirBuilder {
                         },
                     );
                 } else {
-                    return Err(vec![CompilerError::validation_error(
-                        "break statement used outside of a loop",
-                        location.clone(),
+                    return Err(vec![CompilerError::semantic_error_with_code(
+                        "`break` is outside a loop",
+                        Some(
+                            "there is no loop here to leave; `return` ends the function"
+                                .to_string(),
+                        ),
+                        Some(location.clone()),
+                        "SEM027",
                     )]);
                 }
             }
@@ -2118,9 +2128,14 @@ impl MirBuilder {
                         },
                     );
                 } else {
-                    return Err(vec![CompilerError::validation_error(
-                        "continue statement used outside of a loop",
-                        location.clone(),
+                    return Err(vec![CompilerError::semantic_error_with_code(
+                        "`continue` is outside a loop",
+                        Some(
+                            "there is no loop here to continue; `return` ends the function"
+                                .to_string(),
+                        ),
+                        Some(location.clone()),
+                        "SEM027",
                     )]);
                 }
             }

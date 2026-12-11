@@ -1,0 +1,15 @@
+// Test: bugfixes/later_on_void_call_rejected
+// Grammar: later_assignment
+// Semantic: ASY-10 — `later` needs a value; a call with no result is a `background` call (batch 3)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SEM001]: `later x` needs a value, but this call returns nothing
+
+start:
+	later integer x = start work()
+	print("ok")
+
+functions:
+	void work()
+		print("w")

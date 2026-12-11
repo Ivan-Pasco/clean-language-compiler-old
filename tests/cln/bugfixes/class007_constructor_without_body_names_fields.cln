@@ -1,6 +1,6 @@
-// Test: bugfixes/class007_constructor_without_body_names_fields
+// Test: bugfixes/class007_constructor_without_body_names_fields  (Updated: convergence decision 01-core-syntax 1.10 (CLS-05, CON-07): class codes renumbered to the new ones)
 // Grammar: class_declaration, constructor
-// Semantic: CLASS007 — a constructor without a body names the fields it
+// Semantic: CLASS008 — a constructor without a body names the fields it
 //   sets, so its parameters take the fields' names; a constructor with a
 //   body assigns from differently named parameters. A constructor without
 //   a body may be followed by the class's functions: block.

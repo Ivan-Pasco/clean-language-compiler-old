@@ -430,7 +430,7 @@ impl TokenParser {
                         }
                     }
 
-                    self.expect(&TokenKind::RightParen)?;
+                    self.expect_closing(&TokenKind::RightParen, &call_location)?;
                     self.paren_depth -= 1; // Exit call parentheses
 
                     // Convert expression to function call or method call
@@ -730,12 +730,13 @@ impl TokenParser {
                 crate::parser::THIS_NOT_USED_HELP,
             )),
             TokenKind::LeftParen => {
+                let open = self.current().location.clone();
                 self.bump();
                 self.paren_depth += 1; // Track that we're inside parentheses
                 self.skip_whitespace();
                 let expr = self.parse_expression()?;
                 self.skip_whitespace();
-                self.expect(&TokenKind::RightParen)?;
+                self.expect_closing(&TokenKind::RightParen, &open)?;
                 self.paren_depth -= 1; // Exit parentheses
                 Ok(expr)
             }

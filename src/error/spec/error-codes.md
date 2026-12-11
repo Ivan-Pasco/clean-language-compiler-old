@@ -51,7 +51,7 @@ Emitted during parsing. No semantic information is available at this stage — t
 | SYN001 | `InvalidToken` | Character is not valid in any lexical context; a declared name that starts with `_` | Error | semantic-rules.md §SYN001 |
 | SYN002 | `UnexpectedToken` | Token appears where the grammar does not allow it (includes a type/apply block at file top level, and a plugin block header attribute the block does not declare or that is given twice) | Error | semantic-rules.md §SYN002 |
 | SYN003 | `InvalidIndentation` | Spaces used instead of tabs, inconsistent nesting level, or a line more than one tab deeper than the line that opens its block (decision 1.11) | Error | semantic-rules.md §SYN003 |
-| SYN004 | `UnterminatedConstruct` | String literal, comment, or block not closed before end of file | Error | semantic-rules.md §SYN004 |
+| SYN004 | `UnterminatedConstruct` | String literal, comment, or block not closed before end of file; a `(`, `[` or `{` left open at the end of its line, or a parenthesis never closed (EXP-03) | Error | semantic-rules.md §SYN004 |
 | SYN005 | `MalformedConstruct` | Partial syntax structure is missing required elements | Error | semantic-rules.md §SYN005 |
 | SYN006 | `IndentationError` | Tab/space mixing detected, or indentation level is wrong for the block | Error | semantic-rules.md §SYN006 |
 | SYN007 | `SectionOutOfOrder` | Top-level sections appear out of the required order: `libraries → import → source → start → state and constant → can → class → functions → watch → tests` (decisions 1.11, 2.1, 2.2); a `build:` block after `start:`, or a second `build:` block in a file | Error | semantic-rules.md §SYN007 |
@@ -60,6 +60,7 @@ Emitted during parsing. No semantic information is available at this stage — t
 | SYN011 | `InvalidPlaceholder` | A placeholder holds more than a name or field path, or a `{` in text opens no valid placeholder (write `\{`) | Error | semantic-rules.md §SYN011 |
 | SYN012 | `SecondStartBlock` | A second `start:` block in a program | Error | semantic-rules.md §SYN012 |
 | SYN100 | `MissingSpecPath` | `spec` AI-metadata statement is missing its string-literal path | Error | semantic-rules.md §SYN100 |
+| SYN102 | `AbsoluteSpecPath` | A `spec` path is absolute; spec paths are relative to the project root (AI-01) | Error | semantic-rules.md §SYN102 |
 | SYN101 | `MissingIntentDescription` | Retired with the `intent` line (AI-07); `intent` is SYN002 | — | semantic-rules.md §SYN101 |
 
 ### Semantic Codes (SEM)
@@ -73,8 +74,8 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM003 | `SymbolRedefinition` | Function, class, state, computed state or `external:` name declared twice, or a function named like the start function (files of one namespace count as one scope; modules imported by name do not). A variable redeclared in one scope is SCOPE002 | Error | semantic-rules.md §SEM003 |
 | SEM004 | `InvalidOperationForType` | Operator or operation applied to an unsupported type (including an operator on a `T?`); a list type with both `.line` and `.pile`; `iterate` over something other than a list or text; a literal range `step 0`; on `bytes`: an operator other than `==` / `!=`, a comparison with `string`, a text form (`print`, `"{data}"`, `toString()`), an element assignment | Error | semantic-rules.md §SEM004 |
 | SEM005 | `AccessViolation` | Private member accessed from outside its allowed scope | Error | semantic-rules.md §SEM005 |
-| SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` | Error | semantic-rules.md §SEM006 |
-| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; another validation error with no specific code | Error | semantic-rules.md §SEM007 |
+| SEM006 | `InheritanceError` | A method override is invalid: its signature differs from the parent's public method, or it is not under `public:` (a `toString()` override included, STM-09) | Error | semantic-rules.md §SEM006 |
+| SEM007 | `UnresolvedName` | A name out of reach where it is written: the short name of a function or state of a module imported whole (write `utils.add()`), a class, function or state of a file this file does not import (`shared:` folder files included, MOD-17, MOD-19), a function a module does not define, a namespace that is not imported; `req` / `res` / `session` outside an endpoint handler; another validation error with no specific code (a `break` / `continue` outside a loop is SEM027) | Error | semantic-rules.md §SEM007 |
 | SEM008 | `InheritanceCycle` | Class inherits from itself directly or indirectly | Error | semantic-rules.md §SEM008 |
 | SEM009 | `InvalidTypeSpecification` | Type name does not refer to a valid type (`Undefined type '{name}'`) | Error | semantic-rules.md §SEM009 |
 | SEM010 | `InvalidMatchPattern` | Argument to `string.matches()` is not a string literal naming a pattern of the one pattern list (a validator `match:` rule is VAL003) | Error | semantic-rules.md §SEM010 |
@@ -86,6 +87,10 @@ Emitted during HIR validation, name resolution, and type checking.
 | SEM016 | `ArgumentTypeMismatch` | A `T?` passed for a parameter of a plain type `T` (other argument mismatches are SEM001) (number taken from the new project, decision 1.10) | Error | semantic-rules.md §SEM016 |
 | SEM022 | `NextItemWithoutBehavior` | `remove()` or `peek()` without an index on a list that is not `.line` or `.pile` (number taken from the new project) | Error | semantic-rules.md §SEM022 |
 | SEM023 | `AnyUsedWithoutConversion` | An `any` value used without a conversion: an operator, a condition, a method other than `typeName()` / `asX()`, a typed declaration, assignment, argument, return or list item, an index, a range bound, an `iterate` source (number taken from the new project) | Error | semantic-rules.md §SEM023 |
+| SEM024 | `OnErrorFallsThrough` | An `onError` handler guards a value that is used and can reach its end (ERR-06, ERR-07, ERR-09) | Error | semantic-rules.md §SEM024 |
+| SEM025 | `ClassNameTooShort` | A class name is one letter; one-letter type names are type parameters (CLS-04) | Error | semantic-rules.md §SEM025 |
+| SEM026 | `LiteralNeedsDeclaredType` | An empty or mixed list / pairs literal stands where no type is expected (LEX-17, EXP-12) | Error | semantic-rules.md §SEM026 |
+| SEM027 | `BreakOutsideLoop` | `break` or `continue` outside a loop (CF-01) | Error | semantic-rules.md §SEM027 |
 | SEM028 | `UnreachableAfterReturningBlock` | A statement follows a nested plugin block that returns from the function (an `html:` block without `var=`) (was SEM015 before 0.33.214) | Error | semantic-rules.md §SEM028 |
 | SEM029 | `ConstantNotFixed` | A constant of the top-level `constant:` section has a value not known at build time (not literals, operators and earlier constants), overflows or divides by zero, or a type other than integer, number, string, boolean (was SEM016 before 0.33.214) | Error | semantic-rules.md §SEM029 |
 
@@ -113,14 +118,15 @@ Emitted during HIR validation of function definitions and call sites.
 | FUNC002 | `ArgumentCountMismatch` | Argument count does not match parameter count | Error | semantic-rules.md §FUNC002 |
 | FUNC003 | `CallOnNonFunction` | Parenthesis-invocation of a non-function symbol | Error | semantic-rules.md §FUNC003 |
 | FUNC004 | `MissingReturn` | Non-void function has no return on some execution path, or ends with a value instead of `return` (automatic return was removed, decision 2.5 of batch 2) | Error | semantic-rules.md §FUNC004 |
-| FUNC005 | `EmptyReturnInNonVoid` | `return` with no value in a non-void function | Warning | semantic-rules.md §FUNC005 |
+| FUNC005 | `EmptyReturnInNonVoid` | `return` with no value in a non-void function (FUN-13) | Error | semantic-rules.md §FUNC005 |
 | FUNC006 | `StartBlockHasParameters` | The `start:` entry point block declares parameters | Error | semantic-rules.md §FUNC006 |
-| FUNC007 | — | **Retired.** `return <value>` in `start:` or a void function is SEM001 ("A void function cannot return a value"). The code is not reused. | — | semantic-rules.md §SEM001 |
+| FUNC007 | `StartReturnsValue` | `return <value>` in `start:` (FUN-01); in another void function it is SEM001 | Error | semantic-rules.md §FUNC007 |
 | FUNC008 | `UnknownNamedArgument` | Named argument label does not match any parameter name | Error | semantic-rules.md §FUNC008 |
 | FUNC009 | `DuplicateNamedArgument` | Same named argument label appears more than once in a call | Error | semantic-rules.md §FUNC009 |
 | FUNC010 | `PositionalAfterNamed` | Positional argument appears after a named argument in a call | Error | semantic-rules.md §FUNC010 |
 | FUNC011 | `NamedArgCoverageError` | Named argument count or coverage does not match parameter count | Error | semantic-rules.md §FUNC011 |
-| FUNC012 | `MethodCallOnStandaloneFunction` | Method syntax (`value.fn()`) used to call a function declared in a `functions:` block | Error | semantic-rules.md §FUNC012 |
+| FUNC012 | `MethodCallOnStandaloneFunction` | Method syntax (`value.fn()`) used to call a function declared in a `functions:` block, on any receiver, built-in types included (FUN-10) | Error | semantic-rules.md §FUNC012 |
+| FUNC013 | `DefaultBeforeRequired` | A parameter with a default comes before one without (FUN-09) | Error | semantic-rules.md §FUNC013 |
 
 ### Class Codes (CLASS)
 
@@ -130,15 +136,15 @@ Emitted during HIR validation of class definitions.
 |------|------|-------------------|----------|------------|
 | CLASS001 | `ParentClassNotFound` | Parent named in `is ParentName` is not a class defined in the program (also for a primitive such as `integer`) | Error | semantic-rules.md §CLASS001 |
 | CLASS002 | `DuplicateField` | Two fields in the same class share a name | Error | semantic-rules.md §CLASS002 |
-| CLASS003 | `DuplicateMethod` | Two methods in the same class share a name, or a class declares a second constructor | Error | semantic-rules.md §CLASS003 |
+| CLASS003 | `DuplicateMethod` | Two methods in the same class share a name, a field and a method share a name (CLS-15), or a class declares a second constructor | Error | semantic-rules.md §CLASS003 |
 | CLASS004 | `MissingConstructor` | Class with fields without starting values declares no constructor and gets no automatic one (parent in another file) | Warning | semantic-rules.md §CLASS004 |
-| CLASS005 | `FunctionHeaderOutOfOrder` | A `before:` / `after:` block is not at the top of a function body in that order, or is in `start:` or a test; an `ensure` after other statements | Error | semantic-rules.md §CLASS005 |
+| CLASS005 | `FunctionHeaderOutOfOrder` | A `description` is not the first line of a function body (FUN-06, AI-08); a `before:` / `after:` block is not at the top of a function body in that order, or is in `start:` or a test; an `ensure` after other statements | Error | semantic-rules.md §CLASS005 |
 | CLASS006 | `AlwaysConditionNotBoolean` | Expression inside an `always:` invariant block is not boolean | Error | semantic-rules.md §CLASS006 |
-| CLASS007 | `ParameterShadowsField` | A method parameter, or a parameter of a constructor with a body, has the name of a field of its class | Error | semantic-rules.md §CLASS007 |
-| CLASS008 | `MethodNeedsObject` | `ClassName.method()` calls a method that uses the object it runs on (a field, or a method of the object that does) | Error | semantic-rules.md §CLASS008 |
-| CLASS009 | `MissingBaseCall` | A child constructor does not call `base(...)` while the parent has a written constructor (decision 2.11 of batch 2), or a child of a parent with a constructor declares none | Error | semantic-rules.md §CLASS009 |
+| CLASS007 | `ResultNameTaken` | A parameter or variable is named `result` in a function with `after:` (CLASS011 before 0.33.231) | Error | semantic-rules.md §CLASS007 |
+| CLASS008 | `ParameterShadowsField` | A method parameter, or a parameter of a constructor with a body, has the name of a field of its class (CLASS007 before 0.33.231) | Error | semantic-rules.md §CLASS008 |
+| CLASS009 | `MethodNeedsObject` | `ClassName.method()` calls a method that uses the object it runs on (a field, or a method of the object that does) (CLASS008 before 0.33.231) | Error | semantic-rules.md §CLASS009 |
 | CLASS010 | `ContractSideEffect` | A contract condition performs I/O or changes state, directly or through a call | Error | semantic-rules.md §CLASS010 |
-| CLASS011 | `ResultNameTaken` | A parameter or variable is named `result` in a function with `after:` | Error | semantic-rules.md §CLASS011 |
+| CLASS011 | `MissingBaseCall` | A child constructor does not call `base(...)` while the parent has a written constructor (decision 2.11 of batch 2), or a child of a parent with a constructor declares none (CLASS009 before 0.33.231) | Error | semantic-rules.md §CLASS011 |
 | CLASS012 | `FieldNotSetByConstructor` | A written constructor leaves a field without a starting value unset on some path | Error | semantic-rules.md §CLASS012 |
 
 ### Index Access Codes (IDX)
@@ -149,7 +155,7 @@ Emitted by the type checker when bracket access is used.
 |------|------|-------------------|----------|------------|
 | IDX001 | `ArrayIndexNotInteger` | List or `bytes` bracket access uses a non-integer index | Error | semantic-rules.md §IDX001 |
 | IDX002 | `MatrixIndexNotInteger` | Matrix bracket access uses a non-integer index | Error | semantic-rules.md §IDX002 |
-| IDX003 | `PairsKeyNotString` | Pairs bracket access uses a non-string key | Error | semantic-rules.md §IDX003 |
+| IDX003 | `PairsKeyNotString` | Pairs bracket access uses a non-string key, or a `pairs` type names a key type other than `string` (TYP-08) | Error | semantic-rules.md §IDX003 |
 | IDX004 | `IndexOnNonIndexable` | Bracket access on a type that is not `list`, `matrix`, `pairs`, or `any` | Error | semantic-rules.md §IDX004 |
 | IDX005 | `IndexOnNone` | Bracket access on a `T?` that may be `none` there (number taken from the new project, decision 1.10) | Error | semantic-rules.md §IDX005 |
 
@@ -165,6 +171,7 @@ Emitted during HIR validation (compile-time) and during WASM execution (runtime)
 | STATE004 | `ComputedStateAssignment` | Assignment to a computed state variable (which is read-only) | Error | semantic-rules.md §STATE004 |
 | STATE005 | `StateAlwaysNotBoolean` | A line of the `always:` block of `state:` is not boolean | Error | semantic-rules.md §STATE005 |
 | STATE006 | `ComputedChangesState` | A computed state body assigns a state variable, writes one of its elements or changes it in place | Error | semantic-rules.md §STATE006 |
+| STATE007 | `StateChangedOutsideItsFile` | Code in another file assigns, element-writes or changes in place a state variable of an imported file (MOD-16, STA-04) | Error | semantic-rules.md §STATE007 |
 
 ### Import Codes (IMPORT)
 
@@ -313,14 +320,13 @@ The following code numbers are reserved for future use. Do not assign them witho
 | Range | Status |
 |-------|--------|
 | SYN010, SYN013–SYN099 | Reserved |
-| SYN102–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
-| SEM017–SEM021, SEM024–SEM027, SEM030–SEM099 | Reserved (SEM015, SEM016, SEM022 and SEM023 take the new project's numbers; SEM024–SEM027 are the new project's) |
+| SYN103–SYN199 | Reserved (extension range for AI-metadata syntax codes) |
+| SEM017–SEM021, SEM030–SEM099 | Reserved (SEM015, SEM016 and SEM022–SEM027 take the new project's numbers) |
 | SCOPE008–SCOPE099 | Reserved |
-| FUNC007 | Retired (now SEM001); never reassigned |
-| FUNC013–FUNC099 | Reserved |
+| FUNC014–FUNC099 | Reserved |
 | CLASS013–CLASS099 | Reserved |
 | IDX006–IDX099 | Reserved |
-| STATE007–STATE099 | Reserved |
+| STATE008–STATE099 | Reserved |
 | IMPORT003 | Retired (single-function imports removed); never reassigned |
 | IMPORT007–IMPORT099 | Reserved |
 | PLUGIN003 | Assigned — `PluginExpansionFailed` (plugin-contract.md §5.4) |

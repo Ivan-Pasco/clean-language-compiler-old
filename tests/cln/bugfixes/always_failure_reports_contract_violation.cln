@@ -21,14 +21,16 @@ start:
 	print("not reached")
 
 class Account
+	// Updated: convergence decision 02-types-functions-modules.md CON-09 — `always:` comes first in the class body
+	always:
+		balance >= 0
+
 	public:
 		integer balance
 
 	constructor(integer opening)
 		balance = opening
 
-	always:
-		balance >= 0
 
 	functions:
 		public:

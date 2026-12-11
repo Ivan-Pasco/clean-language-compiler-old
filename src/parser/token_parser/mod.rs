@@ -969,6 +969,47 @@ impl TokenParser {
         }
     }
 
+    /// Expect the bracket that closes one opened at `open`. When the closing
+    /// bracket is missing and the expression has already run onto a later
+    /// line, the bracket is never closed: SYN004 at the opening bracket
+    /// (decision 1.10, EXP-03).
+    pub(super) fn expect_closing(
+        &mut self,
+        kind: &TokenKind,
+        open: &crate::ast::SourceLocation,
+    ) -> Result<Token, CompilerError> {
+        if !self.check(kind) {
+            let current = self.current().clone();
+            let later_line =
+                current.location.line > open.line || matches!(current.kind, TokenKind::Eof);
+            if later_line {
+                // The rest of the line belongs to the broken expression:
+                // skip it so recovery starts on the next line.
+                while !matches!(
+                    self.current_kind(),
+                    TokenKind::Newline | TokenKind::Eof | TokenKind::Dedent(_)
+                ) {
+                    self.bump();
+                }
+                let what = match kind {
+                    TokenKind::RightParen => "parenthesis",
+                    TokenKind::RightBracket => "bracket",
+                    _ => "brace",
+                };
+                return Err(CompilerError::syntax_error_with_code(
+                    format!("this {} is never closed", what),
+                    Some(format!(
+                        "opened here; close it before the expression ends (found {:?} on line {})",
+                        current.kind, current.location.line
+                    )),
+                    Some(open.clone()),
+                    "SYN004",
+                ));
+            }
+        }
+        self.expect(kind)
+    }
+
     /// At the first token of a possible framework block header (after any
     /// `@attribute` prefixes): `Some(is_plugin_keyword)` when it is one,
     /// `None` otherwise. Mirrors the top-level block detection.

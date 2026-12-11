@@ -1,0 +1,12 @@
+// Test: bugfixes/syn004_unclosed_parenthesis
+// Grammar: primary (parenthesized expression), call arguments
+// Semantic: SYN004 — a parenthesis never closed (decision 1.10, EXP-03)
+// Fixed in: compiler 0.33.231
+// Expected output:
+// Expected error:
+//   error[SYN004]: this parenthesis is never closed
+//   syn004_unclosed_parenthesis.cln:11:
+
+start:
+	integer a = (1 + 2
+	print(a)
