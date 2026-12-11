@@ -1,25 +1,20 @@
+// Test: spec_compliance/testing/object_tests_spec
+// Grammar: tests_block, named_test, body_test, assert_statement (grammar.ebnf §6.14)
+// Semantic: docs/language/testing.md "Testing Object Methods"
+// Requirement: a tests: block can verify object creation and state.
+// Fixed: was a `tests:` block inside `class Rectangle` with `10 + 20 = 30`; spec requires a
+//        top-level `tests:` block and `==` in one-line tests (decision TST-01), and the
+//        tests now build objects instead of plain arithmetic.
+// Expected output:
+//   ✅ coordinate sum: Point(10, 20).sum() == 30 (PASS)
+//   ✅ area calculation: Rectangle(5, 10).area() == 50 (PASS)
+//   ✅ perimeter formula: Rectangle(5, 10).perimeter() == 30 (PASS)
+//   ✅ two points keep their own state (PASS)
+//   Test Results: 4 passed, 0 failed, 4 total
+
 start:
-	// Test Point at runtime
 	Point p = Point(10, 20)
-	print("Point x: " + p.getX().toString())
-	print("Point y: " + p.getY().toString())
 	print("Point sum: " + p.sum().toString())
-
-	// Test Rectangle at runtime
-	Rectangle r = Rectangle(5, 10)
-	print("Rectangle area: " + r.area().toString())
-	print("Rectangle perimeter: " + r.perimeter().toString())
-
-	// Multiple objects
-	Point p1 = Point(1, 2)
-	Point p2 = Point(3, 4)
-	print("P1 sum: " + p1.sum().toString())
-	print("P2 sum: " + p2.sum().toString())
-
-	print("Object tests specification completed")
-// Spec Section: 7 - Testing Framework
-// Tests: Testing object creation and properties
-// Requirement: Test block can verify object state
 
 class Point
 	integer x
@@ -56,8 +51,14 @@ class Rectangle
 			integer perimeter()
 				return 2 * (width + height)
 
-	tests:
-		"coordinate sum": 10 + 20 = 30
-		"area calculation": 5 * 10 = 50
-		"perimeter formula": 2 * (5 + 10) = 30
-
+tests:
+	"coordinate sum": Point(10, 20).sum() == 30
+	"area calculation": Rectangle(5, 10).area() == 50
+	"perimeter formula": Rectangle(5, 10).perimeter() == 30
+	"two points keep their own state":
+		Point p1 = Point(1, 2)
+		Point p2 = Point(3, 4)
+		assert p1.sum() == 3
+		assert p2.sum() == 7
+		assert p1.getX() == 1
+		assert p2.getY() == 4

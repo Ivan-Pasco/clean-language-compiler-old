@@ -75,6 +75,18 @@ pub const MATRIX_NUMBER_FUNCTIONS: &[&str] = &[
 /// Names of the matrix functions that return an i32 count.
 pub const MATRIX_COUNT_FUNCTIONS: &[&str] = &["matrix.rows", "matrix.cols"];
 
+/// `matrix.__check_row(matrix, index)`: stops the program (the trap RUN022)
+/// with "row index <i> is outside a matrix of <n> rows" unless
+/// `0 <= index < rows`. Called before `A[i]` reads a row (#177).
+pub const MATRIX_CHECK_ROW: &str = "matrix.__check_row";
+
+/// `matrix.__check_column(row, index)`: the same for a column index,
+/// "column index <j> is outside a matrix of <n> columns", before `A[i][j]`.
+pub const MATRIX_CHECK_COLUMN: &str = "matrix.__check_column";
+
+/// The bounds checks: they stop the program, they never raise.
+pub const MATRIX_CHECK_FUNCTIONS: &[&str] = &[MATRIX_CHECK_ROW, MATRIX_CHECK_COLUMN];
+
 /// Function indices and message pointers the bodies call.
 #[derive(Clone, Copy)]
 struct Env {
@@ -954,11 +966,84 @@ impl Env {
     }
 }
 
+/// `(list, index)`: when `index` is outside `0..length` (one unsigned
+/// compare covers a negative index), print
+/// "error[RUN022]: <what> index <i> is outside a matrix of <n> <unit>" and
+/// stop the program (decision 2.1). The list is a matrix (its rows) or one
+/// of its rows (its columns).
+fn gen_index_check(
+    err_fatal: u32,
+    int64_to_string: u32,
+    concat: u32,
+    prefix: u32,
+    middle: u32,
+    suffix: u32,
+) -> Code {
+    vec![
+        get(1),
+        get(0),
+        Instruction::I32Load(mem(0, 2)),
+        Instruction::I32GeU,
+        Instruction::If(BlockType::Empty),
+        Instruction::I32Const(prefix as i32),
+        get(1),
+        Instruction::I64ExtendI32S,
+        Instruction::Call(int64_to_string),
+        Instruction::Call(concat),
+        Instruction::I32Const(middle as i32),
+        Instruction::Call(concat),
+        get(0),
+        Instruction::I32Load(mem(0, 2)),
+        Instruction::I64ExtendI32S,
+        Instruction::Call(int64_to_string),
+        Instruction::Call(concat),
+        Instruction::I32Const(suffix as i32),
+        Instruction::Call(concat),
+        Instruction::Call(err_fatal),
+        Instruction::Unreachable,
+        Instruction::End,
+    ]
+}
+
 /// Register every matrix function. Runs after the list operations
 /// (`__malloc`) and the error runtime (`__err_raise`).
 pub fn register_functions(codegen: &mut CodeGenerator) -> Result<(), CompilerError> {
     let mut env = Env::new(codegen)?;
     let i32x = |n: usize| vec![WasmType::I32; n];
+
+    let int64_to_string = codegen
+        .get_function_index("__int64_to_string")
+        .ok_or_else(|| missing("__int64_to_string"))?;
+    let concat = codegen
+        .get_function_index("__string_concat")
+        .ok_or_else(|| missing("__string_concat"))?;
+    let middle = codegen.get_or_create_string_offset(" is outside a matrix of ")?;
+    for (name, prefix, suffix) in [
+        (MATRIX_CHECK_ROW, "error[RUN022]: row index ", " rows"),
+        (
+            MATRIX_CHECK_COLUMN,
+            "error[RUN022]: column index ",
+            " columns",
+        ),
+    ] {
+        let prefix = codegen.get_or_create_string_offset(prefix)?;
+        let suffix = codegen.get_or_create_string_offset(suffix)?;
+        register_stdlib_function_with_locals(
+            codegen,
+            name,
+            &i32x(2),
+            None,
+            &[],
+            gen_index_check(
+                env.err_fatal,
+                int64_to_string,
+                concat,
+                prefix,
+                middle,
+                suffix,
+            ),
+        )?;
+    }
 
     let (frame, body) = gen_cols_checked();
     env.cols_checked = register_stdlib_function_with_locals(

@@ -48,10 +48,10 @@ The compiler generates WASM imports — it does NOT implement runtime functions.
 
 ### Compiler Built-ins (`src/resolver/symbol_table.rs`) — What Belongs Here
 
-The built-in functions, classes and namespaces are registered in the resolver's global symbol table (`GlobalSymbolTable::add_builtins`); MCP `list_builtins` reads the same table. `src/builtins/registry.rs` only holds the `BuiltinType` enum used by the bridge-function ABI.
+The built-in functions and namespaces are registered in the resolver's global symbol table (`GlobalSymbolTable::add_builtins`); MCP `list_builtins` reads the same table. `src/builtins/registry.rs` only holds the `BuiltinType` enum used by the bridge-function ABI.
 
 - Global functions: print, printl, println, input, input_integer, input_number, input_string, input_yesNo, error (bare abs/sqrt/pow/min/max/toString are not built-ins — use `math.*` and `.toString()`, spec 17 one-name rule)
-- Static class: Integer.parse
+- No built-in classes: text becomes a number with `.toInteger()` / `.toNumber()` (`Integer.parse` was removed, #183)
 - Lowercase namespaces (18 in 0.33.189): math.*, string.*, list.*, json.*, validator.*, input.*, file.*, fs.*, http.*, crypto.*, jwt.*, db.*, auth.*, req.*, session.*, server.*, env.*, time.*
 - Mostly pure WASM (implemented in the module): string.*, list.*, json.*, validator.*, math.* — but some math functions are host imports (e.g. `math.sin` → `math_sin`), as are `print`, `input` and number/text conversions (`float_to_string`, ...)
 - I/O namespaces (file.*, fs.*, http.*, crypto.*, jwt.*, db.*, ...) are names the compiler registers so it can type calls; they lower to bridge imports that the host implements. The compiler emits the import, never the implementation.

@@ -351,15 +351,15 @@ Not available in the old toolchain. There are no memory tiers; running out of me
 | RUN003 | `ArithmeticError` | trap | Integer `/` or `%` by zero, integer `^` with base 0 and a negative exponent (`error[RUN003]: division by zero`) |
 | RUN004 | `ReferenceError` | trap | `!` applied to `none` (``error[RUN004]: Reference error: `!` was applied to none``) |
 | RUN005 | `AssertionFailure` | trap | A contract was false: `before:`, `after:`, a class's or a state's `always:` (`error[RUN005]: Contract violation: before failed at f:7`) |
-| RUN006 | `JsonParseError` | failure | `json.textToData` on malformed JSON no other code covers |
+| RUN006 | `JsonParseError` | failure | `json.textToData` on malformed JSON no other code covers, including text that ends where a value should start (`{"a":`) |
 | RUN007 | `JsonInvalidNumber` | failure | `json.textToData`: an invalid number, or one outside the 64-bit float range |
 | RUN008 | `JsonInvalidString` | failure | `json.textToData`: a bad escape, a control character, a lone surrogate, or text that is not UTF-8 |
-| RUN009 | `JsonInvalidStructure` | failure | `json.textToData`: a misplaced or missing `,` `:` `]` `}`, or text after the value |
+| RUN009 | `JsonInvalidStructure` | failure | `json.textToData`: a misplaced or missing `,` `:` `]` `}` (also when the text ends where one should come, `{"a":1`), or text after the value |
 | RUN010 | `JsonDepthExceeded` | failure | `json.textToData`: nesting deeper than 1000 levels |
 | RUN012 | `IntegerOverflow` | trap | Integer overflow of `+`, `-`, `*`, `^`, unary `-`, `math.abs` and `MIN / -1` (`error[RUN012]: integer overflow`) |
 | RUN013 | `InvalidIntegerConversion` | failure | `.toInteger()` of a number that is NaN or does not fit the integer type (`NaN does not fit in integer`); `onError` handles it and `error.code` is `"RUN013"` |
 | RUN021 | `AnyConversionFailed` | failure | A conversion out of `any` (`asInteger()` and its siblings, `ClassName.fromData`) found a type tag it does not accept (`expected integer, got string`) |
-| RUN022 | `IndexOutOfRange` | trap | A list or `bytes` index outside `0` to `length() - 1`, `first()` / `last()` of an empty list; a text position outside the text for `charAt`, `charCodeAt`, `substring` (`error[RUN022]: index 5 is outside a list of length 3`). A matrix row index out of range also says "list" (open bug, issue filed) |
+| RUN022 | `IndexOutOfRange` | trap | A list or `bytes` index outside `0` to `length() - 1`, `first()` / `last()` of an empty list; a text position outside the text for `charAt`, `charCodeAt`, `substring` (`error[RUN022]: index 5 is outside a list of length 3`); a matrix row or column index outside the matrix (`row index 5 is outside a matrix of 2 rows`) |
 | RUN023 | `MatrixSizeMismatch` | trap | Matrix sizes that do not fit (`error[RUN023]: matrix sizes do not match`, `matrix is not square`, `matrix rows differ in length`) |
 
 A failure with one of these codes gives `error.code` the code as text (`"RUN006"`, `"RUN013"`, `"RUN021"`). Every other failure — `error(...)`, a failed `file.*` or `http.*` call — has `error.code` equal to `none`. A host function's failure is a failure of the call ([Host Bridge](../../spec/platform/HOST_BRIDGE.md)); the bridge's own result codes (`VALIDATION_ERROR`, `FS_ERROR`, `CONNECTION_ERROR`, ...) stay inside the host and are not `RUN` codes.

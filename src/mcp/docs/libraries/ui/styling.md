@@ -83,6 +83,8 @@ There is no Clean theme block and nothing is linked automatically. A `styles <Na
 They are browser-only: a call reached from server code is a compile error ([Architecture §31.3](architecture.md#313-one-world-per-build)).
 
 ```clean
+libraries: ui
+
 functions:
 	void applyDarkMode()
 		ui.setCssVar("--color-surface-base", "oklch(8% 0 0)")

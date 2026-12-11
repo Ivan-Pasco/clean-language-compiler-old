@@ -1,12 +1,14 @@
 // Test: validation/class005_ensure_ordering
-// Grammar: ensure_statement
-// Semantic: CLASS005
-// Rejected: ensure must appear before other statements
+// Grammar: contract_header, after_block (grammar.ebnf §6.2c)
+// Semantic: CLASS005 (docs/language/semantics.md: a `before:` or `after:` block after code)
+// Rejected: an `after:` block must come before the function's code
 // Fixed in: compiler 0.33.184
+// Fixed: the expected text named `ensure`; spec requires `before:`/`after:` (`ensure` is
+//        SYN002), and the file already used them, so only the expected message changed.
+//        Fixture of tests/test_negative_compilation.rs (class005_ensure_ordering_rejected).
 // Expected output:
 // Expected error:
-//   CLASS005
-//   `ensure` must appear before other statements
+//   error[CLASS005]: `after:` is out of place
 
 start:
 	print(divide(10, 2).toString())

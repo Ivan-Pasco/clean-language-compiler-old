@@ -2927,7 +2927,7 @@ functions:
 ```
 
 ### RUN006 — Json Parse Error
-**Condition:** `json.textToData` on malformed JSON that no more specific code covers (`tru`, empty text, a byte order mark). A failure: `JSON parse error: malformed JSON`. See [JSON Module](stdlib/core.md#parsing-json) and [Conformance Testing](stdlib/core.md#conformance-testing-for-standard-library-parsers).
+**Condition:** `json.textToData` on malformed JSON that no more specific code covers (`tru`, empty text, a byte order mark), including text that ends where a value should start (`{"a":`, `[1,`). A failure: `JSON parse error: malformed JSON`. See [JSON Module](stdlib/core.md#parsing-json) and [Conformance Testing](stdlib/core.md#conformance-testing-for-standard-library-parsers).
 
 ### RUN007 — Json Invalid Number
 **Condition:** An invalid number (`01`, `1e`, `.5`) or one outside the 64-bit float range. A failure: `JSON parse error: invalid number`.
@@ -2936,7 +2936,7 @@ functions:
 **Condition:** An invalid string (a bad escape, a control character, a lone surrogate) or text that is not UTF-8. A failure: `JSON parse error: invalid string`.
 
 ### RUN009 — Json Invalid Structure
-**Condition:** A misplaced or missing `,` `:` `]` `}`, a key that is not a string, or text after the value. A failure: `JSON parse error: invalid structure`. Duplicate keys are not an error: the last value wins (decision STD-48).
+**Condition:** A misplaced or missing `,` `:` `]` `}` (also when the text ends where one should come: `[1`, `{"a":1`), a key that is not a string, or text after the value. A failure: `JSON parse error: invalid structure`. Duplicate keys are not an error: the last value wins (decision STD-48).
 
 ### RUN010 — Json Depth Exceeded
 **Condition:** Array and object nesting deeper than 1000 levels (1000 parse). A failure: `JSON parse error: nesting deeper than 1000 levels`.
@@ -2993,7 +2993,7 @@ start:
 ### RUN022 — Index Out of Range
 **Condition:** A position outside its value. A trap.
 
-- A list read, written or shrunk at an index outside `0` to `length() - 1` (`items[i]`, `items[i] = v`, `items.remove(i)`): `error[RUN022]: index <i> is outside a list of length <n>`. A matrix row index outside the matrix gives the same list message (open bug, issue filed: it should name the matrix).
+- A list read, written or shrunk at an index outside `0` to `length() - 1` (`items[i]`, `items[i] = v`, `items.remove(i)`): `error[RUN022]: index <i> is outside a list of length <n>`. A matrix index outside the matrix names the matrix: `row index <i> is outside a matrix of <n> rows` (`A[i]`), `column index <j> is outside a matrix of <n> columns` (`A[i][j]`).
 - A text position outside the text: `charAt(i)` and `charCodeAt(i)` need `0 <= i < length()`, `substring(start, end)` needs `0 <= start <= end <= length()`: `index <i> is outside a text of length <n>`, or `substring end <e> is before its start <s>`. Nothing is clamped.
 - A `bytes` read `data[i]` outside `0` to `length() - 1`: `index <i> is outside bytes of length <n>`. `data.slice(start, end)` clamps and never traps.
 - `first()` or `last()` on an empty list: `index 0 is outside a list of length 0`.

@@ -2003,7 +2003,67 @@ fn compile_multi_file_impl(
 
 /// Discovery, plugin loading, per-module compilation, HIR merging,
 /// validation, resolution and type checking for a multi-file project.
+/// A diagnostic in code a plugin emitted for a block of the user's file is
+/// shown at that block (plugin-contract.md §5.4, #178).
 fn run_multi_file_frontend(
+    entry_path: &std::path::Path,
+    search_paths: Vec<std::path::PathBuf>,
+    opt_level: u8,
+    client_mode: bool,
+    release: bool,
+    given_registry: Option<std::sync::Arc<plugins::PluginRegistry>>,
+    entry_source_override: Option<&str>,
+) -> Result<MultiFileFrontend, Vec<CompilerError>> {
+    run_multi_file_frontend_stages(
+        entry_path,
+        search_paths,
+        opt_level,
+        client_mode,
+        release,
+        given_registry,
+        entry_source_override,
+    )
+    .map_err(|errors| errors.into_iter().map(locate_at_plugin_block).collect())
+}
+
+/// Move a diagnostic located in plugin-emitted code
+/// (`<plugin:NAME@FILE:LINE:COLUMN>`) to the user's block it was emitted
+/// for, and say that the code came from the plugin.
+fn locate_at_plugin_block(mut error: CompilerError) -> CompilerError {
+    let Some(location) = error.location_mut() else {
+        return error;
+    };
+    let Some(block) = ast::block_location_from_origin_marker(&location.file) else {
+        return error;
+    };
+    let plugin = ast::plugin_name_from_origin_marker(&location.file)
+        .unwrap_or_default()
+        .to_string();
+    let generated = format!("{}:{}", location.line, location.column);
+    *location = block;
+    let note = format!(
+        "in the code plugin '{plugin}' generated for this block (line {generated} of its output)"
+    );
+    match &mut error {
+        CompilerError::PluginError { message, .. } => {
+            message.push_str(&format!(" ({note})"));
+        }
+        CompilerError::Syntax { context }
+        | CompilerError::Type { context }
+        | CompilerError::Memory { context }
+        | CompilerError::Codegen { context }
+        | CompilerError::IO { context }
+        | CompilerError::Runtime { context }
+        | CompilerError::Validation { context }
+        | CompilerError::Module { context } => {
+            context.message.push_str(&format!(" ({note})"));
+        }
+        CompilerError::LexError(_) => {}
+    }
+    error
+}
+
+fn run_multi_file_frontend_stages(
     entry_path: &std::path::Path,
     search_paths: Vec<std::path::PathBuf>,
     opt_level: u8,

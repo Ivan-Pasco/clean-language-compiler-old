@@ -118,7 +118,9 @@ impl MirBuilder {
                     || crate::stdlib::host_failure_message(name).is_some()
                     // matrix sizes, shape, singular and overflow errors
                     || (name.starts_with("matrix.")
-                        && !matches!(name.as_str(), "matrix.rows" | "matrix.cols"))
+                        && !matches!(name.as_str(), "matrix.rows" | "matrix.cols")
+                        && !crate::stdlib::matrix_class::MATRIX_CHECK_FUNCTIONS
+                            .contains(&name.as_str()))
                     || name.starts_with(crate::typechecker::tast::INTEGER_FIT_PREFIX)
             }
             _ => false,

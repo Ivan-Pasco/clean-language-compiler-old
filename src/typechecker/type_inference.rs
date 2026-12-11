@@ -9208,16 +9208,6 @@ impl<'a> TypeInference<'a> {
                 Ok(ConcreteType::Boolean)
             }
 
-            // Integer static methods
-            ("Integer", "parse") => {
-                validate_arg_count(1, arg_count, &full_method_name)?;
-                Ok(ConcreteType::Integer)
-            }
-            ("Integer", "toString") => {
-                validate_arg_count(1, arg_count, &full_method_name)?;
-                Ok(ConcreteType::String)
-            }
-
             // Number static methods
             ("Number", "parse") => {
                 validate_arg_count(1, arg_count, &full_method_name)?;

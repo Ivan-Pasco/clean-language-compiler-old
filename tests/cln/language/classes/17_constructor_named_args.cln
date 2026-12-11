@@ -1,10 +1,11 @@
 // Test: language/classes/constructor_named_args
 // Grammar: named_argument = identifier ":" expression
 // Semantic: FUNC008, FUNC009, FUNC010, FUNC011
+// Both canonical and reversed named-arg construction produce identical objects.
+// Fixed: a note line sat inside the Expected-output block and was read as output.
 // Expected output:
 //   name: Fluffy age: 5
 //   name: Fluffy age: 5
-// (Both canonical and reversed named-arg construction produce identical objects.)
 
 start:
 	// Named args in canonical parameter order

@@ -1,27 +1,21 @@
-start:
-	// Test Counter at runtime
-	Counter c = Counter()
-	print("Initial value: " + c.getValue().toString())
+// Test: spec_compliance/testing/method_tests_spec
+// Grammar: tests_block, named_test, body_test, assert_statement (grammar.ebnf §6.14)
+// Semantic: docs/language/testing.md "Testing Object Methods" (a test calls public methods)
+// Requirement: a tests: block can verify class method behavior.
+// Fixed: was a `tests:` block inside `class Calculator` with `2 + 2 = 4`; spec requires a
+//        top-level `tests:` block and `==` in one-line tests (decision TST-01), and the
+//        tests now call the methods instead of plain arithmetic.
+// Expected output:
+//   ✅ basic arithmetic: Calculator().add(2, 2) == 4 (PASS)
+//   ✅ subtraction: Calculator().subtract(10, 3) == 7 (PASS)
+//   ✅ counter starts at zero: Counter().getValue() == 0 (PASS)
+//   ✅ counter counts increments (PASS)
+//   Test Results: 4 passed, 0 failed, 4 total
 
+start:
+	Counter c = Counter()
 	c.increment()
 	print("After increment: " + c.getValue().toString())
-
-	c.increment()
-	c.increment()
-	print("After 2 more increments: " + c.getValue().toString())
-
-	// Test Calculator at runtime
-	Calculator calc = Calculator()
-	integer sum = calc.add(15, 25)
-	print("calc.add(15, 25) = " + sum.toString())
-
-	integer diff = calc.subtract(100, 30)
-	print("calc.subtract(100, 30) = " + diff.toString())
-
-	print("Method tests specification completed")
-// Spec Section: 7 - Testing Framework
-// Tests: Testing class methods
-// Requirement: Test block can verify class method behavior
 
 class Counter
 	integer value
@@ -46,8 +40,13 @@ class Calculator
 			integer subtract(integer a, integer b)
 				return a - b
 
-	tests:
-		"basic arithmetic": 2 + 2 = 4
-		"subtraction": 10 - 3 = 7
-		"calculator pattern": 5 * 4 = 20
-
+tests:
+	"basic arithmetic": Calculator().add(2, 2) == 4
+	"subtraction": Calculator().subtract(10, 3) == 7
+	"counter starts at zero": Counter().getValue() == 0
+	"counter counts increments":
+		Counter c = Counter()
+		c.increment()
+		c.increment()
+		c.increment()
+		assert c.getValue() == 3

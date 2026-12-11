@@ -470,11 +470,7 @@ fn plan(source: &str, path: &str, sites: &[Site], only: Option<&str>) -> Planned
         }
         let location = &site.location;
         if !in_file(location, path) {
-            if let Some(plugin) = location
-                .file
-                .strip_prefix(crate::ast::PLUGIN_ORIGIN_PREFIX)
-                .and_then(|rest| rest.strip_suffix(crate::ast::PLUGIN_ORIGIN_SUFFIX))
-            {
+            if let Some(plugin) = crate::ast::plugin_name_from_origin_marker(&location.file) {
                 plugin_todos.insert((site.rule, plugin.to_string()));
             } else if location.file.starts_with("<plugin-fragment") {
                 plugin_todos.insert((site.rule, "a plugin".to_string()));

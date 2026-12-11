@@ -1,0 +1,14 @@
+// Test: bugfixes/text_to_integer_conversion
+// Grammar: method_call
+// Semantic: text.toInteger() is the one way to turn text into an integer
+//   (types/type-system.md; replaces the removed Integer.parse, #183)
+// Fixed in: compiler 0.33.240
+// Expected output:
+//   7
+//   -1
+
+start:
+	integer b = "7".toInteger()
+	print(b)
+	integer c = "x".toInteger() onError -1
+	print(c)

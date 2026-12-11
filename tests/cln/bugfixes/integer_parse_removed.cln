@@ -1,0 +1,13 @@
+// Test: bugfixes/integer_parse_removed
+// Grammar: method_call
+// Semantic: SEM002 — `Integer` is not a built-in class; text becomes a number
+//   with `text.toInteger()` (stdlib/core.md, one name per operation). The
+//   undocumented `Integer.parse` registration was removed (#183).
+// Fixed in: compiler 0.33.240
+// Expected output:
+// Expected error:
+//   error[SEM002]: Undefined variable 'Integer'
+
+start:
+	integer b = Integer.parse("7")
+	print(b)

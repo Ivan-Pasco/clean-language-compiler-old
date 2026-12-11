@@ -543,9 +543,6 @@ impl GlobalSymbolTable {
             self.builtins.insert(symbol_id);
         }
 
-        // Built-in static classes with methods
-        self.add_builtin_static_classes(global_scope);
-
         // Built-in namespace functions (e.g., math_sin for math.sin())
         self.add_builtin_namespace_functions(global_scope);
 
@@ -554,67 +551,6 @@ impl GlobalSymbolTable {
 
         // Built-in types are handled differently - they're part of HirType enum
         // Built-in methods are resolved dynamically based on receiver type
-    }
-
-    /// Add built-in static classes (Integer only - Math, StringUtils, String removed)
-    fn add_builtin_static_classes(&mut self, global_scope: ScopeId) {
-        // Integer class with static methods
-        let integer_class_id = self.create_symbol(
-            "Integer".to_string(),
-            SymbolKind::Class {
-                fields: Vec::new(),
-                methods: Vec::new(),
-                parent: None,
-            },
-            global_scope,
-            SourceLocation {
-                file: "<builtin>".to_string(),
-                line: 0,
-                column: 0,
-                byte_start: None,
-                byte_end: None,
-            },
-        );
-
-        let integer_methods = vec![("parse", vec![HirType::String], HirType::Integer)];
-
-        let mut integer_method_ids = Vec::new();
-        for (method_name, params, return_type) in integer_methods {
-            let method_id = self.create_symbol(
-                method_name.to_string(),
-                SymbolKind::Method {
-                    class_id: integer_class_id,
-                    parameters: params,
-                    return_type,
-                },
-                global_scope,
-                SourceLocation {
-                    file: "<builtin>".to_string(),
-                    line: 0,
-                    column: 0,
-                    byte_start: None,
-                    byte_end: None,
-                },
-            );
-            integer_method_ids.push(method_id);
-            self.builtins.insert(method_id);
-            // The method is reached through its class (`Integer.parse`), not
-            // by its bare name: leaving `parse` in the global scope made a
-            // user function named `parse` a duplicate (SEM003, #180).
-            if let Some(scope) = self.scopes.get_mut(&global_scope) {
-                if scope.symbols.get(method_name) == Some(&method_id) {
-                    scope.symbols.remove(method_name);
-                }
-            }
-        }
-
-        // Update Integer class with methods
-        if let Some(integer_symbol) = self.symbols.get_mut(&integer_class_id) {
-            if let SymbolKind::Class { methods, .. } = &mut integer_symbol.kind {
-                *methods = integer_method_ids;
-            }
-        }
-        self.builtins.insert(integer_class_id);
     }
 
     /// Generate a new unique symbol ID

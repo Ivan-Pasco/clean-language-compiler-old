@@ -573,10 +573,10 @@ JSON types map to Clean types as in [JSON Type Mapping](#json-type-mapping).
 
 | Code | Name | `error.message` | Example |
 |------|------|-----------------|---------|
-| `RUN006` | JsonParseError | `JSON parse error: malformed JSON` | `tru`, empty text |
+| `RUN006` | JsonParseError | `JSON parse error: malformed JSON` | `tru`, empty text, text that ends where a value should start (`{"a":`, `[1,`) |
 | `RUN007` | JsonInvalidNumber | `JSON parse error: invalid number` | `[01]`, `[1e]`, a number out of the 64-bit float range |
 | `RUN008` | JsonInvalidString | `JSON parse error: invalid string` | `["a\x"]`, a control character in a string, text that is not UTF-8 |
-| `RUN009` | JsonInvalidStructure | `JSON parse error: invalid structure` | `[1,]`, `{"a" 1}`, text after the value |
+| `RUN009` | JsonInvalidStructure | `JSON parse error: invalid structure` | `[1,]`, `{"a" 1}`, text after the value, text that ends where a `,` `:` `]` `}` should come (`[1`, `{"a":1`) |
 | `RUN010` | JsonDepthExceeded | `JSON parse error: nesting deeper than 1000 levels` | 1001 nested `[` |
 
 The browser runtimes give `RUN010` for deep text and `RUN006` for every other parse failure.

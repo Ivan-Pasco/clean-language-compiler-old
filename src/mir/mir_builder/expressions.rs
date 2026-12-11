@@ -4535,6 +4535,43 @@ impl MirBuilder {
 
                     // Regular array/matrix access uses GetElementPtr
                     _ => {
+                        // A row or column index outside a matrix stops the
+                        // program with a message that names the matrix
+                        // (RUN022, #177); the list check of the access below
+                        // then never fires.
+                        let matrix_check = match &array.expr_type {
+                            ConcreteType::Matrix(_) => {
+                                Some(crate::stdlib::matrix_class::MATRIX_CHECK_ROW)
+                            }
+                            _ => match &array.kind {
+                                TastExpressionKind::ArrayAccess { array: outer, .. }
+                                    if matches!(outer.expr_type, ConcreteType::Matrix(_)) =>
+                                {
+                                    Some(crate::stdlib::matrix_class::MATRIX_CHECK_COLUMN)
+                                }
+                                _ => None,
+                            },
+                        };
+                        if let Some(check) = matrix_check {
+                            self.add_instruction(
+                                context,
+                                MirInstruction {
+                                    dest: None,
+                                    operation: MirOperation::Call {
+                                        function: MirOperand::NamedFunction {
+                                            name: check.to_string(),
+                                            symbol_id: SymbolId(0),
+                                        },
+                                        arguments: vec![
+                                            MirOperand::Value(array_id),
+                                            MirOperand::Value(index_id),
+                                        ],
+                                    },
+                                    location: expression.location.clone(),
+                                },
+                            );
+                        }
+
                         // Use GetElementPtr for array access
                         let result_id = ValueId(context.function.next_value_id);
                         context.function.next_value_id += 1;

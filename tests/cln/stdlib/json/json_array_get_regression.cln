@@ -1,32 +1,40 @@
-// Regression test for JSON array .get() bug
-// Tests that accessing array elements by index works correctly for all indices
-// See: FIX_ARRAY_GET_BUG.md for original bug description
+// Test: stdlib/json/json_array_get_regression
+// Grammar: index_expression, member_access (reads on `any`)
+// Semantic: SEM023; docs/language/stdlib/core.md (JSON reads with dots and brackets)
+// Regression: reading JSON list elements by index must work for every index
+// (the original bug returned the wrong element for indices past 0).
+// Fixed: was `rows.get(0)` and `slug0.toString()` on `any` (SEM023); spec requires
+//        bracket reads `rows[0]` and an explicit conversion `.asString() onError ""`.
+// Expected output:
+//   Test 1 - item0.slug: first
+//   Test 1 - item1.slug: second
+//   Test 2 - index 0 slug: a
+//   Test 2 - index 1 slug: b
+//   Test 2 - index 2 slug: c
+//   Test 2 - index 3 slug: d
+//   All JSON array index tests passed
 
 start:
-	// Test 1: Simple array with objects
+	// Test 1: Simple list of objects
 	string jsonStr = "{\"rows\":[{\"slug\":\"first\",\"read_time\":5},{\"slug\":\"second\",\"read_time\":6}]}"
 	any parsed = json.textToData(jsonStr) onError none
 	any rows = parsed.rows
 
-	any item0 = rows.get(0)
-	any slug0 = item0.slug
-	print("Test 1 - item0.slug: " + slug0.toString())
+	string slug0 = rows[0].slug.asString() onError ""
+	print("Test 1 - item0.slug: " + slug0)
 
-	any item1 = rows.get(1)
-	any slug1 = item1.slug
-	print("Test 1 - item1.slug: " + slug1.toString())
+	string slug1 = rows[1].slug.asString() onError ""
+	print("Test 1 - item1.slug: " + slug1)
 
-	// Test 2: Nested data structure (like database response)
+	// Test 2: Nested data structure (like a database response)
 	string nestedJson = "{\"data\":{\"count\":4,\"rows\":[{\"slug\":\"a\",\"v\":1},{\"slug\":\"b\",\"v\":2},{\"slug\":\"c\",\"v\":3},{\"slug\":\"d\",\"v\":4}]}}"
 	any data = json.textToData(nestedJson) onError none
-	any dataObj = data.data
-	any nestedRows = dataObj.rows
+	any nestedRows = data.data.rows
 
 	integer i = 0
 	while i < 4
-		any article = nestedRows.get(i)
-		any slugField = article.slug
-		print("Test 2 - index " + i.toString() + " slug: " + slugField.toString())
+		string slugField = nestedRows[i].slug.asString() onError ""
+		print("Test 2 - index " + i.toString() + " slug: " + slugField)
 		i = i + 1
 
-	print("All JSON array .get() tests passed")
+	print("All JSON array index tests passed")

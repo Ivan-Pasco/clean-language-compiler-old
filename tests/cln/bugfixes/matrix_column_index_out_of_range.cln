@@ -1,0 +1,14 @@
+// Test: bugfixes/matrix_column_index_out_of_range
+// Grammar: index_expression (matrix[i][j])
+// Semantic: RUN022 — a matrix column index outside 0..columns-1 stops the
+//   program with a message that names the matrix (semantics.md RUN022, #177)
+// Fixed in: compiler 0.33.240
+// Expected output:
+//   2
+//   error[RUN022]: column index 7 is outside a matrix of 2 columns
+
+start:
+	matrix<number> m = [[1.0, 2.0], [3.0, 4.0]]
+	print(m[0][1])
+	integer i = 7
+	print(m[1][i])

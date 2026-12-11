@@ -1,6 +1,6 @@
 // Test: core/capabilities — claiming a capability that was never declared
 // Grammar: can_clause identifier resolution
-// Semantic: SEM012 (undefined capability) — semantic-rules.md §SEM012
+// Semantic: SEM012 (undefined capability) — docs/language/semantics.md §SEM012
 // Fixed in: compiler 0.33.184
 // Expected output:
 // Expected error:

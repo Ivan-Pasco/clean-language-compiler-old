@@ -1,15 +1,19 @@
 // Test: bridge/time_now_arithmetic
 // Grammar: function_declaration, binary_expression
-// Semantic: FUNC-001 bridge function return used in arithmetic
+// Semantic: time.now() returns an integer of Unix seconds (docs/language/stdlib/core.md "Time Module")
+// Fixed: was a placeholder output "(an integer representing now+900)" and an unneeded `libraries: auth`;
+//        the result is now the difference, which does not depend on the clock.
+// The time.* bridge needs a host: wasmtime_runner does not provide `_time_now`,
+// so this file only checks that the bridge result is usable in integer arithmetic.
+// Expected compile: success
 // Expected output:
-//   (an integer representing now+900)
-
-libraries: auth
 
 start:
 	print(compute_expiry())
 
 functions:
 	string compute_expiry()
-		integer expires_at = time.now() + 900
-		return expires_at.toString()
+		integer now = time.now()
+		integer expires_at = now + 900
+		integer left = expires_at - now
+		return left.toString()

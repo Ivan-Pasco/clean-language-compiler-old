@@ -1,25 +1,42 @@
-// Test: Plugin keywords without colons should be accepted
-// Requires frame.data plugin to be loaded
-// NOTE: Field constraints (: pk, auto) require plugin update - using simple fields for now
-// Fixed: was `plugins:` after `start:` and `functions:`, spec requires it
-// before `start:` (grammar.ebnf `program`)
+// Test: plugins/plugin_keywords
+// Grammar: frame-data.ebnf — data_block (plugin keyword `data` followed by an identifier, no colon after the keyword)
+// Plugin keywords sit beside a regular functions: block, which must still work.
+// Fixed: was the one-class `data User` / `data Post` blocks; spec requires an entity class
+//        and a `data <Entity>Data:` companion with a `fields:` block (docs/libraries/data.md, decision 4.3).
+// Compile-only: a data companion imports the database bridges (`_db_query`), which
+// wasmtime_runner does not provide. Under a server with a database, start: prints "Users loaded".
+// Expected output:
+// Expected compile: success
 
 libraries: data
 
 start:
 	printUsers()
-// Plugin keyword "data" followed by identifier (no colon)
-// Regular functions block (should still work)
+
+class User
+	public:
+		integer? id
+		string email = ""
+		string name = ""
+
+data UserData:
+	fields:
+		integer id primary generated
+		string email
+		string name
+
+class Post
+	public:
+		integer? id
+		string title = ""
+		string content = ""
+
+data PostData:
+	fields:
+		integer id primary generated
+		string title
+		string content
+
 functions:
 	void printUsers()
 		print("Users loaded")
-
-data User
-	integer id
-	string email
-	string name
-
-data Post
-	integer id
-	string title
-	string content

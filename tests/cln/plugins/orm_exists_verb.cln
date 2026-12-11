@@ -1,29 +1,38 @@
 // Test: plugins/orm_exists_verb
-// Grammar: expression = Variable "." identifier ":" indented_block  (ORM query expression)
-// Semantic: PLUGIN001/COM001 (tracking: CODEGEN001) — Item.exists: must route to expand_exists and __Item_exists helper
+// Grammar: frame-data.ebnf — query_expression (exists verb)
+// Semantic: COM001 regression (tracking: CODEGEN001) — Item.exists: must route to expand_exists and the __Item_exists helper
 // Regression: COM001 — integer-returning ORM exists: emitted i32.const 0 instead of calling
 //   __Item_exists. Root cause: "exists" was missing from the ORM verb dispatch list in call_expand,
 //   and "*.exists:" was missing from the plugin's expression_patterns (plugin.toml omits it).
 //   Fixed by: (1) adding "exists" to the verb dispatch list in call_expand,
 //             (2) auto-detecting expand_{verb} exports and registering *.{verb}: patterns.
 //
-// Note: this file requires frame.data plugin.
-// Expected output: (compilation succeeds — runtime needs a server)
-//
 // Fixed: was assigning `Item.exists:` to `integer`, spec requires `boolean`
-// (frame-data-semantics.md DAT-Q003: `Model.exists:` returns boolean).
+// (docs/libraries/data.md: `exists` returns boolean).
+// Fixed: was the one-class `data Item` block with `id: integer pk auto` fields; spec requires
+//        the entity `class Item` and its companion `data ItemData:` with a `fields:` block
+//        (docs/libraries/data.md, decision 4.3).
+// Compile-only: the query needs a database host at run time.
+// Expected output:
+// Expected compile: success
 
 libraries: data
-
-data Item
-	id: integer pk auto
-	name: string
 
 start:
 	boolean found = Item.exists:
 		where:
 			id == 1
 	print(found.toString())
+
+class Item
+	public:
+		integer? id
+		string name = ""
+
+data ItemData:
+	fields:
+		integer id primary generated
+		string name
 
 functions:
 	boolean check_item_exists(integer item_id)

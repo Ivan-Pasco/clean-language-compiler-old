@@ -1,7 +1,6 @@
-// Test Description: Trailing statements after a sequence of nested if-without-else blocks
-// Category: control
-// Dependencies: none
-// Expected: PASS
+// Test: control/conditionals/09_trailing_stmts_after_nested_if_no_else
+// Grammar: if_statement (nested, no else), assignment_statement, return_statement
+// Trailing statements after a sequence of nested if-without-else blocks.
 //
 // Regression for FRAME-DATA-2-1-4-DATA-BLOCK-TRAP (fp 908a9fc55653).
 // Codegen regression introduced by `efc89cd1` (chase_jump_chain in
@@ -21,10 +20,11 @@
 // and the final `return result`. With the broken codegen, calling the
 // function with a non-string field type traps before reaching the return.
 //
+// Fixed: the header had two spaces between the parts; trace() joins them with one.
 // Expected output:
-//   skip-A: AFTER  KEEP1  KEEP2
-//   skip-B: A-body  AFTER  KEEP1  KEEP2
-//   enter:  A-body  B-body  C-body  AFTER  KEEP1  KEEP2
+//   skip-A: AFTER KEEP1 KEEP2
+//   skip-B: A-body AFTER KEEP1 KEEP2
+//   enter:  A-body B-body C-body AFTER KEEP1 KEEP2
 
 start:
 	print("skip-A: " + trace(false, false, false))

@@ -498,7 +498,7 @@ fn get_available_tools() -> Vec<Tool> {
         },
         Tool {
             name: "list_builtins".to_string(),
-            description: "List the built-in global functions (print, ...), static classes (Integer.parse) and namespaces (math.sqrt, ...) the compiler resolves. Methods on values (text.length(), ...) are resolved per type and documented by get_quick_reference and get_specification.".to_string(),
+            description: "List the built-in global functions (print, ...) and namespaces (math.sqrt, ...) the compiler resolves. Methods on values (text.length(), ...) are resolved per type and documented by get_quick_reference and get_specification.".to_string(),
             input_schema: ToolInputSchema {
                 type_: "object".to_string(),
                 properties: json!({
@@ -1826,7 +1826,7 @@ fn tool_get_specification(id: serde_json::Value, args: &serde_json::Value) -> Js
     )
 }
 
-/// Tool: list_builtins - built-in global functions, static classes and
+/// Tool: list_builtins - built-in global functions and
 /// namespaces, read from the resolver's `GlobalSymbolTable` so the list
 /// stays in lockstep with what actually compiles.
 ///
@@ -1876,7 +1876,6 @@ fn tool_list_builtins(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
     };
 
     let mut global_functions: Vec<serde_json::Value> = Vec::new();
-    let mut classes_json: Vec<serde_json::Value> = Vec::new();
     let mut namespaces_json: Vec<serde_json::Value> = Vec::new();
 
     for (sid, symbol) in all_symbols.iter() {
@@ -1891,12 +1890,6 @@ fn tool_list_builtins(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
                     global_functions.extend(function_json(sid));
                 }
             }
-            SymbolKind::Class { methods, .. } if namespace_filter.is_none() => {
-                classes_json.push(json!({
-                    "name": symbol.name,
-                    "methods": sorted(methods.iter().filter_map(&function_json).collect()),
-                }));
-            }
             SymbolKind::Namespace { functions } => {
                 if namespace_filter.is_some_and(|f| !symbol.name.eq_ignore_ascii_case(f)) {
                     continue;
@@ -1910,18 +1903,11 @@ fn tool_list_builtins(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
         }
     }
     let global_functions = sorted(global_functions);
-    let classes_json = sorted(classes_json);
     let namespaces_json = sorted(namespaces_json);
 
-    let total_methods: usize = classes_json
-        .iter()
-        .filter_map(|c| c.get("methods").and_then(|m| m.as_array()).map(Vec::len))
-        .sum();
     let summary = json!({
         "global_functions": global_functions.len(),
-        "classes": classes_json.len(),
         "namespaces": namespaces_json.len(),
-        "total_methods": total_methods,
     });
 
     JsonRpcResponse::success(
@@ -1931,7 +1917,6 @@ fn tool_list_builtins(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
             "summary": summary,
             "global_functions": global_functions,
             "namespaces": namespaces_json,
-            "classes": classes_json,
         }),
     )
 }
@@ -4831,7 +4816,10 @@ description = "demo"
     #[test]
     fn list_builtins_is_sorted_public_and_filters_by_namespace() {
         let all = tool_list_builtins(json!(1), &json!({})).result.unwrap();
-        for section in ["global_functions", "classes", "namespaces"] {
+        // Updated: Integer.parse removed (#183); there are no built-in
+        // classes, so the listing has no "classes" section.
+        assert!(all.get("classes").is_none(), "{all}");
+        for section in ["global_functions", "namespaces"] {
             let listed = names(&all[section]);
             assert!(!listed.is_empty(), "{section} is empty");
             let mut sorted = listed.clone();
@@ -4855,7 +4843,6 @@ description = "demo"
             .unwrap();
         assert_eq!(names(&math["namespaces"]), vec!["math".to_string()]);
         assert_eq!(math["global_functions"], json!([]));
-        assert_eq!(math["classes"], json!([]));
     }
 
     #[test]

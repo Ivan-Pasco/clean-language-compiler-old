@@ -3,10 +3,12 @@
 // Semantic: SEM005 — private members are only accessible within the owning class.
 // Visibility model (2026-06-25): class members are PRIVATE by default;
 // a `public:` sub-section exposes the members inside it to outside callers.
+// Fixed: the header showed `100.0`; spec requires a whole number to print without a
+//        decimal part (docs/language/syntax/statements.md: `2.0` → "2").
 // Expected output:
 //   Account created
-//   Balance: 100.0
-//   After deposit: 150.0
+//   Balance: 100
+//   After deposit: 150
 
 start:
 	Account acc = Account("Alice", 100.0)

@@ -28,17 +28,24 @@ use std::collections::HashMap;
 /// free function body, and every plugin-emitted class method body. This is
 /// the top-level entry point every FrameworkBlock branch should call after
 /// obtaining the expansion.
-fn stamp_plugin_origin_expansion(expansion: &mut super::PluginExpansion, plugin_name: &str) {
-    stamp_plugin_origin(&mut expansion.statements, plugin_name);
+fn stamp_plugin_origin_expansion(
+    expansion: &mut super::PluginExpansion,
+    plugin_name: &str,
+    block: Option<&crate::ast::SourceLocation>,
+) {
+    // The marker carries the user's block, so a diagnostic in this code is
+    // shown at the block (plugin-contract.md §5.4, #178).
+    let marker = crate::ast::plugin_origin_marker(plugin_name, block);
+    stamp_plugin_origin(&mut expansion.statements, &marker);
     if let Some(ref mut start_fn) = expansion.start_function {
-        stamp_plugin_origin(&mut start_fn.body, plugin_name);
+        stamp_plugin_origin(&mut start_fn.body, &marker);
     }
     for f in expansion.functions.iter_mut() {
-        stamp_plugin_origin(&mut f.body, plugin_name);
+        stamp_plugin_origin(&mut f.body, &marker);
     }
     for c in expansion.classes.iter_mut() {
         for m in c.methods.iter_mut() {
-            stamp_plugin_origin(&mut m.body, plugin_name);
+            stamp_plugin_origin(&mut m.body, &marker);
         }
     }
 }
@@ -128,15 +135,9 @@ fn is_user_file_location(location: &crate::ast::SourceLocation) -> bool {
     !location.file.is_empty() && !location.file.starts_with('<') && location.line > 0
 }
 
-fn stamp_plugin_origin(stmts: &mut [Statement], plugin_name: &str) {
-    let marker = format!(
-        "{}{}{}",
-        crate::ast::PLUGIN_ORIGIN_PREFIX,
-        plugin_name,
-        crate::ast::PLUGIN_ORIGIN_SUFFIX
-    );
+fn stamp_plugin_origin(stmts: &mut [Statement], marker: &str) {
     for stmt in stmts.iter_mut() {
-        stamp_one_statement(stmt, &marker);
+        stamp_one_statement(stmt, marker);
     }
 }
 
@@ -1317,7 +1318,10 @@ impl<'a> PluginExpander<'a> {
     ) -> Vec<Statement> {
         let user_source = block.map(|b| b.content.as_str());
         if let Some(plugin_name) = plugin_name {
-            stamp_plugin_origin_expansion(&mut expansion, plugin_name);
+            let user_block = block
+                .and_then(|b| b.location.as_ref())
+                .filter(|l| is_user_file_location(l));
+            stamp_plugin_origin_expansion(&mut expansion, plugin_name, user_block);
         }
         if let Some(location) = block
             .and_then(|b| b.location.as_ref())

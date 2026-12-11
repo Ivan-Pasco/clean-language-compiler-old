@@ -1,7 +1,6 @@
-// Test Description: String interpolation evaluates each {expr} and concatenates with surrounding text
-// Category: strings
-// Dependencies: none
-// Expected: PASS
+// Test: strings/interpolation
+// Grammar: string_literal (interpolation placeholders)
+// String interpolation evaluates each {name} and concatenates with surrounding text.
 //
 // Regression for SEM-INTERP-UNDEFINED (dashboard fp 224922a73397):
 // before the fix, a string literal like `"hello {x}"` was silently
@@ -13,11 +12,13 @@
 // is built normally (so the resolver visits it) and wrapped in
 // `.toString()` to force the unified-type concat contract.
 //
+// Fixed: the header showed "trailing" for "trailing {who}"; the placeholder is replaced
+//        by the value of `who` (docs/language/syntax: string interpolation).
 // Expected output:
 //   hello world
 //   answer is 42
 //   ratio is 3.14
-//   trailing
+//   trailing world
 //   between A and B
 //   no interps here
 

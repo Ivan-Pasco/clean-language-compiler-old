@@ -7,7 +7,11 @@
 // Updated: convergence decision 03-stdlib-state-async-testing STA-02 (the
 //   `screen` block was removed: a screen is a file of its own; this file
 //   now pins the rejection).
-// (imported by screen_import_main.cln)
+// Fixture of tests/test_multi_module_start_scope_and_screens.rs
+//   (screen_in_imported_module_is_rejected).
+// Expected output:
+// Expected error:
+//   error[SYN002]: `screen` blocks were removed: move screen `Counter` to a file of its own
 
 // cln migrate: keep (this pin checks that the old form is rejected)
 

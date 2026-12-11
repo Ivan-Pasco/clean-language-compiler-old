@@ -1,23 +1,69 @@
-// Demonstration of test execution context
+// Test: testing/97_testing_framework_comprehensive
+// Grammar: tests_block, named_test, anonymous_test, body_test, assert_statement (grammar.ebnf §6.14)
+// Semantic: docs/language/testing.md (one-line tests, error(...) expectations, exact number compare)
+// Fixed: the start: block printed a description of the old `expression = expected` form
+//        and a `--test` flag; spec requires `==` and `cln test` (decision TST-01).
+// Fixed: was `[].isEmpty() == true`; spec requires an empty list literal to have a declared
+//        type, so it is now a body test with `list<integer> empty = []`.
+// Fixed: was `calculateArea(3.0) == 28.27431`; spec compares numbers exactly and
+//        3.14159 * 3.0 * 3.0 is 28.274309999999996, so the radius is now 4.0 (exact).
+// Expected output:
+//   ✅ adds two positive numbers: add(2, 3) == 5 (PASS)
+//   ✅ adds positive and negative: add(5, -2) == 3 (PASS)
+//   ✅ adds two negative numbers: add(-3, -4) == -7 (PASS)
+//   ✅ adds zero: add(0, 5) == 5 (PASS)
+//   ✅ multiplies positive numbers: multiply(3, 4) == 12 (PASS)
+//   ✅ multiplies by zero: multiply(5, 0) == 0 (PASS)
+//   ✅ multiplies negative numbers: multiply(-2, -3) == 6 (PASS)
+//   ✅ multiplies positive and negative: multiply(4, -2) == -8 (PASS)
+//   ✅ formats full name: formatName("John", "Doe") == "John Doe" (PASS)
+//   ✅ formats single character names: formatName("A", "B") == "A B" (PASS)
+//   ✅ formats empty last name: formatName("Alice", "") == "Alice " (PASS)
+//   ✅ detects even numbers: isEven(4) == true (PASS)
+//   ✅ detects odd numbers: isEven(3) == false (PASS)
+//   ✅ zero is even: isEven(0) == true (PASS)
+//   ✅ negative even number: isEven(-2) == true (PASS)
+//   ✅ negative odd number: isEven(-1) == false (PASS)
+//   ✅ calculates circle area: calculateArea(2.0) == 12.56636 (PASS)
+//   ✅ calculates area for radius 1: calculateArea(1.0) == 3.14159 (PASS)
+//   ✅ calculates area for radius 0: calculateArea(0.0) == 0.0 (PASS)
+//   ✅ add(10, 15) == 25 (PASS)
+//   ✅ multiply(7, 8) == 56 (PASS)
+//   ✅ formatName("Test", "User") == "Test User" (PASS)
+//   ✅ isEven(100) == true (PASS)
+//   ✅ calculateArea(4.0) == 50.26544 (PASS)
+//   ✅ "Hello".length() == 5 (PASS)
+//   ✅ "hello".toUpperCase() == "HELLO" (PASS)
+//   ✅ "WORLD".toLowerCase() == "world" (PASS)
+//   ✅ "Hello World".contains("World") == true (PASS)
+//   ✅ "Clean Language".startsWith("Clean") == true (PASS)
+//   ✅ "test.txt".endsWith(".txt") == true (PASS)
+//   ✅ [1, 2, 3].length() == 3 (PASS)
+//   ✅ an empty list is empty (PASS)
+//   ✅ [1, 2, 3].contains(2) == true (PASS)
+//   ✅ [1, 2, 3].contains(5) == false (PASS)
+//   ✅ math.abs(-5) == 5 (PASS)
+//   ✅ math.max(10, 7) == 10 (PASS)
+//   ✅ math.min(10, 7) == 7 (PASS)
+//   ✅ math.sqrt(16.0) == 4.0 (PASS)
+//   ✅ valid input processing: processInput("valid") == "processed: valid" (PASS)
+//   ✅ empty input throws error: processInput("") == error("Input cannot be empty") (PASS)
+//   ✅ complex calculation: (add(5, 3) * multiply(2, 4)) == 64 (PASS)
+//   ✅ nested function calls: formatName("john".toUpperCase(), "DOE".toLowerCase()) == "JOHN doe" (PASS)
+//   ✅ logical and true: (true and true) == true (PASS)
+//   ✅ logical and false: (true and false) == false (PASS)
+//   ✅ logical or true: (false or true) == true (PASS)
+//   ✅ logical or false: (false or false) == false (PASS)
+//   ✅ equality comparison: (5 == 5) == true (PASS)
+//   ✅ inequality comparison: (3 != 5) == true (PASS)
+//   ✅ greater than: (10 > 5) == true (PASS)
+//   ✅ less than: (3 < 7) == true (PASS)
+//   ✅ greater equal: (5 >= 5) == true (PASS)
+//   ✅ less equal: (3 <= 5) == true (PASS)
+//   Test Results: 52 passed, 0 failed, 52 total
+
 start:
 	print("Testing Framework Comprehensive Test")
-	print("====================================")
-	print("This test demonstrates the built-in testing syntax:")
-	print("")
-	print("Named tests: \"description\": expression = expected")
-	print("Anonymous tests: expression = expected")
-	print("")
-	print("Test expressions can include:")
-	print("- Function calls: add(2, 3) = 5")
-	print("- Method calls: string.length(\"text\") = 4")
-	print("- Complex expressions: (a + b) * c = result")
-	print("- Error conditions: func(\"\") = error(\"message\")")
-	print("")
-	print("When run with --test flag, these tests will be executed")
-	print("and results will show pass/fail status for each test.")
-	print("")
-	print("Testing framework demonstration completed")// Testing Framework Comprehensive Test
-// Tests the built-in testing framework syntax as specified
 
 functions:
 	integer add(integer a, integer b)
@@ -40,7 +86,6 @@ functions:
 			error("Input cannot be empty")
 		return "processed: " + inputValue
 
-// Built-in testing framework syntax demonstration
 // Updated: convergence decision 03-stdlib-state-async-testing TST-01 (one-line
 // tests compare with `==`, not `=`).
 tests:
@@ -74,7 +119,7 @@ tests:
 	multiply(7, 8) == 56
 	formatName("Test", "User") == "Test User"
 	isEven(100) == true
-	calculateArea(3.0) == 28.27431
+	calculateArea(4.0) == 50.26544
 
 	// String operations testing
 	"Hello".length() == 5
@@ -86,7 +131,9 @@ tests:
 
 	// List operations testing
 	[1, 2, 3].length() == 3
-	[].isEmpty() == true
+	"an empty list is empty":
+		list<integer> empty = []
+		assert empty.isEmpty()
 	[1, 2, 3].contains(2) == true
 	[1, 2, 3].contains(5) == false
 

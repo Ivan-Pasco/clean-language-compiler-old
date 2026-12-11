@@ -1,0 +1,16 @@
+// Test: bugfixes/matrix_row_index_out_of_range
+// Grammar: index_expression (matrix[i])
+// Semantic: RUN022 — a matrix row index outside 0..rows-1 stops the program
+//   with a message that names the matrix (semantics.md RUN022, #177)
+// Fixed in: compiler 0.33.240
+// Expected output:
+//   3
+//   error[RUN022]: row index 5 is outside a matrix of 2 rows
+//
+// Regression: the trap said "index 5 is outside a list of length 2".
+
+start:
+	matrix<integer> m = [[1, 2], [3, 4]]
+	print(m[1][0])
+	list<integer> r = m[5]
+	print(r[0])

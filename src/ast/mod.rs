@@ -21,16 +21,61 @@ pub const LIFECYCLE_SLOT_OUTPUT_MARKER: &str = "<lifecycle-slot-output>";
 pub const PLUGIN_ORIGIN_PREFIX: &str = "<plugin:";
 pub const PLUGIN_ORIGIN_SUFFIX: &str = ">";
 
+/// Separates the plugin name from the user's block in an origin marker
+/// that carries the block: `<plugin:NAME@FILE:LINE:COLUMN>`.
+const PLUGIN_ORIGIN_BLOCK_SEPARATOR: char = '@';
+
+/// The `SourceLocation.file` marker for code plugin `plugin_name` emitted:
+/// `<plugin:NAME>`, or `<plugin:NAME@FILE:LINE:COLUMN>` when the code was
+/// emitted for a block of the user's file at `block`, so a diagnostic in it
+/// can be shown at that block (plugin-contract.md §5.4, #178).
+pub fn plugin_origin_marker(plugin_name: &str, block: Option<&SourceLocation>) -> String {
+    match block {
+        Some(block) => format!(
+            "{PLUGIN_ORIGIN_PREFIX}{plugin_name}{PLUGIN_ORIGIN_BLOCK_SEPARATOR}{}:{}:{}{PLUGIN_ORIGIN_SUFFIX}",
+            block.file, block.line, block.column
+        ),
+        None => format!("{PLUGIN_ORIGIN_PREFIX}{plugin_name}{PLUGIN_ORIGIN_SUFFIX}"),
+    }
+}
+
 /// Extract the plugin name from a `SourceLocation.file` marker of the form
-/// `<plugin:NAME>`. Returns `None` if the file is not a plugin-origin marker.
+/// `<plugin:NAME>` or `<plugin:NAME@FILE:LINE:COLUMN>`. Returns `None` if
+/// the file is not a plugin-origin marker.
 pub fn plugin_name_from_origin_marker(file: &str) -> Option<&str> {
     let name = file.strip_prefix(PLUGIN_ORIGIN_PREFIX)?;
     let name = name.strip_suffix(PLUGIN_ORIGIN_SUFFIX)?;
+    let name = name
+        .split_once(PLUGIN_ORIGIN_BLOCK_SEPARATOR)
+        .map_or(name, |(name, _)| name);
     if name.is_empty() {
         None
     } else {
         Some(name)
     }
+}
+
+/// The user's block a plugin-origin marker carries
+/// (`<plugin:NAME@FILE:LINE:COLUMN>`), if any.
+pub fn block_location_from_origin_marker(file: &str) -> Option<SourceLocation> {
+    let inner = file
+        .strip_prefix(PLUGIN_ORIGIN_PREFIX)?
+        .strip_suffix(PLUGIN_ORIGIN_SUFFIX)?;
+    let (_, block) = inner.split_once(PLUGIN_ORIGIN_BLOCK_SEPARATOR)?;
+    let mut parts = block.rsplitn(3, ':');
+    let column = parts.next()?.parse().ok()?;
+    let line = parts.next()?.parse().ok()?;
+    let file = parts.next()?;
+    if file.is_empty() {
+        return None;
+    }
+    Some(SourceLocation {
+        line,
+        column,
+        file: file.to_string(),
+        byte_start: None,
+        byte_end: None,
+    })
 }
 
 /// True when the file marker is any of the compiler's known synthetic
@@ -1916,6 +1961,20 @@ mod tests {
         assert_eq!(plugin_name_from_origin_marker("/tmp/user.cln"), None);
         // Malformed markers must not be silently accepted.
         assert_eq!(plugin_name_from_origin_marker("<plugin:>"), None);
+        let block = SourceLocation {
+            line: 6,
+            column: 1,
+            file: "/w/app:x/greet.cln".to_string(),
+            byte_start: None,
+            byte_end: None,
+        };
+        let marker = plugin_origin_marker("acme.greet", Some(&block));
+        assert_eq!(plugin_name_from_origin_marker(&marker), Some("acme.greet"));
+        assert_eq!(block_location_from_origin_marker(&marker), Some(block));
+        assert_eq!(
+            block_location_from_origin_marker(&plugin_origin_marker("acme.greet", None)),
+            None
+        );
         assert_eq!(
             plugin_name_from_origin_marker("<plugin:missing-suffix"),
             None

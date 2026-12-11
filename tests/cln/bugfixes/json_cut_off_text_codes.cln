@@ -1,0 +1,23 @@
+// Test: bugfixes/json_cut_off_text_codes
+// Grammar: method_call, onError block
+// Semantic: RUN006 / RUN009 — text that ends where a value should start is
+//   RUN006; text that ends where a `,` `:` `]` `}` should come is RUN009
+//   (semantics.md RUN006, RUN009; stdlib/core.md "Parsing JSON")
+// Fixed in: compiler 0.33.240
+// Expected output:
+//   RUN006
+//   RUN006
+//   RUN009
+//   RUN009
+
+start:
+	print(code("\{\"a\":"))
+	print(code("[1,"))
+	print(code("\{\"a\":1"))
+	print(code("[1"))
+
+functions:
+	string code(string text)
+		any d = json.textToData(text) onError:
+			return error.code default "none"
+		return "parsed"

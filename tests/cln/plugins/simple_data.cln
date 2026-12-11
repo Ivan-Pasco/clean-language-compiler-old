@@ -1,9 +1,24 @@
-// Simple test for data keyword
-libraries: data
+// Test: plugins/simple_data
+// Grammar: frame-data.ebnf — data_block
+// The smallest program with a data companion compiles.
+// Fixed: was the one-class `data User` block; spec requires the entity `class User` and
+//        its companion `data UserData:` with a `fields:` block (docs/libraries/data.md, decision 4.3).
+// Compile-only: a data companion imports the database bridges (`_db_query`), which
+// wasmtime_runner does not provide. Under a server with a database, start: prints "Test".
+// Expected output:
+// Expected compile: success
 
-data User
-	integer id
-	string name
+libraries: data
 
 start:
 	print("Test")
+
+class User
+	public:
+		integer? id
+		string name = ""
+
+data UserData:
+	fields:
+		integer id primary generated
+		string name

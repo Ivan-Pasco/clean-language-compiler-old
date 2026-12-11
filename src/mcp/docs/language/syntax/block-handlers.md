@@ -212,7 +212,7 @@ Not available in the old toolchain as a plugin-controlled feature.
 
 - An error in validating or expanding a block is placed at the block header (file, line, column).
 - In a v3 plugin, a user-written fragment the plugin passes through (`_emit_stmt_from_source` with its offset) keeps the user's location: `return server.json({ ok: true }, "x")` inside a route is `SEM001` at that line and column.
-- In a v1 plugin, an error in the returned code is placed in the plugin's output, not in the user's file: `--> <plugin:acme.greet>:2:10`. The plugin contract says locations map back to the user's block; this is an open bug (issue filed).
+- An error in code the plugin generated (a v1 plugin's returned code, a v3 plugin's emitted statements) is placed at the header of the block it was generated for, with a note naming the plugin and the line of its output: `in the code plugin 'acme.greet' generated for this block (line 3:11 of its output)`.
 
 > **Not ported (class D):** new carries a span on every IR node and lets the handler set it with `ir.withSpan`. Gap BH-11.
 

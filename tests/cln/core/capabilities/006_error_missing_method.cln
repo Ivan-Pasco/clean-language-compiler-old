@@ -1,7 +1,7 @@
 // Test: core/capabilities — class claiming a capability without providing a required
 //                            method must fail with SEM011
 // Grammar: capability conformance validation in the resolver
-// Semantic: SEM011 (missing capability method) — semantic-rules.md §SEM011
+// Semantic: SEM011 (missing capability method) — docs/language/semantics.md §SEM011
 // Fixed in: compiler 0.33.184
 // Expected output:
 // Expected error:
