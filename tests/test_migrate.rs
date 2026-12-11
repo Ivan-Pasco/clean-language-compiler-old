@@ -256,3 +256,37 @@ fn a_file_marked_keep_is_left_alone() {
     assert_eq!(code, 0, "{report}");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
 }
+
+/// The raw-SQL functions of the data library (`tests/migrate_data/`): the
+/// rewrite is exactly the expected program, nothing is left for `--check`,
+/// and the program compiles. It is not run: the runner has no database
+/// (the same class was run on clean-server with SQLite; see the case's
+/// header).
+#[test]
+fn raw_sql_functions_rewrite_to_blocks_that_compile() {
+    let dir_in = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/migrate_data");
+    let old = std::fs::read_to_string(dir_in.join("raw_sql_blocks.cln.old")).unwrap();
+    let expected = std::fs::read_to_string(dir_in.join("raw_sql_blocks.cln")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().join("raw_sql_blocks.cln");
+    std::fs::write(&work, &old).unwrap();
+    let (code, report) = migrate(&["--write"], &work);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(std::fs::read_to_string(&work).unwrap(), expected);
+    let (check, report) = migrate(&["--check"], &work);
+    assert_eq!(check, 0, "{report}");
+    let compile = Command::new(env!("CARGO_BIN_EXE_cln"))
+        .arg("compile")
+        .arg(&work)
+        .arg("-o")
+        .arg(work.with_extension("wasm"))
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&compile.stdout),
+        String::from_utf8_lossy(&compile.stderr)
+    );
+}

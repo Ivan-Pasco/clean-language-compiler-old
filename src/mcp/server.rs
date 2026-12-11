@@ -2074,11 +2074,11 @@ Apply in order. First match wins.
 7. Request filter (auth check, logging, CORS)?
    → `app/server/middleware/<name>.cln`
 8. Page template or companion adapter?
-   → `app/web/pages/<route>.{html,cln}`
-9. Reusable UI component?
-   → `app/web/components/<name>.cln`
+   → `app/ui/web/pages/<route>.{html,cln}`
+9. Reusable UI component (`component Name:`)?
+   → `app/ui/web/components/<Name>.cln`
 10. Page layout wrapper?
-    → `app/web/layouts/<name>.html`
+    → `app/ui/web/layouts/<name>.html`
 11. Auth configuration?
     → `app/auth/`
 12. Schema migration (every table comes from one)?
@@ -2116,7 +2116,7 @@ If you ever need an instance, pick a name the plugins don't own:
 | `E-STRUCT-001` | Junk-drawer filename (`utils.cln`, `helpers.cln`, etc.) |
 | `E-STRUCT-002` | Entity-named logic class or file (`UserService`, `OrderManager`) |
 | `DATA004` | `functions:` / `always:` / constructor inside a data block (business methods go on the entity; queries go in `queries:`) |
-| `E-STRUCT-004` | Database call from `app/server/api/`, `app/web/components/`, or page companion |
+| `E-STRUCT-004` | Database call from `app/server/api/`, `app/ui/web/components/`, or page companion |
 | `E-STRUCT-005` | More than one class or `data:` block in a single file |
 | `E-STRUCT-006` | Logic class with fields or constructor (must be stateless namespace) |
 | `E-STRUCT-007` | File outside the canonical folder set |
@@ -2142,7 +2142,7 @@ app/
 ├── entities/
 ├── data/
 ├── server/api/
-└── web/pages/
+└── ui/web/pages/
 ```
 
 Add the rest ONLY when the first real need arises:
@@ -2152,8 +2152,8 @@ Add the rest ONLY when the first real need arises:
 | Endpoint or page companion grows beyond a single concern, or touches more than one entity | `app/logic/` |
 | Same validation rule appears twice | `app/types/` |
 | Cross-entity or aggregate query needed (return type is not `T` / `T?` / `list<T>`) | `app/data/reports/` |
-| UI pattern used in more than one page | `app/web/components/` |
-| Pages share header/footer/layout | `app/web/layouts/` |
+| UI pattern used in more than one page | `app/ui/web/components/` |
+| Pages share header/footer/layout | `app/ui/web/layouts/` |
 | Schema needs to evolve in production | `app/data/migrations/` |
 | Auth becomes non-trivial | `app/auth/` |
 | Request filters needed | `app/server/middleware/` |
@@ -2469,18 +2469,18 @@ fn tool_get_stack_recommendation(
                 "app/data/": "Data companions (data <Entity>Data:) — one per entity, in <Entity>Data.cln — owned by frame.data",
                 "app/data/migrations/": "Schema migration files — owned by frame.data",
                 "app/logic/": "Shared business logic — no plugin, compiled for every target",
-                "app/web/pages/": "HTML templates (.html) with .cln companion adapters — auto-routed by filename — owned by frame.ui",
-                "app/web/components/": "Reusable HTML components (component: blocks) — owned by frame.ui",
-                "app/web/layouts/": "Page layout wrappers referenced via <page layout=\"name\"> — owned by frame.ui",
+                "app/ui/web/pages/": "HTML pages (.html) with optional .cln companion loaders (load(), guard()) — auto-routed by filename — owned by frame.ui",
+                "app/ui/web/components/": "Reusable components, one `component Name:` per file (gives the tag <name-in-kebab-case>) — owned by frame.ui",
+                "app/ui/web/layouts/": "Page layout wrappers referenced via <page layout=\"name\"> — owned by frame.ui",
                 "app/auth/": "Authentication configuration and guards — owned by frame.auth",
                 "public/css/": "Stylesheets served directly (no compilation)",
                 "public/images/": "Static image assets"
             }),
             vec![
-                "JavaScript for DOM manipulation — use frame.ui (ui.update, ui.onEvent)",
-                "JavaScript for event handling — use frame.ui directives (onclick, oninput, onsubmit)",
-                "JavaScript for form validation — use frame.ui (ui.validate, ui.bindInput)",
-                "JavaScript for state management — use frame.ui (ui.setState, ui.getState)",
+                "JavaScript for DOM manipulation — use frame.ui (ui.updateElement, ui.setAttr, ui.toggleClass)",
+                "JavaScript for event handling — use event attributes (onclick=\"name\", oninput, onsubmit.prevent) or ui.onEvent in a hydrated component",
+                "JavaScript for form binding and validation — use cl-bind on a state: field and the form attributes of frame.ui (Forms §9)",
+                "JavaScript for state management — use a component's state: fields, or storage.session.set / storage.session.get",
                 "Node.js/Express/Fastify — use frame.server",
                 "Any JS ORM (Sequelize, Prisma, Knex) — use frame.data",
                 "Any JS auth library (Passport.js, Auth0 SDK) — use frame.auth",
@@ -2489,12 +2489,12 @@ fn tool_get_stack_recommendation(
             "Full-stack web application with server, database, authentication, and client-side UI — all in Clean Language",
             Some(vec![
                 "ALWAYS create main.cln first — it declares shared: folders and target: blocks. Without it, frame.ui/frame.server silently ignore all your files",
-                "Pages go in app/web/pages/ as .html templates with .cln companion adapters (load() returns { key: value } context)",
+                "Pages go in app/ui/web/pages/ as .html files, with an optional .cln companion whose load() returns the page's values",
                 "Companion load() delegates to app/logic/ — never queries the database directly",
                 "Use {var} for HTML-escaped interpolation, {!var} for raw HTML in templates",
                 "app/server/api/ endpoints that return full HTML still use html: blocks (endpoint-level SSR)",
                 "SQL queries must return DATA only — NEVER generate HTML inside data queries",
-                "Reusable HTML components go in app/web/components/ as component: blocks — referenced as custom HTML tags",
+                "Reusable components go in app/ui/web/components/, one `component Name:` per file — used as the custom tag <name-in-kebab-case>",
                 "Double quotes for HTML attributes inside html: blocks (single quotes cause lexer errors)",
                 "For JSON API responses use return server.json(data, status); for full HTML pages end the function with an html: block, which returns the page",
             ]),
@@ -4886,5 +4886,53 @@ description = "demo"
                 .unwrap_or_else(|| panic!("opt_level {level} accepted"));
             assert_eq!(error.code, error_codes::INVALID_PARAMS);
         }
+    }
+}
+
+#[cfg(test)]
+mod layout_tool_tests {
+    use super::*;
+
+    // Issue #185: the layout tools describe the folders and forms of
+    // foundation/docs/libraries/ui/architecture.md (app/ui/web/...,
+    // `component Name:`), not the removed `app/web/` layout or removed
+    // `ui.*` helpers.
+    fn text_of(response: JsonRpcResponse) -> String {
+        serde_json::to_string(&response.result.expect("a result")).unwrap()
+    }
+
+    fn assert_current(text: &str) {
+        assert!(!text.contains("app/web/"), "stale app/web/ folder: {text}");
+        for removed in [
+            "ui.update,",
+            "ui.update)",
+            "ui.validate",
+            "ui.bindInput",
+            "ui.setState",
+            "ui.getState",
+            "component: blocks",
+        ] {
+            assert!(!text.contains(removed), "stale `{removed}`: {text}");
+        }
+    }
+
+    #[test]
+    fn stack_recommendation_for_a_web_app_uses_the_ui_web_folders() {
+        let text = text_of(tool_get_stack_recommendation(
+            json!(1),
+            &json!({"project_type": "web-app"}),
+        ));
+        assert_current(&text);
+        assert!(text.contains("app/ui/web/pages/"), "{text}");
+        assert!(text.contains("app/ui/web/components/"), "{text}");
+        assert!(text.contains("component Name:"), "{text}");
+    }
+
+    #[test]
+    fn app_structure_uses_the_ui_web_folders() {
+        let text = text_of(tool_get_app_structure(json!(1)));
+        assert_current(&text);
+        assert!(text.contains("app/ui/web/pages/"), "{text}");
+        assert!(text.contains("app/ui/web/layouts/"), "{text}");
     }
 }

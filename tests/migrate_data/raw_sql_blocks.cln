@@ -1,0 +1,45 @@
+// Test: migrate/data-model — the raw-SQL functions become blocks where the meaning is kept
+// Semantic: data.md §3.6, §3.7 (DAT-26, DAT-27, DAT-36)
+// The rewritten program is compiled here (the test runner has no
+// database). With an endpoint calling ensureSchema, add, exists("a"),
+// exists("zz"), moveAll and exists("x") it answered "0 1 true false true"
+// on clean-server 1.9.150 with SQLite — what the old functions gave
+// (HOST_BRIDGE.md: an execute returns the affected row count).
+
+libraries: data
+
+start:
+	print("ready")
+
+class Notes
+	functions:
+		public:
+			integer ensureSchema()
+				db.execute:
+					sql: "CREATE TABLE IF NOT EXISTS notes (id TEXT NOT NULL PRIMARY KEY, body TEXT NOT NULL)"
+				integer r1 = 0
+				db.execute:
+					sql: "CREATE TABLE IF NOT EXISTS tags (name TEXT NOT NULL)"
+				return r1
+
+			integer add(string id, string body)
+				db.execute:
+					sql: "INSERT INTO notes (id, body) VALUES ($1, $2)"
+					params: [id, body]
+				return 1
+
+			boolean exists(string id)
+				list<pairs<string, any>> rows = db.query:
+					sql: "SELECT id FROM notes WHERE id = $1"
+					params: [id]
+				integer count = rows.length()
+				if rows.length().toString() == "0"
+					return false
+				return count > 0
+
+			void moveAll()
+				transaction:
+					db.execute:
+						sql: "INSERT INTO notes (id, body) VALUES ('x', 'moved (1)')"
+					db.execute:
+						sql: "INSERT INTO tags (name) VALUES ('moved')"

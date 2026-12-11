@@ -27,16 +27,21 @@
 //!   written on one line → a block; `limit:` / `offset:` written as a block
 //!   → one line; the `paginate:` / `cursor:` sub-blocks → their lines
 //!   directly under the verb (DAT-13, DAT-14, DAT-17, DAT-18);
-//! - `db.execute(sql, "[]")` / `db.execute(sql, json.dataToText([...]))` as
-//!   a statement → a `db.execute:` block (DAT-27).
+//! - `db.execute(...)`, `db.query(...)` read for its count, and
+//!   `db.begin()` … `db.commit()` → the `db.execute:` / `db.query:` /
+//!   `transaction:` blocks where the meaning is kept (`raw_sql`, DAT-26,
+//!   DAT-27, DAT-36).
 //!
 //! To-dos (no safe rewrite): `join:` / `group:` / `having:` (a report class
-//! with `db.queryAs`, DAT-38), the `db.query(...)` / `db.paginate` /
-//! `db.cursorPage` / `db.begin` / `db.commit` / `db.rollback` functions
-//! (DAT-26, DAT-36), a `Database.*` call whose result is used (they return
+//! with `db.queryAs`, DAT-38), the uses of the raw-SQL functions that
+//! `raw_sql` leaves (a query's JSON text read by column or passed on, an
+//! `UPDATE` / `DELETE` count that is used, `db.rollback`, `db.paginate`,
+//! `db.cursorPage`), a `Database.*` call whose result is used (they return
 //! nothing now, DAT-20), a `db.query:` read as text (it gives rows now,
 //! DAT-26), and a `.migrate()` whose model is not declared where the rule
 //! can see it.
+
+mod raw_sql;
 
 use super::engine::{Change, Todo};
 use super::server::code_mask;
@@ -825,7 +830,16 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
         }
     }
 
-    // 2. Line rewrites.
+    // 2. The raw-SQL functions that have a block with the same meaning.
+    let (mut out, raw_changes) = raw_sql::rewrite(out);
+    if !raw_changes.is_empty() {
+        if let Some(change) = raw_sql::ensure_data_library(&mut out) {
+            changes.push(change);
+        }
+    }
+    changes.extend(raw_changes);
+
+    // 3. Line rewrites.
     let model_names: HashSet<String> = program.models.keys().cloned().collect();
     let entity_vars = entity_variables(&out, &program);
     let mut result: Vec<(String, usize)> = Vec::new();
@@ -925,7 +939,7 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
                 }
                 None => todos.push(todo(
                     report_line,
-                    "`db.execute(sql, params)` was removed: write a `db.execute:` block with `sql:` and `params:`; it returns nothing and raises on failure (DAT-27)",
+                    "`db.execute(sql, params)` was removed: write a `db.execute:` block with `sql:` and `params:` (a list literal); it returns nothing and raises on failure, so a caller that read the affected row count needs another way to know it (DAT-27)",
                 )),
             }
         }
@@ -1001,7 +1015,7 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
         idx += 1;
     }
 
-    // 3. Query clauses.
+    // 4. Query clauses.
     let (result, clause_changes, clause_todos) = rewrite_clauses(result);
     changes.extend(clause_changes);
     todos.extend(clause_todos);

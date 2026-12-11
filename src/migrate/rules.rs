@@ -358,7 +358,7 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "data-model",
         decision: "4.3, DAT-01..DAT-03, DAT-13, DAT-14, DAT-17, DAT-18, DAT-20, DAT-22, DAT-26, DAT-27, DAT-31, DAT-36, DAT-38",
-        summary: "`data M:` → `class M` (app/entities/M.cln) + `data MData:` (app/data/MData.cln); `M.migrate()` → a `migrate \"000_create_<table>\":` block; `x.save()` / `x.delete()` → `Database.save(x)` / `Database.delete(x)`; `M.query(...)` → `M.data.query(...)`; key reads → `x.id!` / `is none`; one-line list clauses → blocks, `paginate:` / `cursor:` sub-blocks flattened; `db.execute(sql, params)` → `db.execute:`; join:/group:/having:, db.query(...), db.begin/commit/rollback and used `Database.*` results are to-dos",
+        summary: "`data M:` → `class M` (app/entities/M.cln) + `data MData:` (app/data/MData.cln); `M.migrate()` → a `migrate \"000_create_<table>\":` block; `x.save()` / `x.delete()` → `Database.save(x)` / `Database.delete(x)`; `M.query(...)` → `M.data.query(...)`; key reads → `x.id!` / `is none`; one-line list clauses → blocks, `paginate:` / `cursor:` sub-blocks flattened; `db.execute(sql, params)` → `db.execute:` (a used count kept when the SQL fixes it: 0 for CREATE/ALTER/DROP, 1 for a one-row INSERT); `string v = db.query(...)` read only for its count → `db.query:` rows and `v.length()`; params filled by `p.add(...)` → a `params:` list; `db.begin()` … `db.commit()` on one level → `transaction:`; join:/group:/having:, other db.query(...) uses, an UPDATE/DELETE count that is used, db.rollback, db.paginate/cursorPage and used `Database.*` results are to-dos",
     },
     Rule {
         id: "ui-calls",

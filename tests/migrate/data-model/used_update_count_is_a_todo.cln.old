@@ -1,0 +1,15 @@
+// Test: migrate/data-model — an UPDATE whose affected row count is used stays a to-do
+// Expected todo: a caller that read the affected row count
+
+libraries: data
+
+start:
+	print("ready")
+
+class Invoices
+	functions:
+		public:
+			integer markPaid(string id)
+				list<string> params = []
+				params.add(id)
+				return db.execute("UPDATE invoices SET paid = true WHERE id = $1 AND paid = false", json.dataToText(params))

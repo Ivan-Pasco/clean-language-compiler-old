@@ -1,0 +1,41 @@
+// Test: migrate/data-model — the raw-SQL functions become blocks where the meaning is kept
+// Semantic: data.md §3.6, §3.7 (DAT-26, DAT-27, DAT-36)
+// The rewritten program is compiled here (the test runner has no
+// database). With an endpoint calling ensureSchema, add, exists("a"),
+// exists("zz"), moveAll and exists("x") it answered "0 1 true false true"
+// on clean-server 1.9.150 with SQLite — what the old functions gave
+// (HOST_BRIDGE.md: an execute returns the affected row count).
+
+libraries: data
+
+start:
+	print("ready")
+
+class Notes
+	functions:
+		public:
+			integer ensureSchema()
+				integer r1 = db.execute("CREATE TABLE IF NOT EXISTS notes (id TEXT NOT NULL PRIMARY KEY, body TEXT NOT NULL)", "[]")
+				integer r2 = db.execute("CREATE TABLE IF NOT EXISTS tags (name TEXT NOT NULL)", "[]")
+				return r1
+
+			integer add(string id, string body)
+				list<string> params = []
+				params.add(id)
+				params.add(body)
+				return db.execute("INSERT INTO notes (id, body) VALUES ($1, $2)", json.dataToText(params))
+
+			boolean exists(string id)
+				list<string> params = []
+				params.add(id)
+				string rows = db.query("SELECT id FROM notes WHERE id = $1", json.dataToText(params))
+				integer count = json.get(rows, "data.count").toInteger()
+				if json.get(rows, "data.count") == "0"
+					return false
+				return count > 0
+
+			void moveAll()
+				db.begin()
+				db.execute("INSERT INTO notes (id, body) VALUES ('x', 'moved (1)')", "[]")
+				integer t = db.execute("INSERT INTO tags (name) VALUES ('moved')", "[]")
+				db.commit()
