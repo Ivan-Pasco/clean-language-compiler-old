@@ -2270,6 +2270,94 @@ fn run_multi_file_frontend_stages(
                 .collect();
             (ids.into_iter().zip(plans).collect(), members)
         };
+        // A class name two files of the program declare (decision MOD-17):
+        // both declarations stay, each under a file-qualified internal name.
+        // A file that sees one of them reaches that one; a use in a file
+        // that sees two is IMPORT005 (module_scope.rs).
+        let clashing_classes: std::collections::HashMap<String, Vec<_>> = {
+            let mut declared: std::collections::HashMap<String, Vec<_>> =
+                std::collections::HashMap::new();
+            for module_id in &unit.compilation_order {
+                let Some(module) = unit.get_module(*module_id) else {
+                    continue;
+                };
+                let Some(hir) = &module.hir else { continue };
+                if module.plugin_generated {
+                    continue;
+                }
+                for class in &hir.classes {
+                    if ast::is_user_source_location(&class.location)
+                        && class.location.file != crate::hir::validator_gen::GENERATED_FILE
+                    {
+                        let ids = declared.entry(class.name.clone()).or_default();
+                        if !ids.contains(module_id) {
+                            ids.push(*module_id);
+                        }
+                    }
+                }
+            }
+            declared.retain(|_, ids| ids.len() > 1);
+            declared
+        };
+        let internal_class_name = |name: &str, module: &crate::compilation::CompiledModule| {
+            let qualifier: String = module
+                .name
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                .collect();
+            format!("{name}__{qualifier}")
+        };
+        // Per file: (its own clashing classes -> internal name, the clashing
+        // names it sees once -> internal name, the names it sees twice or
+        // more -> the declaring files).
+        type ClassScope = (
+            std::collections::HashMap<String, String>,
+            std::collections::HashMap<String, String>,
+            std::collections::HashMap<String, Vec<String>>,
+        );
+        let class_scope_of = |module: &crate::compilation::CompiledModule| -> ClassScope {
+            let mut own = std::collections::HashMap::new();
+            let mut seen_once = std::collections::HashMap::new();
+            let mut ambiguous = std::collections::HashMap::new();
+            if clashing_classes.is_empty() || module.plugin_generated {
+                return (own, seen_once, ambiguous);
+            }
+            let visible: std::collections::HashSet<_> = std::iter::once(module.id)
+                .chain(module.named_imports.iter().map(|i| i.target))
+                .chain(module.file_imports.iter().copied())
+                .collect();
+            for (name, ids) in &clashing_classes {
+                if ids.contains(&module.id) {
+                    own.insert(name.clone(), internal_class_name(name, module));
+                }
+                let seen: Vec<_> = ids
+                    .iter()
+                    .filter(|id| visible.contains(id))
+                    .filter_map(|id| unit.get_module(*id))
+                    .collect();
+                match seen.as_slice() {
+                    [] => {}
+                    [one] => {
+                        seen_once.insert(name.clone(), internal_class_name(name, one));
+                    }
+                    many => {
+                        let files = many
+                            .iter()
+                            .map(|m| {
+                                crate::compilation::multi_file_compiler::MultiFileCompiler::root_relative(
+                                    &unit.project_root,
+                                    &m.file_path,
+                                )
+                                .map(|p| format!("{p}.cln"))
+                                .unwrap_or_else(|| m.file_path.display().to_string())
+                            })
+                            .collect();
+                        ambiguous.insert(name.clone(), files);
+                    }
+                }
+            }
+            (own, seen_once, ambiguous)
+        };
         // Names each file reaches through its by-name imports (spec 18, Go
         // model); bare references to them are SEM007.
         let mut import_scope_errors: Vec<CompilerError> = Vec::new();
@@ -2490,9 +2578,18 @@ fn run_multi_file_frontend_stages(
                     }
                     _ => None,
                 };
+                let (own_classes, class_renames, ambiguous_classes) = class_scope_of(module);
+                if !own_classes.is_empty() {
+                    if let Some(mut hir) = renamed_hir.take().or_else(|| module.hir.clone()) {
+                        crate::hir::module_scope::rename_declared_classes(&mut hir, &own_classes);
+                        renamed_hir = Some(hir);
+                    }
+                }
                 let (foreign_names, foreign_classes) = foreign_names_of(module);
                 if !module.plugin_generated
-                    && (!module.named_imports.is_empty()
+                    && (!class_renames.is_empty()
+                        || !ambiguous_classes.is_empty()
+                        || !module.named_imports.is_empty()
                         || !module.file_imports.is_empty()
                         || !other_modules_of(module).is_empty()
                         || !foreign_names.is_empty()
@@ -2551,6 +2648,8 @@ fn run_multi_file_frontend_stages(
                         scope.other_modules = other_modules_of(module);
                         scope.foreign_names = foreign_names;
                         scope.foreign_classes = foreign_classes;
+                        scope.class_renames = class_renames;
+                        scope.ambiguous_classes = ambiguous_classes;
                         if crate::migrate::collector::active() {
                             // The old import forms' uses, written the new way
                             // (decision 2.3): short names from a quoted path

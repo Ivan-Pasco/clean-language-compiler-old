@@ -1313,9 +1313,10 @@ impl GlobalSymbolTable {
                 vec![HirType::Any, HirType::String],
                 HirType::Any,
             ),
-            // Database namespace (stdlib-reference §9, Layer 2 host bridges).
-            // Typed here so the calls keep their types without the frame.data
-            // plugin; a plugin declaration with a specific type replaces them.
+            // The removed `db.*` function forms (data.md §3.7). They stay
+            // typed only so `cln migrate` reads old programs; a call in user
+            // code is FUNC001 (hir/validation.rs `removed_db_form`) and
+            // listing tools leave them out (`migrate::rules::removed_builtin`).
             (
                 "db.query",
                 vec![HirType::String, HirType::String],

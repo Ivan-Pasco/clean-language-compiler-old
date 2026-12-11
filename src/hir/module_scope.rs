@@ -8,7 +8,13 @@
 //! * `import: utils.add` -> only `add()`; `utils.add as plus` -> `plus()`.
 //!
 //! Files joined by `shared:` folders or by file-path imports share one
-//! namespace and keep short names; classes stay unqualified.
+//! namespace and keep short names.
+//!
+//! Classes are written by their plain name. A class name that two files of
+//! the program declare gets a file-qualified internal name in each declaring
+//! file (decision MOD-17): a file that sees one of them (its own or the one
+//! of a file it imports) reaches that one; a use in a file that sees both is
+//! IMPORT005.
 //!
 //! The rest of the pipeline addresses functions and state variables by name
 //! in one namespace. This pass runs per file before the files merge: it
@@ -118,6 +124,12 @@ pub struct ImportScope<'a> {
     pub foreign_names: HashMap<String, (String, String)>,
     /// Classes of those files: class name -> import path.
     pub foreign_classes: HashMap<String, String>,
+    /// A class name two files of the program declare, of which this file
+    /// sees exactly one: name -> that class's internal name.
+    pub class_renames: HashMap<String, String>,
+    /// A class name of which this file sees two or more declarations:
+    /// name -> the declaring files (root-relative paths). A use is IMPORT005.
+    pub ambiguous_classes: HashMap<String, Vec<String>>,
 }
 
 impl<'a> ImportScope<'a> {
@@ -136,6 +148,8 @@ impl<'a> ImportScope<'a> {
             alias_rewrites: HashMap::new(),
             foreign_names: HashMap::new(),
             foreign_classes: HashMap::new(),
+            class_renames: HashMap::new(),
+            ambiguous_classes: HashMap::new(),
         };
         // Names a symbol import brings in under their own name.
         let mut granted: HashSet<String> = HashSet::new();
@@ -242,6 +256,8 @@ impl<'a> ImportScope<'a> {
             && self.alias_rewrites.is_empty()
             && self.foreign_names.is_empty()
             && self.foreign_classes.is_empty()
+            && self.class_renames.is_empty()
+            && self.ambiguous_classes.is_empty()
     }
 }
 
@@ -282,7 +298,29 @@ pub fn apply_import_scope(hir: &mut HirProgram, scope: &ImportScope<'_>) -> Vec<
     for test in &mut hir.tests {
         walker.block(&mut test.body);
     }
+    for capability in &mut hir.capabilities {
+        for method in &mut capability.methods {
+            let location = method.location.clone();
+            for param in &mut method.parameters {
+                walker.type_names(&mut param.param_type, &location);
+            }
+            walker.type_names(&mut method.return_type, &location);
+        }
+    }
     walker.errors
+}
+
+/// Give the classes a file declares the internal names the merge chose for
+/// them (decision MOD-17); references are rewritten by `apply_import_scope`.
+pub fn rename_declared_classes(hir: &mut HirProgram, renames: &HashMap<String, String>) {
+    if renames.is_empty() {
+        return;
+    }
+    for class in &mut hir.classes {
+        if let Some(internal) = renames.get(&class.name) {
+            class.name = internal.clone();
+        }
+    }
 }
 
 struct Walker<'s, 'a> {
@@ -297,6 +335,13 @@ struct Walker<'s, 'a> {
 impl<'a> Walker<'_, 'a> {
     fn is_local(&self, name: &str) -> bool {
         self.scopes.iter().any(|s| s.contains(name))
+    }
+
+    /// A name that the walker treats as a class reference.
+    fn is_class_reference(&self, name: &str) -> bool {
+        self.scope.foreign_classes.contains_key(name)
+            || self.scope.class_renames.contains_key(name)
+            || self.scope.ambiguous_classes.contains_key(name)
     }
 
     fn declare(&mut self, name: &str) {
@@ -593,16 +638,40 @@ impl<'a> Walker<'_, 'a> {
     /// A class declared in a file this file does not import (decisions
     /// MOD-17, MOD-19): the file is added to `import:`; the class keeps its
     /// name.
-    fn class_name(&mut self, name: &str, location: &SourceLocation) {
+    fn class_name(&mut self, name: &mut String, location: &SourceLocation) {
+        if let Some(internal) = self.class_reference(name, location) {
+            *name = internal;
+        }
+    }
+
+    /// The internal name a class reference reaches when the program declares
+    /// its name in two files (decision MOD-17); reports a use that could mean
+    /// two classes (IMPORT005) or a class of a file this file does not import
+    /// (SEM020).
+    fn class_reference(&mut self, name: &str, location: &SourceLocation) -> Option<String> {
         let name = name.split('<').next().unwrap_or(name).trim();
         if self.is_local(name) || self.members.contains(name) {
-            return;
+            return None;
         }
-        let Some(path) = self.scope.foreign_classes.get(name).cloned() else {
-            return;
-        };
+        if let Some(files) = self.scope.ambiguous_classes.get(name).cloned() {
+            self.report(
+                format!(
+                    "'{}' is declared in both '{}'",
+                    name,
+                    files.join("' and '")
+                ),
+                "Two files this file sees declare a class of this name: rename one of the classes, or use it only in a file that imports one of them".to_string(),
+                location,
+                "IMPORT005",
+            );
+            return None;
+        }
+        if let Some(internal) = self.scope.class_renames.get(name) {
+            return Some(internal.clone());
+        }
+        let path = self.scope.foreign_classes.get(name).cloned()?;
         if !crate::ast::is_user_source_location(location) {
-            return;
+            return None;
         }
         if crate::migrate::collector::active() {
             crate::migrate::collector::record(
@@ -610,7 +679,7 @@ impl<'a> Walker<'_, 'a> {
                 location.clone(),
                 crate::migrate::collector::SiteKind::AddImport { path },
             );
-            return;
+            return None;
         }
         self.report(
             format!("Class '{name}' is declared in {path}, which this file does not import"),
@@ -618,10 +687,11 @@ impl<'a> Walker<'_, 'a> {
             location,
             "SEM020",
         );
+        None
     }
 
     /// The class names a type mentions.
-    fn type_names(&mut self, t: &super::HirType, fallback: &SourceLocation) {
+    fn type_names(&mut self, t: &mut super::HirType, fallback: &SourceLocation) {
         use super::HirType;
         match t {
             HirType::Named { name, location } => {
@@ -682,6 +752,14 @@ impl<'a> Walker<'_, 'a> {
         if self.members.contains(name.as_str()) || self.is_local(name) {
             return;
         }
+        if self.scope.class_renames.contains_key(name.as_str())
+            || self.scope.ambiguous_classes.contains_key(name.as_str())
+        {
+            // A class name as a value: the right side of `is`, or the
+            // receiver of a static method.
+            self.class_name(name, location);
+            return;
+        }
         self.record_rewrite(name, location);
         if self.ambiguous_name(name, location) {
             return;
@@ -694,8 +772,7 @@ impl<'a> Walker<'_, 'a> {
         } else if self.scope.hidden_state.contains_key(name.as_str()) {
             self.state_name(name, location);
         } else if self.scope.foreign_classes.contains_key(name.as_str()) {
-            let class = name.clone();
-            self.class_name(&class, location);
+            self.class_name(name, location);
         } else {
             self.function_name(name, location);
         }
@@ -703,10 +780,10 @@ impl<'a> Walker<'_, 'a> {
 
     fn function(&mut self, function: &mut HirFunction) {
         let location = function.location.clone();
-        for param in &function.parameters {
-            self.type_names(&param.param_type, &location);
+        for param in &mut function.parameters {
+            self.type_names(&mut param.param_type, &location);
         }
-        if let Some(t) = &function.return_type {
+        if let Some(t) = &mut function.return_type {
             self.type_names(t, &location);
         }
         self.scopes.push(HashSet::new());
@@ -724,28 +801,27 @@ impl<'a> Walker<'_, 'a> {
 
     fn class(&mut self, class: &mut HirClass) {
         let class_location = class.location.clone();
-        if let Some(parent) = &class.parent {
-            let parent = parent.clone();
-            self.class_name(&parent, &class_location);
+        if let Some(parent) = &mut class.parent {
+            self.class_name(parent, &class_location);
         }
-        for field in &class.fields {
+        for field in &mut class.fields {
             let location = if field.location.line == 0 {
                 class_location.clone()
             } else {
                 field.location.clone()
             };
-            self.type_names(&field.field_type, &location);
+            self.type_names(&mut field.field_type, &location);
         }
-        for method in &class.methods {
+        for method in &mut class.methods {
             let location = method.location.clone();
-            for param in &method.parameters {
-                self.type_names(&param.param_type, &location);
+            for param in &mut method.parameters {
+                self.type_names(&mut param.param_type, &location);
             }
-            self.type_names(&method.return_type, &location);
+            self.type_names(&mut method.return_type, &location);
         }
-        if let Some(ctor) = &class.constructor {
-            for param in &ctor.parameters {
-                self.type_names(&param.param_type, &class_location);
+        if let Some(ctor) = &mut class.constructor {
+            for param in &mut ctor.parameters {
+                self.type_names(&mut param.param_type, &class_location);
             }
         }
         let outer = std::mem::take(&mut self.members);
@@ -760,6 +836,13 @@ impl<'a> Walker<'_, 'a> {
             }
         }
         if let Some(ctor) = &mut class.constructor {
+            // The automatic constructor takes the fields with their
+            // initializers as default values (decision 2.10).
+            for param in &mut ctor.parameters {
+                if let Some(default) = &mut param.default_value {
+                    self.expression(default);
+                }
+            }
             self.scopes.push(HashSet::new());
             for param in &ctor.parameters {
                 self.declare(&param.name);
@@ -1146,9 +1229,8 @@ impl<'a> Walker<'_, 'a> {
                     if let Some(Some(internal)) = self.qualified_function(&ns, &member, &location) {
                         *function = internal;
                     }
-                } else if self.scope.foreign_classes.contains_key(function.as_str()) {
-                    let class = function.clone();
-                    self.class_name(&class, &location);
+                } else if self.is_class_reference(function) {
+                    self.class_name(function, &location);
                 } else {
                     self.function_name(function, &location);
                 }
@@ -1193,8 +1275,8 @@ impl<'a> Walker<'_, 'a> {
                 arguments,
                 location,
             } => {
-                let (class, location) = (class_name.clone(), location.clone());
-                self.class_name(&class, &location);
+                let location = location.clone();
+                self.class_name(class_name, &location);
                 for arg in arguments {
                     self.expression(arg);
                 }
@@ -1207,15 +1289,29 @@ impl<'a> Walker<'_, 'a> {
                 ..
             } => {
                 if namespace.is_empty() {
-                    let (class, location) = (class_name.clone(), location.clone());
-                    self.class_name(&class, &location);
+                    let location = location.clone();
+                    self.class_name(class_name, &location);
                 }
                 for arg in arguments {
                     self.expression(arg);
                 }
             }
-            HirExpression::BaseCall { arguments, .. }
-            | HirExpression::NamespaceCall { arguments, .. } => {
+            HirExpression::NamespaceCall {
+                namespace,
+                arguments,
+                location,
+                ..
+            } => {
+                // `Row.make()` on a class of the program.
+                if self.is_class_reference(namespace) {
+                    let location = location.clone();
+                    self.class_name(namespace, &location);
+                }
+                for arg in arguments {
+                    self.expression(arg);
+                }
+            }
+            HirExpression::BaseCall { arguments, .. } => {
                 for arg in arguments {
                     self.expression(arg);
                 }

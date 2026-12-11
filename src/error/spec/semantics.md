@@ -2548,9 +2548,9 @@ start:
 ```
 
 ### IMPORT005 — Ambiguous Imported Name
-**Condition:** A name used in a file could mean two declarations. Imported functions and state are always written with their file name (`utils.add`, `report.add`), so a file's own `add` and an imported `utils.add` never clash. Classes are used by their plain name: when two files of the program (two imported files, or the file and an imported file) declare a class with the same name, the old compiler reports `IMPORT005` at the second declaration.
+**Condition:** A name used in a file could mean two declarations. Imported functions and state are always written with their file name (`utils.add`, `report.add`), so a file's own `add` and an imported `utils.add` never clash. Classes are used by their plain name. Two files of the program may each declare a class with the same name: each file reaches its own, and a file that imports only one of them reaches that one. A file that sees both (it imports both files, or declares the class and imports a file that also declares it) cannot use the name: each use is `IMPORT005`. Declaring the two classes, and importing both files without using the name, is no error.
 
-**Message (old):** `'<name>' is declared in both '<a>' and '<b>'`.
+**Message (old):** `'<name>' is declared in both '<a>' and '<b>'`, at the use.
 
 ```clean
 // cln migrate: keep (fails: IMPORT005)
@@ -2560,10 +2560,11 @@ import:
 	app/report
 
 start:
-	print("ok")                  // IMPORT005, also without a use of Row
+	print("ok")                  // fine: Row is not used
+	Row r = Row()                // IMPORT005: both files declare Row
 ```
 
-> **Decided:** both declarations are allowed and only a use of the shared name is an error, `IMPORT005` at the use (decisions MOD-17, MOD-19). The old compiler gives the right code but still at the second declaration, also when the name is never used; implementation pending, issue filed (`clean-language-compiler-old`).
+> **Decided:** both declarations are allowed and only a use of the shared name is an error, `IMPORT005` at the use (decisions MOD-17, MOD-19; compiler 0.33.241).
 
 ### IMPORT006 — Start Block in an Imported File
 **Condition:** Only the program's entry file has `start:`. Importing a file never runs code. A file of the package manifest's `shared:` folders is no exception.

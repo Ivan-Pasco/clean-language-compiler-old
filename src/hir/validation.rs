@@ -875,6 +875,39 @@ impl HirValidator {
         }
     }
 
+    /// FUNC001: a removed `db.*` function form written in user code
+    /// (data.md §3.7, decisions DAT-26, DAT-27, DAT-36). Each names the
+    /// block or query to write. The code frame.data generates calls the
+    /// `_db_*` bridges, never these names. `cln migrate` rewrites them on
+    /// the text (rule data-model), so it reads the old program unchanged.
+    fn check_removed_db_form(context: &mut ValidationContext, expression: &HirExpression) {
+        let location = match expression {
+            HirExpression::Call { location, .. }
+            | HirExpression::NamespaceCall { location, .. }
+            | HirExpression::StaticMethodCall { location, .. }
+            | HirExpression::MethodCall { location, .. } => location,
+            _ => return,
+        };
+        let Some(name) = Self::called_name(expression) else {
+            return;
+        };
+        let Some((message, help)) = removed_db_form(&name) else {
+            return;
+        };
+        if crate::migrate::collector::active()
+            || !crate::ast::is_user_source_location(location)
+            || context.lookup_variable("db").is_some()
+        {
+            return;
+        }
+        context.errors.push(CompilerError::semantic_error_with_code(
+            message,
+            Some(help.to_string()),
+            Some(location.clone()),
+            "FUNC001",
+        ));
+    }
+
     /// The name of the function a call expression calls, as the plugin
     /// maps it (`storage.write`).
     fn called_name(expression: &HirExpression) -> Option<String> {
@@ -1565,6 +1598,7 @@ impl HirValidator {
 
     /// Validate an expression
     fn validate_expression(context: &mut ValidationContext, expression: &HirExpression) {
+        Self::check_removed_db_form(context, expression);
         match expression {
             HirExpression::Literal { .. } => {
                 // Literals are always valid
@@ -3570,4 +3604,36 @@ mod literal_rule_tests {
             "{found:?}"
         );
     }
+}
+
+/// The message and an example of the form to write for a removed `db.*`
+/// function form (data.md §3.7).
+pub fn removed_db_form(name: &str) -> Option<(String, &'static str)> {
+    const TRANSACTION: &str = "transaction:\n\tDatabase.save(order)\n\tDatabase.save(line)";
+    let (message, help) = match name {
+        "db.query" => (
+            "`db.query(sql, params)` was removed: write a `db.query:` block with `sql:` and `params:`, which gives the rows as list<pairs<string, any>> (libraries: data)".to_string(),
+            "list<pairs<string, any>> rows = db.query:\n\tsql: \"SELECT id FROM users WHERE email = $1\"\n\tparams: [email]",
+        ),
+        "db.execute" => (
+            "`db.execute(sql, params)` was removed: write a `db.execute:` block with `sql:` and `params:`; it returns nothing and raises on failure (libraries: data)".to_string(),
+            "db.execute:\n\tsql: \"DELETE FROM sessions WHERE userId = $1\"\n\tparams: [userId]",
+        ),
+        "db.begin" | "db.commit" | "db.rollback" => (
+            format!(
+                "`{name}()` was removed: put the writes in a `transaction:` block, which commits at its end and rolls back on an error (libraries: data)"
+            ),
+            TRANSACTION,
+        ),
+        "db.paginate" => (
+            "`db.paginate(...)` was removed: write an `<Entity>.paginate:` query with `page:` and `perPage:` (libraries: data)".to_string(),
+            "PagedResult<User> result = User.paginate:\n\tpage: 1\n\tperPage: 20",
+        ),
+        "db.cursorPage" => (
+            "`db.cursorPage(...)` was removed: write an `<Entity>.cursor:` query with `after:`, `perPage:` and `by:` (libraries: data)".to_string(),
+            "CursorResult<User> page = User.cursor:\n\tafter: lastId\n\tperPage: 20\n\tby: id",
+        ),
+        _ => return None,
+    };
+    Some((message, help))
 }

@@ -1,0 +1,29 @@
+// Test: bugfixes/db_removed_function_forms_rejected
+// Grammar: function_call
+// Semantic: FUNC001 — the removed `db.*` function forms are compile errors that
+//   name the block or query to write (data.md §3.7, decisions DAT-26, DAT-27, DAT-36)
+// Fixed in: compiler 0.33.241
+// Issue: #184
+// Fixed: `db.query(sql, json)`, `db.execute(sql, json)` and `db.begin()` compiled
+// Expected output:
+// Expected error:
+//   error[FUNC001]: `db.query(sql, params)` was removed: write a `db.query:` block
+//   error[FUNC001]: `db.execute(sql, params)` was removed: write a `db.execute:` block
+//   error[FUNC001]: `db.begin()` was removed: put the writes in a `transaction:` block
+//   error[FUNC001]: `db.commit()` was removed: put the writes in a `transaction:` block
+//   error[FUNC001]: `db.rollback()` was removed: put the writes in a `transaction:` block
+//   error[FUNC001]: `db.paginate(...)` was removed: write an `<Entity>.paginate:` query
+//   error[FUNC001]: `db.cursorPage(...)` was removed: write an `<Entity>.cursor:` query
+
+// cln migrate: keep (this pin checks that the old forms are rejected)
+
+start:
+	string rows = db.query("SELECT 1", "[]") onError "x"
+	print(rows)
+	integer changed = db.execute("DELETE FROM t", "[]")
+	print(changed)
+	db.begin()
+	db.commit()
+	db.rollback()
+	any page = db.paginate("users", "[]", 1, 10)
+	any next = db.cursorPage("users", "[]", 10, "", "id")

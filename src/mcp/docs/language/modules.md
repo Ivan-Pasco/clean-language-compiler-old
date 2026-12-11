@@ -281,6 +281,10 @@ start:
 
 **Files of the manifest's `shared:` folders are no exception.** Each is reached through its own file name, so two of them may each declare a public `message()`.
 
+**Two files may each declare a class with the same name.** Classes are written without a file name, so the name a file writes reaches the one class it sees: its own, or the one of the file it imports. If `app/invoice.cln` and `app/report.cln` both declare `Row`, each file uses its own `Row`, and a file that imports only `app/invoice` uses that file's `Row`. A file that sees both, because it imports both files or declares `Row` itself and imports one of them, cannot use the name: each use is `IMPORT005` "'Row' is declared in both 'app/invoice.cln' and 'app/report.cln'". Importing both files without using `Row` is fine.
+
+> **Decided:** both declarations are allowed and only a use of the shared name is an error, `IMPORT005` at the use; nothing is chosen silently (decision MOD-17, batch 2 Group 1).
+
 ## Example: Multi-File Project
 
 ```clean

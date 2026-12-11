@@ -1,0 +1,33 @@
+// Test: bugfixes/class_clash_modules/app/invoice
+// Semantic: helper module of the class-namespace pins (IMPORT005, decision MOD-17)
+// Fixed in: compiler 0.33.241
+// Expected output:
+
+class Row
+	public:
+		integer n = 1
+
+	functions:
+		public:
+			string label()
+				return "invoice row"
+
+class Sheet
+	public:
+		Row first = Row()
+
+functions:
+	public:
+		integer total()
+			Row r = Row()
+			return r.n + 10
+
+		string kind()
+			any value = Row()
+			if value is Row
+				return "invoice"
+			return "other"
+
+		string sheetLabel()
+			Sheet s = Sheet()
+			return s.first.label()

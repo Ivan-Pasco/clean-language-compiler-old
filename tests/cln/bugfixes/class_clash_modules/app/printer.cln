@@ -1,0 +1,17 @@
+// Test: bugfixes/class_clash_modules/app/printer
+// Semantic: helper module of the class-namespace pins: imports one of the two
+//   files that declare `Row`, so `Row` here is that file's class (decision MOD-17)
+// Fixed in: compiler 0.33.241
+// Expected output:
+
+import:
+	class_clash_modules/app/invoice
+
+functions:
+	public:
+		integer describe()
+			Row r = Row()
+			return r.n
+
+		string labelOf(Row r)
+			return r.label()

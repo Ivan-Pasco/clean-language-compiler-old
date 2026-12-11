@@ -105,20 +105,16 @@ fn wasm_function_indices_valid_with_env_builtin_no_plugin() {
 
 #[test]
 fn wasm_function_indices_valid_with_db_builtin_no_plugin() {
-    // Program that references db.query without frame.data — exercises
-    // register_db_builtin_imports() and register_db_builtin_wrappers().
-    let source = r#"start:
-    string result = db.query("SELECT 1", "")
-    print(result)
-"#;
+    // Program compiled without frame.data — exercises
+    // register_db_builtin_imports() and register_db_builtin_wrappers(), which
+    // run for every program whose plugins declare no db bridge.
+    // Updated: convergence decision 04-libraries.md DAT-26 — the program
+    // called `db.query(sql, params)`, which is now FUNC001 (issue #184), so
+    // the compile failed and the test returned before checking anything.
+    let source = "start:\n\tstring result = \"SELECT 1\"\n\tprint(result)\n";
 
-    let wasm = match clean_language_compiler::compile(source) {
-        Ok(w) => w,
-        Err(errors) => {
-            eprintln!("Compilation returned errors (acceptable): {:?}", errors);
-            return;
-        }
-    };
+    let wasm = clean_language_compiler::compile(source)
+        .unwrap_or_else(|errors| panic!("program must compile: {errors:?}"));
 
     assert_call_indices_valid(&wasm);
 }

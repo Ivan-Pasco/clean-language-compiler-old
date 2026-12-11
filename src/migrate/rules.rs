@@ -539,6 +539,11 @@ pub fn removed_builtin(name: &str) -> bool {
         name,
         "math.pow"
             | "math.log"
+            | "db.query"
+            | "db.execute"
+            | "db.begin"
+            | "db.commit"
+            | "db.rollback"
             | "json.encode"
             | "json.decode"
             | "json.tryTextToData"

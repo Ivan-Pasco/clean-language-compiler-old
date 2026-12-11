@@ -1,0 +1,32 @@
+// Test: bugfixes/class_same_name_in_two_files_each_own
+// Grammar: import_block, class_definition
+// Semantic: IMPORT005 — two files may each declare a class `Row`; each file
+//   (and a file importing only one of them) reaches its own `Row`; only a use
+//   in a file that sees both is an error (decision MOD-17)
+// Fixed in: compiler 0.33.241
+// Issue: #176
+// Fixed: was IMPORT005 at the second declaration, also with no use of `Row`
+// Expected output:
+//   11
+//   22
+//   invoice
+//   invoice row
+//   7
+//   report row
+//   1
+//   invoice row
+
+import:
+	class_clash_modules/app/invoice
+	class_clash_modules/app/report
+	class_clash_modules/app/printer
+
+start:
+	print(invoice.total())
+	print(report.total())
+	print(invoice.kind())
+	print(invoice.sheetLabel())
+	print(report.summaryTotal())
+	print(report.label())
+	print(printer.describe())
+	print(invoice.sheetLabel())

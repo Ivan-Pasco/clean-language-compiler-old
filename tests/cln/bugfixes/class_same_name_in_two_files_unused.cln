@@ -1,0 +1,16 @@
+// Test: bugfixes/class_same_name_in_two_files_unused
+// Grammar: import_block
+// Semantic: IMPORT005 — importing two files that declare a class of the same
+//   name is allowed while the file does not use the name (decision MOD-17)
+// Fixed in: compiler 0.33.241
+// Issue: #176
+// Fixed: was IMPORT005 at the second declaration
+// Expected output:
+//   ok
+
+import:
+	codes_modules/app/invoice
+	codes_modules/app/report
+
+start:
+	print("ok")

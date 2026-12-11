@@ -274,10 +274,10 @@ A removed form gives one `SYN002`; the parser then skips to the next top-level l
 | IMPORT002 | `ModuleNotFound` | An import names no file under the project root, or names a built-in module (`math`) or a library |
 | IMPORT003 | — | Retired ([§6](#6-reserved-codes)) |
 | IMPORT004 | `DuplicateImportItem` | The same file listed twice in one `import:` section, or the same library twice in `libraries:` (`` `server` is listed twice in `libraries:` ``) |
-| IMPORT005 | `AmbiguousImportedName` | Two files of the program declare a class with the same name (`'Row' is declared in both 'app/invoice.cln' and 'app/report.cln'`), reported at the second declaration |
+| IMPORT005 | `AmbiguousImportedName` | A name used in a file that sees two declarations of it: a class two files declare (`'Row' is declared in both 'app/invoice.cln' and 'app/report.cln'`), or a symbol the file both declares and imports. Reported at the use; the declarations themselves are allowed |
 | IMPORT006 | `StartInImportedFile` | A `start:` block in an imported file |
 
-> **Decided:** a clash of two imported names is allowed and only a use of the shared name is an error, `IMPORT005` at the use (MOD-17, MOD-19). The old compiler reports the right code but still at the second declaration, also when the name is never used; implementation pending, issue filed (`clean-language-compiler-old`). `IMPORT006` exists only in old (decided: 2.4, feedback MOD-10 sent).
+> **Decided:** a clash of two imported names is allowed and only a use of the shared name is an error, `IMPORT005` at the use (MOD-17, MOD-19; compiler 0.33.241). `IMPORT006` exists only in old (decided: 2.4, feedback MOD-10 sent).
 
 ### 5.9 Compilation (COM)
 
