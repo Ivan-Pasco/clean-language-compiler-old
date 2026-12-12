@@ -259,9 +259,9 @@ fn a_file_marked_keep_is_left_alone() {
 
 /// The raw-SQL functions of the data library (`tests/migrate_data/`): the
 /// rewrite is exactly the expected program, nothing is left for `--check`,
-/// and the program compiles. It is not run: the runner has no database
-/// (the same class was run on clean-server with SQLite; see the case's
-/// header).
+/// and the program compiles when frame.data is installed. It is not run:
+/// the runner has no database (the same class was run on clean-server with
+/// SQLite; see the case's header).
 #[test]
 fn raw_sql_functions_rewrite_to_blocks_that_compile() {
     let dir_in = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/migrate_data");
@@ -275,6 +275,15 @@ fn raw_sql_functions_rewrite_to_blocks_that_compile() {
     assert_eq!(std::fs::read_to_string(&work).unwrap(), expected);
     let (check, report) = migrate(&["--check"], &work);
     assert_eq!(check, 0, "{report}");
+    // Compiling needs the installed data library (the CI test job has no
+    // ~/.cleen/plugins; the release and framework-gate jobs build it).
+    let plugin = std::env::var_os("HOME")
+        .map(|h| Path::new(&h).join(".cleen/plugins/frame.data"))
+        .filter(|p| p.is_dir());
+    if plugin.is_none() {
+        eprintln!("skipped compile: frame.data is not installed in ~/.cleen/plugins");
+        return;
+    }
     let compile = Command::new(env!("CARGO_BIN_EXE_cln"))
         .arg("compile")
         .arg(&work)
