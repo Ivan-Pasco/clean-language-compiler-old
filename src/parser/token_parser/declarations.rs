@@ -55,7 +55,7 @@ impl TokenParser {
         crate::migrate::collector::scope_values_since(
             mark,
             location.line,
-            self.last_consumed_line(),
+            self.last_content_line(),
         );
 
         Ok(Function {
@@ -489,7 +489,7 @@ impl TokenParser {
         crate::migrate::collector::scope_values_since(
             mark,
             start_location.line,
-            self.last_consumed_line(),
+            self.last_content_line(),
         );
 
         Ok(Function {
@@ -1918,7 +1918,7 @@ impl TokenParser {
         crate::migrate::collector::scope_values_since(
             mark,
             location.line,
-            self.last_consumed_line(),
+            self.last_content_line(),
         );
 
         Ok(Constructor {

@@ -252,6 +252,24 @@ impl TokenParser {
             .unwrap_or(0)
     }
 
+    /// The line where the last consumed token that is not layout (a
+    /// newline, indent or dedent) ends: where a block's own text ends. Layout tokens after
+    /// a block can sit on the next declaration's line (after an `html:`
+    /// block, the dedents are on the next function's header).
+    pub(super) fn last_content_line(&self) -> usize {
+        self.tokens[..self.cursor.min(self.tokens.len())]
+            .iter()
+            .rev()
+            .find(|t| {
+                !matches!(
+                    t.kind,
+                    TokenKind::Newline | TokenKind::Indent(_) | TokenKind::Dedent(_)
+                )
+            })
+            // A multi-line token (a text block) ends lines below its start.
+            .map_or(0, |t| t.location.line + t.text.matches('\n').count())
+    }
+
     /// Whether the current token is a keyword that can name a class member
     /// (decision 2.12, batch 2): a word that is not a value or operator
     /// word.

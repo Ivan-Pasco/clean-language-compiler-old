@@ -1,0 +1,24 @@
+// Migrate: reserved-name (decisions 2.7, 2.12) — a parameter used in an
+// `html:` block, in two functions in a row: each function's own uses are
+// renamed (the second function's placeholder was left as `{unit}`).
+// On clean-server, page() answers:
+//   <li>Flour kg low</li><li>Sugar kg</li>
+
+libraries: ui
+
+start:
+	print(Rows().page())
+
+class Rows
+	functions:
+		public:
+			string page()
+				return low("Flour", "kg") + normal("Sugar", "kg")
+
+		string low(string name, string unitValue)
+			html:
+				<li>{name} {unitValue} low</li>
+
+		string normal(string name, string unitValue)
+			html:
+				<li>{name} {unitValue}</li>

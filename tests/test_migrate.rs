@@ -299,3 +299,47 @@ fn raw_sql_functions_rewrite_to_blocks_that_compile() {
         String::from_utf8_lossy(&compile.stderr)
     );
 }
+
+/// A reserved name used as a parameter in `html:` blocks of two functions in
+/// a row (`tests/migrate_ui/`): each function's uses are renamed, including
+/// the second function's placeholder. The scope of a function ended on the
+/// next function's header line (the dedents after an `html:` block sit
+/// there), so the first rename took the second parameter and left its
+/// `{unit}` placeholder behind. Needs the installed frame.ui: without it
+/// the file does not compile and migrate rewrites nothing. Not run: the
+/// runner has no `_html_escape`.
+#[test]
+fn a_reserved_parameter_in_html_blocks_is_renamed_in_each_function() {
+    let ui = std::env::var_os("HOME")
+        .map(|h| Path::new(&h).join(".cleen/plugins/frame.ui"))
+        .filter(|p| p.is_dir());
+    if ui.is_none() {
+        eprintln!("skipped: frame.ui is not installed in ~/.cleen/plugins");
+        return;
+    }
+    let dir_in = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/migrate_ui");
+    let old = std::fs::read_to_string(dir_in.join("html_params.cln.old")).unwrap();
+    let expected = std::fs::read_to_string(dir_in.join("html_params.cln")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().join("html_params.cln");
+    std::fs::write(&work, &old).unwrap();
+    let (code, report) = migrate(&["--write"], &work);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(std::fs::read_to_string(&work).unwrap(), expected);
+    let (check, report) = migrate(&["--check"], &work);
+    assert_eq!(check, 0, "{report}");
+    let compile = Command::new(env!("CARGO_BIN_EXE_cln"))
+        .arg("compile")
+        .arg(&work)
+        .arg("-o")
+        .arg(work.with_extension("wasm"))
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&compile.stdout),
+        String::from_utf8_lossy(&compile.stderr)
+    );
+}

@@ -28,6 +28,7 @@ pub mod validator;
 
 pub use engine::{Change, Outcome, Todo};
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// What `cln migrate` was asked to do.
@@ -304,7 +305,15 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
     }
     let files = collect_files(paths);
     let (mut changed_files, mut change_count, mut todo_count) = (0, 0, 0);
-    let mut report = |path: &Path, text: &str, outcome: &Outcome, todos: &mut usize| -> bool {
+    // A to-do is printed and counted once per round: the old forms of a
+    // page are found both in its own pass and while compiling the entry
+    // file that imports it.
+    let mut report = |path: &Path,
+                      text: &str,
+                      outcome: &Outcome,
+                      todos: &mut usize,
+                      seen: &mut HashSet<(String, usize, String)>|
+     -> bool {
         let shown = path.display();
         for change in &outcome.changes {
             println!(
@@ -316,15 +325,18 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
             );
         }
         for todo in &outcome.todos {
+            if !seen.insert((shown.to_string(), todo.line, todo.message.clone())) {
+                continue;
+            }
             println!(
                 "{shown}:{}: [{}] TODO {}",
                 todo.line, todo.rule, todo.message
             );
+            *todos += 1;
         }
         for note in &outcome.notes {
             println!("{shown}: note: {note}");
         }
-        *todos += outcome.todos.len();
         for (new_path, _) in &outcome.new_files {
             println!("{shown}: [data-model] writes {}", new_path.display());
         }
@@ -369,6 +381,7 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
     for round in 0..4 {
         let mut foreign_written = false;
         let mut round_todos = 0;
+        let mut seen = HashSet::new();
         for path in &files {
             if !path.exists() {
                 // Removed by an earlier rewrite (its data models moved out).
@@ -380,9 +393,13 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
             };
             let outcome = migrate_file_text(path, &text, options.rule.as_deref());
             if round == 0 || outcome.changed() {
-                report(path, &text, &outcome, &mut round_todos);
+                report(path, &text, &outcome, &mut round_todos, &mut seen);
             } else {
-                round_todos += outcome.todos.len();
+                for todo in &outcome.todos {
+                    if seen.insert((path.display().to_string(), todo.line, todo.message.clone())) {
+                        round_todos += 1;
+                    }
+                }
             }
         }
         let foreign = engine::take_foreign_sites();
@@ -410,7 +427,7 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
                 options.rule.as_deref(),
             );
             if outcome.changed() || !outcome.todos.is_empty() {
-                foreign_written |= report(path, &text, &outcome, &mut round_todos);
+                foreign_written |= report(path, &text, &outcome, &mut round_todos, &mut seen);
             }
         }
         todo_count = round_todos;

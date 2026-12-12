@@ -13,8 +13,12 @@
 //!   `INSERT … VALUES (…)` of one row with no conflict clause (1) → the
 //!   block, then the count;
 //! - `string v = db.query(sql, params)` whose every use is the row count
-//!   `json.get(v, "data.count")` → `list<pairs<string, any>> v = db.query:`
-//!   and `v.length()`.
+//!   `json.get(v, "data.count")` or a read of a row that exists →
+//!   `list<pairs<string, any>> v = db.query:`, `v.length()` and the reads
+//!   of `super::row_reads`;
+//! - a function that returns the JSON text of one query, when every call
+//!   of it in the program is read that way (`super::row_reads`) → it
+//!   returns the rows, and its callers read them.
 //!
 //! The params may be `"[]"`, `json.dataToText([...])`, or
 //! `json.dataToText(p)` where `p` is a list declared empty just above and
@@ -27,13 +31,15 @@
 //! and not something a rewrite can keep.
 //!
 //! Everything else stays for the to-dos of `data::rewrite`: a query whose
-//! JSON text is returned or read column by column (the rows carry typed
-//! values now, the old text gave every value as text), an `UPDATE` /
+//! JSON text is passed on or read where the rule cannot show the row
+//! exists or how to write the value (the rows carry typed values now, the
+//! old text gave every value as text), an `UPDATE` /
 //! `DELETE` whose affected count is used, params built any other way, and
 //! `db.paginate` / `db.cursorPage`.
 
-use super::super::engine::Change;
+use super::super::engine::{Change, Todo};
 use super::super::server::code_mask;
+use super::row_reads::{self, RowInfo};
 use super::{contains_word, tabs, DATA};
 
 /// How a removed call sits on its line.
@@ -389,14 +395,17 @@ fn rewrite_transactions(
 }
 
 /// The rewrites of this module over the lines of a file.
-pub(super) fn rewrite(lines: Vec<(String, usize)>) -> (Vec<(String, usize)>, Vec<Change>) {
+pub(super) fn rewrite(
+    lines: Vec<(String, usize)>,
+    info: &RowInfo,
+) -> (Vec<(String, usize)>, Vec<Change>) {
     let mut changes = Vec::new();
     let lines = rewrite_transactions(lines, &mut changes);
     // Lines replaced (index → new lines) and lines removed.
     let mut replace: Vec<Option<Vec<String>>> = vec![None; lines.len()];
     let mut remove = vec![false; lines.len()];
-    // Lines whose text changes in place (the count reads of a query).
-    let mut edits: Vec<Option<String>> = vec![None; lines.len()];
+    // Lines that change in place (the reads of a query's rows).
+    let mut edits: Vec<Option<Vec<String>>> = vec![None; lines.len()];
     for at in 0..lines.len() {
         let (line, origin) = &lines[at];
         let is_execute = super::code_contains(line, "db.execute(");
@@ -449,36 +458,18 @@ pub(super) fn rewrite(lines: Vec<(String, usize)>) -> (Vec<(String, usize)>, Vec
             }
             b
         } else {
-            // A query: only `string v = db.query(...)` read for its count.
+            // A query: `string v = db.query(...)` read for its count and
+            // rows (`row_reads`).
             let Form::Decl { ty, name } = &form else {
                 continue;
             };
             if ty != "string" {
                 continue;
             }
-            let end = scope_end(&lines, at, ind);
-            let count_read = format!("json.get({name}, \"data.count\")");
-            let mut reads = Vec::new();
-            let mut ok = true;
-            for (k, (l, _)) in lines.iter().enumerate().take(end).skip(at + 1) {
-                if !contains_word(l, name) {
-                    continue;
-                }
-                let edited = l
-                    .replace(
-                        &format!("{count_read}.toInteger()"),
-                        &format!("{name}.length()"),
-                    )
-                    .replace(&count_read, &format!("{name}.length().toString()"));
-                // Every use of the name is now `name.length()`.
-                let rest = edited.replace(&format!("{name}.length()"), "");
-                if contains_word(&rest, name) || edited == *l {
-                    ok = false;
-                    break;
-                }
-                reads.push((k, edited));
-            }
-            if !ok || reads.is_empty() {
+            let Some(reads) = row_reads::rewrite_reads(&lines, at, name, &sql, &info.schema) else {
+                continue;
+            };
+            if reads.is_empty() || reads.iter().any(|(k, _)| edits[*k].is_some() || remove[*k]) {
                 continue;
             }
             for (k, edited) in reads {
@@ -486,7 +477,11 @@ pub(super) fn rewrite(lines: Vec<(String, usize)>) -> (Vec<(String, usize)>, Vec
                     line: lines[k].1,
                     rule: DATA,
                     before: lines[k].0.trim().to_string(),
-                    after: edited.trim().to_string(),
+                    after: edited
+                        .iter()
+                        .map(|l| l.trim())
+                        .collect::<Vec<_>>()
+                        .join(" ⏎ "),
                 });
                 edits[k] = Some(edited);
             }
@@ -528,12 +523,176 @@ pub(super) fn rewrite(lines: Vec<(String, usize)>) -> (Vec<(String, usize)>, Vec
                 out.push((l, if n == 0 { origin } else { 0 }));
             }
         } else if let Some(edited) = edits[k].take() {
-            out.push((edited, origin));
+            for (n, l) in edited.into_iter().enumerate() {
+                out.push((l, if n == 0 { origin } else { 0 }));
+            }
         } else {
             out.push((line, origin));
         }
     }
     (out, changes)
+}
+
+/// The functions that return the JSON text of one query and every call
+/// of them, when the program's calls are all read as rows
+/// (`row_reads::convertible_functions`): the function returns the rows,
+/// each `string v = ….f(…)` becomes the rows and its reads are rewritten.
+/// A call the rule can no longer rewrite (the file changed since the
+/// program was scanned) is a to-do.
+pub(super) fn rewrite_query_functions(
+    lines: Vec<(String, usize)>,
+    info: &RowInfo,
+) -> (Vec<(String, usize)>, Vec<Change>, Vec<Todo>) {
+    let mut changes = Vec::new();
+    let mut todos = Vec::new();
+    if info.functions.is_empty() {
+        return (lines, changes, todos);
+    }
+    const ROWS: &str = "list<pairs<string, any>>";
+    let mut replace: Vec<Option<Vec<String>>> = vec![None; lines.len()];
+    let mut remove = vec![false; lines.len()];
+    let taken = |replace: &[Option<Vec<String>>], remove: &[bool], ks: &[usize]| {
+        ks.iter().any(|&k| replace[k].is_some() || remove[k])
+    };
+    for k in 0..lines.len() {
+        if replace[k].is_some() || remove[k] {
+            continue;
+        }
+        let (line, origin) = &lines[k];
+        if let Some((name, ret, sql, params)) = row_reads::query_function(&lines, k) {
+            if !info.functions.contains_key(&name) {
+                continue;
+            }
+            let arg = (!params.is_empty()).then_some(params.as_str());
+            let resolved = resolve_params(&lines, ret, arg).filter(|(_, built)| {
+                !taken(&replace, &remove, built) && !taken(&replace, &remove, &[ret])
+            });
+            let Some((params, built_by)) = resolved else {
+                todos.push(Todo {
+                    line: lines[ret].1,
+                    rule: DATA.to_string(),
+                    message: format!("`{name}` returns rows now (its callers read them): write this query as `{ROWS} rows = db.query:` with `sql:` and `params:` (a list literal), then `return rows`"),
+                });
+                continue;
+            };
+            let ind = tabs(line);
+            let header = format!(
+                "{}{ROWS} {}",
+                "\t".repeat(ind),
+                line.trim_start().strip_prefix("string ").unwrap_or("")
+            );
+            let body_end = (k + 1..lines.len())
+                .find(|&i| !lines[i].0.trim().is_empty() && tabs(&lines[i].0) <= ind)
+                .unwrap_or(lines.len());
+            let var = ["rows", "queryRows", "resultRows"]
+                .into_iter()
+                .find(|v| !lines[k..body_end].iter().any(|(l, _)| contains_word(l, v)))
+                .unwrap_or("queryRows");
+            let indent = "\t".repeat(tabs(&lines[ret].0));
+            let mut new_lines = block(&format!("{ROWS} {var} = db.query:"), &indent, &sql, &params);
+            new_lines.push(format!("{indent}return {var}"));
+            changes.push(Change {
+                line: *origin,
+                rule: DATA,
+                before: line.trim().to_string(),
+                after: header.trim().to_string(),
+            });
+            changes.push(Change {
+                line: lines[ret].1,
+                rule: DATA,
+                before: lines[ret].0.trim().to_string(),
+                after: new_lines
+                    .iter()
+                    .map(|l| l.trim())
+                    .collect::<Vec<_>>()
+                    .join(" ⏎ "),
+            });
+            for b in built_by {
+                remove[b] = true;
+                changes.push(Change {
+                    line: lines[b].1,
+                    rule: DATA,
+                    before: lines[b].0.trim().to_string(),
+                    after: "(removed: the value is in the params: list)".to_string(),
+                });
+            }
+            replace[k] = Some(vec![header]);
+            replace[ret] = Some(new_lines);
+            continue;
+        }
+        if let Some((name, _, _)) = row_reads::pass_through(&lines, k, &info.functions) {
+            if info.functions.contains_key(&name) {
+                let header = format!(
+                    "{}{ROWS} {}",
+                    "\t".repeat(tabs(line)),
+                    line.trim_start().strip_prefix("string ").unwrap_or("")
+                );
+                changes.push(Change {
+                    line: *origin,
+                    rule: DATA,
+                    before: line.trim().to_string(),
+                    after: header.trim().to_string(),
+                });
+                replace[k] = Some(vec![header]);
+                continue;
+            }
+        }
+        let Some((var, name)) = row_reads::call_site(&lines, k, &info.functions) else {
+            continue;
+        };
+        let reads = row_reads::rewrite_reads(&lines, k, &var, &info.functions[name], &info.schema)
+            .filter(|reads| {
+                !taken(
+                    &replace,
+                    &remove,
+                    &reads.iter().map(|(r, _)| *r).collect::<Vec<_>>(),
+                )
+            });
+        let Some(reads) = reads else {
+            todos.push(Todo {
+                line: *origin,
+                rule: DATA.to_string(),
+                message: format!("`{name}(...)` returns rows now ({ROWS}): read them with `{var}.length()` and `{var}[i][\"column\"].asString()` / `.asInteger()`"),
+            });
+            continue;
+        };
+        let new_decl = line.replacen(&format!("string {var}"), &format!("{ROWS} {var}"), 1);
+        changes.push(Change {
+            line: *origin,
+            rule: DATA,
+            before: line.trim().to_string(),
+            after: new_decl.trim().to_string(),
+        });
+        replace[k] = Some(vec![new_decl]);
+        for (r, edited) in reads {
+            changes.push(Change {
+                line: lines[r].1,
+                rule: DATA,
+                before: lines[r].0.trim().to_string(),
+                after: edited
+                    .iter()
+                    .map(|l| l.trim())
+                    .collect::<Vec<_>>()
+                    .join(" ⏎ "),
+            });
+            replace[r] = Some(edited);
+        }
+    }
+    let mut out = Vec::new();
+    for (k, (line, origin)) in lines.into_iter().enumerate() {
+        if remove[k] {
+            continue;
+        }
+        match replace[k].take() {
+            Some(new_lines) => {
+                for (n, l) in new_lines.into_iter().enumerate() {
+                    out.push((l, if n == 0 { origin } else { 0 }));
+                }
+            }
+            None => out.push((line, origin)),
+        }
+    }
+    (out, changes, todos)
 }
 
 /// The blocks are the data library's: a file that names no `data` in its
@@ -599,7 +758,7 @@ mod tests {
             .enumerate()
             .map(|(i, l)| (l.to_string(), i + 1))
             .collect();
-        let (out, _) = rewrite(lines);
+        let (out, _) = rewrite(lines, &RowInfo::default());
         let mut text = out
             .into_iter()
             .map(|(l, _)| l)

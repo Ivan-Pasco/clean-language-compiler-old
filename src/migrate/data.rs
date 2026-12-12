@@ -30,7 +30,11 @@
 //! - `db.execute(...)`, `db.query(...)` read for its count, and
 //!   `db.begin()` … `db.commit()` → the `db.execute:` / `db.query:` /
 //!   `transaction:` blocks where the meaning is kept (`raw_sql`, DAT-26,
-//!   DAT-27, DAT-36).
+//!   DAT-27, DAT-36);
+//! - the JSON text of `db.query(...)` read by column, also through a
+//!   function that returns it → the rows and typed reads, where the rows
+//!   exist and the value is written the way `json.get` gave it
+//!   (`row_reads`, typed by the tables the program creates).
 //!
 //! To-dos (no safe rewrite): `join:` / `group:` / `having:` (a report class
 //! with `db.queryAs`, DAT-38), the uses of the raw-SQL functions that
@@ -42,6 +46,7 @@
 //! can see it.
 
 mod raw_sql;
+mod row_reads;
 
 use super::engine::{Change, Todo};
 use super::server::code_mask;
@@ -573,6 +578,8 @@ struct Program {
     migrated: HashSet<String>,
     /// Tables some `migrate` block already creates.
     created_tables: HashSet<String>,
+    /// The tables' columns and the functions whose query text becomes rows.
+    rows: row_reads::RowInfo,
 }
 
 thread_local! {
@@ -672,7 +679,33 @@ fn scan_program(root: &Path) -> Program {
     for text in &texts {
         program.migrated.extend(migrated_models(text, &names));
     }
+    program.rows = row_info(&texts.iter().map(|t| t.as_str()).collect::<Vec<_>>());
     program
+}
+
+fn row_info(texts: &[&str]) -> row_reads::RowInfo {
+    let schema = row_reads::Schema::from_sources(texts.iter().copied());
+    let functions = row_reads::convertible_functions(texts, &schema);
+    row_reads::RowInfo { schema, functions }
+}
+
+/// What the row reads know for a file: its program's (a file under
+/// `app/`, or one beside the `app` folder such as `main.cln`), or the
+/// file's own.
+fn row_info_for(source: &str, path: &str) -> row_reads::RowInfo {
+    let root = project_root(path).or_else(|| {
+        let parent = Path::new(path).parent()?;
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
+        parent.join("app").is_dir().then(|| parent.to_path_buf())
+    });
+    match root {
+        Some(r) => program_for(&r).rows,
+        None => row_info(&[source]),
+    }
 }
 
 fn program_for(root: &Path) -> Program {
@@ -717,8 +750,37 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
         new_files: Vec::new(),
         remove: false,
     };
-    if only.is_some_and(|r| r != DATA) || !uses_data(source, path) {
+    if only.is_some_and(|r| r != DATA) {
         return unchanged(source);
+    }
+    if !uses_data(source, path) {
+        // A caller of a function whose query text becomes rows.
+        let info = row_info_for(source, path);
+        let lines: Vec<(String, usize)> = source
+            .lines()
+            .enumerate()
+            .map(|(i, l)| (l.to_string(), i + 1))
+            .collect();
+        let (out, changes, todos) = raw_sql::rewrite_query_functions(lines, &info);
+        if changes.is_empty() && todos.is_empty() {
+            return unchanged(source);
+        }
+        let mut text = out
+            .iter()
+            .map(|(l, _)| l.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        if source.ends_with('\n') || !text.is_empty() {
+            text.push('\n');
+        }
+        return Rewrite {
+            source: text,
+            origin: out.iter().map(|(_, o)| *o).collect(),
+            changes,
+            todos,
+            new_files: Vec::new(),
+            remove: false,
+        };
     }
     let root = project_root(path);
     let lines: Vec<&str> = source.lines().collect();
@@ -733,6 +795,7 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
             p.created_tables = created_tables(source);
             let names: HashSet<String> = p.models.keys().cloned().collect();
             p.migrated = migrated_models(source, &names);
+            p.rows = row_info_for(source, path);
             p
         }
     };
@@ -831,7 +894,10 @@ pub fn rewrite(source: &str, path: &str, only: Option<&str>) -> Rewrite {
     }
 
     // 2. The raw-SQL functions that have a block with the same meaning.
-    let (mut out, raw_changes) = raw_sql::rewrite(out);
+    let (out, mut raw_changes) = raw_sql::rewrite(out, &program.rows);
+    let (mut out, fn_changes, fn_todos) = raw_sql::rewrite_query_functions(out, &program.rows);
+    raw_changes.extend(fn_changes);
+    todos.extend(fn_todos);
     if !raw_changes.is_empty() {
         if let Some(change) = raw_sql::ensure_data_library(&mut out) {
             changes.push(change);
