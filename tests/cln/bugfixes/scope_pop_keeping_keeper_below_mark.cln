@@ -1,0 +1,42 @@
+// Test: bugfixes/scope_pop_keeping_keeper_below_mark
+// Grammar: grammar.ebnf while_statement, assignment (acc = acc + call(...))
+// Semantic: SEM-loop-acc — appending a call's result in an accumulator loop
+//   keeps the appended text exactly, whatever string the call returns.
+// Fixed in: compiler 0.33.244 (Ivan-Pasco/clean-language-compiler-old#186)
+//
+// An accumulator loop wraps each appended call in scope_push /
+// scope_pop_keeping(mark, result) so the call's temporaries are reclaimed.
+// scope_pop_keeping always copied the result down to the mark. When the
+// call returns a string that already existed before the mark (here
+// `same(big)` returns its argument; on cleanlanguage.dev frame.ui's raw
+// `{!html}` returned the page's accumulated HTML), the copy was useless and
+// wrote past the end of linear memory when mark + length was beyond the
+// last page: "memory fault ... out of bounds memory access" (the
+// /tutorials?lang=es 500). A result below the mark now stays where it is
+// and the scope is simply reset to the mark.
+//
+// `other` pushes the heap to the end of memory, so the mark sits close to
+// the last page and the old copy of `big` (262144 bytes) crossed it.
+//
+// Expected output:
+//   524288
+//   true
+
+start:
+	string big = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	integer n = 0
+	while n < 12
+		big = big + big
+		n = n + 1
+	string other = big + "x"
+	string acc = ""
+	integer i = 0
+	while i < 2
+		acc = acc + same(big)
+		i = i + 1
+	print(acc.length().toString())
+	print((acc == big + big).toString())
+
+functions:
+	string same(string s)
+		return s

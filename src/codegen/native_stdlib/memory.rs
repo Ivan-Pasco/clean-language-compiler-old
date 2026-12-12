@@ -198,9 +198,12 @@ pub fn gen_scope_pop() -> Vec<Instruction<'static>> {
 /// their string variable to the returned value — the original pointer
 /// becomes stale.
 ///
+/// A keeper below `saved_ptr` (allocated before the scope, or a data
+/// segment string) is outside the popped region: the heap pointer is reset
+/// to `saved_ptr` and `keeper_ptr` is returned unchanged, with no copy.
+///
 /// Byte-order safety: we copy in ascending order (i = 0..len). This is
-/// safe when `dst <= src`, which the caller guarantees because
-/// `saved_ptr` was captured BEFORE the keeper was allocated.
+/// safe because the copy only runs when `dst = saved_ptr < src = keeper_ptr`.
 ///
 /// Parameters:
 ///   - local 0: saved_ptr  (i32) — mark previously returned by `scope_push`
@@ -222,6 +225,21 @@ pub fn gen_scope_pop_keeping() -> Vec<Instruction<'static>> {
         Instruction::LocalGet(0),
         Instruction::GlobalSet(HEAP_PTR_GLOBAL),
         Instruction::I32Const(0),
+        Instruction::Return,
+        Instruction::End,
+        // Keeper below the mark: it was allocated before the scope (a
+        // callee returned an existing string, e.g. its argument or a raw
+        // `{!html}` pass-through) or it lives in the data segment. Resetting
+        // the heap to the mark does not touch it, so it stays where it is.
+        // Copying it to the mark would be useless and writes past the end
+        // of linear memory when mark + length exceeds the last page.
+        Instruction::LocalGet(1),
+        Instruction::LocalGet(0),
+        Instruction::I32LtU,
+        Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(0),
+        Instruction::GlobalSet(HEAP_PTR_GLOBAL),
+        Instruction::LocalGet(1),
         Instruction::Return,
         Instruction::End,
         // total_len = 4 + load(keeper_ptr + 0) -> local 2
