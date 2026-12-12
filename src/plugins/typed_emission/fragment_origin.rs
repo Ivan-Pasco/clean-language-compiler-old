@@ -13,7 +13,10 @@
 //! after trimming is an exact match (line and column are exact); a content
 //! line whose words all appear, in order, in the fragment line is a rewrite
 //! of it (the line is exact, the column is where the content line starts).
-//! The matched lines are aligned in order, so a fragment maps to one region
+//! A content line whose words appear, in order, across a few consecutive
+//! fragment lines was split by the plugin into pieces (a markup line with a
+//! placeholder becomes one line per piece); each of those lines is a
+//! rewrite of it. The matched lines are aligned in order, so a fragment maps to one region
 //! of the block even when several handlers share lines. Fragment lines that
 //! match nothing were written by the plugin and are marked as its code
 //! (`<plugin:NAME>`), so they are never reported as the user's.
@@ -30,6 +33,9 @@ const FRAGMENT_FILE_PREFIX: &str = "<plugin-fragment";
 /// Score of an exact line match and of a rewritten-line match.
 const EXACT: usize = 3;
 const REWRITE: usize = 1;
+
+/// Most fragment lines one content line is split into.
+const MAX_SPLIT_LINES: usize = 12;
 
 /// The user's block a plugin is expanding, as needed to place the code it
 /// parses from fragments.
@@ -158,46 +164,61 @@ impl FragmentOrigin {
             return result;
         };
 
-        // Candidate pairs (fragment line, content line, score).
-        let mut pairs: Vec<(usize, usize, usize)> = Vec::new();
+        // Candidate pairs (first fragment line, last fragment line, content
+        // line, score): one fragment line, or a run of them a content line
+        // was split into.
+        let mut pairs: Vec<(usize, usize, usize, usize)> = Vec::new();
+        let fragment_words: Vec<Vec<String>> = fragment_lines
+            .iter()
+            .map(|line| words(line.trim()))
+            .collect();
         for (j, line) in fragment_lines.iter().enumerate() {
             let text = line.trim();
             if text.is_empty() {
                 continue;
             }
             if let Some(found) = block.by_text.get(text) {
-                pairs.extend(found.iter().map(|&i| (j, i, EXACT)));
+                pairs.extend(found.iter().map(|&i| (j, j, i, EXACT)));
                 continue;
             }
-            let fragment_words = words(text);
             for (i, content_words) in block.words.iter().enumerate() {
-                if content_words.len() >= 2 && is_subsequence(content_words, &fragment_words) {
-                    pairs.push((j, i, REWRITE));
+                if content_words.len() >= 2 && is_subsequence(content_words, &fragment_words[j]) {
+                    pairs.push((j, j, i, REWRITE));
                 }
+            }
+        }
+        for (i, content_words) in block.words.iter().enumerate() {
+            if content_words.len() >= 2 {
+                pairs.extend(
+                    split_runs(content_words, &fragment_words)
+                        .into_iter()
+                        .map(|(j0, j1)| (j0, j1, i, REWRITE)),
+                );
             }
         }
         if pairs.is_empty() {
             return result;
         }
-        pairs.sort_by_key(|&(j, i, _)| (i, j));
+        pairs.sort_by_key(|&(j0, _, i, _)| (i, j0));
 
         // Best chain increasing in both fragment and content line, by score,
         // then by the smallest content span. For chains ending at the same
         // pair, the smallest span is the latest first line, so each pair
         // keeps the best (score, first) over the chains it can extend: a
         // prefix maximum over fragment lines, taken over the pairs with a
-        // smaller content line.
+        // smaller content line. A pair is recorded at its last fragment line
+        // and extends the chains that end before its first.
         let mut chains: Vec<Chain> = Vec::with_capacity(pairs.len());
         let mut best_before = PrefixMax::new(fragment_lines.len());
         let mut group_start = 0;
         while group_start < pairs.len() {
-            let content_line = pairs[group_start].1;
+            let content_line = pairs[group_start].2;
             let group_end = pairs[group_start..]
                 .iter()
-                .position(|&(_, i, _)| i != content_line)
+                .position(|&(_, _, i, _)| i != content_line)
                 .map_or(pairs.len(), |n| group_start + n);
-            for &(j, i, score) in &pairs[group_start..group_end] {
-                chains.push(match best_before.query(j) {
+            for &(j0, _, i, score) in &pairs[group_start..group_end] {
+                chains.push(match best_before.query(j0) {
                     Some((previous_score, first, q)) => Chain {
                         score: previous_score + score,
                         first,
@@ -210,13 +231,13 @@ impl FragmentOrigin {
                     },
                 });
             }
-            for (p, &(j, _, _)) in pairs.iter().enumerate().take(group_end).skip(group_start) {
-                best_before.update(j, (chains[p].score, chains[p].first, p));
+            for (p, &(_, j1, _, _)) in pairs.iter().enumerate().take(group_end).skip(group_start) {
+                best_before.update(j1, (chains[p].score, chains[p].first, p));
             }
             group_start = group_end;
         }
 
-        let span = |p: usize| pairs[p].1 - chains[p].first;
+        let span = |p: usize| pairs[p].2 - chains[p].first;
         let mut end = None::<usize>;
         for p in 0..chains.len() {
             end = Some(match end {
@@ -238,14 +259,16 @@ impl FragmentOrigin {
         }
         let mut at = end;
         if let Some(e) = end {
-            self.cursor = pairs[e].1 + 1;
+            self.cursor = pairs[e].2 + 1;
         }
         while let Some(p) = at {
-            let (j, i, score) = pairs[p];
-            result[j] = Some(LineOrigin {
-                content_line: i,
-                exact: score == EXACT,
-            });
+            let (j0, j1, i, score) = pairs[p];
+            for slot in &mut result[j0..=j1] {
+                *slot = Some(LineOrigin {
+                    content_line: i,
+                    exact: score == EXACT,
+                });
+            }
             at = chains[p].previous;
         }
         result
@@ -341,6 +364,40 @@ fn words(line: &str) -> Vec<String> {
         .collect()
 }
 
+/// The runs of consecutive fragment lines (first, last), at least two and
+/// at most [`MAX_SPLIT_LINES`] long, whose words hold `needle` in order,
+/// starting with its first word on the first line and ending with its last
+/// on the last. A run that holds a shorter one is left out.
+fn split_runs(needle: &[String], lines: &[Vec<String>]) -> Vec<(usize, usize)> {
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for start in 0..lines.len() {
+        let Some(at) = lines[start].iter().position(|w| *w == needle[0]) else {
+            continue;
+        };
+        let mut matched = 1;
+        let mut rest = &lines[start][at + 1..];
+        let mut line = start;
+        loop {
+            for word in rest {
+                if matched < needle.len() && *word == needle[matched] {
+                    matched += 1;
+                }
+            }
+            if matched == needle.len() || line + 1 >= lines.len().min(start + MAX_SPLIT_LINES) {
+                break;
+            }
+            line += 1;
+            rest = &lines[line];
+        }
+        if matched == needle.len() && line > start {
+            // A later start inside this run makes the earlier run longer.
+            runs.retain(|&(s, e)| !(s < start && e >= line));
+            runs.push((start, line));
+        }
+    }
+    runs
+}
+
 fn is_subsequence(needle: &[String], haystack: &[String]) -> bool {
     let mut rest = haystack.iter();
     needle.iter().all(|word| rest.any(|w| w == word))
@@ -434,6 +491,57 @@ mod tests {
         assert_eq!(
             place(&mut origin, fragment, 3, 1),
             ("app/api.cln".to_string(), 8, 3)
+        );
+    }
+
+    /// A content line a plugin rewrites as several fragment lines (one per
+    /// piece of it) maps each of them to that line (compiler-old #188: an
+    /// undefined name in `<li>{unit}</li>` was reported at `:0:0`).
+    #[test]
+    fn a_line_split_over_several_fragment_lines_maps_each_to_it() {
+        let content = "<ul>\n\t<li>{unit}</li>\n</ul>";
+        let fragment = "string __html = \"\"\n__html = __html + \"<ul>\"\n__html = __html + \"<li>\"\n__html = __html + \"\" + _html_escape(_ui_text(unit)) + \"\"\n__html = __html + \"</li>\"\n__html = __html + \"</ul>\"\nreturn __html + \"\"";
+        let mut origin = FragmentOrigin::new("frame.ui", Some(&block(content)));
+        // Content line 1 is source line 6; it starts at source column 2,
+        // after one tab: column 3.
+        for line in [3, 4, 5] {
+            assert_eq!(
+                place(&mut origin, fragment, line, 1),
+                ("app/api.cln".to_string(), 6, 3),
+                "fragment line {line}"
+            );
+        }
+        assert_eq!(
+            place(&mut origin, fragment, 1, 1),
+            ("<plugin:frame.ui>".to_string(), 0, 0)
+        );
+    }
+
+    /// Two split lines map in order, each to its own content line.
+    #[test]
+    fn split_lines_map_in_order() {
+        let content = "<p>{first} and</p>\n<p>{second}</p>";
+        let fragment = "__h = __h + \"<p>\"\n__h = __h + esc(first)\n__h = __h + \" and</p>\"\n__h = __h + \"<p>\"\n__h = __h + esc(second)\n__h = __h + \"</p>\"";
+        let mut origin = FragmentOrigin::new("frame.ui", Some(&block(content)));
+        assert_eq!(place(&mut origin, fragment, 2, 1).1, 5);
+        let mut origin = FragmentOrigin::new("frame.ui", Some(&block(content)));
+        assert_eq!(place(&mut origin, fragment, 5, 1).1, 6);
+    }
+
+    /// Words of a content line spread over far-apart fragment lines are not
+    /// a split line.
+    #[test]
+    fn words_spread_over_many_lines_are_not_a_split_line() {
+        let content = "alpha beta";
+        let mut fragment = String::from("x = alpha\n");
+        for _ in 0..MAX_SPLIT_LINES {
+            fragment.push_str("y = 1\n");
+        }
+        fragment.push_str("z = beta");
+        let mut origin = FragmentOrigin::new("frame.ui", Some(&block(content)));
+        assert_eq!(
+            place(&mut origin, &fragment, 1, 1),
+            ("<plugin:frame.ui>".to_string(), 0, 0)
         );
     }
 

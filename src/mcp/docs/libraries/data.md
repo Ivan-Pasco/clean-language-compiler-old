@@ -536,6 +536,8 @@ db.execute:
 - `params:` values are bound as parameters and are never interpolated into the SQL text. Each value is bound on its own, so the list may mix types.
 - Placeholders are always `$1`, `$2`, …; the server rewrites them for MySQL.
 - A column that a `queryAs` row type lacks is ignored; a field the row lacks fails the conversion unless the field is optional. SQLite stores booleans as `0` / `1`, so a boolean report field is selected as `... = 1` there.
+- A `NUMERIC` / `DECIMAL` column reads as a number on every database: a whole value as an `integer`, any other as a `number` (as SQLite stores it), so a `number` field or `asNumber()` takes it.
+- `db.query:` also runs a write that ends in `RETURNING` and answers the rows it returns, on SQLite and PostgreSQL (`UPDATE … WHERE … RETURNING 1` answers one row per changed row). On MySQL only `INSERT … RETURNING` works, on a table with an `AUTO_INCREMENT` key; `UPDATE` / `DELETE … RETURNING` fail with "UPDATE ... RETURNING is not supported on MySQL; read the rows with a SELECT".
 - `db.execute:` returns nothing; writing it as a value is a compile error. A failure raises (`query-failed: db.execute: ...`).
 - The old function forms `db.query(sql, json)`, `db.execute(sql, json)`, `db.begin()`, `db.commit()`, `db.rollback()`, `db.paginate(...)` and `db.cursorPage(...)` were removed; each is a compile error that names the block or query to write.
 

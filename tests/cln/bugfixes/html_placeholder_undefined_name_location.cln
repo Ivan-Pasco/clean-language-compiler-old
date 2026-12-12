@@ -1,0 +1,25 @@
+// Test: bugfixes/html_placeholder_undefined_name_location
+// Grammar: frame-ui.ebnf html_block (placeholder `{name}`)
+// Semantic: SEM002 — an undefined name in an html: placeholder is reported
+//   at the placeholder's file and line, like every other SEM002
+//   (compiler-old #188; it was reported at `:0:0`)
+// Fixed in: compiler 0.33.246
+// Expected output:
+// Expected error:
+//   Undefined variable 'unit'
+//   html_placeholder_undefined_name_location.cln:25:5
+
+libraries: ui
+
+start:
+	print(Rows().page())
+
+class Rows
+	functions:
+		public:
+			string page()
+				return low("kg")
+
+		string low(string unitValue)
+			html:
+				<li>{unit}</li>
