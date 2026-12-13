@@ -33,9 +33,21 @@ fn compile_in(dir: &PathBuf, file: &str) -> (bool, String) {
 fn missing_entry_file_on_the_command_line_is_com015() {
     let dir = scratch_dir("cli");
     let (ok, text) = compile_in(&dir, "nothere.cln");
-    assert!(!ok, "compiling a file that does not exist must fail:\n{}", text);
-    assert!(text.contains("error[COM015]"), "expected error[COM015]:\n{}", text);
-    assert!(text.contains("Failed to read entry file"), "expected the spec message:\n{}", text);
+    assert!(
+        !ok,
+        "compiling a file that does not exist must fail:\n{}",
+        text
+    );
+    assert!(
+        text.contains("error[COM015]"),
+        "expected error[COM015]:\n{}",
+        text
+    );
+    assert!(
+        text.contains("Failed to read entry file"),
+        "expected the spec message:\n{}",
+        text
+    );
     assert!(!dir.join("out.wasm").exists(), "no output is written");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -43,11 +55,27 @@ fn missing_entry_file_on_the_command_line_is_com015() {
 #[test]
 fn missing_package_entry_is_com015() {
     let dir = scratch_dir("manifest");
-    fs::write(dir.join("main.cln"), "package: MyApp\n\tentry: app/nothere.cln\n").unwrap();
+    fs::write(
+        dir.join("main.cln"),
+        "package: MyApp\n\tentry: app/nothere.cln\n",
+    )
+    .unwrap();
     let (ok, text) = compile_in(&dir, "main.cln");
-    assert!(!ok, "a manifest whose entry does not exist must fail:\n{}", text);
-    assert!(text.contains("error[COM015]"), "expected error[COM015]:\n{}", text);
-    assert!(text.contains("Package entry"), "expected the spec message:\n{}", text);
+    assert!(
+        !ok,
+        "a manifest whose entry does not exist must fail:\n{}",
+        text
+    );
+    assert!(
+        text.contains("error[COM015]"),
+        "expected error[COM015]:\n{}",
+        text
+    );
+    assert!(
+        text.contains("Package entry"),
+        "expected the spec message:\n{}",
+        text
+    );
     assert!(!dir.join("out.wasm").exists(), "no output is written");
     let _ = fs::remove_dir_all(&dir);
 }

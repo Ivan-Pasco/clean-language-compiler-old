@@ -68,35 +68,65 @@ fn assert_rejected_with(path: &str, code: &str, why: &str) {
     let result = compile_source(path);
     assert!(result.is_err(), "{} must be rejected: {}", path, why);
     let errors = result.unwrap_err();
-    assert!(has_error_code(&errors, code), "expected {} for {}, got: {:?}", code, path, errors);
+    assert!(
+        has_error_code(&errors, code),
+        "expected {} for {}, got: {:?}",
+        code,
+        path,
+        errors
+    );
 }
 
 #[test]
 fn syn100_missing_spec_path_rejected() {
-    assert_rejected_with("tests/cln/validation/syn100_missing_spec_path.cln", "SYN100", "a spec line needs a quoted path");
+    assert_rejected_with(
+        "tests/cln/validation/syn100_missing_spec_path.cln",
+        "SYN100",
+        "a spec line needs a quoted path",
+    );
 }
 
 #[test]
 fn sem008_inheritance_cycle_rejected() {
-    assert_rejected_with("tests/cln/validation/sem008_inheritance_cycle.cln", "SEM008", "two classes that inherit from each other");
+    assert_rejected_with(
+        "tests/cln/validation/sem008_inheritance_cycle.cln",
+        "SEM008",
+        "two classes that inherit from each other",
+    );
 }
 
 #[test]
 fn func003_call_non_function_rejected() {
-    assert_rejected_with("tests/cln/validation/func003_call_non_function.cln", "FUNC003", "an integer variable is called");
+    assert_rejected_with(
+        "tests/cln/validation/func003_call_non_function.cln",
+        "FUNC003",
+        "an integer variable is called",
+    );
 }
 
 #[test]
 fn class014_base_call_misplaced_rejected() {
-    assert_rejected_with("tests/cln/validation/class014_base_call_misplaced.cln", "CLASS014", "base() in a class with no parent");
+    assert_rejected_with(
+        "tests/cln/validation/class014_base_call_misplaced.cln",
+        "CLASS014",
+        "base() in a class with no parent",
+    );
 }
 
 #[test]
 fn idx004_index_non_indexable_rejected() {
-    assert_rejected_with("tests/cln/validation/idx004_index_non_indexable.cln", "IDX004", "bracket access on a string");
+    assert_rejected_with(
+        "tests/cln/validation/idx004_index_non_indexable.cln",
+        "IDX004",
+        "bracket access on a string",
+    );
 }
 
 #[test]
 fn state004_computed_state_assignment_rejected() {
-    assert_rejected_with("tests/cln/validation/state004_computed_state_assignment.cln", "STATE004", "assignment to computed state");
+    assert_rejected_with(
+        "tests/cln/validation/state004_computed_state_assignment.cln",
+        "STATE004",
+        "assignment to computed state",
+    );
 }
