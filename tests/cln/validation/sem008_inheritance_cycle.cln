@@ -1,0 +1,17 @@
+// Test: validation/sem008_inheritance_cycle
+// Grammar: class_decl
+// Semantic: SEM008 (a class inherits from itself through another class)
+// Rejected: example (fails — SEM008) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[SEM008]
+//   Circular inheritance detected for class
+
+start:
+	print(1)
+
+class Aa is Bb
+	integer x = 1
+
+class Bb is Aa
+	integer y = 1

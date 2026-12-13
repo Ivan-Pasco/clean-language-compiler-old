@@ -1,0 +1,22 @@
+// Test: validation/state004_computed_state_assignment
+// Grammar: state_block, computed_block
+// Semantic: STATE004 (computed state is read-only)
+// Rejected: example (fails — STATE004) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[STATE004]
+//   Cannot assign to computed state variable 'fullName'
+
+start:
+	badAssign()
+
+state:
+	string firstName = ""
+	string lastName = ""
+	computed:
+		string fullName
+			return firstName + " " + lastName
+
+functions:
+	void badAssign()
+		fullName = "Alice Smith"

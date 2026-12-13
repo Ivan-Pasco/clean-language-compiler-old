@@ -1,0 +1,16 @@
+// Test: validation/syn100_missing_spec_path
+// Grammar: function_header, spec_line
+// Semantic: SYN100 (a `spec` line needs a quoted path)
+// Rejected: example (fails — SYN100) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[SYN100]
+//   Expected string literal after 'spec'
+
+start:
+	greet()
+
+functions:
+	void greet()
+		spec
+		print("hi")

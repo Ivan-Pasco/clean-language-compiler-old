@@ -69,21 +69,48 @@ _STRUCTURED_CITE = re.compile(
 )
 
 
-def load_rule_codes(spec_path: Path) -> list[str]:
+# The first lines of a rule say when the old compiler cannot emit it at all:
+# such a rule has nothing to test and is listed apart, not as a gap.
+_NOT_EMITTED = re.compile(
+    r"Not available in the old toolchain|Defined but never emitted|Not reachable from application source|Not reachable from source"
+)
+# `Old counterpart: `PLUGIN001`` — the old compiler reports the rule under
+# that code, so a test citing the counterpart covers the rule.
+_COUNTERPART = re.compile(r"Old counterpart:\s*`([A-Z]+[0-9]{3,4})`")
+
+
+def load_rules(spec_path: Path) -> tuple[list[str], set[str], dict[str, str]]:
+    """Return (codes in spec order, codes the old compiler never emits,
+    {code: old counterpart code})."""
     codes: list[str] = []
     seen = set()
+    not_emitted: set[str] = set()
+    counterparts: dict[str, str] = {}
     try:
-        for line in spec_path.read_text(encoding="utf-8").splitlines():
-            m = _RULE_HEADING.match(line)
-            if m:
-                code = m.group(1)
-                if code not in seen:
-                    seen.add(code)
-                    codes.append(code)
+        lines = spec_path.read_text(encoding="utf-8").splitlines()
     except OSError as e:
         print(f"spec_coverage: cannot read {spec_path}: {e}", file=sys.stderr)
         raise
-    return codes
+    for i, line in enumerate(lines):
+        m = _RULE_HEADING.match(line)
+        if not m:
+            continue
+        code = m.group(1)
+        if code in seen:
+            continue
+        seen.add(code)
+        codes.append(code)
+        head = " ".join(lines[i + 1 : i + 4])
+        if _NOT_EMITTED.search(head):
+            not_emitted.add(code)
+        cm = _COUNTERPART.search(head)
+        if cm:
+            counterparts[code] = cm.group(1)
+    return codes, not_emitted, counterparts
+
+
+def load_rule_codes(spec_path: Path) -> list[str]:
+    return load_rules(spec_path)[0]
 
 
 def scan_tests(strict_structured: bool) -> dict[str, list[Path]]:
@@ -123,12 +150,19 @@ def scan_tests(strict_structured: bool) -> dict[str, list[Path]]:
 def build_report(
     rule_codes: list[str],
     hits: dict[str, list[Path]],
+    not_emitted: set[str] | None = None,
+    counterparts: dict[str, str] | None = None,
 ) -> dict:
-    """Assemble a JSON-friendly report."""
+    """Assemble a JSON-friendly report. Rules the old compiler never emits
+    are left out of the totals and listed under `not_emitted`."""
+    not_emitted = not_emitted or set()
+    counterparts = counterparts or {}
     entries = []
     covered = 0
+    skipped = [c for c in rule_codes if c in not_emitted]
+    rule_codes = [c for c in rule_codes if c not in not_emitted]
     for code in rule_codes:
-        paths = hits.get(code, [])
+        paths = hits.get(code, []) or hits.get(counterparts.get(code, ""), [])
         if paths:
             covered += 1
         entries.append(
@@ -147,6 +181,7 @@ def build_report(
         "uncovered_rules": total - covered,
         "coverage_pct": round(100.0 * covered / total, 2) if total else 0.0,
         "rules": entries,
+        "not_emitted": skipped,
     }
 
 
@@ -168,6 +203,11 @@ def print_human(report: dict, min_per_rule: int) -> None:
             status = "ok"
         print(f"{rule['code']:<12} {cites:>6}  {status}")
     print()
+    if report.get("not_emitted"):
+        print(
+            f"Not emitted by the old compiler ({len(report['not_emitted'])}, "
+            f"nothing to test): {', '.join(report['not_emitted'])}"
+        )
     uncovered = [r["code"] for r in report["rules"] if r["citations"] == 0]
     if uncovered:
         print(f"Uncovered ({len(uncovered)}): {', '.join(uncovered)}")
@@ -211,13 +251,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"spec_coverage: spec file not found: {args.spec}", file=sys.stderr)
         return 2
 
-    rule_codes = load_rule_codes(args.spec)
+    rule_codes, not_emitted, counterparts = load_rules(args.spec)
     if not rule_codes:
         print(f"spec_coverage: no rule codes extracted from {args.spec}", file=sys.stderr)
         return 2
 
     hits = scan_tests(strict_structured=args.strict_structured)
-    report = build_report(rule_codes, hits)
+    report = build_report(rule_codes, hits, not_emitted, counterparts)
 
     if args.json:
         args.json.write_text(json.dumps(report, indent=2), encoding="utf-8")

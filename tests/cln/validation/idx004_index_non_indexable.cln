@@ -1,0 +1,13 @@
+// Test: validation/idx004_index_non_indexable
+// Grammar: index_expression
+// Semantic: IDX004 (a string has no bracket access; use .charAt(n))
+// Rejected: example (fails — IDX004) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[IDX004]
+//   Cannot index into type
+
+start:
+	string s = "hello"
+	string c = s[0]
+	print(c)

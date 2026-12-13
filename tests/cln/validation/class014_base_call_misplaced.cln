@@ -1,0 +1,20 @@
+// Test: validation/class014_base_call_misplaced
+// Grammar: constructor_decl, base_call
+// Semantic: CLASS014 (base() in a class that has no parent)
+// Rejected: example (fails — CLASS014) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[CLASS014]
+//   base() can only be called in a derived class constructor
+
+start:
+	Box b = Box(1)
+	print(b.n)
+
+class Box
+	public:
+		integer n
+
+	constructor(integer value)
+		base()
+		n = value

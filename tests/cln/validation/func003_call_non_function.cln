@@ -1,0 +1,13 @@
+// Test: validation/func003_call_non_function
+// Grammar: call_expression
+// Semantic: FUNC003 (only a function, method or class can be called)
+// Rejected: example (fails — FUNC003) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[FUNC003]
+//   is not a function and cannot be called
+
+start:
+	integer count = 3
+	integer n = count(1)
+	print(n)
