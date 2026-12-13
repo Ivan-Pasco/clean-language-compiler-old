@@ -128,7 +128,7 @@ fn is_this(e: &TastExpression) -> bool {
 }
 
 /// Visit every expression of `program` (see `walk_block`).
-fn walk_program(program: &TastProgram, f: &mut dyn FnMut(&TastExpression) -> bool) {
+pub(crate) fn walk_program(program: &TastProgram, f: &mut dyn FnMut(&TastExpression) -> bool) {
     let functions = program
         .functions
         .iter()

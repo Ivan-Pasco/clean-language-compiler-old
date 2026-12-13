@@ -4,6 +4,7 @@
 //! from the entry point file to all transitively imported modules.
 
 use crate::ast::SourceLocation;
+use crate::compilation::folders::ProjectFolder;
 use crate::hir::HirProgram;
 use crate::resolver::{GlobalSymbolTable, ResolvedHirProgram, SymbolId};
 use std::collections::{BTreeMap, HashMap};
@@ -194,6 +195,11 @@ pub struct CompilationUnit {
     /// no `after` / `always` checks.
     pub strip_checks: bool,
 
+    /// The folders the program's `file.*` calls may use (decision 05): the
+    /// manifest's `folders:` list, or `data` when it has none. Written into
+    /// the program as its `clean:folders` section.
+    pub folders: Vec<ProjectFolder>,
+
     /// Counter for generating unique module IDs
     next_module_id: usize,
 }
@@ -228,6 +234,7 @@ impl CompilationUnit {
             module_by_path,
             project_root: PathBuf::new(),
             strip_checks: false,
+            folders: ProjectFolder::default_list(),
             entry_module: entry_id,
             compilation_order: vec![entry_id],
             global_symbols: None,
@@ -344,6 +351,7 @@ impl Default for CompilationUnit {
             module_by_path: HashMap::new(),
             project_root: PathBuf::new(),
             strip_checks: false,
+            folders: ProjectFolder::default_list(),
             entry_module: CompilationModuleId(0),
             compilation_order: Vec::new(),
             global_symbols: None,

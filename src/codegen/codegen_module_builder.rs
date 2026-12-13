@@ -172,6 +172,49 @@ impl super::CodeGenerator {
             self.function_count += 1;
         }
 
+        // file_read_bytes(pathPtr: i32, pathLen: i32) -> i32 (bytes buffer pointer;
+        // same signature as `_fs_read_bytes`, decision 05 contract C4)
+        let read_bytes_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "file_read_bytes",
+            wasm_encoder::EntityType::Function(read_bytes_type),
+        ) {
+            self.file_import_indices
+                .insert("file_read_bytes".to_string(), self.function_count);
+            self.function_count += 1;
+        }
+
+        // file_write_bytes(pathPtr: i32, pathLen: i32, handle: i32) -> i32 (0 = written;
+        // same signature as `_fs_write_bytes`)
+        let write_bytes_type = self.add_function_type(
+            &[WasmType::I32, WasmType::I32, WasmType::I32],
+            Some(WasmType::I32),
+        )?;
+        if self.emit_import(
+            "env",
+            "file_write_bytes",
+            wasm_encoder::EntityType::Function(write_bytes_type),
+        ) {
+            self.file_import_indices
+                .insert("file_write_bytes".to_string(), self.function_count);
+            self.function_count += 1;
+        }
+
+        // file_last_error() -> i32 (string pointer; "" when the last file call
+        // succeeded)
+        let last_error_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "file_last_error",
+            wasm_encoder::EntityType::Function(last_error_type),
+        ) {
+            self.file_import_indices
+                .insert("file_last_error".to_string(), self.function_count);
+            self.function_count += 1;
+        }
+
         // _fs_write_bytes(pathPtr: i32, pathLen: i32, handle: i32) -> i32
         // Handle is a pointer to a length-prefixed byte buffer produced by
         // _req_body_bytes (opaque handle — see spec/type-system.md §9b).

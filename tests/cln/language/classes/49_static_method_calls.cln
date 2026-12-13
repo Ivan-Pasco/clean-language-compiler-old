@@ -68,7 +68,8 @@ functions:
 		print(hasItem.toString())
 
 		// Test file namespace methods
-		boolean myFileExists = file.exists("test.txt")
+		// Fixed: decision 05 named folders, was "test.txt"
+		boolean myFileExists = file.exists("data/test.txt")
 		print("file.exists('test.txt'): ")
 		print(myFileExists.toString())
 

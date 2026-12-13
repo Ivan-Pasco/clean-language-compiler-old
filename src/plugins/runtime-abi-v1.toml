@@ -991,6 +991,33 @@ semantics  = "stub"
 source     = "wasm_adapter.rs:2714"
 
 [[bridge]]
+name       = "file_read_bytes"
+module     = "env"
+params     = ["i32", "i32"]
+returns    = "i32"
+host_class = "server"
+semantics  = "stub"
+source     = "wasm_adapter.rs:file_read_bytes_stub"
+
+[[bridge]]
+name       = "file_write_bytes"
+module     = "env"
+params     = ["i32", "i32", "i32"]
+returns    = "i32"
+host_class = "server"
+semantics  = "stub"
+source     = "wasm_adapter.rs:file_write_bytes_stub"
+
+[[bridge]]
+name       = "file_last_error"
+module     = "env"
+params     = []
+returns    = "i32"
+host_class = "server"
+semantics  = "stub"
+source     = "wasm_adapter.rs:file_last_error_stub"
+
+[[bridge]]
 name       = "_fs_write_bytes"
 module     = "env"
 params     = ["i32", "i32", "i32"]

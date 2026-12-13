@@ -1055,10 +1055,10 @@ layer       = 2
 category    = "file_io"
 module      = "env"
 params      = ["string"]
-returns     = "boolean"
+returns     = "i32"
 aliases     = []
 hosts       = ["server"]
-description = "Check if file exists; path as (ptr+len); returns 1 if exists, 0 otherwise"
+description = "Check if a regular file exists; path as (ptr+len), `<folder>/<rest>` inside the module's named folders (decision 05). Returns 1 if it exists, 0 if not, -1 when the path is refused (not inside a named folder, invalid path) or the check failed; the reason is in file_last_error."
 
 [[functions]]
 name        = "file_delete"
@@ -1083,6 +1083,39 @@ hosts       = ["server"]
 description = "Append content to file; path and content as (ptr+len) pairs; returns 1 on success, 0 on failure"
 
 [[functions]]
+name        = "file_read_bytes"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = ["string"]
+returns     = "bytes"
+aliases     = []
+hosts       = ["server"]
+description = "Read the bytes of the file at path (`<folder>/<rest>` inside the module's named folders, decision 05) as a length-prefixed buffer ([4-byte LE length][bytes]). Same shape and failure convention as _fs_read_bytes: on failure the buffer is empty and file_last_error names the reason (not inside a named folder, no file, permission denied, invalid path, io: ...). file.readBytes."
+
+[[functions]]
+name        = "file_write_bytes"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = ["string", "bytes"]
+returns     = "i32"
+aliases     = []
+hosts       = ["server"]
+description = "Write a byte sequence to path (`<folder>/<rest>` inside the module's named folders, decision 05). Same signature, atomicity (path.tmp + rename), parent creation, write cap and return codes as _fs_write_bytes: 0 on success, non-zero on failure (1 permission or read-only folder, 2 disk full, 3 invalid path or not inside a named folder, 4 parent not a folder, 5 I/O, 7 too large); the reason is read with file_last_error. file.writeBytes."
+
+[[functions]]
+name        = "file_last_error"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = []
+returns     = "string"
+aliases     = []
+hosts       = ["server"]
+description = "The reason the last failed file_* call on this thread gave, as a length-prefixed string, or \"\" when the last file call succeeded. Reasons: not inside a named folder, folder <name> is read-only, no file, permission denied, disk full, not a folder, invalid path, not text (text read of non-UTF-8), too large, io: <detail>. The compiler raises `cannot read the file <path>: <reason>` (and the same for write, append, delete, check, bytes)."
+
+[[functions]]
 name        = "_fs_write_bytes"
 layer       = 2
 category    = "file_io"
@@ -1091,7 +1124,7 @@ params      = ["string", "bytes"]
 returns     = "i32"
 aliases     = ["fs.write_bytes", "storage.write"]
 hosts       = ["server"]
-description = "Write a byte sequence to path under the host storage root. First param is the path (ptr+len), second a pointer to a length-prefixed byte buffer ([4-byte LE length][bytes]) — the layout of a Clean string. Host implementations MUST: (1) refuse a path that is empty, absolute, contains a '..' segment or a NUL byte (invalidPath, logged SRV009) or resolves outside the root (invalidPath, logged SRV010); (2) refuse a payload over the write cap (tooLarge, logged SRV011; 200 MB or FRAME_STORAGE_MAX_WRITE_MB); (3) write atomically via 'path.tmp' + rename; (4) create missing parent folders; (5) replace an existing file. Returns 0 on success, non-zero on failure (1 permission, 2 disk full, 3 invalid path, 4 parent not a folder, 5 I/O, 6 no storage root, 7 too large); the failure's case is read with _fs_last_error. frame.storage's storage.write helper raises it (decision STO-02)."
+description = "DEPRECATED (decision 05; removed with frame.storage): paths resolve inside the `data` folder, as they did inside the storage root. Write a byte sequence to path under the host storage root. First param is the path (ptr+len), second a pointer to a length-prefixed byte buffer ([4-byte LE length][bytes]) — the layout of a Clean string. Host implementations MUST: (1) refuse a path that is empty, absolute, contains a '..' segment or a NUL byte (invalidPath, logged SRV009) or resolves outside the root (invalidPath, logged SRV010); (2) refuse a payload over the write cap (tooLarge, logged SRV011; 200 MB or FRAME_STORAGE_MAX_WRITE_MB); (3) write atomically via 'path.tmp' + rename; (4) create missing parent folders; (5) replace an existing file. Returns 0 on success, non-zero on failure (1 permission, 2 disk full, 3 invalid path, 4 parent not a folder, 5 I/O, 6 no storage root, 7 too large); the failure's case is read with _fs_last_error. frame.storage's storage.write helper raises it (decision STO-02)."
 
 [[functions]]
 name        = "_fs_read_bytes"
@@ -1102,7 +1135,7 @@ params      = ["string"]
 returns     = "bytes"
 aliases     = ["fs.read_bytes", "storage.read"]
 hosts       = ["server"]
-description = "Read the bytes of the file at path under the host storage root as a length-prefixed buffer ([4-byte LE length][bytes]). Same path rules as _fs_write_bytes. On failure the buffer is empty and _fs_last_error names the case: notFound for a missing file or a folder, invalidPath, permissionDenied, unavailable, io. frame.storage's storage.read helper raises it (decision STO-02)."
+description = "DEPRECATED (decision 05; removed with frame.storage): paths resolve inside the `data` folder, as they did inside the storage root. Read the bytes of the file at path under the host storage root as a length-prefixed buffer ([4-byte LE length][bytes]). Same path rules as _fs_write_bytes. On failure the buffer is empty and _fs_last_error names the case: notFound for a missing file or a folder, invalidPath, permissionDenied, unavailable, io. frame.storage's storage.read helper raises it (decision STO-02)."
 
 [[functions]]
 name        = "_fs_exists"
@@ -1113,7 +1146,7 @@ params      = ["string"]
 returns     = "boolean"
 aliases     = ["fs.exists", "storage.exists"]
 hosts       = ["server"]
-description = "True if a regular file is at path under the host storage root; a missing file or a folder is false and not a failure. Same path rules as _fs_write_bytes; a refused path, a missing root or a metadata error is false with the case in _fs_last_error, which frame.storage's storage.exists helper raises. The answer is a point-in-time observation: a concurrent delete may change it."
+description = "DEPRECATED (decision 05; removed with frame.storage): paths resolve inside the `data` folder, as they did inside the storage root. True if a regular file is at path under the host storage root; a missing file or a folder is false and not a failure. Same path rules as _fs_write_bytes; a refused path, a missing root or a metadata error is false with the case in _fs_last_error, which frame.storage's storage.exists helper raises. The answer is a point-in-time observation: a concurrent delete may change it."
 
 [[functions]]
 name        = "_fs_delete"
@@ -1124,7 +1157,7 @@ params      = ["string"]
 returns     = "boolean"
 aliases     = ["fs.delete", "storage.delete"]
 hosts       = ["server"]
-description = "Delete the file at path under the host storage root. True when it was removed, false when there was no file (not a failure). Same path rules as _fs_write_bytes; any other failure is false with the case in _fs_last_error (invalidPath, permissionDenied, unavailable, io), which frame.storage's storage.delete helper raises."
+description = "DEPRECATED (decision 05; removed with frame.storage): paths resolve inside the `data` folder, as they did inside the storage root. Delete the file at path under the host storage root. True when it was removed, false when there was no file (not a failure). Same path rules as _fs_write_bytes; any other failure is false with the case in _fs_last_error (invalidPath, permissionDenied, unavailable, io), which frame.storage's storage.delete helper raises."
 
 [[functions]]
 name        = "_fs_last_error"
@@ -1135,7 +1168,7 @@ params      = []
 returns     = "string"
 aliases     = []
 hosts       = ["server"]
-description = "The failure of the last _fs_write_bytes / _fs_read_bytes / _fs_exists / _fs_delete call on this thread, as '<case>: <detail>', or \"\" when that call succeeded. Cases: invalidPath (empty, absolute, a '..' segment or a NUL byte — logged SRV009; resolves outside the root — logged SRV010), notFound (read of a missing file), tooLarge (write over the cap — logged SRV011), notADirectory (a parent is a file), permissionDenied, noSpace, unavailable (no storage root configured), io (any other failure; the detail is the system message). exists/delete of a missing file is not a failure. frame.storage's helpers read it right after each call and raise the failure (decision STO-02)."
+description = "DEPRECATED (decision 05; removed with frame.storage): paths resolve inside the `data` folder, as they did inside the storage root. The failure of the last _fs_write_bytes / _fs_read_bytes / _fs_exists / _fs_delete call on this thread, as '<case>: <detail>', or \"\" when that call succeeded. Cases: invalidPath (empty, absolute, a '..' segment or a NUL byte — logged SRV009; resolves outside the root — logged SRV010), notFound (read of a missing file), tooLarge (write over the cap — logged SRV011), notADirectory (a parent is a file), permissionDenied, noSpace, unavailable (no storage root configured), io (any other failure; the detail is the system message). exists/delete of a missing file is not a failure. frame.storage's helpers read it right after each call and raise the failure (decision STO-02)."
 
 # ============================================================
 # LAYER 2 - HTTP CLIENT (21 functions, all canonical)

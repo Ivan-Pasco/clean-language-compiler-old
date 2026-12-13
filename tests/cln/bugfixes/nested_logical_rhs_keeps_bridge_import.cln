@@ -13,7 +13,9 @@
 
 start:
 	boolean a = true
-	boolean b = a and (a and file.exists("/definitely/not/here/x.txt") == false)
+	// Fixed: decision 05 named folders, was "/definitely/not/here/x.txt"
+	boolean b = a and (a and file.exists("data/x.txt") == false)
 	print(b.toString())
-	boolean c = not a or (a or file.exists("/definitely/not/here/y.txt"))
+	// Fixed: decision 05 named folders, was "/definitely/not/here/y.txt"
+	boolean c = not a or (a or file.exists("data/y.txt"))
 	print(c.toString())

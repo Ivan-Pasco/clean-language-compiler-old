@@ -2692,6 +2692,28 @@ impl WasmPluginAdapter {
             },
         )?;
 
+        linker.func_wrap(
+            "env",
+            "file_read_bytes",
+            |_: Caller<'_, PluginState>, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("readBytes"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "file_write_bytes",
+            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("writeBytes"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "file_last_error",
+            |_: Caller<'_, PluginState>| -> wasmtime::Result<i32> {
+                Err(no_file_access("lastError"))
+            },
+        )?;
+
         // env._fs_write_bytes - Write opaque byte handle to path (stub).
         // Params: (path_ptr, path_len, handle). Handle is a pointer to a
         // length-prefixed byte buffer. Real hosts do the actual write;

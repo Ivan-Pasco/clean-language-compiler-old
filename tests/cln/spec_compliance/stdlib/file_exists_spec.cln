@@ -3,19 +3,24 @@
 
 start:
 	// Test 1: Check non-existent file
-	boolean exists1 = file.exists("nonexistent_file.txt")
+	// Fixed: decision 05 named folders, was "nonexistent_file.txt"
+	boolean exists1 = file.exists("data/nonexistent_file.txt")
 	if not exists1
 		print("Correctly detected non-existent file")
 
 	// Test 2: Check existing file
-	file.write("test_exists.txt", "content")
-	boolean exists2 = file.exists("test_exists.txt")
+	// Fixed: decision 05 named folders, was "test_exists.txt"
+	file.write("data/test_exists.txt", "content")
+	// Fixed: decision 05 named folders, was "test_exists.txt"
+	boolean exists2 = file.exists("data/test_exists.txt")
 	if exists2
 		print("Correctly detected existing file")
 
 	// Test 3: Check after deletion
-	file.delete("test_exists.txt")
-	boolean exists3 = file.exists("test_exists.txt")
+	// Fixed: decision 05 named folders, was "test_exists.txt"
+	file.delete("data/test_exists.txt")
+	// Fixed: decision 05 named folders, was "test_exists.txt"
+	boolean exists3 = file.exists("data/test_exists.txt")
 	if not exists3
 		print("Correctly detected deleted file")
 

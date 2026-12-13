@@ -372,6 +372,7 @@ impl MultiFileCompiler {
         let root = Self::project_root(&canonical_path, manifest_root.as_deref());
         unit.project_root = root.clone();
         unit.strip_checks = Self::manifest_strip_checks(&root);
+        unit.folders = Self::manifest_folders(&root)?;
 
         // Discover and load all modules via explicit import: statements
         let mut discovered: HashSet<CompilationModuleId> = HashSet::new();
@@ -1409,6 +1410,23 @@ impl MultiFileCompiler {
             .map(|line| line.split("//").next().unwrap_or_default().trim())
             .filter_map(|line| line.strip_prefix("stripChecks:"))
             .any(|value| value.trim() == "true")
+    }
+
+    /// The `folders:` list of the package manifest (`main.cln` starting with
+    /// `package:`) at the project root: the folders the program's `file.*`
+    /// calls may use (decision 05). A program with no manifest, or a manifest
+    /// with no list, has the one writable folder `data`. An invalid entry is
+    /// BLD014.
+    pub(crate) fn manifest_folders(
+        root: &Path,
+    ) -> Result<Vec<super::folders::ProjectFolder>, Vec<CompilerError>> {
+        let manifest = root.join("main.cln");
+        match fs::read_to_string(&manifest) {
+            Ok(text) if Self::is_manifest_file(&text) => {
+                super::folders::parse_manifest_folders(&text, &manifest.display().to_string())
+            }
+            _ => Ok(super::folders::ProjectFolder::default_list()),
+        }
     }
 
     /// `file` as an import path: from the project root, without `.cln`,

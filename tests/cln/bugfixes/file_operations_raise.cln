@@ -8,12 +8,17 @@
 // Expected compile: success
 
 start:
-	file.write("/tmp/clean-l3.txt", "a") onError:
+	// Fixed: decision 05 named folders, was "/tmp/clean-l3.txt"
+	file.write("data/clean-l3.txt", "a") onError:
 		print("cannot write: " + error.message)
 		return
-	file.append("/tmp/clean-l3.txt", "b") onError print(error.message)
-	string text = file.read("/tmp/clean-l3.txt") onError ""
+	// Fixed: decision 05 named folders, was "/tmp/clean-l3.txt"
+	file.append("data/clean-l3.txt", "b") onError print(error.message)
+	// Fixed: decision 05 named folders, was "/tmp/clean-l3.txt"
+	string text = file.read("data/clean-l3.txt") onError ""
 	print(text)
-	file.delete("/tmp/clean-l3.txt") onError print(error.message)
-	string missing = file.read("/tmp/no-such-file") onError "missing"
+	// Fixed: decision 05 named folders, was "/tmp/clean-l3.txt"
+	file.delete("data/clean-l3.txt") onError print(error.message)
+	// Fixed: decision 05 named folders, was "/tmp/no-such-file"
+	string missing = file.read("data/no-such-file") onError "missing"
 	print(missing)

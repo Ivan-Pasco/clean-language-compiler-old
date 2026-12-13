@@ -1,0 +1,23 @@
+// Test: stdlib/io/76_file_named_folders
+// Grammar: function_call (file.* calls with a path inside a named folder)
+// Semantic: BLD012 — every file.* path starts with a folder name; with no
+//   manifest the one folder is `data` (decision 05, 5.1, 5.2, 5.3)
+// Expected output:
+// Expected compile: success
+//
+// The program compiles with the default `data` folder. The test runner has no
+// file host for the byte functions, so this checks the compile only.
+
+start:
+	file.write("data/notes.txt", "one") onError print(error.message)
+	file.append("data/notes.txt", "\ntwo") onError print(error.message)
+	string text = file.read("data/notes.txt") onError ""
+	list<string> lines = file.lines("data/notes.txt") onError []
+	boolean present = file.exists("data/notes.txt") onError false
+	print(present)
+	bytes raw = file.readBytes("data/photo.bin") onError bytes.fromList([])
+	file.writeBytes("data/copy.bin", raw) onError print(error.message)
+	file.delete("data/notes.txt") onError print(error.message)
+	// a path built at run time is checked by the server, not the compiler
+	string name = "notes.txt"
+	print(file.exists("data/" + name) onError false)

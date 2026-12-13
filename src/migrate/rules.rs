@@ -346,6 +346,11 @@ pub const RULES: &[Rule] = &[
         summary: "`req.body` read as text → `req.body.toText()`, `req.body_bytes()` → `req.body` (`integer h = ...` → `bytes h = req.body`), `storage.write(p, text)` → `storage.write(p, text.toBytes())`, `storage.read(p)` → `storage.read(p).toText()`",
     },
     Rule {
+        id: "named-folders",
+        decision: "05 (5.2, 5.3)",
+        summary: "`storage.write` / `read` / `exists` / `delete` → `file.writeBytes` / `readBytes` / `exists` / `delete` with the path in the `data` folder (`\"a.png\"` → `\"data/a.png\"`, `p` → `\"data/\" + p`); `storage` dropped from `libraries:` and `frame.storage` from plugin lists; a `file.*` call whose literal path (or the literal start of a built path) does not start with a known folder is a to-do",
+    },
+    Rule {
         id: "client-calls",
         decision: "CLI-03, CLI-06, CLI-07, CLI-09, CLI-12, CLI-15, CLI-17, CLI-19",
         summary: "`r.body` → `r.text` on an api response; `r.json(path)`, `api.header` / `api.timeout` / `api.auth` / `api.clearAuth` / `api.submit`, `live.open` / `live.send` / ... / `feed.*` and a top-level `load:` / `form:` / `send:` block are to-dos naming the new form",
@@ -497,6 +502,7 @@ pub const ENFORCED: &[&str] = &[
     "jobs-calls",
     "mcp-calls",
     "bytes-body",
+    "named-folders",
     "client-calls",
     "locale-calls",
     "data-model",

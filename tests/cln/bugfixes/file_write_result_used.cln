@@ -11,5 +11,6 @@
 // cln migrate: keep (this pin checks that the old form is rejected)
 
 start:
-	boolean ok = file.write("/tmp/x.txt", "a")
+	// Fixed: decision 05 named folders, was "/tmp/x.txt"
+	boolean ok = file.write("data/x.txt", "a")
 	print(ok)

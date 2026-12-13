@@ -17,6 +17,7 @@ pub mod client;
 pub mod collector;
 pub mod data;
 pub mod engine;
+pub mod files;
 pub mod jobs;
 pub mod locale;
 pub mod mcp;

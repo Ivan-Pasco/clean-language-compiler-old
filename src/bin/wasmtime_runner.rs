@@ -221,6 +221,25 @@ fn run_async_tasks(instance: &wasmtime::Instance, store: &mut Store<()>) {
     }
 }
 
+thread_local! {
+    // The reason the runner's last file call failed ("" when it succeeded),
+    // read back by `file_last_error` (decision 05, contract C4).
+    static LAST_FILE_ERROR: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Record the outcome of a file call for `file_last_error`.
+fn note_file_result<T>(result: &std::io::Result<T>) {
+    let reason = match result {
+        Ok(_) => String::new(),
+        Err(e) => match e.kind() {
+            std::io::ErrorKind::NotFound => "no file".to_string(),
+            std::io::ErrorKind::PermissionDenied => "permission denied".to_string(),
+            _ => format!("io: {e}"),
+        },
+    };
+    LAST_FILE_ERROR.with(|cell| *cell.borrow_mut() = reason);
+}
+
 /// Trap raised when a program calls a host function this runner cannot
 /// provide.
 fn unavailable(name: &str) -> wasmtime::Error {
@@ -473,7 +492,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          -> Result<i32> {
             let path = read_utf8(&mut caller, path_ptr, path_len)?;
             let content = read_utf8(&mut caller, ptr, len)?;
-            Ok(i32::from(fs::write(path, content).is_ok()))
+            let written = fs::write(path, content);
+            note_file_result(&written);
+            Ok(i32::from(written.is_ok()))
         },
     )?;
     linker.func_wrap(
@@ -486,6 +507,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "file_exists",
         |mut caller: Caller<'_, ()>, ptr: i32, len: i32| -> Result<i32> {
             let path = read_utf8(&mut caller, ptr, len)?;
+            note_file_result(&Ok::<(), std::io::Error>(()));
             Ok(i32::from(std::path::Path::new(&path).exists()))
         },
     )?;
@@ -494,7 +516,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "file_delete",
         |mut caller: Caller<'_, ()>, ptr: i32, len: i32| -> Result<i32> {
             let path = read_utf8(&mut caller, ptr, len)?;
-            Ok(i32::from(fs::remove_file(path).is_ok()))
+            let removed = fs::remove_file(path);
+            note_file_result(&removed);
+            Ok(i32::from(removed.is_ok()))
         },
     )?;
     linker.func_wrap(
@@ -754,6 +778,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "env",
         "_fs_write_bytes",
         |_: i32, _: i32, _: i32| -> Result<i32> { Err(unavailable("_fs_write_bytes")) },
+    )?;
+    // Named-folder byte functions (decision 05): the folder rules live in
+    // clean-server, so this runner does not provide the byte functions.
+    linker.func_wrap("env", "file_read_bytes", |_: i32, _: i32| -> Result<i32> {
+        Err(unavailable("file_read_bytes"))
+    })?;
+    linker.func_wrap(
+        "env",
+        "file_write_bytes",
+        |_: i32, _: i32, _: i32| -> Result<i32> { Err(unavailable("file_write_bytes")) },
+    )?;
+    // The reason the last `file_write` / `file_delete` failed (or "").
+    linker.func_wrap(
+        "env",
+        "file_last_error",
+        |mut caller: Caller<'_, ()>| -> Result<i32> {
+            let Some(Extern::Memory(memory)) = caller.get_export("memory") else {
+                return Err(wasmtime::Error::msg("module exports no memory"));
+            };
+            let reason = LAST_FILE_ERROR.with(|cell| cell.borrow().clone());
+            allocate_string_in_memory(&memory, &mut caller, &reason)
+        },
     )?;
     linker.func_wrap("env", "_crypto_sha256_bytes", |_: i32| -> Result<i32> {
         Err(unavailable("_crypto_sha256_bytes"))

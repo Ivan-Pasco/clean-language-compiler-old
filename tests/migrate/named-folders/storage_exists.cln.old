@@ -1,0 +1,9 @@
+// Migrate: named-folders (decision 05)
+// Expected output:
+//   false
+
+libraries: storage
+
+start:
+	boolean there = storage.exists("avatars/nobody.png")
+	print(there)

@@ -1,0 +1,9 @@
+// Migrate: named-folders (decision 05)
+// Expected output:
+//   false
+
+
+
+start:
+	boolean there = file.exists("data/avatars/nobody.png")
+	print(there)

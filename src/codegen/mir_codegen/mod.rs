@@ -413,6 +413,11 @@ pub struct MirCodeGenerator<'a> {
     /// is emitted. See `foundation/spec/plugins/contracts/runtime-abi.md` §4.
     pub(super) abi_version: Option<String>,
 
+    /// The program's named folders (decision 05), written as the
+    /// `clean:folders` custom section. `None` for plugin builds, which carry
+    /// no section.
+    pub(super) folders: Option<Vec<crate::compilation::folders::ProjectFolder>>,
+
     /// Heap-probe callsites collected during codegen. Populated only when
     /// `--emit-heap-probes` is active. Consumed by `MirCodegenResult` and the
     /// CLI's sidecar writer. See [`ProbeCallsite`].
@@ -490,6 +495,7 @@ impl MirCodeGenerator<'_> {
             strict_hosts: false,
             client_mode: false,
             abi_version: None,
+            folders: None,
             probe_callsites: Vec::new(),
         }
     }
@@ -502,6 +508,15 @@ impl MirCodeGenerator<'_> {
     /// versions (that lands in Phase B cycle 2).
     pub fn set_abi_version(&mut self, abi_version: Option<String>) {
         self.abi_version = abi_version;
+    }
+
+    /// Set the folders written as the `clean:folders` custom section (contract
+    /// C1). Every program build sets them; plugin builds pass `None`.
+    pub fn set_folders(
+        &mut self,
+        folders: Option<Vec<crate::compilation::folders::ProjectFolder>>,
+    ) {
+        self.folders = folders;
     }
 
     /// Set the memory budget tier.

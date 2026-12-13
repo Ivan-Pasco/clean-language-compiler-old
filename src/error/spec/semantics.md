@@ -36,7 +36,7 @@ Where the old compiler prints a different code than the rule's heading for the s
 | `IMPORT` — imports | `IMPORT001`–`IMPORT006` | §9 Import Rules |
 | `PLUGIN` — plugins (new: `LIB`) | `PLUGIN001`–`PLUGIN027` | §10 Library Rules |
 | `COM` — compilation | `COM001`–`COM006`, `COM009`, `COM015` | §11 Compilation Rules |
-| `BLD` — build | `BLD010`, `BLD011` | §12 Build Rules |
+| `BLD` — build | `BLD010`–`BLD014` | §12 Build Rules |
 | `RUN` — runtime | `RUN001`–`RUN010`, `RUN012`, `RUN013`, `RUN021`–`RUN023` | §13 Runtime Rules |
 
 ---
@@ -2868,7 +2868,7 @@ The old multi-file compiler has two layout codes of its own:
 **Message (old):** ``Folder layout out of date: `app/web/` is no longer recognized. Move: `app/web/` → `app/ui/web/`, `app/ui/` (any non-target content) → `app/ui/shared/`. Update `entry:` in main.cln accordingly.``
 
 ### BLD011 — Code After Package Manifest
-**Condition:** A file whose first line is `package:` is the project manifest: it holds build settings only (`entry:`, `shared:`, `target:`, `plugins:`, `stripChecks:`), all indented under `package:`, and is never compiled itself. A second top-level line such as `start:` or `functions:` is this error.
+**Condition:** A file whose first line is `package:` is the project manifest: it holds build settings only (`entry:`, `shared:`, `folders:`, `target:`, `plugins:`, `stripChecks:`), all indented under `package:`, and is never compiled itself. A second top-level line such as `start:` or `functions:` is this error.
 
 **Message (old):** ``` `start:` follows the `package:` manifest. A manifest file holds only build configuration; code after it is never compiled.```
 
@@ -2882,6 +2882,35 @@ start:                           // BLD011
 
 > **Decided:** the `app/web/` layout check and the `package:` manifest are old's project layout (SMB-04), so old keeps both codes. They were `BLD-LAYOUT` and `BLD-MANIFEST` before 0.33.238 and took fresh numbers in the `PREFIX###` form (decision 1.10). New has neither (its project manifest is `clean.toml`); feedback asks new to register them.
 
+
+The named folders of decision 05 ([Named Folders](modules.md#named-folders), [File Module](stdlib/core.md#file-module)) add three codes. They check what the compiler can see: the manifest's `folders:` list and literal paths. A path built at run time is checked by the server when the call runs, and a refused call raises a failure.
+
+### BLD012 — Path Outside Folders
+**Condition:** A literal path given to `file.read`, `file.lines`, `file.readBytes`, `file.write`, `file.writeBytes`, `file.append`, `file.exists` or `file.delete` does not start with a folder the manifest names (`data` when there is no `folders:` list), or climbs out of it with `..`, or is absolute.
+
+**Message:** `` `{path}` is not inside a named folder: start it with one of {folders} (folders are listed in the package manifest) ``
+
+```clean
+// cln migrate: keep (fails: BLD012)
+start:
+	string s = file.read("/etc/passwd")       // BLD012
+```
+
+### BLD013 — Write To Read-Only Folder
+**Condition:** A literal path given to `file.write`, `file.writeBytes`, `file.append` or `file.delete` starts with a folder the manifest marks `read-only`.
+
+**Message:** `` `{path}` is in the read-only folder `{folder}` ``
+
+### BLD014 — Invalid Folder Entry
+**Condition:** A line of the manifest's `folders:` list has a name that is not one lowercase word, a name already listed, or a path that is empty, absolute or contains `..`; or the line is not `name: "path"` with an optional `read-only`.
+
+**Message:** `` Invalid folder `{name}` in `folders:`: {reason} ``
+
+```text
+package: MyApp
+	folders:
+		uploads: "../shared"             // BLD014
+```
 ---
 
 ## 13. Runtime Rules (RUN)

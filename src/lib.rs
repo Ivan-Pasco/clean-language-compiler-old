@@ -1748,6 +1748,8 @@ struct MultiFileFrontend {
     build_state: Option<plugins::BuildState>,
     /// The entry file's `build: stripChecks = true`.
     strip_checks: bool,
+    /// The folders the program's `file.*` calls may use (decision 05).
+    folders: Vec<compilation::folders::ProjectFolder>,
     /// Functions and classes written in source files (plugin-generated
     /// declarations excluded).
     function_count: usize,
@@ -1866,6 +1868,7 @@ fn compile_multi_file_impl(
         lang_to_helper,
         build_state: build_state_arc,
         strip_checks,
+        folders,
         ..
     } = run_multi_file_frontend(
         entry_path,
@@ -1978,6 +1981,9 @@ fn compile_multi_file_impl(
     // See foundation/spec/plugins/contracts/runtime-abi.md §4.
     if let Some(abi) = plugin_abi_version_override() {
         mir_codegen.set_abi_version(Some(abi));
+    } else {
+        // A program build (not a plugin) carries its folder list.
+        mir_codegen.set_folders(Some(folders));
     }
 
     let codegen_result = mir_codegen.generate(mir_result.program)?;
@@ -3229,6 +3235,16 @@ fn run_multi_file_frontend_stages(
     let mut warnings = validation_warnings;
     warnings.extend(type_result.warnings.iter().cloned());
 
+    // BLD012 / BLD013: literal paths given to `file.*` against the folders
+    // (decision 05). Plugin builds have no folders.
+    let folders = unit.folders.clone();
+    if plugin_abi_version_override().is_none() {
+        let path_errors = typechecker::file_folders::check(&type_result.tast, &folders);
+        if !path_errors.is_empty() {
+            return Err(path_errors);
+        }
+    }
+
     Ok(MultiFileFrontend {
         type_result,
         warnings,
@@ -3238,6 +3254,7 @@ fn run_multi_file_frontend_stages(
         lang_to_helper,
         build_state: build_state_arc,
         strip_checks,
+        folders,
         function_count,
         type_count,
     })

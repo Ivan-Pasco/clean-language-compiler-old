@@ -359,6 +359,8 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
             "file.exists",
             "file.delete",
             "file.lines",
+            "file.readBytes",
+            "file.writeBytes",
         ],
     ),
     ("fs", &["fs.write_bytes"]),
@@ -1276,6 +1278,14 @@ impl GlobalSymbolTable {
                 "file.lines",
                 vec![HirType::String],
                 HirType::List(Box::new(HirType::String)),
+            ),
+            // file.readBytes / file.writeBytes — the byte versions of read and
+            // write, inside the named folders (decision 05). A failure raises.
+            ("file.readBytes", vec![HirType::String], HirType::Bytes),
+            (
+                "file.writeBytes",
+                vec![HirType::String, HirType::Bytes],
+                HirType::Void,
             ),
             // fs.write_bytes(path, data) — writes `bytes` (decision TYP-02)
             // under the storage root. Returns the integer error code

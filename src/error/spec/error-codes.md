@@ -311,10 +311,13 @@ Not available in the old toolchain. The old compiler reads `.cln` files and comm
 | BLD001 | — | Retired ([§6](#6-reserved-codes)) |
 | BLD010 | `ObsoleteRenderTargetLayout` | The project uses the old `app/web/` folder while the loaded plugins expect `app/ui/web/`. Was `BLD-LAYOUT` before 0.33.238 |
 | BLD011 | `CodeAfterPackageManifest` | A `package:` manifest file has a top-level section (`start:`, `functions:`, ...) after the manifest. Was `BLD-MANIFEST` before 0.33.238 |
+| BLD012 | `PathOutsideFolders` | A literal `file.*` path that does not start with a folder named in the manifest (`data` by default), climbs out with `..`, or is absolute (decision 05) |
+| BLD013 | `WriteToReadOnlyFolder` | A literal path given to `file.write`, `file.writeBytes`, `file.append` or `file.delete` in a `read-only` folder (decision 05) |
+| BLD014 | `InvalidFolderEntry` | A `folders:` entry with a bad name (not one lowercase word, or listed twice) or a bad path (empty, absolute, `..`) (decision 05) |
 
 > **Not ported (class D):** new `BLD001`–`BLD004` are build limits (file size, import depth, compile time, edge provider) of the new architecture.
 
-> **Decided:** `BLD010` and `BLD011` exist only in old: the `app/web/` layout check and the `package:` manifest are old's project layout (SMB-04). Feedback asks new to register them.
+> **Decided:** `BLD010`–`BLD014` exist only in old: the `app/web/` layout check and the `package:` manifest are old's project layout (SMB-04). Feedback asks new to register them.
 
 ### 5.12 Libraries (LIB)
 

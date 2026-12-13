@@ -4,7 +4,8 @@
 
 start:
 	// Test case 1: Delete file if exists
-	string filename = "temp_file.txt"
+	// Fixed: decision 05 named folders, was "temp_file.txt"
+	string filename = "data/temp_file.txt"
 	if file.exists(filename)
 		file.delete(filename)
 		print("Deleted: " + filename)
@@ -12,15 +13,19 @@ start:
 		print("File not found: " + filename)
 
 	// Test case 2: Create then delete
-	file.write("to_delete.txt", "temporary content")
+	// Fixed: decision 05 named folders, was "to_delete.txt"
+	file.write("data/to_delete.txt", "temporary content")
 	print("Created temporary file")
 
-	if file.exists("to_delete.txt")
-		file.delete("to_delete.txt")
+	// Fixed: decision 05 named folders, was "to_delete.txt"
+	if file.exists("data/to_delete.txt")
+		// Fixed: decision 05 named folders, was "to_delete.txt"
+		file.delete("data/to_delete.txt")
 		print("Temporary file deleted")
 
 	// Test case 3: Check deletion result
-	boolean stillExists = file.exists("to_delete.txt")
+	// Fixed: decision 05 named folders, was "to_delete.txt"
+	boolean stillExists = file.exists("data/to_delete.txt")
 	if stillExists
 		print("File still exists (unexpected)")
 	else

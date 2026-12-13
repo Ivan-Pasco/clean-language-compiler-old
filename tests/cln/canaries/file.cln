@@ -13,7 +13,8 @@
 //   file.exists:false
 
 start:
-	string path = "/tmp/clean_canary_file.txt"
+	// Fixed: decision 05 named folders, was "/tmp/clean_canary_file.txt"
+	string path = "data/clean_canary_file.txt"
 	// Best-effort cleanup — the canary must be idempotent across host runs.
 	file.delete(path)
 	file.write(path, "hello canary")

@@ -22,6 +22,7 @@
 //! 7. **Unified Stage 6-7**: Generate MIR and emit single WASM
 
 pub mod compilation_unit;
+pub mod folders;
 pub mod module_graph;
 pub mod multi_file_compiler;
 

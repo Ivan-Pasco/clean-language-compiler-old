@@ -175,9 +175,13 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
             changes: Vec::new(),
         }
     };
+    // Named folders (decision 05): `storage.*` becomes `file.*` in the
+    // `data` folder, and file paths are checked. One line in, one line out,
+    // so the lines keep their origin.
+    let files = super::files::rewrite(&bytes.source, path, only);
     // The client and locale libraries' forms (`super::client`,
-    // `super::locale`), on the text the bytes rule left.
-    let client = super::client::rewrite(&bytes.source, path, only);
+    // `super::locale`), on the text the files rule left.
+    let client = super::client::rewrite(&files.source, path, only);
     let locale = super::locale::rewrite(&client.source, path, only);
     let client_to_original = |line: usize| {
         data_to_original(
@@ -237,6 +241,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
         c.line = data_to_original(c.line);
         c
     }));
+    changes.extend(files.changes.into_iter().map(|mut c| {
+        c.line = data_to_original(c.line);
+        c
+    }));
     changes.extend(client.changes.into_iter().map(|mut c| {
         c.line = data_to_original(c.line);
         c
@@ -271,6 +279,10 @@ pub fn migrate_source(source: &str, path: &str, only: Option<&str>) -> Outcome {
     }));
     auth_todos.extend(data.todos.into_iter().map(|mut t| {
         t.line = mcp_to_original(t.line);
+        t
+    }));
+    auth_todos.extend(files.todos.into_iter().map(|mut t| {
+        t.line = data_to_original(t.line);
         t
     }));
     auth_todos.extend(client.todos.into_iter().map(|mut t| {

@@ -347,7 +347,7 @@ endpoints:
 ```clean
 endpoints:
 	GET "/api/reports/daily" :
-		bytes pdf = storage.read("reports/daily.pdf")
+		bytes pdf = file.readBytes("data/reports/daily.pdf")
 		res.download("daily-report.pdf")
 		return res.binary(pdf, "application/pdf")
 ```
@@ -378,7 +378,7 @@ The files of a `multipart/form-data` body are read with `req.files()` and `req.f
 #### Example
 
 ```clean
-libraries: server, storage
+libraries: server
 
 endpoints:
 	POST "/api/avatar" :
@@ -389,8 +389,8 @@ endpoints:
 		if avatar.size > 5242880
 			return server.badRequest("File too large")
 		string hash = req.bodySha256()
-		string path = "avatars/{hash}"
-		storage.write(path, avatar.content)
+		string path = "data/avatars/{hash}"
+		file.writeBytes(path, avatar.content)
 		return server.json({ path: path })
 ```
 

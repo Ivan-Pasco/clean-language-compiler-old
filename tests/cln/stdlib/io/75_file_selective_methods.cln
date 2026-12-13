@@ -5,5 +5,6 @@
 // Each wrapper must gate on its specific host import reachability.
 
 start:
-	string contents = file.read("/tmp/cln-regression-read-only.txt")
+	// Fixed: decision 05 named folders, was "/tmp/cln-regression-read-only.txt"
+	string contents = file.read("data/cln-regression-read-only.txt")
 	print(contents)

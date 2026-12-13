@@ -16,32 +16,39 @@ functions:
 		print("=== Basic File Operations ===")
 		// Test file.write
 		string content = "Hello, Clean Language!"
-		file.write("test_file.txt", content) onError:
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		file.write("data/test_file.txt", content) onError:
 			print("File write failed: " + error.message)
 			return
 		print("File write result: true")
 		// Test file.exists
-		boolean exists = file.exists("test_file.txt")
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		boolean exists = file.exists("data/test_file.txt")
 		print("File exists: " + exists.toString())
 		// Test file.read
-		string readContent = file.read("test_file.txt")
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		string readContent = file.read("data/test_file.txt")
 		print("File content: " + readContent)
 	void testFileAppendOperations()
 		print("=== File Append Operations ===")
 		// Test file.append
 		string appendText = "\nAppended line"
-		file.append("test_file.txt", appendText) onError:
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		file.append("data/test_file.txt", appendText) onError:
 			print("File append failed: " + error.message)
 			return
 		print("File append result: true")
 		// Read updated content
-		string updatedContent = file.read("test_file.txt")
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		string updatedContent = file.read("data/test_file.txt")
 		print("Updated content: " + updatedContent)
 	void testFileUtilityOperations()
 		print("=== File Utility Operations ===")
 		// Test basic file operations that are currently implemented
-		boolean existsCheck = file.exists("test_file.txt")
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		boolean existsCheck = file.exists("data/test_file.txt")
 		print("File still exists: " + existsCheck.toString())
 		// Simple read operation
-		string finalContent = file.read("test_file.txt")
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		string finalContent = file.read("data/test_file.txt")
 		print("Final content length > 0: " + (finalContent.length() > 0).toString())

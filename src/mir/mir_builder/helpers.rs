@@ -103,6 +103,9 @@ impl MirBuilder {
                         | "file.write"
                         | "file.append"
                         | "file.delete"
+                        | "file.exists"
+                        | "file.readBytes"
+                        | "file.writeBytes"
                         // a `later` whose task failed (ASY-06)
                         | "__async_later_check"
                         // a watch handler that raised (STA-11)

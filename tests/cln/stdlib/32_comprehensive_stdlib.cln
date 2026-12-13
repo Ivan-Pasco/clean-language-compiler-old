@@ -113,7 +113,8 @@ functions:
 
 	void testFileOperations()
 		print("=== File Operations ===")
-		string filename = "test_file.txt"
+		// Fixed: decision 05 named folders, was "test_file.txt"
+		string filename = "data/test_file.txt"
 		string content = "Hello from Clean Language!"
 		// File operations (simplified for testing)
 		print("Testing file operations with: " + filename)

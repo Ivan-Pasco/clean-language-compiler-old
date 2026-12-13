@@ -113,6 +113,27 @@ When the file given is a package manifest (first line `package:`), the compiler 
 
 > **Not ported (class D):** new compiles every `.cln` file under `app/` plus the library sources in `clean.lock`; `cln build` takes no file argument and has no `-L` or `-O` flags. This needs the new project model (batch 2 "Not ported"). Gap MOD-08.
 
+### Named Folders
+
+**The manifest's `folders:` list names the only folders the program's `file.*` calls can use** (decision 05). Each line is a name, a path from the project root, and `read-only` when the program may only read there:
+
+```clean
+package: PhotoApp
+	version: "1.0.0"
+	folders:
+		uploads: "data/uploads"
+		config: "config" read-only
+
+	target: server
+		plugins: [frame.server]
+		entry: app/server/main.cln
+```
+
+- A file path starts with a folder name: `file.read("uploads/cat.jpg")`. How paths are checked is in [File Module](stdlib/core.md#file-module).
+- With no `folders:` list, or with no manifest, the program has one writable folder: `data`, at `data/`. A list replaces it; `data` is only there when listed.
+- A name is one lowercase word, listed once. A path is relative and has no `..`. Anything else is `BLD014`.
+- The compiler writes the list into the program (a `clean:folders` section), and the server keeps every file call inside it. Where each folder is on disk can be changed by the operator ([File Module](stdlib/core.md#file-module)).
+
 ### Module Resolution
 
 **An import path is looked up once, from the project root, exactly as written.** The project root is:

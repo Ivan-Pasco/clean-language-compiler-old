@@ -1,0 +1,13 @@
+// Test: fail/file_path_outside_folders
+// Grammar: function_call
+// Semantic: BLD012 — a literal path given to a file.* function must start with
+//   a named folder (decision 05, contract C5)
+// Fixed in: compiler 0.33.247
+// Expected output:
+// Expected error:
+//   BLD012
+//   `/etc/passwd` is not inside a named folder: start it with one of `data` (folders are listed in the package manifest)
+
+start:
+	string secret = file.read("/etc/passwd")
+	print(secret)

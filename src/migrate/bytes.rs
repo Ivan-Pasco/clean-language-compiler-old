@@ -95,7 +95,7 @@ fn bytes_variables(lines: &[String]) -> HashSet<String> {
 
 /// Whether `text` is one value the conversion can be appended to without
 /// brackets: a name, a field path, a call or a literal.
-fn is_simple(text: &str) -> bool {
+pub(super) fn is_simple(text: &str) -> bool {
     let mut depth = 0;
     for c in text.chars() {
         match c {

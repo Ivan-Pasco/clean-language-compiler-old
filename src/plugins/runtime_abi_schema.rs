@@ -144,10 +144,12 @@ mod tests {
         // Back to 157: _json_get removed with json.get path strings
         // (STD-40); JSON is read with dots and brackets in the module.
         // 157 → 156: http_build_query removed with http.buildQuery (STD-29).
+        // 156 → 159: file_read_bytes, file_write_bytes, file_last_error for
+        // named folders (decision 05).
         assert_eq!(
             bridges.len(),
-            156,
-            "v1.toml must catalogue exactly 156 bridges (matches \
+            159,
+            "v1.toml must catalogue exactly 159 bridges (matches \
              `grep -c 'func_wrap(' src/plugins/wasm_adapter.rs` at authoring \
              time). Update this assertion AND wasm_adapter.rs together when \
              adding entries."

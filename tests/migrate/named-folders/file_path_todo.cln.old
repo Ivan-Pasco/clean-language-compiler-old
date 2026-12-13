@@ -1,0 +1,7 @@
+// Migrate: named-folders (decision 05)
+// Expected todo:
+//   the path does not start with a folder name
+
+start:
+	string text = file.read("notes.txt") onError ""
+	print(text)

@@ -40,7 +40,7 @@ Something going wrong at runtime is one of two kinds:
 | A conversion out of `any` (`asInteger()` and its siblings, `ClassName.fromData`) that does not accept the value's tag (code `RUN021`) | e.g. `expected integer, got string` |
 | The inverse of a square matrix that has none | `matrix is singular` |
 | `json.textToData` on malformed text (codes `RUN006`–`RUN010`) | e.g. `JSON parse error: invalid structure` ([core.md](stdlib/core.md), JSON) |
-| `file.read` of a file that cannot be read; `file.write`, `file.append`, `file.delete` that fail | e.g. `cannot read the file data.txt` |
+| `file.read` of a file that cannot be read; `file.write`, `file.append`, `file.delete`, `file.readBytes`, `file.writeBytes` that fail; a path outside the named folders | e.g. `cannot read the file data/notes.txt: no file` |
 
 ```clean
 start:
@@ -57,7 +57,7 @@ Number (decimal) arithmetic never fails: `1.0 / 0.0` is infinity. A constant tha
 
 **Failures with a code.** A failure raised by `json.textToData` carries its JSON code (`RUN006` malformed, `RUN007` number, `RUN008` string, `RUN009` structure, `RUN010` nesting deeper than 1000 levels), a failed conversion out of `any` carries `RUN021`, and a `number.toInteger()` that does not fit carries `RUN013` (TYP-05). Every other failure, including `error(...)`, has no code: `error.code` is `none` (decision 1.10, gap ERR-15).
 
-**A host function that fails raises a failure.** An `http.*` request that gets no response (refused connection, DNS failure, timeout, invalid URL) and a `locale` number or currency format with an unknown locale or option raise a failure where they are called, so `http.get(url) onError "E"` gives `"E"` (clean-server 1.9.131 and compiler 0.33.200; HOST_BRIDGE.md "Host function failures"). An HTTP error status such as 404 is a response, not a failure. Library functions raise their failures the same way: `storage.read` of a missing file raises `storage.read: notFound: ...` (frame.storage 2.0.0, decision STO-02). `file.read` of a missing file raises `cannot read the file <path>`, and `file.write`, `file.append` and `file.delete` return nothing and raise when they fail (clean-server 1.9.150, compiler 0.33.233; decisions ERR-13, STD-24, STD-25).
+**A host function that fails raises a failure.** An `http.*` request that gets no response (refused connection, DNS failure, timeout, invalid URL) and a `locale` number or currency format with an unknown locale or option raise a failure where they are called, so `http.get(url) onError "E"` gives `"E"` (clean-server 1.9.131 and compiler 0.33.200; HOST_BRIDGE.md "Host function failures"). An HTTP error status such as 404 is a response, not a failure. Library functions raise their failures the same way. `file.read` of a missing file raises `cannot read the file <path>: no file`, and a path outside the named folders raises `cannot read the file <path>: not inside a named folder` (decision 05), and `file.write`, `file.append` and `file.delete` return nothing and raise when they fail (clean-server 1.9.150, compiler 0.33.233; decisions ERR-13, STD-24, STD-25).
 
 ## Raising a failure
 

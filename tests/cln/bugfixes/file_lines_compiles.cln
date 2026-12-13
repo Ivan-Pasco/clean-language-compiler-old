@@ -9,5 +9,6 @@
 // (The test runner has no file host, so this only checks the compile.)
 
 start:
-	list<string> ls = file.lines("x.txt")
+	// Fixed: decision 05 named folders, was "x.txt"
+	list<string> ls = file.lines("data/x.txt")
 	print(ls.length())

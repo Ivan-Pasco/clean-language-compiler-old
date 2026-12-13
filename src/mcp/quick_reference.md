@@ -21,7 +21,7 @@ Clean applications use Clean for ALL layers. Do NOT use JavaScript, TypeScript o
 | Graphics / games | `canvas` (frame.canvas) | Scenes, drawing, animation, input, audio | Phaser, PixiJS |
 | Authentication   | `auth` (frame.auth)     | Sessions, JWT, roles, CSRF, password hashing | Passport.js, Auth0 SDK |
 
-Others: `client` (browser API calls), `jobs`, `locale`, `mcp`, `storage`, `validator`.
+Others: `client` (browser API calls), `jobs`, `locale`, `mcp`, `validator`. Files are read and written with `file.*` inside named folders (see Files below); the old `storage` library is retired.
 
 JavaScript is never written: no `<script>` tags, no `.js` files. DOM work, events and forms go through frame.ui; if no `ui.*` function covers an interaction, call `report_error` with component `ui` instead of writing JavaScript.
 
@@ -606,10 +606,11 @@ functions:
 		return a / b
 
 	string loadSettings()
-		string raw = file.read("settings.txt") onError:
+		string raw = file.read("data/settings.txt") onError:
 			error("cannot read settings: " + error.message)
 		return raw
 ```
+- Files: every `file.*` path starts with a folder name from the package manifest's `folders:` list (`data` when there is none): `file.read("data/settings.txt")`. `file.readBytes` / `file.writeBytes` handle `bytes`. A literal path outside the folders is `BLD012`, a write to a `read-only` folder `BLD013`; a bad `folders:` entry is `BLD014`.
 - In a handler, `error` is a value: `error.message` (string) and `error.code` (`string?`: `RUN006`–`RUN010` from `json.textToData`, `RUN021` from an `any` conversion, `none` otherwise). `"x" + error` is an error: write `error.message`.
 - When the guarded value is used, the handler must leave: `return`, `break`, `continue` or `error(...)` (`SEM024`). `save() onError print(error.message)` is fine on a call whose value is not used.
 - Program bugs are traps, not failures: integer division by zero, an index out of range, integer overflow, `!` on `none`, a broken contract. They stop the program and `onError` never sees them. Check first.

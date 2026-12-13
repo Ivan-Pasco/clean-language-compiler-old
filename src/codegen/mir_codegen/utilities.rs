@@ -1142,6 +1142,17 @@ impl MirCodeGenerator<'_> {
             module.section(&custom);
         }
 
+        // clean:folders custom section — the folders the program's `file.*`
+        // calls may use (decision 05, contract C1). Program builds only.
+        if let Some(ref folders) = self.folders {
+            let json = crate::compilation::folders::ProjectFolder::section_json(folders);
+            let custom = wasm_encoder::CustomSection {
+                name: std::borrow::Cow::Borrowed(crate::compilation::folders::FOLDERS_SECTION),
+                data: std::borrow::Cow::Borrowed(json.as_bytes()),
+            };
+            module.section(&custom);
+        }
+
         // 10. clean.abi_version custom section — Plugin Contracts v2 Phase B.
         // Emitted only for plugin builds (when abi_version was supplied via
         // `set_abi_version`). Payload is the raw UTF-8 version string
@@ -1922,6 +1933,18 @@ impl MirCodeGenerator<'_> {
             // file.lines reads the file with file_read, then splits it
             ("file.lines", "file_read"),
             ("file.lines", "string.split"),
+            // byte functions (decision 05): camelCase names, one import each
+            ("file.readBytes", "file_read_bytes"),
+            ("file.writeBytes", "file_write_bytes"),
+            // every file call reads the failure reason after a failed call
+            ("file.read", "file_last_error"),
+            ("file.lines", "file_last_error"),
+            ("file.write", "file_last_error"),
+            ("file.append", "file_last_error"),
+            ("file.delete", "file_last_error"),
+            ("file.exists", "file_last_error"),
+            ("file.readBytes", "file_last_error"),
+            ("file.writeBytes", "file_last_error"),
             // http response accessors: "http.responseCode" → "http_responseCode" (wrong)
             //                          actual import:        "http_get_response_code"
             ("http.responseCode", "http_get_response_code"),

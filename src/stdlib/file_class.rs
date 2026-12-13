@@ -4,6 +4,10 @@ use crate::stdlib::{register_stdlib_function, register_stdlib_function_with_loca
 use crate::types::WasmType;
 use wasm_encoder::{BlockType, Instruction, MemArg};
 
+/// The shared failure helper of the file operations (see
+/// `FileClass::register_fail_helper`).
+const FILE_FAIL: &str = "__file_fail";
+
 /// File class implementation for Clean Language
 /// Provides file I/O operations as static methods
 pub struct FileClass;
@@ -105,6 +109,8 @@ impl FileClass {
     }
 
     fn register_basic_operations(&self, codegen: &mut CodeGenerator) -> Result<(), CompilerError> {
+        self.register_fail_helper(codegen)?;
+
         // Each wrapper is gated on whether its specific host import was emitted.
         // The Import Minimality Rule tree-shakes unused `file_*` imports, so a
         // program that only calls `file.read` will not have `file_delete`
@@ -167,17 +173,42 @@ impl FileClass {
             register_stdlib_function(codegen, "file.delete", &[WasmType::I32], None, body)?;
         }
 
+        if codegen.get_file_import_index("file_read_bytes").is_some() {
+            let body = self.generate_read_bytes(codegen)?;
+            register_stdlib_function_with_locals(
+                codegen,
+                "file.readBytes",
+                &[WasmType::I32],
+                Some(WasmType::I32),
+                &[WasmType::I32], // 1: the host's buffer
+                body,
+            )?;
+        }
+
+        if codegen.get_file_import_index("file_write_bytes").is_some() {
+            let body = self.generate_write_bytes(codegen)?;
+            register_stdlib_function(
+                codegen,
+                "file.writeBytes",
+                &[WasmType::I32, WasmType::I32],
+                None,
+                body,
+            )?;
+        }
+
         Ok(())
     }
 
     fn register_info_operations(&self, codegen: &mut CodeGenerator) -> Result<(), CompilerError> {
         if codegen.get_file_import_index("file_exists").is_some() {
-            register_stdlib_function(
+            let body = self.generate_exists(codegen)?;
+            register_stdlib_function_with_locals(
                 codegen,
                 "file.exists",
                 &[WasmType::I32],
                 Some(WasmType::I32),
-                self.generate_exists(codegen)?,
+                &[WasmType::I32], // 1: the host's answer
+                body,
             )?;
         }
 
@@ -363,14 +394,25 @@ impl FileClass {
         .collect())
     }
 
-    /// Raise the failure `<prefix><path>` (the path in local `path`), the
-    /// message of a file operation the host could not do (decisions ERR-13,
-    /// STD-24). The failure has no registered code.
+    /// Raise the failure `<prefix><path>: <reason>` (the path in local
+    /// `path`), the message of a file operation the host could not do
+    /// (decisions ERR-13, STD-24, 05). The reason is what `file_last_error`
+    /// holds; with no reason the message is `<prefix><path>`. The failure
+    /// has no registered code.
     fn raise_with_path(
         codegen: &mut CodeGenerator,
         prefix: &str,
         path: u32,
     ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let prefix = codegen.get_or_create_string_offset(prefix)?;
+        if let Some(fail) = codegen.get_function_index(FILE_FAIL) {
+            return Ok(vec![
+                Instruction::I32Const(prefix as i32),
+                Instruction::LocalGet(path),
+                Instruction::Call(fail),
+            ]);
+        }
+        // No `file_last_error` import in this module: the plain message.
         let missing = |name: &str| {
             CompilerError::codegen_error(
                 format!("Function '{name}' must be registered before the file operations"),
@@ -384,12 +426,92 @@ impl FileClass {
         let raise = codegen
             .get_function_index("__err_raise")
             .ok_or_else(|| missing("__err_raise"))?;
-        let prefix = codegen.get_or_create_string_offset(prefix)?;
         Ok(vec![
             Instruction::I32Const(prefix as i32),
             Instruction::LocalGet(path),
             Instruction::Call(concat),
             Instruction::Call(raise),
+        ])
+    }
+
+    /// `__file_fail(prefix, path)`: raise `<prefix><path>: <reason>`, the
+    /// reason being the text `file_last_error` returns (left out when empty).
+    /// Shared by every file operation.
+    fn register_fail_helper(&self, codegen: &mut CodeGenerator) -> Result<(), CompilerError> {
+        let Some(last_error) = codegen.get_file_import_index("file_last_error") else {
+            return Ok(());
+        };
+        let missing = |name: &str| {
+            CompilerError::codegen_error(
+                format!("Function '{name}' must be registered before the file operations"),
+                None,
+                None,
+            )
+        };
+        let concat = codegen
+            .get_function_index("__string_concat")
+            .ok_or_else(|| missing("__string_concat"))?;
+        let raise = codegen
+            .get_function_index("__err_raise")
+            .ok_or_else(|| missing("__err_raise"))?;
+        let separator = codegen.get_or_create_string_offset(": ")?;
+        // Local 0: prefix, 1: path, 2: reason, 3: message.
+        let body = vec![
+            Instruction::LocalGet(0),
+            Instruction::LocalGet(1),
+            Instruction::Call(concat),
+            Instruction::LocalSet(3),
+            Instruction::Call(last_error),
+            Instruction::LocalSet(2),
+            Instruction::LocalGet(2),
+            Instruction::I32Load(MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }),
+            Instruction::If(BlockType::Empty),
+            Instruction::LocalGet(3),
+            Instruction::I32Const(separator as i32),
+            Instruction::Call(concat),
+            Instruction::LocalGet(2),
+            Instruction::Call(concat),
+            Instruction::LocalSet(3),
+            Instruction::End,
+            Instruction::LocalGet(3),
+            Instruction::Call(raise),
+        ];
+        register_stdlib_function_with_locals(
+            codegen,
+            FILE_FAIL,
+            &[WasmType::I32, WasmType::I32],
+            None,
+            &[WasmType::I32, WasmType::I32],
+            body,
+        )?;
+        Ok(())
+    }
+
+    /// True when the last file call failed: `file_last_error` is not "".
+    /// Leaves the `i32` on the stack for an `if`.
+    fn last_error_is_set(
+        codegen: &CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let last_error = codegen
+            .get_file_import_index("file_last_error")
+            .ok_or_else(|| {
+                CompilerError::codegen_error(
+                    "File import function 'file_last_error' not found",
+                    Some("Make sure file imports are properly registered".to_string()),
+                    None,
+                )
+            })?;
+        Ok(vec![
+            Instruction::Call(last_error),
+            Instruction::I32Load(MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }),
         ])
     }
 
@@ -515,7 +637,13 @@ impl FileClass {
         Ok(code)
     }
 
-    fn generate_exists(&self, codegen: &CodeGenerator) -> Result<Vec<Instruction>, CompilerError> {
+    /// `file.exists(path)`: the host answers 1 (a file), 0 (none) or -1 (the
+    /// path is refused or the check failed); -1 raises `cannot check the
+    /// file <path>: <reason>` (decision 05, C4).
+    fn generate_exists(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
         let import_index = codegen
             .get_file_import_index("file_exists")
             .ok_or_else(|| {
@@ -526,7 +654,7 @@ impl FileClass {
                 )
             })?;
 
-        Ok(vec![
+        let mut code = vec![
             Instruction::LocalGet(0),
             Instruction::I32Const(4),
             Instruction::I32Add,
@@ -537,6 +665,103 @@ impl FileClass {
                 memory_index: 0,
             }),
             Instruction::Call(import_index),
-        ])
+            Instruction::LocalTee(1),
+            Instruction::I32Const(-1),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+        ];
+        code.extend(Self::raise_with_path(codegen, "cannot check the file ", 0)?);
+        code.extend([
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(1),
+        ]);
+        Ok(code)
+    }
+
+    /// `file.readBytes(path)`: the file's bytes. The host gives an empty
+    /// buffer on failure and `file_last_error` names the case; a reason
+    /// raises `cannot read the bytes of <path>: <reason>`.
+    fn generate_read_bytes(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let import_index = codegen
+            .get_file_import_index("file_read_bytes")
+            .ok_or_else(|| {
+                CompilerError::codegen_error(
+                    "File import function 'file_read_bytes' not found",
+                    Some("Make sure file imports are properly registered".to_string()),
+                    None,
+                )
+            })?;
+        let mut code = vec![
+            Instruction::LocalGet(0),
+            Instruction::I32Const(4),
+            Instruction::I32Add,
+            Instruction::LocalGet(0),
+            Instruction::I32Load(wasm_encoder::MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }),
+            Instruction::Call(import_index),
+            Instruction::LocalSet(1),
+        ];
+        code.extend(Self::last_error_is_set(codegen)?);
+        code.push(Instruction::If(BlockType::Empty));
+        code.extend(Self::raise_with_path(
+            codegen,
+            "cannot read the bytes of ",
+            0,
+        )?);
+        code.extend([
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(1),
+        ]);
+        Ok(code)
+    }
+
+    /// `file.writeBytes(path, data)`: the host gives 0 when it wrote the
+    /// file; anything else raises `cannot write the bytes of <path>:
+    /// <reason>`.
+    fn generate_write_bytes(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let import_index = codegen
+            .get_file_import_index("file_write_bytes")
+            .ok_or_else(|| {
+                CompilerError::codegen_error(
+                    "File import function 'file_write_bytes' not found",
+                    Some("Make sure file imports are properly registered".to_string()),
+                    None,
+                )
+            })?;
+        let mut code = vec![
+            Instruction::LocalGet(0),
+            Instruction::I32Const(4),
+            Instruction::I32Add,
+            Instruction::LocalGet(0),
+            Instruction::I32Load(wasm_encoder::MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }),
+            // the byte buffer passes through
+            Instruction::LocalGet(1),
+            Instruction::Call(import_index),
+            Instruction::If(BlockType::Empty),
+        ];
+        code.extend(Self::raise_with_path(
+            codegen,
+            "cannot write the bytes of ",
+            0,
+        )?);
+        code.push(Instruction::End);
+        Ok(code)
     }
 }

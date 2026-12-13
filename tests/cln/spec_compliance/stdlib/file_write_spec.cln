@@ -3,23 +3,31 @@
 
 start:
 	// Test 1: Write simple text
-	file.write("output1.txt", "Test content")
+	// Fixed: decision 05 named folders, was "output1.txt"
+	file.write("data/output1.txt", "Test content")
 	print("Wrote to output1.txt")
 
 	// Test 2: Overwrite file
-	file.write("output2.txt", "First write")
-	file.write("output2.txt", "Second write")
-	string content = file.read("output2.txt")
+	// Fixed: decision 05 named folders, was "output2.txt"
+	file.write("data/output2.txt", "First write")
+	// Fixed: decision 05 named folders, was "output2.txt"
+	file.write("data/output2.txt", "Second write")
+	// Fixed: decision 05 named folders, was "output2.txt"
+	string content = file.read("data/output2.txt")
 	print("Overwritten content: " + content)
 
 	// Test 3: Write multiline
 	string multiline = "Line 1\nLine 2\nLine 3"
-	file.write("output3.txt", multiline)
+	// Fixed: decision 05 named folders, was "output3.txt"
+	file.write("data/output3.txt", multiline)
 	print("Wrote multiline content")
 
 	// Clean up
-	file.delete("output1.txt")
-	file.delete("output2.txt")
-	file.delete("output3.txt")
+	// Fixed: decision 05 named folders, was "output1.txt"
+	file.delete("data/output1.txt")
+	// Fixed: decision 05 named folders, was "output2.txt"
+	file.delete("data/output2.txt")
+	// Fixed: decision 05 named folders, was "output3.txt"
+	file.delete("data/output3.txt")
 
 	print("file.write test completed")

@@ -26,7 +26,7 @@
 
 > **Decided:** `start:` stays after `libraries:`, `import:` and `source:` (decision 2.1).
 
-**`libraries:` names the libraries a file uses.** It is one line, the first section of the file. Each name is a short name meaning the plugin `frame.<name>`: `server`, `data`, `ui`, `auth`, `canvas`, `client`, `jobs`, `locale`, `mcp`, `storage`.
+**`libraries:` names the libraries a file uses.** It is one line, the first section of the file. Each name is a short name meaning the plugin `frame.<name>`: `server`, `data`, `ui`, `auth`, `canvas`, `client`, `jobs`, `locale`, `mcp` (`storage` is retired: its functions are now `file.*`, decision 05).
 
 ```clean
 libraries: server, data

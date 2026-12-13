@@ -370,43 +370,60 @@ start:
 
 ## File Module
 
-**The file module reads and writes files on the machine the program runs on.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server and runner implement; there is no notion of worlds, and the compiler does not reject `file.*` for any target.
+**The file module reads and writes files, only inside the folders the app names.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server implements (decision 05, compiler 0.33.247 and clean-server 1.9.152).
+
+**Named folders.** Every path starts with a folder name: `file.read("uploads/cat.jpg")` reads `cat.jpg` in the folder named `uploads`. The package manifest lists the folders ([Modules](../modules.md#named-folders)); with no list, the app has one writable folder, `data`. A path cannot leave its folder: a `..` that climbs out, an absolute path, or a link that points outside is refused, and so is a write to a `read-only` folder. A literal path that names no folder is `BLD012`; a literal write to a read-only folder is `BLD013`. A path built at run time is checked when the call runs.
 
 | Call | Returns | Description |
 |------|---------|-------------|
-| `file.read(path)` | string | Read entire file as a string; a missing or unreadable file raises `cannot read the file <path>` |
+| `file.read(path)` | string | Read entire file as a string; a missing or unreadable file raises `cannot read the file <path>: <reason>` |
 | `file.lines(path)` | list\<string\> | Read file and return each line as a list element (no empty last element, `\r` dropped) |
-| `file.write(path, content)` | nothing | Write content to file (creates if missing, replaces if existing); raises `cannot write the file <path>` on failure |
-| `file.append(path, content)` | nothing | Append content to end of file (creates if missing); raises `cannot append to the file <path>` on failure |
-| `file.exists(path)` | boolean | True if a file exists at path |
-| `file.delete(path)` | nothing | Delete a file; deleting a file that is not there does nothing; raises `cannot delete the file <path>` when the file is there and cannot be deleted |
+| `file.readBytes(path)` | bytes | Read entire file as bytes; raises `cannot read the bytes of <path>: <reason>` |
+| `file.write(path, content)` | nothing | Write content to file (creates if missing, replaces if existing); raises `cannot write the file <path>: <reason>` on failure |
+| `file.writeBytes(path, data)` | nothing | Write bytes to file, replacing it in one step; raises `cannot write the bytes of <path>: <reason>` |
+| `file.append(path, content)` | nothing | Append content to end of file (creates if missing); raises `cannot append to the file <path>: <reason>` on failure |
+| `file.exists(path)` | boolean | True if a file exists at path; a path outside the named folders raises `cannot check the file <path>: <reason>` |
+| `file.delete(path)` | nothing | Delete a file; deleting a file that is not there does nothing; raises `cannot delete the file <path>: <reason>` when the file is there and cannot be deleted |
 
-A failed file call raises a failure with no code; handle it with `onError` (decisions ERR-13, STD-24, STD-25). `file.write`, `file.append` and `file.delete` give no value, so `boolean ok = file.write(...)` is `SEM001`; `cln migrate` (rule `file-result`) lists each such line as a to-do.
+The `<reason>` is a short text: `not inside a named folder`, `folder <name> is read-only`, `no file`, `permission denied`, `disk full`, `not a folder`, `invalid path`, `not text`, `too large`, or `io: <detail>`.
 
-> **Not ported (class D):** new ties `file.*` to hosts that grant `wasi:filesystem` (COM012 elsewhere) and points server code that stores user files to the `storage` library; this needs worlds. Gap STD-26.
+A failed file call raises a failure with no code; handle it with `onError` (decisions ERR-13, STD-24, STD-25). `file.write`, `file.append`, `file.writeBytes` and `file.delete` give no value, so `boolean ok = file.write(...)` is `SEM001`; `cln migrate` (rule `file-result`) lists each such line as a to-do. `cln migrate` rewrites `storage.*` calls to `file.*` with the `data/` prefix and lists `file.*` paths that name no folder as to-dos.
+
+**Where the folders are on disk.** The server places each folder at its manifest path, relative to the folder it runs in. The operator can move one without changing the app: `CLEAN_FOLDER_UPLOADS=/var/lib/photos` moves `uploads`; for `data`, `FRAME_STORAGE_ROOT` is used when set. A writable folder is created on the first write.
+
+> **Not ported (class D):** new ties `file.*` to hosts that grant `wasi:filesystem` (COM012 elsewhere); old has one server host. Named folders follow the same idea as new's preopened folders. Gap STD-26.
 
 **Examples:**
 
 ```clean
 start:
 	// Save user data; a failure raises
-	file.write("user_data.txt", "John Doe, 25, Engineer") onError:
+	file.write("data/user_data.txt", "John Doe, 25, Engineer") onError:
 		print("not saved: " + error.message)
 		return
 
 	// Add to a log file
-	file.append("activity.log", "User logged in at 2:30 PM\n")
+	file.append("data/activity.log", "User logged in at 2:30 PM\n")
 
 	// Read a whole file, or its lines
-	string config = file.read("user_data.txt")
-	list<string> logLines = file.lines("activity.log")   // result: ["User logged in at 2:30 PM"]
+	string config = file.read("data/user_data.txt")
+	list<string> logLines = file.lines("data/activity.log")   // result: ["User logged in at 2:30 PM"]
+
+	// Bytes in and out
+	file.writeBytes("data/hello.bin", "hello".toBytes())
+	bytes raw = file.readBytes("data/hello.bin")
 
 	// A missing file raises: give a fallback, or check first
-	string backup = file.read("backup.txt") onError ""
+	string backup = file.read("data/backup.txt") onError ""
+
+	// A path that leaves its folder raises when built at run time
+	string name = "../../.env"
+	string secret = file.read("data/" + name) onError "refused"   // result: "refused"
 
 	// Clean up
-	file.delete("user_data.txt")
-	file.delete("activity.log")
+	file.delete("data/user_data.txt")
+	file.delete("data/activity.log")
+	file.delete("data/hello.bin")
 ```
 
 ## Http Module
