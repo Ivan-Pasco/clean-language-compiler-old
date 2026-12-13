@@ -1,5 +1,6 @@
 //! plugin-contract.md §1.2 rules 5 and 6: duplicate block names and
 //! conflicting bridge signatures are PLUGIN002 (Ivan-Pasco/clean-language-compiler-old#72).
+//! Semantic: LIB018 (same block name), LIB011 (same bridge function, different signatures)
 
 mod plugin_fixture;
 

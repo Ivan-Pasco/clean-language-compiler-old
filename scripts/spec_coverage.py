@@ -2,7 +2,8 @@
 """Spec-rule coverage report for the Clean Language compiler.
 
 Reads the numbered rule codes out of `foundation/docs/language/semantics.md`,
-scans every `.cln` file under `tests/cln/` for citations, and reports the
+scans every `.cln` file under `tests/cln/` (and the `//!` module header of
+every Rust integration test in `tests/`) for citations, and reports the
 gap. Produces both a human-readable summary and a machine-readable JSON
 artifact for CI.
 
@@ -25,6 +26,12 @@ What counts as a citation
     This catches both the structured header (`// Semantic: SEM007`) and any
     ad-hoc mention in a comment. Rationale: the goal is to know a rule has
     at least one test *anchored* to it, not to police the header format.
+
+    Rust integration tests (`tests/*.rs`): only the `//!` module header
+    lines count, in both modes. Codes in a test body (for example an
+    assertion that a code is *absent*) are not citations. Some codes can
+    only be reached through the `cln` binary (a missing file, a plugin
+    manifest, a folder layout), so their tests are Rust, not `.cln`.
 
     Strict (`--strict-structured`): only `// Semantic: <CODE>` or
     `// Grammar: <production>` header lines count. Use this to measure how
@@ -55,6 +62,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 _DEFAULT_SPEC = REPO_ROOT.parent / "foundation" / "docs" / "language" / "semantics.md"
 
 _TESTS_DIR = REPO_ROOT / "tests" / "cln"
+_RUST_TESTS_DIR = REPO_ROOT / "tests"
 
 # Section headings in the spec look like `### SEM001 — …` (h3), sometimes `##`.
 _RULE_HEADING = re.compile(r"^#{2,4}\s+([A-Z]+[0-9]{3,4})\b")
@@ -143,6 +151,22 @@ def scan_tests(strict_structured: bool) -> dict[str, list[Path]]:
 
         for code in cites:
             hits[code].append(cln)
+
+    # Rust integration tests: the `//!` module header names what they check.
+    if _RUST_TESTS_DIR.is_dir():
+        for rs in sorted(_RUST_TESTS_DIR.glob("*.rs")):
+            try:
+                text = rs.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            cites = {
+                code_m.group(1)
+                for line in text.splitlines()
+                if line.lstrip().startswith("//!")
+                for code_m in _ANY_CITE.finditer(line)
+            }
+            for code in cites:
+                hits[code].append(rs)
 
     return hits
 
