@@ -19,10 +19,12 @@
 //   frame.ui host imports that wasmtime_runner does not provide. Anchor
 //   value is in-tree existence + fingerprint reference in commit message.
 
-package: MinimalRepro
-	version: "0.0.1"
-	target: server
-		plugins: [frame.ui]
+// Fixed in: compiler 0.33.246 (rewritten to current forms; compile-only)
+// Expected output:
+// Fixed: was a `package:` manifest followed by `start:` (BLD011 since
+//        0.33.238); a single-file program names its libraries with `libraries:`.
+
+libraries: ui
 
 start:
 	string s = build_tab_strip("errors")

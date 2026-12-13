@@ -24,10 +24,12 @@
 //   exists in-tree, is compiled by the framework-corpus workflow, and
 //   the commit that added it references fingerprint f967ad3debd1.
 
-package: MinimalRepro
-	version: "0.0.1"
-	target: server
-		plugins: [frame.ui]
+// Fixed in: compiler 0.33.246 (rewritten to current forms; compile-only)
+// Expected output:
+// Fixed: was a `package:` manifest followed by `start:` (BLD011 since
+//        0.33.238); a single-file program names its libraries with `libraries:`.
+
+libraries: ui
 
 start:
 	string r = render_row("name", "world")

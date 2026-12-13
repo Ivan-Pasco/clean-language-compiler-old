@@ -15,13 +15,15 @@
 //   or the compiler's typed-emission of long interpolation chains would
 //   re-surface the SYN001 fragment error.
 //
-//   Note: no `// Fixed in: compiler` marker — runtime output needs
+//   Note: compile-only (empty expected output): running it needs
 //   frame.ui host imports that wasmtime_runner does not provide.
 
-package: MinimalRepro
-	version: "0.0.1"
-	target: server
-		plugins: [frame.ui]
+// Fixed in: compiler 0.33.246 (rewritten to current forms; compile-only)
+// Expected output:
+// Fixed: was a `package:` manifest followed by `start:` (BLD011 since
+//        0.33.238); a single-file program names its libraries with `libraries:`.
+
+libraries: ui
 
 start:
 	string r = render_report_row("abc", "0.32.0", "linux", "x64", "bug", "2026-07-06")

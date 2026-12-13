@@ -22,6 +22,9 @@
 //   is the implicit receiver of sibling method calls — which the MIR
 //   builder already drops at the call site when the callee is static.
 //
+// Fixed: the methods were not under `public:`; methods are private unless
+//        listed there (SEM005), and a static call needs a public method.
+// Fixed in: compiler 0.33.246 (rewritten to current forms; output pinned)
 // Expected output:
 //   19
 //   11
@@ -37,13 +40,15 @@ start:
 
 class C1
 	functions:
-		integer entry(integer a, integer b)
-			integer x = compute(a, b)
-			return x + 8
-		integer compute(integer a, integer b)
-			return a + b + 6
+		public:
+			integer entry(integer a, integer b)
+				integer x = compute(a, b)
+				return x + 8
+			integer compute(integer a, integer b)
+				return a + b + 6
 
 class C2
 	functions:
-		integer passthrough(integer n)
-			return n
+		public:
+			integer passthrough(integer n)
+				return n

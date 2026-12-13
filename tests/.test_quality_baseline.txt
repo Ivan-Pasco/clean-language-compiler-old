@@ -24,7 +24,6 @@ tests/cln/bugfixes/codegen_nested_if_continuation_dropped.cln
 tests/cln/bugfixes/codegen_outer_merge_inlined_in_nested.cln
 tests/cln/bugfixes/codegen_stack_remaining_capability_class_pattern.cln
 tests/cln/bugfixes/codegen_stack_remaining_cross_class_void_from_method_body.cln
-tests/cln/bugfixes/codegen_stack_remaining_static_call_to_sibling_caller.cln
 tests/cln/bugfixes/codegen_stack_remaining_static_call_to_void_method.cln
 tests/cln/bugfixes/codegen_stack_underflow_class_method_409d484628cc.cln
 tests/cln/bugfixes/codegen_string_arg_alias_jsonget_multi_concat.cln
@@ -36,11 +35,6 @@ tests/cln/bugfixes/events_block_bare_name_export.cln
 tests/cln/bugfixes/events_block_plugin_shape.cln
 tests/cln/bugfixes/expand_endpoints_oom.cln
 tests/cln/bugfixes/expand_endpoints_oom_branched.cln
-tests/cln/bugfixes/frame_ui_html_empty_body_no_span_cascade_20bf15897ae0.cln
-tests/cln/bugfixes/frame_ui_html_inside_functions_block_5c60dd8b9611.cln
-tests/cln/bugfixes/frame_ui_html_multi_interpolation_row_6b5818c8c013.cln
-tests/cln/bugfixes/frame_ui_html_role_and_interpolation_2bd910ed867b.cln
-tests/cln/bugfixes/frame_ui_html_single_quote_attributes_f967ad3debd1.cln
 tests/cln/bugfixes/if_without_else_no_unreachable.cln
 tests/cln/bugfixes/integer_64_literal_roundtrip.cln
 tests/cln/bugfixes/json_get_in_loop_with_accumulator.cln
