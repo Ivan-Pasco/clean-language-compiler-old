@@ -370,7 +370,7 @@ start:
 
 ## File Module
 
-**The file module reads and writes files, only inside the folders the app names.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server implements (decision 05, compiler 0.33.247 and clean-server 1.9.152).
+**The file module reads and writes files, only inside the folders the app names.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server implements (decision 05, compiler 0.33.248 and clean-server 1.9.152).
 
 **Named folders.** Every path starts with a folder name: `file.read("uploads/cat.jpg")` reads `cat.jpg` in the folder named `uploads`. The package manifest lists the folders ([Modules](../modules.md#named-folders)); with no list, the app has one writable folder, `data`. A path cannot leave its folder: a `..` that climbs out, an absolute path, or a link that points outside is refused, and so is a write to a `read-only` folder. A literal path that names no folder is `BLD012`; a literal write to a read-only folder is `BLD013`. A path built at run time is checked when the call runs.
 

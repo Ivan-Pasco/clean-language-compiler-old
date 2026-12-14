@@ -1,6 +1,6 @@
 # Storage Library (retired)
 
-**Status:** Retired by decision 05 (named folders), compiler 0.33.247 and clean-server 1.9.152. frame.storage 3.0.0 still runs programs built before the change.
+**Status:** Retired by decision 05 (named folders), compiler 0.33.248 and clean-server 1.9.152. frame.storage 3.0.0 still runs programs built before the change.
 
 **`frame.storage` is replaced by the core `file.*` functions, which now keep every path inside a named folder.** Its rooted, checked file access is what every file call does now, so the language has one way to touch files ([File Module](../language/stdlib/core.md#file-module), [Named Folders](../language/modules.md#named-folders)).
 
