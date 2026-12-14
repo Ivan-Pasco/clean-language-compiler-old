@@ -6112,7 +6112,7 @@ impl NameResolver {
     /// the call site: bridge symbols must be reachable from every function
     /// body, and the type inference initializer walks the global scope's
     /// symbol chain to seed the type environment
-    /// (typechecker/type_inference.rs `initialize_builtins`).
+    /// (typechecker/type_inference/builtins.rs `initialize_builtins`).
     fn try_register_bridge_from_registry(&mut self, name: &str) -> Option<SymbolId> {
         if !name.starts_with('_') {
             return None;

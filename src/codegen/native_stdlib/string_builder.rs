@@ -1,7 +1,7 @@
 //! Native WASM string-builder helpers
 //!
 //! Implements an append-only growable buffer used by the HIR-level
-//! accumulator-loop rewrite (see `src/hir/hir_builder.rs`, function
+//! accumulator-loop rewrite (see `src/hir/hir_builder/string_loops.rs`, function
 //! `rewrite_string_accumulator_loops`).
 //!
 //! ## Why this exists
@@ -58,7 +58,7 @@
 //!
 //! ## See also
 //!
-//! `src/hir/hir_builder.rs` (module doc) — pipeline map for the five
+//! `src/hir/hir_builder/mod.rs` (module doc) — pipeline map for the five
 //! string-accumulator rewrite passes that emit calls into this module.
 
 use wasm_encoder::{BlockType, Instruction, MemArg};
@@ -396,7 +396,7 @@ pub fn gen_string_builder_finalize() -> Vec<Instruction<'static>> {
 ///
 /// This is what closes the SSR-LOOP-CLASS-METHOD-HTMLBLOCK-TRAP family
 /// (dashboard fingerprints `5f77eb36` and `4c06a901`): the singleshot
-/// accumulator rewrite (see `hir/hir_builder.rs::rewrite_string_
+/// accumulator rewrite (see `hir/hir_builder/string_loops.rs::rewrite_string_
 /// accumulator_singleshot`) can now safely route its builder through the
 /// transient arena, dropping the ~500-byte-per-call main-heap footprint
 /// of stranded growth stages down to just `4 + final_length` for the

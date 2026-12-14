@@ -219,7 +219,7 @@ impl super::CodeGenerator {
         // growable buffer used by the HIR-level accumulator-loop rewrite
         // that resolves CMP-SSR-MALLOC-OOM-PAGE-RENDER. See
         // `src/codegen/native_stdlib/string_builder.rs` for layout and
-        // `src/hir/hir_builder.rs::rewrite_string_accumulator_loops` for
+        // `src/hir/hir_builder/string_loops.rs::rewrite_string_accumulator_loops` for
         // the pattern that emits these calls.
         //
         // The trio is registered here (next to __string_concat) so they
@@ -406,7 +406,7 @@ impl super::CodeGenerator {
         // NATIVE: string_builder_new_transient / _append_transient / _finalize_to_main
         // — parallel builder trio that lives in the transient arena, used by
         // the HIR singleshot accumulator rewrite (`rewrite_string_accumulator_
-        // singleshot` in `src/hir/hir_builder.rs`) to close the
+        // singleshot` in `src/hir/hir_builder/string_singleshot.rs`) to close the
         // SSR-LOOP-CLASS-METHOD-HTMLBLOCK-TRAP family (dashboard fingerprints
         // `5f77eb36` and `4c06a901`).
         //

@@ -60,7 +60,7 @@
 //!
 //! ## See also
 //!
-//! `src/hir/hir_builder.rs` (module doc) — pipeline map for the five
+//! `src/hir/hir_builder/mod.rs` (module doc) — pipeline map for the five
 //! string-accumulator rewrite passes and the reclaim rollback that
 //! motivated this arena.
 

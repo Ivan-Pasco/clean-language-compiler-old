@@ -20,11 +20,28 @@
 //! 5. **Parallel Stages 1-3**: Parse each module to HIR
 //! 6. **Unified Stages 4-5**: Resolve and type-check across all modules
 //! 7. **Unified Stage 6-7**: Generate MIR and emit single WASM
+//!
+//! # Modules
+//!
+//! - `single_source` — the library API for compiling one source text
+//! - `project` — the multi-file pipeline behind `cln compile` and `cln check`
+//! - `hir_merge` — merging every module into one program, each file with its scope
+//! - `plugin_discovery` — the plugins and bridge functions a program uses
+//! - `entry_file` — scratch entry files for compiles from source text
+//! - `warnings` — which warnings reach the user
+//! - `multi_file_compiler`, `module_graph`, `compilation_unit`, `folders` —
+//!   module discovery, the dependency graph and project folders
 
 pub mod compilation_unit;
+pub(crate) mod entry_file;
 pub mod folders;
+pub(crate) mod hir_merge;
 pub mod module_graph;
 pub mod multi_file_compiler;
+pub(crate) mod plugin_discovery;
+pub(crate) mod project;
+pub(crate) mod single_source;
+pub(crate) mod warnings;
 
 pub use compilation_unit::*;
 pub use module_graph::*;

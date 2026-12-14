@@ -278,7 +278,7 @@ argument_primary = { primary }
 
 // Named argument: label: expression (grammar.ebnf: named_argument)
 // Only valid inside call argument lists; resolved to positional order by HIR.
-// FUNC008–FUNC011: validated by the HIR builder (hir/hir_builder.rs).
+// FUNC008–FUNC011: validated by the HIR builder (hir/hir_builder/).
 named_argument = { parameter_name ~ ":" ~ argument_expression }
 
 // A single argument slot — either a named argument or a plain expression.

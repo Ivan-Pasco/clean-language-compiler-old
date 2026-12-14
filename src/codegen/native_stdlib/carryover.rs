@@ -91,7 +91,7 @@
 //!
 //! ## See also
 //!
-//! `src/hir/hir_builder.rs` (module doc) — pipeline map. The carryover
+//! `src/hir/hir_builder/mod.rs` (module doc) — pipeline map. The carryover
 //! arena is consumed by pass 5 (`apply_outer_string_carryover_rewrite`),
 //! which pass 2 (`rewrite_string_accumulator_loops`) invokes on match.
 

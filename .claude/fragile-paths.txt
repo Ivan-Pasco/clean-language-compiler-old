@@ -43,8 +43,8 @@ foundation/platform-architecture/function-registry.toml         # §11 single so
 
 # Semantic pipeline — resolver + typechecker are dense and easy to break silently
 src/resolver/resolver_impl.rs                                   # cross-refs SEM/SCOPE rules; two-pass sensitivity
-src/typechecker/type_inference.rs                               # SEM001-SEM010 constraint solving
-src/hir/hir_builder.rs                                          # AST -> HIR list-behavior injection, method-call resolution
+src/typechecker/type_inference/                                 # SEM001-SEM010 constraint solving
+src/hir/hir_builder/                                            # AST -> HIR list-behavior injection, method-call resolution
 src/mir/mir_builder/                                            # TAST -> MIR SSA lowering; string-type Ptr(U8) vs Ptr(I8)
 
 # Parser — soft keywords + namespace-call precedence

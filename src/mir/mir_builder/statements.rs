@@ -918,7 +918,7 @@ impl MirBuilder {
                     // the runtime see a tagged box rather than a raw pointer.
                     //
                     // Note: the `return_type` field on TastStatement::Return is
-                    // the *expression*'s type (per type_inference.rs:2557), not
+                    // the *expression*'s type (per type_inference/statements.rs), not
                     // the function's declared return type. The function's
                     // declared return type lives on `context.function.return_type`.
                     //

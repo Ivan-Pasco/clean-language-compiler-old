@@ -3744,7 +3744,7 @@ impl MirBuilder {
                     // User-defined method call. Look up the resolved method so we can
                     // (1) check `is_static` — utility-class methods that don't reference
                     //     `this` are lowered without a `this` parameter (see
-                    //     type_inference.rs `is_static = !body_uses_this(...)`). For these,
+                    //     type_inference/declarations.rs `is_static = !body_uses_this(...)`). For these,
                     //     the WASM signature has N params, but pushing the receiver here
                     //     would emit N+1 stack values. WASM `return` ignores the leftover
                     //     so it slips past validation at function top-level, but an
@@ -4127,7 +4127,7 @@ impl MirBuilder {
                 let mut mir_arguments = Vec::new();
                 // Methods of a class with fields, a parent or capabilities are
                 // lowered as instance methods (`this` first parameter, see
-                // type_inference.rs `is_static`). A `ClassName.method()` call is
+                // type_inference/declarations.rs `is_static`). A `ClassName.method()` call is
                 // only valid for methods that don't use instance fields (spec
                 // 15-classes-and-objects.md "Static Methods"), so it passes a
                 // null receiver to fill that parameter; without it the call is
