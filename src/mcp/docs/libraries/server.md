@@ -962,7 +962,7 @@ handle:
 | `email.*` | `_email_configure`, `_email_send`, `_email_last_error` |
 | `http.*` (outbound) | `http_get`, `http_post`, ... `http_get_response_code` |
 | `server:` block | `_http_listen`, `_http_listen_on`, `_cors_configure`, `_rate_limit_configure`, `_security_configure`, `_http_set_global_error_handler` |
-| `env.get`, `fs.write_bytes` | `_env_get`, `_fs_write_bytes` |
+| `env.get` | `_env_get` |
 
 - Each bridge declares `hosts = ["server"]` (or `["all"]` for pure JSON/URL helpers) so browser builds do not import server-only functions. Application code calls the plugin surface, never the `_` bridge names.
 - The compiled module exports `__raised_error`: `(message << 1) | 1` after an `error(...)` no `onError` handled ended the call, so the host tells a raised error from a trap (MEMORY_MODEL.md).

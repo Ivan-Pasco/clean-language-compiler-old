@@ -373,7 +373,7 @@ A failure with one of these codes gives `error.code` the code as text (`"RUN006"
 
 ### 5.19 Server, Worker and Edge Hosts (SRV)
 
-Not available in the old toolchain. `clean-server` reports bad flags, a missing `.wasm` file or a failed start as plain log messages without codes. Storage path checks of `frame.storage` are failures of the call (`storage.read: notFound: ...`), not coded diagnostics.
+Not available in the old toolchain. `clean-server` reports bad flags, a missing `.wasm` file or a failed start as plain log messages without codes. A `file.*` path the server refuses (outside the named folders, or a write to a read-only folder, decision 05) is a failure of the call (`cannot read the file <path>: not inside a named folder`), not a coded diagnostic.
 
 ### 5.20 Capability Bridges (BRG)
 
