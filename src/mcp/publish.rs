@@ -8,7 +8,9 @@
  * what it costs, so it can pass that on to the person.
  */
 
+use crate::plugins::PluginDiscovery;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wasmparser::{Parser, Payload};
@@ -16,24 +18,41 @@ use wasmparser::{Parser, Payload};
 /// First `cleen` release with `deploy`, `live`, `status`, `logs` and `--json`.
 pub const MIN_CLEEN_VERSION: &str = "0.5.42";
 
-/// The import every server app with routes has (frame.server's `endpoints:`).
-const ROUTE_IMPORT: &str = "_http_route";
-
 /// Whether the share line was already offered in this MCP session. The
 /// server is one process per AI session, so a process-wide flag is the
 /// session's memory.
 static SHARE_OFFERED: AtomicBool = AtomicBool::new(false);
 
-/// True when the compiled module registers HTTP routes, i.e. it is an app
-/// someone else can open in a browser.
-pub fn serves_web_pages(wasm: &[u8]) -> bool {
+/// The bridge functions that register a request handler, read from the
+/// installed plugins' `plugin.toml` (`registers_handler_at_arg`, plugin
+/// contract §3.5). The compiler knows no plugin names of its own.
+pub fn handler_registering_bridges() -> HashSet<String> {
+    PluginDiscovery::new()
+        .discover_all()
+        .map(|plugins| {
+            plugins
+                .values()
+                .flat_map(|manifest| manifest.bridge.functions.iter())
+                .filter(|function| function.registers_handler_at_arg.is_some())
+                .map(|function| function.name.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// True when the compiled module imports a bridge function that registers a
+/// request handler, i.e. it is an app someone else can open in a browser.
+pub fn serves_web_pages(wasm: &[u8], handler_bridges: &HashSet<String>) -> bool {
+    if handler_bridges.is_empty() {
+        return false;
+    }
     for payload in Parser::new(0).parse_all(wasm) {
         match payload {
             Ok(Payload::ImportSection(reader)) => {
                 return reader
                     .into_iter()
                     .filter_map(Result::ok)
-                    .any(|import| import.name == ROUTE_IMPORT);
+                    .any(|import| handler_bridges.contains(import.name));
             }
             Ok(Payload::CodeSectionStart { .. }) | Err(_) => return false,
             Ok(_) => {}
@@ -58,11 +77,12 @@ pub fn signed_in_to_cloud() -> bool {
 /// `share` is left out when it was already offered in this session.
 pub fn build_next_hint(
     wasm: &[u8],
+    handler_bridges: &HashSet<String>,
     file_path: &str,
     share_offered_before: bool,
     signed_in: bool,
 ) -> Option<Value> {
-    if !serves_web_pages(wasm) {
+    if !serves_web_pages(wasm, handler_bridges) {
         return None;
     }
     let file = Path::new(file_path)
@@ -87,7 +107,13 @@ pub fn build_next_hint(
 /// `try_locally`.
 pub fn next_hint_for_session(wasm: &[u8], file_path: &str) -> Option<Value> {
     let offered_before = SHARE_OFFERED.load(Ordering::Relaxed);
-    let next = build_next_hint(wasm, file_path, offered_before, signed_in_to_cloud())?;
+    let next = build_next_hint(
+        wasm,
+        &handler_registering_bridges(),
+        file_path,
+        offered_before,
+        signed_in_to_cloud(),
+    )?;
     if next.get("share").is_some() {
         SHARE_OFFERED.store(true, Ordering::Relaxed);
     }
@@ -155,6 +181,13 @@ mod tests {
     use super::*;
     use wasm_encoder::{EntityType, ImportSection, Module, TypeSection, ValType};
 
+    /// A handler-registering bridge as a plugin would declare it.
+    const ROUTE_IMPORT: &str = "_example_route";
+
+    fn handler_bridges() -> HashSet<String> {
+        HashSet::from([ROUTE_IMPORT.to_string()])
+    }
+
     fn module_importing(names: &[&str]) -> Vec<u8> {
         let mut types = TypeSection::new();
         types.function([ValType::I32, ValType::I32], [ValType::I32]);
@@ -170,25 +203,43 @@ mod tests {
 
     #[test]
     fn route_import_marks_a_web_app() {
-        assert!(serves_web_pages(&module_importing(&[
-            "print",
-            ROUTE_IMPORT
-        ])));
-        assert!(!serves_web_pages(&module_importing(&["print"])));
-        assert!(!serves_web_pages(&Module::new().finish()));
-        assert!(!serves_web_pages(b"not wasm"));
+        assert!(serves_web_pages(
+            &module_importing(&["print", ROUTE_IMPORT]),
+            &handler_bridges()
+        ));
+        assert!(!serves_web_pages(
+            &module_importing(&["print"]),
+            &handler_bridges()
+        ));
+        assert!(!serves_web_pages(
+            &Module::new().finish(),
+            &handler_bridges()
+        ));
+        assert!(!serves_web_pages(b"not wasm", &handler_bridges()));
+        let wasm = module_importing(&[ROUTE_IMPORT]);
+        assert!(!serves_web_pages(&wasm, &HashSet::new()));
     }
 
     #[test]
     fn no_hint_for_a_program_without_pages() {
         let wasm = module_importing(&["print"]);
-        assert_eq!(build_next_hint(&wasm, "main.cln", false, false), None);
+        assert_eq!(
+            build_next_hint(&wasm, &handler_bridges(), "main.cln", false, false),
+            None
+        );
     }
 
     #[test]
     fn first_hint_offers_the_free_test_address() {
         let wasm = module_importing(&[ROUTE_IMPORT]);
-        let next = build_next_hint(&wasm, "/work/booking/app.cln", false, false).unwrap();
+        let next = build_next_hint(
+            &wasm,
+            &handler_bridges(),
+            "/work/booking/app.cln",
+            false,
+            false,
+        )
+        .unwrap();
         assert_eq!(next["try_locally"], "cln serve app.cln");
         assert_eq!(next["share"]["command"], "cleen deploy");
         assert!(next["share"]["text"].as_str().unwrap().contains("no card"));
@@ -197,7 +248,7 @@ mod tests {
     #[test]
     fn signed_in_hint_does_not_repeat_the_sign_up_line() {
         let wasm = module_importing(&[ROUTE_IMPORT]);
-        let next = build_next_hint(&wasm, "<stdin>", false, true).unwrap();
+        let next = build_next_hint(&wasm, &handler_bridges(), "<stdin>", false, true).unwrap();
         assert_eq!(next["try_locally"], "cln serve main.cln");
         assert!(!next["share"]["text"].as_str().unwrap().contains("email"));
     }
@@ -205,7 +256,7 @@ mod tests {
     #[test]
     fn share_is_offered_once() {
         let wasm = module_importing(&[ROUTE_IMPORT]);
-        let next = build_next_hint(&wasm, "main.cln", true, false).unwrap();
+        let next = build_next_hint(&wasm, &handler_bridges(), "main.cln", true, false).unwrap();
         assert!(next.get("share").is_none());
         assert_eq!(next["try_locally"], "cln serve main.cln");
     }
