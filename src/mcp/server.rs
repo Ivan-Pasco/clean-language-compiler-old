@@ -352,7 +352,7 @@ fn get_available_tools() -> Vec<Tool> {
         },
         Tool {
             name: "compile".to_string(),
-            description: "Compile Clean Language source to WebAssembly. Returns the compiled WASM as base64.".to_string(),
+            description: "Compile Clean Language source to WebAssembly. Returns the compiled WASM as base64. After a good build of a web app it adds `next`: how to try it locally and, once per session, how to share it.".to_string(),
             input_schema: ToolInputSchema {
                 type_: "object".to_string(),
                 properties: json!({
@@ -527,6 +527,15 @@ fn get_available_tools() -> Vec<Tool> {
         Tool {
             name: "get_quick_reference".to_string(),
             description: "CALL THIS FIRST. Returns a concise cheat sheet with everything needed to write Clean Language programs: syntax, types, control flow, built-in functions, and example programs. One call to start coding.".to_string(),
+            input_schema: ToolInputSchema {
+                type_: "object".to_string(),
+                properties: json!({}),
+                required: vec![],
+            },
+        },
+        Tool {
+            name: "get_publish_guide".to_string(),
+            description: "How to put a Clean app online so other people can use it: Clean Cloud's free test address (`cleen deploy`), going live (`cleen live`, first 14 days free, then $15 a month per app), updates, stopping, and running it on your own server. Also how to drive these commands with `--json`. Call when the person asks about hosting, deploying, publishing or sharing an app.".to_string(),
             input_schema: ToolInputSchema {
                 type_: "object".to_string(),
                 properties: json!({}),
@@ -947,6 +956,10 @@ fn handle_tools_call(id: serde_json::Value, params: Option<serde_json::Value>) -
         "list_builtins" => tool_list_builtins(id.clone(), arguments),
         "list_error_codes" => tool_list_error_codes(id.clone(), arguments),
         "get_quick_reference" => tool_get_quick_reference(id.clone()),
+        "get_publish_guide" => JsonRpcResponse::success(
+            id.clone(),
+            super::publish::publish_guide(super::publish::signed_in_to_cloud()),
+        ),
         "get_app_structure" => tool_get_app_structure(id.clone()),
         "get_plugin_examples" => tool_get_plugin_examples(id.clone(), arguments),
         "list_ecosystem" => tool_list_ecosystem(id.clone(), arguments),
@@ -1095,14 +1108,15 @@ fn tool_compile(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcRespo
     match compile_with_external_plugins_and_opt_level(source, file_path, opt_level) {
         Ok(wasm_bytes) => {
             let base64 = base64_encode(&wasm_bytes);
-            JsonRpcResponse::success(
-                id,
-                json!({
-                    "success": true,
-                    "wasm_base64": base64,
-                    "size_bytes": wasm_bytes.len()
-                }),
-            )
+            let mut result = json!({
+                "success": true,
+                "wasm_base64": base64,
+                "size_bytes": wasm_bytes.len()
+            });
+            if let Some(next) = super::publish::next_hint_for_session(&wasm_bytes, file_path) {
+                result["next"] = next;
+            }
+            JsonRpcResponse::success(id, result)
         }
         Err(errors) => {
             let diagnostics: Vec<serde_json::Value> = errors.iter().map(error_to_json).collect();

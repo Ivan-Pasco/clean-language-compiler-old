@@ -149,7 +149,7 @@ A `spec` line without a path is `SYN100` ("Expected string literal after 'spec'"
 
 ## AI Agent Setup (MCP Server)
 
-**AI agents reach the old toolchain through the MCP server built into the compiler.** `cln mcp-server` runs it over stdio (JSON-RPC 2.0). `cln mcp-config` prints the JSON an AI client needs to start it; `--format` picks the shape for a given client (see `cln mcp-config --help`). The server has 29 tools, among them `get_quick_reference` (call first), `check`, `compile`, `get_specification` and `explain_error`; the full list is in [MCP onboarding](../compiler/mcp-onboarding.md).
+**AI agents reach the old toolchain through the MCP server built into the compiler.** `cln mcp-server` runs it over stdio (JSON-RPC 2.0). `cln mcp-config` prints the JSON an AI client needs to start it; `--format` picks the shape for a given client (see `cln mcp-config --help`). The server has 30 tools, among them `get_quick_reference` (call first), `check`, `compile`, `get_specification` and `explain_error`; the full list is in [MCP onboarding](../compiler/mcp-onboarding.md).
 
 A plugin can give agents extra context with an `[ai]` section in its `plugin.toml` (description, examples, constraints, patterns), which the `list_plugins` and `get_plugin_examples` tools return.
 

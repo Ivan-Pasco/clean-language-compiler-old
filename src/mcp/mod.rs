@@ -6,6 +6,7 @@
  */
 
 pub mod protocol;
+pub mod publish;
 pub mod server;
 
 pub use server::run_mcp_server;
