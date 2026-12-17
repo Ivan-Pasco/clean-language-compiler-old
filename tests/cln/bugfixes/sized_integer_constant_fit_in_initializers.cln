@@ -1,0 +1,28 @@
+// Test: bugfixes/sized_integer_constant_fit_in_initializers
+// Semantic: SEM001 — a constant that does not fit its sized integer type is
+//   a compile error, also as a state initializer, a field initializer and a
+//   parameter default (type-system.md "A value must fit its integer type";
+//   issue #190)
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected error:
+//   70000 does not fit in integer:16
+//   5000000000 does not fit in integer:32u
+//   3000000000 does not fit in integer:32
+
+start:
+	print(d)
+	g()
+	Box b = Box()
+	print(b.v)
+
+state:
+	integer:32u d = 5000000000
+
+class Box
+	public:
+		integer:16 v = 70000
+
+functions:
+	void g(integer:32 v = 3000000000)
+		print(v)

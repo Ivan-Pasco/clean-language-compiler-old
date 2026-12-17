@@ -1,0 +1,41 @@
+// Test: bugfixes/mixed_signed_unsigned_compare_and_arithmetic
+// Semantic: type-system.md "Integer Precision Modifiers" — arithmetic on the
+//   sized forms is computed in `integer`; a negative signed value is smaller
+//   than any unsigned value (issue #189)
+// Fixed in: compiler 0.33.252
+// Expected output:
+//   true
+//   true
+//   true
+//   4
+//   4
+//   true
+//   true
+//   false
+//   true
+//   false
+//   true
+//   -9
+
+start:
+	integer:32u a = 5
+	integer x = -1
+	print(x < a)
+	integer:32 y = -1
+	print(y < a)
+	integer:8u b = 5
+	integer:8 z = -1
+	print(z < b)
+	print(x + a)
+	integer s = x + a
+	print(s)
+	integer:64u u = 5
+	print(x < u)
+	print(u > x)
+	integer:64u big = 18446744073709551615
+	print(x > big)
+	print(x < big)
+	print(big < x)
+	print(x != big)
+	integer t = x - a - a + 2
+	print(t)

@@ -304,6 +304,12 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
             return 2;
         }
     }
+    // A path that does not exist is a usage error, so a mistyped path in a
+    // CI check fails instead of passing with "0 files checked".
+    if let Some(missing) = paths.iter().find(|p| !p.exists()) {
+        eprintln!("error: no such file or folder: {}", missing.display());
+        return 2;
+    }
     let files = collect_files(paths);
     let (mut changed_files, mut change_count, mut todo_count) = (0, 0, 0);
     // A to-do is printed and counted once per round: the old forms of a

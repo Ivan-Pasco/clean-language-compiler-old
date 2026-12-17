@@ -1,0 +1,21 @@
+// Test: bugfixes/module_named_args_on_imported_function
+// Grammar: argument_item, named_argument (grammar.ebnf)
+// Semantic: FUNC008-FUNC011 — named arguments apply to the called function,
+//   also one of an imported file (issue #191)
+// Fixed in: compiler 0.33.252
+// Expected output:
+//   9
+//   9
+//   21
+//   11
+//   15
+
+import:
+	module_named_args_modules/util
+
+start:
+	print(util.sub(b: 1, a: 10))
+	print(util.sub(10, b: 1))
+	print(util.scale(10, offset: 1))
+	print(util.scale(value: 5, factor: 2, offset: 1))
+	print(util.scale(5, 3))

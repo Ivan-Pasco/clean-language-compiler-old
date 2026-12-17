@@ -47,6 +47,31 @@ impl TokenParser {
         })
     }
 
+    /// The indent level of an apply block's items, with the cursor at the
+    /// line after its header: deeper than the header line (grammar.ebnf
+    /// `indented_expressions`). A next line at the header's level or above
+    /// would otherwise be taken as an item, so it is SYN005.
+    fn apply_block_item_level(&self) -> Result<usize, CompilerError> {
+        let header_level = self.get_current_indent_level();
+        match self.current_kind() {
+            TokenKind::Indent(level) if *level > header_level => Ok(*level),
+            _ => Err(CompilerError::Syntax {
+                context: Box::new(
+                    ErrorContext::new(
+                        "incomplete apply block: nothing is indented under its header",
+                        Some(
+                            "Indent each item one level deeper than the block's header line"
+                                .to_string(),
+                        ),
+                        ErrorType::Syntax,
+                        Some(self.current().location.clone()),
+                    )
+                    .with_error_code("SYN005"),
+                ),
+            }),
+        }
+    }
+
     /// The indented `name = value` lines of a type block, from the newline
     /// after its `TYPE:` header.
     fn parse_type_block_assignments(&mut self) -> Result<Vec<VariableAssignment>, CompilerError> {
@@ -57,8 +82,9 @@ impl TokenParser {
         // Parse indented assignments
         let mut assignments = Vec::new();
 
-        // Determine the apply block's indentation level
-        let block_level = self.current_indent_level_or(1);
+        // The block's items are indented deeper than its header; a next
+        // line at the header's level leaves the block empty (SYN005).
+        let block_level = self.apply_block_item_level()?;
 
         while !self.is_at_end() {
             tracing::debug!(
@@ -192,8 +218,9 @@ impl TokenParser {
         // Parse indented constant declarations
         let mut constants = Vec::new();
 
-        // Determine the apply block's indentation level
-        let block_level = self.current_indent_level_or(1);
+        // The block's items are indented deeper than its header; a next
+        // line at the header's level leaves the block empty (SYN005).
+        let block_level = self.apply_block_item_level()?;
 
         while !self.is_at_end() {
             self.skip_whitespace();
@@ -311,8 +338,9 @@ impl TokenParser {
         // Parse indented expressions
         let mut expressions = Vec::new();
 
-        // Determine the apply block's indentation level
-        let block_level = self.current_indent_level_or(1);
+        // The block's items are indented deeper than its header; a next
+        // line at the header's level leaves the block empty (SYN005).
+        let block_level = self.apply_block_item_level()?;
 
         while !self.is_at_end() {
             self.skip_whitespace();
@@ -624,8 +652,9 @@ impl TokenParser {
         // Standard method-apply-block: parse indented expressions
         let mut expressions = Vec::new();
 
-        // Determine the apply block's indentation level
-        let block_level = self.current_indent_level_or(1);
+        // The block's items are indented deeper than its header; a next
+        // line at the header's level leaves the block empty (SYN005).
+        let block_level = self.apply_block_item_level()?;
 
         while !self.is_at_end() {
             self.skip_whitespace();

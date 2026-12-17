@@ -1,6 +1,7 @@
 // Test: bugfixes/method_call_as_statement
 // Grammar: statement → expression_statement → method_call_expr
 // Semantic: SYN008 — method call expressions on variables must be valid standalone statements
+// Fixed in: compiler 0.30.99 (header added 2026-12-16: the release after commit 8cd62366, which added this test)
 // Expected output:
 //   4
 //   done

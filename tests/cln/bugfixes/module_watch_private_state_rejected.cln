@@ -1,0 +1,17 @@
+// Test: bugfixes/module_watch_private_state_rejected
+// Grammar: watch_block (grammar.ebnf)
+// Semantic: SEM005 — only `state: public:` of another file may be read or
+//   watched (state.md; issue #192)
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected error:
+//   error[SEM005]: 'hidden' is private and cannot be accessed from outside 'st'
+
+import:
+	module_watch_private_modules/st
+
+start:
+	st.bump()
+
+watch st.hidden:
+	print("hidden changed")

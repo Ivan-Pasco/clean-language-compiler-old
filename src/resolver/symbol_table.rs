@@ -1075,7 +1075,7 @@ impl GlobalSymbolTable {
                 HirType::Number,
             ),
             (
-                "list.setFlags",
+                "list.__setFlags",
                 vec![HirType::List(Box::new(HirType::Number)), HirType::Integer],
                 HirType::Void,
             ),

@@ -1,0 +1,44 @@
+// Test: bugfixes/capability_call_converts_numeric_arguments
+// Semantic: type-system.md — an integer literal is an `integer`, and an
+//   integer is converted wherever a `number` is expected; a call through a
+//   capability type converts its arguments like any call (it produced
+//   invalid WASM, COM001)
+// Fixed in: compiler 0.33.252
+// Expected output:
+//   6
+//   -3
+//   k=4
+//   k=4
+
+start:
+	list<Measure> ms = [Box(), Tag()]
+	iterate m in ms
+		print(m.big(3))
+	Count c = One()
+	print(c.n(4))
+	integer x = 4
+	print(c.n(x))
+
+can Measure:
+	integer big(integer k)
+
+can Count:
+	string n(number k)
+
+class Box can Measure
+	functions:
+		public:
+			integer big(integer k)
+				return k * 2
+
+class Tag can Measure
+	functions:
+		public:
+			integer big(integer k)
+				return -k
+
+class One can Count
+	functions:
+		public:
+			string n(number k)
+				return "k={k}"

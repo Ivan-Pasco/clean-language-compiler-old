@@ -45,7 +45,7 @@ const MUTATING_METHODS: &[&str] = &[
     "set",
     "sort",
     "reverse",
-    "setFlags",
+    "__setFlags",
 ];
 
 /// Every CLASS010 contract condition in `program`.

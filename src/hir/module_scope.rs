@@ -42,6 +42,10 @@ pub struct ModuleMembers {
     pub state: Vec<(String, bool)>,
     /// Internal names the merge gave the module's private members.
     pub renames: PrivateRenames,
+    /// Top-level function name -> its parameters `(name, default)`, so a
+    /// call `ns.fn(b: 1, a: 2)` can put named arguments in order
+    /// (FUNC008-FUNC011).
+    pub parameters: HashMap<String, Vec<(String, Option<HirExpression>)>>,
 }
 
 impl ModuleMembers {
@@ -291,6 +295,9 @@ pub fn apply_import_scope(hir: &mut HirProgram, scope: &ImportScope<'_>) -> Vec<
         // is out of scope.
         let location = watch.location.clone();
         for target in &mut watch.targets {
+            // Only `state: public:` of another file may be watched
+            // (state.md; SEM005, like a read of it).
+            walker.private_watch_target(target, &location);
             walker.variable(target, &location);
         }
         walker.block(&mut watch.body);
@@ -410,6 +417,85 @@ impl<'a> Walker<'_, 'a> {
         }
         self.not_a_namespace(ns, name, location);
         None
+    }
+
+    /// The arguments of `ns.name(...)` with named ones put in parameter
+    /// order: a parameter left out takes its default (trailing ones are
+    /// dropped, the type checker appends their typed default). `None` after
+    /// reporting FUNC008-FUNC011.
+    fn order_named_arguments(
+        &mut self,
+        ns: &str,
+        name: &str,
+        arguments: Vec<HirExpression>,
+        labels: &[Option<String>],
+        location: &SourceLocation,
+    ) -> Option<Vec<HirExpression>> {
+        use super::named_args::{match_arguments, CallArgument, CalleeParameters};
+        let parameters = self.namespace(ns)?.parameters.get(name)?.clone();
+        let names: Vec<String> = parameters.iter().map(|(n, _)| n.clone()).collect();
+        let has_default: Vec<bool> = parameters.iter().map(|(_, d)| d.is_some()).collect();
+        let call_arguments: Vec<CallArgument<'_>> = (0..arguments.len())
+            .map(|i| CallArgument {
+                label: labels.get(i).and_then(|l| l.as_deref()),
+                location,
+            })
+            .collect();
+        let slots = match match_arguments(
+            &format!("{ns}.{name}"),
+            &CalleeParameters {
+                names: &names,
+                has_default: &has_default,
+            },
+            &call_arguments,
+            location,
+        ) {
+            Ok(slots) => slots,
+            Err(error) => {
+                self.errors.push(error);
+                return None;
+            }
+        };
+        let used = slots.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
+        let mut arguments: Vec<Option<HirExpression>> = arguments.into_iter().map(Some).collect();
+        let mut ordered = Vec::with_capacity(used);
+        for (i, slot) in slots.iter().take(used).enumerate() {
+            match slot {
+                Some(index) => ordered.push(arguments[*index].take()?),
+                None => ordered.push(parameters[i].1.clone()?),
+            }
+        }
+        Some(ordered)
+    }
+
+    /// SEM005 for `watch ns.name:` when `name` is private state of the
+    /// module `ns`.
+    fn private_watch_target(&mut self, target: &str, location: &SourceLocation) {
+        let Some((ns, member)) = target.split_once('.') else {
+            return;
+        };
+        let Some(members) = self.namespace(ns) else {
+            return;
+        };
+        if !members
+            .state
+            .iter()
+            .any(|(n, private)| n == member && *private)
+        {
+            return;
+        }
+        let module = members
+            .name
+            .rsplit('/')
+            .next()
+            .unwrap_or(&members.name)
+            .to_string();
+        self.report(
+            format!("'{member}' is private and cannot be accessed from outside '{module}'"),
+            format!("Only state under `state: public:` can be watched from another file: move '{member}' under `public:` in '{module}'"),
+            location,
+            "SEM005",
+        );
     }
 
     /// `ns.name` read or written, where `ns` is a module namespace.
@@ -1131,18 +1217,24 @@ impl<'a> Walker<'_, 'a> {
                 arguments,
                 argument_labels,
                 location,
-            } if argument_labels.is_empty()
+            } if (argument_labels.is_empty()
+                || matches!(receiver.as_ref(), HirExpression::Variable { name, .. } if self.namespace(name).is_some()))
                 && matches!(receiver.as_ref(), HirExpression::Variable { name, .. } if self.namespace(name).is_some() || self.is_symbol_only(name) || self.is_other_module(name)) =>
             {
                 let HirExpression::Variable { name: ns, .. } = receiver.as_ref() else {
                     return None;
                 };
-                (
-                    ns.clone(),
-                    method.clone(),
-                    Some(std::mem::take(arguments)),
-                    location.clone(),
-                )
+                let ns = ns.clone();
+                let mut taken = std::mem::take(arguments);
+                if argument_labels.iter().any(Option::is_some) {
+                    let labels = std::mem::take(argument_labels);
+                    match self.order_named_arguments(&ns, method, taken, &labels, location) {
+                        Some(ordered) => taken = ordered,
+                        // Reported; the call is left as an empty call.
+                        None => taken = Vec::new(),
+                    }
+                }
+                (ns, method.clone(), Some(taken), location.clone())
             }
             HirExpression::FieldAccess {
                 object,

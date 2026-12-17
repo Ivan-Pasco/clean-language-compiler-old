@@ -163,7 +163,7 @@ cargo run --bin cln -- compile tests/cln/[category]/[file].cln -o tests/output/[
 
 ### **CI/CD Integration**
 
-GitHub workflows in `.github/workflows/`: `ci.yml` (build and tests), `architecture-guards.yml` (test-quality and boundary guards), `regressions.yml` (regression pins), `cln-corpus.yml` (`.cln` corpus), `coverage.yml`, `framework-gate.yml` (framework plugins build with this compiler), `json-property.yml`, `release.yml` (tag `v*`). `fuzz.yml` and `nightly.yml` are disabled. Git hooks in `.githooks/` run `check_test_quality.py`, `check_regressions.py` and `cargo test --lib` (install with `scripts/install-hooks.sh`).
+GitHub workflows in `.github/workflows/`: `ci.yml` (build and tests), `architecture-guards.yml` (test-quality and boundary guards), `regressions.yml` (`check_regressions.py --all`: every `tests/cln/` file with an `Expected output` or `Expected error` header, outside `future/` and `canaries/`), `coverage.yml`, `framework-gate.yml` (framework plugins build with this compiler), `json-property.yml`, `release.yml` (tag `v*`). `fuzz.yml` and `nightly.yml` run every night. Git hooks in `.githooks/` run `check_test_quality.py`, `check_regressions.py` and `cargo test --lib` (install with `scripts/install-hooks.sh`).
 
 ---
 

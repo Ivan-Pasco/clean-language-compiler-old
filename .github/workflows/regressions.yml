@@ -12,7 +12,7 @@ env:
 
 jobs:
   regression-pins:
-    name: Verify tests/cln/bugfixes/ output matches Expected output headers
+    name: Verify every tests/cln/ file with an Expected output or Expected error header
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -41,4 +41,4 @@ jobs:
           cargo build --release --bin wasmtime_runner
 
       - name: Run regression pins
-        run: python3 scripts/check_regressions.py
+        run: python3 scripts/check_regressions.py --all

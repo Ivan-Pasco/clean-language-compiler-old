@@ -1,0 +1,16 @@
+// Test: bugfixes/func003_call_local_shadowing_function
+// Semantic: FUNC003 — calling a name that holds a value: a local variable
+//   that shadows a function of the same name (semantics.md)
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected error:
+//   error[FUNC003]: 'f' is not a function and cannot be called
+
+start:
+	integer f = 3
+	integer n = f()
+	print(n)
+
+functions:
+	integer f()
+		return 7

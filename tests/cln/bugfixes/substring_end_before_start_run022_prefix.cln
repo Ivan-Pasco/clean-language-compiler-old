@@ -1,0 +1,12 @@
+// Test: bugfixes/substring_end_before_start_run022_prefix
+// Semantic: RUN022 — "substring end 1 is before its start 2" is printed in
+//   the same `error[RUN022]: ` form as the other RUN022 messages (issue #194)
+// Fixed in: compiler 0.33.252
+// Expected output:
+//   before
+//   error[RUN022]: substring end 1 is before its start 2
+
+start:
+	print("before")
+	string s = "abc".substring(2, 1)
+	print(s)

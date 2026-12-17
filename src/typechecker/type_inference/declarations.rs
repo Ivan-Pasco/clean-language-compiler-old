@@ -405,6 +405,9 @@ impl<'a> TypeInference<'a> {
                             name: Some(field.name.clone()),
                         },
                     );
+                    // A constant must fit the field's sized integer type
+                    // (type-system.md, "A value must fit its integer type").
+                    self.fit_into_sized_integer(&mut value, &field.field_type);
                     Some(value)
                 }
             } else {
@@ -519,7 +522,7 @@ impl<'a> TypeInference<'a> {
             let state_type = self.hir_type_to_concrete(&decl.state_type);
 
             // Type-check the initializer expression
-            let initializer = self.infer_expression(&decl.initializer)?;
+            let mut initializer = self.infer_expression(&decl.initializer)?;
 
             // none only initializes a `T?` state variable (type-system.md §8).
             if initializer.expr_type == ConcreteType::Null
@@ -546,6 +549,12 @@ impl<'a> TypeInference<'a> {
                     "SEM017",
                 ));
             }
+            // A constant must fit the state variable's sized integer type
+            // (type-system.md, "A value must fit its integer type").
+            if initializer.location.line == 0 {
+                initializer.location = decl.location.clone();
+            }
+            self.fit_into_sized_integer(&mut initializer, &decl.state_type);
 
             tast_declarations.push(TastStateDeclaration {
                 symbol_id,

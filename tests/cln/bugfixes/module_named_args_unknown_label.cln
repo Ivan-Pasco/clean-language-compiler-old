@@ -1,0 +1,14 @@
+// Test: bugfixes/module_named_args_unknown_label
+// Grammar: named_argument (grammar.ebnf)
+// Semantic: FUNC008 — a label that names no parameter of an imported
+//   file's function (issue #191)
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected error:
+//   error[FUNC008]
+
+import:
+	module_named_args_modules/util
+
+start:
+	print(util.sub(a: 10, c: 1))

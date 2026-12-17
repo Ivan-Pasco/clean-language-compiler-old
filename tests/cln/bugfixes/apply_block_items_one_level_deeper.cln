@@ -1,0 +1,33 @@
+// Test: bugfixes/apply_block_items_one_level_deeper
+// Grammar: indented_expressions, type_apply_block (grammar.ebnf)
+// Semantic: apply blocks still take their deeper items (guard for the
+//   SYN005 check on empty blocks)
+// Fixed in: compiler 0.33.252
+// Expected output:
+//   note 42
+//   note 2
+//   a b
+//   3
+//   after
+
+start:
+	note:
+		double(21)
+		double(1)
+	string:
+		x = "a"
+		y = "b"
+	print("{x} {y}")
+	list<integer> xs = []
+	xs.add:
+		1
+		2
+		3
+	print(xs.length())
+	print("after")
+
+functions:
+	void note(integer v)
+		print("note {v}")
+	integer double(integer v)
+		return v * 2

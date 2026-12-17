@@ -79,6 +79,12 @@ impl<'a> TypeInference<'a> {
                 Ok(mut value) => {
                     let location = Self::argument_location(&value, &param.location);
                     self.require_assignable(&mut value, &param_type, &location);
+                    // A constant default must fit a sized integer parameter
+                    // (type-system.md, "A value must fit its integer type").
+                    if value.location.line == 0 {
+                        value.location = location.clone();
+                    }
+                    self.fit_into_sized_integer(&mut value, &param.param_type);
                     defaults.push(Some(value));
                 }
                 Err(error) => {

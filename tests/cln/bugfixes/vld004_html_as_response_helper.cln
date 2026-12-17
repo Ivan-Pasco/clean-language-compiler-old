@@ -14,6 +14,7 @@
 // Note: full integration requires frame.server; this test verifies the json
 //       code path (same resolver branch) still works correctly.
 //
+// Fixed in: compiler 0.30.144 (header added 2026-12-16: the release after commit 24bfc56a, which added this test)
 // Expected output:
 //   "hello"
 

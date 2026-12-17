@@ -150,8 +150,13 @@ fn parse_catalog(registry: &str, rules: &str) -> Vec<ErrorCodeInfo> {
         } else {
             let mut summary = cells[cells.len() - 1].clone();
             // A row without a code of its own: retired (listed again under
-            // "Reserved Codes") or a number the old toolchain never assigned.
-            if summary.starts_with("Retired") || summary.starts_with("Not assigned") {
+            // "Reserved Codes"), reserved, not available in the old toolchain
+            // or a number it never assigned.
+            if summary.starts_with("Retired")
+                || summary.starts_with("Not assigned")
+                || summary.starts_with("Reserved")
+                || summary.starts_with("Not available")
+            {
                 continue;
             }
             let mut row_severity = severity.clone();

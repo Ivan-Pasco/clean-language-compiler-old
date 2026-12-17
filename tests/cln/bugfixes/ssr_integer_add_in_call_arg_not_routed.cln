@@ -1,4 +1,6 @@
 // Test: bugfixes/ssr_integer_add_in_call_arg_not_routed
+// Grammar: additive_expression inside call arguments (integer +)
+// Fixed in: compiler 0.30.378 (header added 2026-12-16: the release after commit 249d8708, which added this test)
 // Regression: 0.30.377 plugin-breakage (Step 3.5 over-routed)
 //
 // The Step 3.5 call-arg walker (commit b17bffa6) used the bare
@@ -36,7 +38,15 @@
 // All three must compile cleanly and produce the expected loop
 // iteration count.
 //
+// Fixed: the header said `5`; the loop prints (i + 1) on each of its five
+// iterations, and print writes one line per call (docs/language/stdlib/core.md),
+// so the program prints 1 to 5. The header was never checked before
+// `check_regressions.py --all`.
 // Expected output:
+//   1
+//   2
+//   3
+//   4
 //   5
 
 start:

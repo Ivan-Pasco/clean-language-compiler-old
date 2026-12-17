@@ -34,8 +34,32 @@ use std::path::PathBuf;
 
 mod cli;
 
-#[tokio::main]
-async fn main() {
+/// Stack of the thread that runs the compiler and of the runtime's worker
+/// threads. The parser and the later passes recurse once per nesting level,
+/// so the default 8 MB (2 MB on a worker) overflowed at about 600 nested
+/// parentheses and aborted the process, the MCP server included (issue #197).
+/// The memory is reserved, not committed: a page is used only when reached.
+const COMPILER_STACK_BYTES: usize = 512 * 1024 * 1024;
+
+fn main() {
+    let compiler = std::thread::Builder::new()
+        .name("cln".to_string())
+        .stack_size(COMPILER_STACK_BYTES)
+        .spawn(|| {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .thread_stack_size(COMPILER_STACK_BYTES)
+                .build()
+                .expect("start the async runtime");
+            runtime.block_on(async_main());
+        })
+        .expect("start the compiler thread");
+    if compiler.join().is_err() {
+        std::process::exit(101);
+    }
+}
+
+async fn async_main() {
     // Exit quietly when stdout is closed early (`cln ... | head`) instead of
     // panicking inside `println!`: restore the default SIGPIPE action that
     // the Rust runtime replaces with "ignore".

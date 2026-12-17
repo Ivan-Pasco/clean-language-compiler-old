@@ -304,11 +304,24 @@ impl<'a> TypeInference<'a> {
                 Ok((**return_type).clone())
             }
 
-            _ => Err(CompilerError::type_error(
-                format!("Cannot call non-function type: {}", function_type),
-                None,
-                Some(location.clone()),
-            )),
+            // FUNC003: the name is a value (a local variable, a parameter,
+            // state), not a function (semantics.md).
+            _ => {
+                let name = self
+                    .symbol_table
+                    .get_symbol(function_symbol_id)
+                    .map(|s| s.name.clone())
+                    .unwrap_or_else(|| function_type.to_string());
+                Err(CompilerError::type_error_with_code(
+                    format!("'{}' is not a function and cannot be called", name),
+                    Some(format!(
+                        "'{}' holds a value of type {}; a name used as a value hides a function of the same name",
+                        name, function_type
+                    )),
+                    Some(location.clone()),
+                    "FUNC003",
+                ))
+            }
         }
     }
 

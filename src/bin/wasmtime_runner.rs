@@ -1908,11 +1908,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "env",
         "string_split",
         |mut caller: Caller<'_, ()>, string_ptr: i32, delimiter_ptr: i32| -> i32 {
-            eprintln!(
-                "🔍 string_split called: string_ptr={}, delimiter_ptr={}",
-                string_ptr, delimiter_ptr
-            );
-
             let memory = if let Some(Extern::Memory(mem)) = caller.get_export("memory") {
                 mem
             } else {
@@ -1967,10 +1962,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let parts = split_bytes(string_content.as_bytes(), delimiter.as_bytes());
             let num_parts = parts.len();
-            eprintln!(
-                "🔍 string_split: string='{}', delimiter='{}', parts={:?}",
-                string_content, delimiter, parts
-            );
 
             // Allocate list structure:
             // List header: size(4) + capacity(4) + data(4) + flags(4) = 16 bytes
@@ -2041,7 +2032,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 data_mut[ptr + 4..ptr + 4 + part_bytes.len()].copy_from_slice(part_bytes);
             }
 
-            eprintln!("🔍 string_split: returning list at ptr={}", list_ptr);
             list_ptr as i32
         },
     )?;
@@ -2051,11 +2041,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "env",
         "string.split",
         |mut caller: Caller<'_, ()>, string_ptr: i32, delimiter_ptr: i32| -> i32 {
-            eprintln!(
-                "🔍 string.split called: string_ptr={}, delimiter_ptr={}",
-                string_ptr, delimiter_ptr
-            );
-
             let memory = if let Some(Extern::Memory(mem)) = caller.get_export("memory") {
                 mem
             } else {
@@ -2101,15 +2086,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Vec::new()
             };
 
-            eprintln!(
-                "🔍 string.split: splitting '{}' by '{}'",
-                String::from_utf8_lossy(&original_str),
-                String::from_utf8_lossy(&delimiter)
-            );
-
             let parts = split_bytes(&original_str, &delimiter);
             let num_parts = parts.len();
-            eprintln!("🔍 string.split: found {} parts", num_parts);
 
             // Calculate total memory needed
             // List header: 16 bytes (size, capacity, type_id, padding)
@@ -2185,7 +2163,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 data_mut[ptr + 4..ptr + 4 + part_bytes.len()].copy_from_slice(part_bytes);
             }
 
-            eprintln!("🔍 string.split: returning list at ptr={}", list_ptr);
             list_ptr as i32
         },
     )?;

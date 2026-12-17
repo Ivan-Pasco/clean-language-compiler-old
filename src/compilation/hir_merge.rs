@@ -502,6 +502,23 @@ fn private_scopes(
                     functions: declared.functions.clone(),
                     state: declared.state.clone(),
                     renames: renames.clone(),
+                    parameters: module
+                        .hir
+                        .as_ref()
+                        .map(|hir| {
+                            hir.functions
+                                .iter()
+                                .map(|f| {
+                                    let params = f
+                                        .parameters
+                                        .iter()
+                                        .map(|p| (p.name.clone(), p.default_value.clone()))
+                                        .collect();
+                                    (f.name.clone(), params)
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                 },
             ))
         })

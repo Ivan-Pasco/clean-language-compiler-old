@@ -565,7 +565,7 @@ impl<'a> TypeInference<'a> {
                 }],
             ) = (receiver.as_ref(), arguments.as_slice())
             {
-                if method == "setFlags" && target == name {
+                if method == "__setFlags" && target == name {
                     return Some(behavior_from_flags(*flags));
                 }
             }
@@ -661,7 +661,7 @@ impl<'a> TypeInference<'a> {
         arguments: &[TastExpression],
         location: &SourceLocation,
     ) {
-        if method == "setFlags" {
+        if method == "__setFlags" {
             if let (
                 TastExpressionKind::Variable { symbol_id, .. }
                 | TastExpressionKind::PropertyAccess {

@@ -13,6 +13,7 @@
 //      (type conflict) like Null/Undefined -- fall through to per-branch logic
 //      so the void return (Null) path wins and the function stays void.
 //
+// Fixed in: compiler 0.30.96 (header added 2026-12-16: the release after commit 89b144cc, which added this test)
 // Expected output:
 //   result: 42
 //   done

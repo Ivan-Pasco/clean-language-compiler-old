@@ -16,6 +16,9 @@
 // `req.body_bytes()` became the `bytes` value `req.body` (cln migrate rule
 // bytes-body).
 //
+// Fixed: was calling fs.write_bytes(...) with an integer result; core.md
+// "file.writeBytes(path, data)" gives nothing and raises on failure
+// (decisions ERR-13, STD-24), and `fs.write_bytes` was removed.
 // Fixed: was calling req.body_bytes() from start:, spec requires
 // request-context builtins inside a request handler (CONC002).
 
@@ -24,7 +27,5 @@ libraries: server
 endpoints server:
 	POST "/upload" :
 		bytes handle = req.body
-		integer rc = fs.write_bytes("/tmp/upload.tar.gz", handle)
-		if rc == 0
-			return "ok"
-		return "err"
+		file.writeBytes("data/upload.tar.gz", handle)
+		return "ok"

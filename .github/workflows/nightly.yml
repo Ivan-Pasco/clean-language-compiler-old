@@ -8,20 +8,19 @@ name: Nightly deep tests
 #   2. Stage-boundary snapshot stability across opt levels 0–3.
 #   3. WASM determinism check (currently reports drift; see TASKS.md).
 #   4. Bounded mutation testing on the fragile codegen module.
-#   5. Full-corpus compile smoke: verify every tests/cln/**/*.cln at least parses
-#      + compiles at opt-level 2. Runtime execution is intentionally skipped
-#      here (that is check_regressions.py + the .cln-corpus workflow's job).
+#   (The full-corpus check, compile and run with expected output or expected
+#   error, is check_regressions.py --all in regressions.yml on every push.)
 #
 # Notification: each job uploads its log as an artifact. When something goes
 # red, the maintainer opens the artifact rather than trying to read scattered
 # job logs.
 
 on:
-  # disabled 2026-08-19 — repo retired, see new Clean Language project
-  # schedule:
-  #   # 03:47 UTC — offset from fuzz.yml (03:17) so the two don't stack on the
-  #   # runner queue.
-  #   - cron: '47 3 * * *'
+  # Re-enabled 2026-12-16: the old toolchain is back in maintenance use.
+  schedule:
+    # 03:47 UTC — offset from fuzz.yml (03:17) so the two don't stack on the
+    # runner queue.
+    - cron: '47 3 * * *'
   workflow_dispatch: {}
 
 env:
@@ -180,57 +179,6 @@ jobs:
             mutants.log
             mutants.out/
           retention-days: 30
-
-  # -------------------------------------------------------------------------
-  # 5. Full-corpus compile smoke
-  #
-  # Every tests/cln/**/*.cln must at least parse and compile at opt-level 2.
-  # Execution correctness is out of scope here — that is what check_regressions
-  # and the cln-corpus workflow test.
-  # -------------------------------------------------------------------------
-  corpus-compile-smoke:
-    name: Full corpus compile smoke
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: nightly-cargo-corpus-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Build cln release
-        run: cargo build --release --bin cln
-
-      - name: Compile every non-future .cln at opt-level 2
-        run: |
-          set +e
-          failures=0
-          total=0
-          {
-            find tests/cln -name '*.cln' -not -path '*/future/*' | sort > /tmp/corpus.list
-            wc -l /tmp/corpus.list
-          }
-          while IFS= read -r cln; do
-            total=$((total + 1))
-            out="/tmp/$(basename "${cln%.cln}").wasm"
-            if ! ./target/release/cln compile "$cln" --output "$out" --quiet \
-                 > "/tmp/last.log" 2>&1; then
-              failures=$((failures + 1))
-              echo "FAIL  $cln"
-              head -3 /tmp/last.log
-            fi
-          done < /tmp/corpus.list
-          echo "corpus_total=$total corpus_failures=$failures"
-          echo "corpus_total=$total"     >> "$GITHUB_STEP_SUMMARY"
-          echo "corpus_failures=$failures" >> "$GITHUB_STEP_SUMMARY"
-          # continue-on-error swallows this exit; the summary carries the signal.
-          [ "$failures" -eq 0 ]
 
   # -------------------------------------------------------------------------
   # 7. Cross-component canary matrix (Layer 3 of the canary umbrella)

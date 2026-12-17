@@ -3495,10 +3495,10 @@ impl MirBuilder {
                             }
                             (list_add_symbol, args)
                         }
-                        (ConcreteType::Array(_), "setFlags") => {
+                        (ConcreteType::Array(_), "__setFlags") => {
                             // Store compile-time-known behavior flags at offset 12.
                             let set_flags_symbol =
-                                self.builtin_symbol("list.setFlags", &expression.location)?;
+                                self.builtin_symbol("list.__setFlags", &expression.location)?;
                             let mut args = vec![MirOperand::Value(receiver_id)];
                             for arg in arguments {
                                 let arg_id = self.build_expression(context, arg)?;
@@ -3950,7 +3950,7 @@ impl MirBuilder {
                 } else if matches!(&receiver.expr_type, ConcreteType::Array(_)) {
                     // NOTE: Array/List methods with known void return type
                     match method_name.as_str() {
-                        "setFlags" => ConcreteType::Undefined,
+                        "__setFlags" => ConcreteType::Undefined,
                         _ => expression.expr_type.clone(),
                     }
                 } else if matches!(&receiver.expr_type, ConcreteType::Matrix(_)) {

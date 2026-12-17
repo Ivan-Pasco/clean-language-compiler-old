@@ -1,0 +1,13 @@
+// Test: bugfixes/list_insert_out_of_range_run022
+// Semantic: RUN022 — a list written at an index outside its range prints
+//   "index <i> is outside a list of length <n>" (semantics.md; issue #194)
+// Fixed in: compiler 0.33.252
+// Expected output:
+//   before
+//   error[RUN022]: index 9 is outside a list of length 3
+
+start:
+	list<integer> xs = [1, 2, 3]
+	print("before")
+	xs.insert(9, 4)
+	print("not reached")

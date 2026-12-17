@@ -811,8 +811,10 @@ fn gen_sort(malloc: u32, elem: Elem, str_cmp: Option<u32>) -> Vec<Instruction<'s
 ///
 /// Appends through `list.add` / `list.add_f64` (which grows the block and
 /// honours behavior flags), then rotates the new element into `index`.
-/// Returns the list (a growing list moves its elements, never its header). Halts when `index` is outside `0..=length`.
-fn gen_insert(elem: Elem, list_add: u32) -> Vec<Instruction<'static>> {
+/// Returns the list (a growing list moves its elements, never its header).
+/// Stops with RUN022 ("index <i> is outside a list of length <n>") when
+/// `index` is outside `0..=length`.
+fn gen_insert(elem: Elem, list_add: u32, index_error: u32) -> Vec<Instruction<'static>> {
     let stride = elem.stride();
     let mut v = vec![
         Instruction::LocalGet(0),
@@ -826,6 +828,9 @@ fn gen_insert(elem: Elem, list_add: u32) -> Vec<Instruction<'static>> {
         Instruction::I32GtS,
         Instruction::I32Or,
         Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(1),
+        Instruction::Call(index_error),
         Instruction::Unreachable,
         Instruction::End,
         Instruction::LocalGet(0),
@@ -941,7 +946,7 @@ fn gen_remove(elem: Elem, at: RemoveAt, index_error: u32) -> Vec<Instruction<'st
             Some(zero_of(elem)),
         ));
     } else {
-        v.extend(emit_halt_if_out_of_bounds(1, 2));
+        v.extend(emit_halt_if_out_of_bounds(1, 2, index_error));
     }
     v.extend(elem_addr(0, 1, elem));
     v.push(elem.load());
@@ -983,14 +988,22 @@ fn gen_remove(elem: Elem, at: RemoveAt, index_error: u32) -> Vec<Instruction<'st
     v
 }
 
-/// Trap unless `0 <= index < len`. Used where the spec says the operation
-/// halts without a message (`.pop()` on an empty list).
-fn emit_halt_if_out_of_bounds(index_local: u32, len_local: u32) -> Vec<Instruction<'static>> {
+/// Stop with RUN022 unless `0 <= index < len`: `removeLast()` on an empty
+/// list shrinks it at index -1, "index -1 is outside a list of length 0"
+/// (semantics.md RUN022). The list is parameter 0.
+fn emit_halt_if_out_of_bounds(
+    index_local: u32,
+    len_local: u32,
+    index_error: u32,
+) -> Vec<Instruction<'static>> {
     vec![
         Instruction::LocalGet(index_local),
         Instruction::LocalGet(len_local),
         Instruction::I32GeU,
         Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(index_local),
+        Instruction::Call(index_error),
         Instruction::Unreachable,
         Instruction::End,
     ]
@@ -1885,7 +1898,7 @@ impl ListClass {
             &i32x(3),
             Some(WasmType::I32),
             &i32x(4),
-            gen_insert(Elem::I32, list_add),
+            gen_insert(Elem::I32, list_add, index_error),
         )?;
         codegen.add_function_alias("list_insert", insert);
         for (name, elem, add) in [
@@ -1898,7 +1911,7 @@ impl ListClass {
                 &[WasmType::I32, WasmType::I32, elem.wasm()],
                 Some(WasmType::I32),
                 &i32x(4),
-                gen_insert(elem, add),
+                gen_insert(elem, add, index_error),
             )?;
         }
 

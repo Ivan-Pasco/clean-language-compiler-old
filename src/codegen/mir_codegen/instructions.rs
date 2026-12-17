@@ -106,20 +106,39 @@ impl MirCodeGenerator<'_> {
                         .dest
                         .and_then(|dest| self.get_value_type(dest))
                         .is_some_and(|t| t == MirType::I64);
-                let use_i64 = !left_is_float
+                let integer_pair = !left_is_float
                     && !right_is_float
-                    && (left_is_i64 || right_is_i64 || dest_is_i64)
                     && !self.is_string_operand(left)
                     && !self.is_string_operand(right);
                 // `integer:32u` / `integer:64u` operands: unsigned
                 // extension, conversion, division, comparison and overflow.
                 let left_unsigned = self.is_unsigned_operand(left);
                 let right_unsigned = self.is_unsigned_operand(right);
-                let unsigned = (left_unsigned || right_unsigned)
-                    && !left_is_float
-                    && !right_is_float
-                    && !self.is_string_operand(left)
-                    && !self.is_string_operand(right);
+                // A signed and an unsigned operand: computed in plain signed
+                // `integer` (type-system.md, Integer Precision Modifiers), so
+                // a negative value stays negative (#189). Applies to
+                // comparisons and to arithmetic whose result is `integer`.
+                let comparison = matches!(
+                    op,
+                    MirBinaryOp::Lt
+                        | MirBinaryOp::Le
+                        | MirBinaryOp::Gt
+                        | MirBinaryOp::Ge
+                        | MirBinaryOp::Eq
+                        | MirBinaryOp::Ne
+                );
+                let mixed_sign =
+                    integer_pair && left_unsigned != right_unsigned && (comparison || dest_is_i64);
+                // The unsigned side of a mixed pair is `integer:64u`: its
+                // values above the signed maximum need their own handling.
+                let mixed_u64 = mixed_sign
+                    && matches!(
+                        self.get_operand_mir_type(if left_unsigned { left } else { right }),
+                        Some(MirType::U64)
+                    );
+                let use_i64 =
+                    integer_pair && (left_is_i64 || right_is_i64 || dest_is_i64 || mixed_sign);
+                let unsigned = (left_unsigned || right_unsigned) && integer_pair && !mixed_sign;
                 let to_f64 = |is_i64: bool, is_unsigned: bool| match (is_i64, is_unsigned) {
                     (true, true) => Instruction::F64ConvertI64U,
                     (true, false) => Instruction::F64ConvertI64S,
@@ -156,8 +175,14 @@ impl MirCodeGenerator<'_> {
                     self.current_instructions.push(extend(right_unsigned));
                 }
 
+                if mixed_u64 {
+                    self.emit_mixed_u64_guard(op, comparison, left_unsigned)?;
+                }
+
                 // Generate the operation
-                if matches!(op, MirBinaryOp::Div | MirBinaryOp::Rem)
+                if mixed_u64 && comparison {
+                    // Emitted by emit_mixed_u64_guard.
+                } else if matches!(op, MirBinaryOp::Div | MirBinaryOp::Rem)
                     && !left_is_float
                     && !right_is_float
                 {
@@ -1896,7 +1921,7 @@ impl MirCodeGenerator<'_> {
                                     | Some("printl")
                                     | Some("list.set")
                                     | Some("list.clear")
-                                    | Some("list.setFlags")
+                                    | Some("list.__setFlags")
                                     | Some("pairs.remove")
                                     | Some("mem_release")
                                     | Some("mem_retain")
@@ -1990,7 +2015,7 @@ impl MirCodeGenerator<'_> {
                         | Some("printl")
                         | Some("list.set")
                         | Some("list.clear")
-                        | Some("list.setFlags")
+                        | Some("list.__setFlags")
                         | Some("pairs.remove")
                         | Some("mem_release")
                         | Some("mem_retain")
@@ -2596,8 +2621,25 @@ impl MirCodeGenerator<'_> {
             // Then branch: call the concrete method.
             self.current_instructions
                 .push(Instruction::LocalGet(receiver_local));
-            for arg in arguments {
+            // Each argument takes its parameter's representation, as in an
+            // ordinary call: an integer literal into `integer` (i64), an
+            // integer into `number` (type-system.md, integer → number). The
+            // method's parameters start with the receiver.
+            let parameter_types: Option<Vec<MirType>> =
+                self.function_signatures.get(method_sym).map(|sig| {
+                    sig.parameters
+                        .iter()
+                        .map(|p| p.param_type.clone())
+                        .collect()
+                });
+            for (i, arg) in arguments.iter().enumerate() {
                 self.load_operand(arg)?;
+                let expected = parameter_types.as_ref().and_then(|p| p.get(i + 1));
+                if let (Some(src), Some(dst)) = (self.get_operand_mir_type(arg), expected) {
+                    if src != *dst && *dst != MirType::Bool {
+                        self.emit_numeric_coercion(&src, dst);
+                    }
+                }
             }
             let Some(&fn_idx) = self.symbol_to_function_index.get(method_sym) else {
                 return Err(CompilerError::Codegen {
@@ -3149,6 +3191,75 @@ impl MirCodeGenerator<'_> {
     /// integer result outside its type is a program bug, not catchable by
     /// `onError` (decision 2.1). `unreachable` leaves the stack valid for
     /// whatever result type the enclosing block expects.
+    /// A signed operand and an `integer:64u` operand, both on the stack as
+    /// i64 (left, then right). A comparison leaves its i32 result: a negative
+    /// signed value is below every unsigned value, otherwise the two compare
+    /// as unsigned. Arithmetic is computed in signed `integer`, so an unsigned
+    /// value above the signed maximum overflows it (RUN012); the operands are
+    /// left on the stack for the signed operation (#189).
+    fn emit_mixed_u64_guard(
+        &mut self,
+        op: &MirBinaryOp,
+        comparison: bool,
+        left_unsigned: bool,
+    ) -> Result<(), CompilerError> {
+        let right = self.alloc_temp_local(ValType::I64);
+        let left = self.alloc_temp_local(ValType::I64);
+        self.current_instructions
+            .extend([Instruction::LocalSet(right), Instruction::LocalSet(left)]);
+        let (signed, unsigned) = if left_unsigned {
+            (right, left)
+        } else {
+            (left, right)
+        };
+        if !comparison {
+            let overflow = self.overflow_trap()?;
+            self.current_instructions.extend([
+                Instruction::LocalGet(unsigned),
+                Instruction::I64Const(0),
+                Instruction::I64LtS,
+                Instruction::If(BlockType::Empty),
+            ]);
+            self.current_instructions.extend(overflow);
+            self.current_instructions.extend([
+                Instruction::End,
+                Instruction::LocalGet(left),
+                Instruction::LocalGet(right),
+            ]);
+            return Ok(());
+        }
+        let unsigned_compare = match op {
+            MirBinaryOp::Lt => Instruction::I64LtU,
+            MirBinaryOp::Le => Instruction::I64LeU,
+            MirBinaryOp::Gt => Instruction::I64GtU,
+            MirBinaryOp::Ge => Instruction::I64GeU,
+            MirBinaryOp::Eq => Instruction::I64Eq,
+            _ => Instruction::I64Ne,
+        };
+        // True when a negative signed operand alone makes the result true.
+        let negative_makes_true = match op {
+            MirBinaryOp::Ne => true,
+            MirBinaryOp::Eq => false,
+            MirBinaryOp::Lt | MirBinaryOp::Le => !left_unsigned,
+            _ => left_unsigned,
+        };
+        self.current_instructions.extend([
+            Instruction::LocalGet(left),
+            Instruction::LocalGet(right),
+            unsigned_compare,
+            Instruction::LocalGet(signed),
+            Instruction::I64Const(0),
+            Instruction::I64LtS,
+        ]);
+        if negative_makes_true {
+            self.current_instructions.push(Instruction::I32Or);
+        } else {
+            self.current_instructions
+                .extend([Instruction::I32Eqz, Instruction::I32And]);
+        }
+        Ok(())
+    }
+
     fn overflow_trap(&mut self) -> Result<Vec<Instruction<'static>>, CompilerError> {
         self.fatal_trap("error[RUN012]: integer overflow")
     }

@@ -261,7 +261,7 @@ impl NameResolver {
                             name: decl.name.clone(),
                             location: decl.location.clone(),
                         }),
-                        method: "setFlags".to_string(),
+                        method: "__setFlags".to_string(),
                         arguments: vec![HirExpression::Literal {
                             value: crate::ast::Value::Integer(i64::from(
                                 decl.list_behavior.to_flags(),
@@ -1716,7 +1716,7 @@ impl NameResolver {
                     expression: HirExpression::MethodCall {
                         argument_labels: Vec::new(),
                         receiver: Box::new(this_field),
-                        method: "setFlags".to_string(),
+                        method: "__setFlags".to_string(),
                         arguments: vec![HirExpression::Literal {
                             value: crate::ast::Value::Integer(i64::from(
                                 field.list_behavior.to_flags(),
@@ -5225,18 +5225,6 @@ impl NameResolver {
             "number_to_string",
             vec![HirType::Number],
             Some(HirType::String),
-            builtin_location.clone(),
-        );
-        self.register_builtin_fn(
-            "to_number",
-            vec![HirType::String],
-            Some(HirType::Number),
-            builtin_location.clone(),
-        );
-        self.register_builtin_fn(
-            "to_integer",
-            vec![HirType::Number],
-            Some(HirType::Integer),
             builtin_location.clone(),
         );
 

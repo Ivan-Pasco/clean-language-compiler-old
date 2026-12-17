@@ -23,6 +23,11 @@ A file whose `libraries:` line names a plugin that is not installed under
 Exits non-zero on any mismatch. Intended to be wired into CI to catch silent
 regressions on bugs that have already been resolved on errors.cleanlanguage.dev.
 
+With --all, every file under tests/cln/ except future/ is checked, and the
+`// Fixed in: compiler` marker is not required: any file with an
+`// Expected output:` (or `// Expected error:`) header is checked. Files with
+no header are counted as unchecked and listed with --list-unchecked.
+
 Optional companion mode:
   --sync-resolved         pulls bugs marked resolved from the errors API and
                           creates skeleton test files for any that don't yet
@@ -57,13 +62,21 @@ OUTPUT_MARKER_END = "--- End Output ---"
 
 
 OPT_IN_MARKER = "// Fixed in: compiler"
+CLN_ROOT = REPO_ROOT / "tests" / "cln"
+
+# --all mode: check every annotated file, not only opted-in bugfix pins.
+ALL_MODE = False
+
+
+def opted_in(source: str) -> bool:
+    return ALL_MODE or OPT_IN_MARKER in source
 
 
 def parse_expected(source: str) -> list[str] | None:
     # Opt-in: only files that explicitly declare a `// Fixed in: compiler <ver>`
     # line are checked. Existing bugfixes/ files without this marker are treated
     # as legacy fixtures (may need plugins, may not have deterministic output).
-    if OPT_IN_MARKER not in source:
+    if not opted_in(source):
         return None
     m = HEADER_RE.search(source)
     if not m:
@@ -100,7 +113,7 @@ ERROR_HEADER_RE = re.compile(
 
 def parse_expected_error(source: str) -> list[str] | None:
     """Substrings the failing compile must print, or None for a run test."""
-    if OPT_IN_MARKER not in source:
+    if not opted_in(source):
         return None
     m = ERROR_HEADER_RE.search(source)
     if not m:
@@ -200,11 +213,11 @@ def run_tests_block(cln_path: Path) -> list[str]:
 
 def run_one(cln_path: Path) -> tuple[bool, str]:
     source = cln_path.read_text()
-    if OPT_IN_MARKER in source:
+    if opted_in(source):
         absent = missing_plugins(source)
         if absent:
             return True, f"SKIP (plugin not installed: {', '.join(absent)})"
-    if OPT_IN_MARKER in source and COMPILE_ONLY_MARKER in source:
+    if opted_in(source) and COMPILE_ONLY_MARKER in source:
         return run_compile_only(cln_path)
     needles = parse_expected_error(source)
     if needles:
@@ -228,6 +241,11 @@ def run_one(cln_path: Path) -> tuple[bool, str]:
                 [str(RUNNER_BIN), str(wasm)],
                 capture_output=True, text=True, timeout=15,
             )
+            runner_out = run_proc.stdout + run_proc.stderr
+            if "UnknownImportError" in runner_out or "is not available in wasmtime_runner" in runner_out:
+                # The plain runner has no host for this bridge (server, db,
+                # file, time, ...): the program needs a real host to run.
+                return True, "SKIP (needs a host bridge the plain runner lacks)"
             actual = extract_runner_stdout(run_proc.stdout)
 
     # The Expected-output header cannot express trailing blank lines (a blank
@@ -245,34 +263,55 @@ def run_one(cln_path: Path) -> tuple[bool, str]:
     )
 
 
-def check() -> int:
+def collect_files() -> list[Path]:
+    if not ALL_MODE:
+        return sorted(BUGFIXES_DIR.glob("*.cln"))
+    # future/ holds unimplemented features; canaries/ are host programs run
+    # by canary_matrix.py on real hosts (file, db, http, dev bridges).
+    return sorted(
+        p for p in CLN_ROOT.rglob("*.cln")
+        if not {"future", "canaries"} & set(p.relative_to(CLN_ROOT).parts)
+    )
+
+
+def check(list_unchecked: bool = False) -> int:
     if not CLN_BIN.exists() or not RUNNER_BIN.exists():
         print(f"error: build cln + wasmtime_runner first (missing {CLN_BIN} or {RUNNER_BIN})", file=sys.stderr)
         return 2
 
-    files = sorted(BUGFIXES_DIR.glob("*.cln"))
+    files = collect_files()
     if not files:
-        print("no .cln files in tests/cln/bugfixes/", file=sys.stderr)
+        print("no .cln files found", file=sys.stderr)
         return 2
 
     total = len(files)
     checked = 0
     failed: list[tuple[Path, str]] = []
     skipped = 0
+    unchecked: list[Path] = []
 
     for f in files:
         ok, msg = run_one(f)
         if msg.startswith("SKIP"):
             skipped += 1
+            if "no Expected output header" in msg:
+                unchecked.append(f)
             continue
         checked += 1
         prefix = "PASS" if ok else "FAIL"
-        print(f"[{prefix}] {f.name}: {msg}")
+        name = str(f.relative_to(CLN_ROOT)) if ALL_MODE else f.name
+        print(f"[{prefix}] {name}: {msg}")
         if not ok:
             failed.append((f, msg))
 
     print()
-    print(f"Regression summary: {total} total, {checked} checked, {skipped} skipped, {len(failed)} failed")
+    if list_unchecked and unchecked:
+        print("Unchecked (no Expected output / Expected error header):")
+        for f in unchecked:
+            print(f"  {f.relative_to(CLN_ROOT)}")
+        print()
+    print(f"Regression summary: {total} total, {checked} checked, {skipped} skipped "
+          f"({len(unchecked)} without a header), {len(failed)} failed")
     return 0 if not failed else 1
 
 
@@ -330,10 +369,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sync-resolved", action="store_true",
                     help="pull resolved bugs from the errors API and create placeholder .cln files")
+    ap.add_argument("--all", action="store_true",
+                    help="check every annotated file under tests/cln/ (except future/), not only bugfix pins")
+    ap.add_argument("--list-unchecked", action="store_true",
+                    help="list files that have no Expected output / Expected error header")
     args = ap.parse_args()
     if args.sync_resolved:
         return sync_resolved()
-    return check()
+    global ALL_MODE
+    ALL_MODE = args.all
+    return check(list_unchecked=args.list_unchecked)
 
 
 if __name__ == "__main__":

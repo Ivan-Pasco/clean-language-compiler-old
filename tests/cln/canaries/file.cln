@@ -16,7 +16,11 @@ start:
 	// Fixed: decision 05 named folders, was "/tmp/clean_canary_file.txt"
 	string path = "data/clean_canary_file.txt"
 	// Best-effort cleanup — the canary must be idempotent across host runs.
-	file.delete(path)
+	// Fixed: was an unconditional file.delete(path); core.md says a failed
+	// file call raises (decisions ERR-13, STD-24), so deleting a missing file
+	// stops the program before the first print.
+	if file.exists(path)
+		file.delete(path)
 	file.write(path, "hello canary")
 	print("file.write:ok")
 	boolean present = file.exists(path)

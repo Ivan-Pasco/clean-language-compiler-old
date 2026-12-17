@@ -854,7 +854,8 @@ pub fn register_text_functions(codegen: &mut CodeGenerator) -> Result<(), Compil
     // needs 0 <= start <= end <= length. Locals 3 = start byte, 4 = end byte.
     let mut substring = check_position(0, 1, 3, false, offset, index_error);
     substring.extend(check_position(0, 2, 4, false, offset, index_error));
-    let end_prefix = codegen.get_or_create_string_offset("substring end ")? as i32;
+    // Same form as every RUN022 message (semantics.md RUN022).
+    let end_prefix = codegen.get_or_create_string_offset("error[RUN022]: substring end ")? as i32;
     let end_middle = codegen.get_or_create_string_offset(" is before its start ")? as i32;
     substring.extend([
         get(2),

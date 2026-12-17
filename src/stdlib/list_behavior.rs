@@ -136,7 +136,7 @@ impl ListBehaviorManager {
         // Used when a list declaration has a behavior modifier (.line/.pile/.unique).
         register_stdlib_function(
             codegen,
-            "list.setFlags",
+            "list.__setFlags",
             &[WasmType::I32, WasmType::I32], // list_ptr, flags
             None,                            // void
             self.generate_set_behavior_flags(),

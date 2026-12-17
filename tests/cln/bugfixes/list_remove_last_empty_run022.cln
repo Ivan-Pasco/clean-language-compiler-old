@@ -1,0 +1,13 @@
+// Test: bugfixes/list_remove_last_empty_run022
+// Semantic: RUN022 — a list shrunk at an index outside its range:
+//   removeLast() on an empty list (semantics.md; issue #194)
+// Fixed in: compiler 0.33.252
+// Expected output:
+//   before
+//   error[RUN022]: index -1 is outside a list of length 0
+
+start:
+	list<integer> xs = []
+	print("before")
+	integer last = xs.removeLast()
+	print(last)

@@ -328,11 +328,21 @@ impl<'a> TypeInference<'a> {
         if let Some(n) = Self::integer_constant(value) {
             if n < min || n > max {
                 let name = Self::integer_type_name(suffix);
-                self.errors.push(CompilerError::type_error(
+                let error = CompilerError::type_error(
                     format!("{n} does not fit in {name} ({min} to {max})"),
                     Some(format!("Use a value from {min} to {max}, or a wider type")),
                     Some(value.location.clone()),
-                ));
+                );
+                // A field's starting value is also the automatic
+                // constructor's default: one report for the one constant.
+                let same = |e: &CompilerError| {
+                    e.to_string() == error.to_string()
+                        && e.location().map(|l| (&l.file, l.line, l.column))
+                            == error.location().map(|l| (&l.file, l.line, l.column))
+                };
+                if !self.errors.iter().any(same) {
+                    self.errors.push(error);
+                }
             }
             return;
         }

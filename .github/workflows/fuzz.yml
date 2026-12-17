@@ -1,10 +1,10 @@
 name: Fuzz (nightly)
 
 on:
-  # disabled 2026-08-19 — repo retired, see new Clean Language project
-  # schedule:
-  #   # 03:17 UTC daily — odd minute to avoid the on-the-hour stampede.
-  #   - cron: '17 3 * * *'
+  # Re-enabled 2026-12-16: the old toolchain is back in maintenance use.
+  schedule:
+    # 03:17 UTC daily — odd minute to avoid the on-the-hour stampede.
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       duration_seconds:

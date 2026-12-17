@@ -1,0 +1,17 @@
+// Test: bugfixes/module_watch_private_modules/st (module imported by module_watch_private_state_rejected)
+// Semantic: SEM005
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected compile: success
+
+state:
+	integer hidden = 0
+
+	public:
+		integer shown = 0
+
+functions:
+	public:
+		void bump()
+			hidden = hidden + 1
+			shown = shown + 1

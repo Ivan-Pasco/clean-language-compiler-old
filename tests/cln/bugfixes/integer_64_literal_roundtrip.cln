@@ -2,6 +2,7 @@
 // Grammar: declaration_statement, integer_literal with type integer:64
 // Regression: SYN001 / COM001 — integer:64 literal silently truncated to i32 in
 // codegen, producing "-1" for i64::MAX and "-1294967296" for values in u32 range.
+// Fixed in: compiler 0.30.364 (header added 2026-12-16: the release after commit c9297889, which added this test)
 // Expected output:
 //   9223372036854775807
 //   3000000000

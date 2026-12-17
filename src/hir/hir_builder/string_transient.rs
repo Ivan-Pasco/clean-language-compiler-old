@@ -493,7 +493,7 @@ impl HirBuilder {
                     name: name.to_string(),
                     location: loc.clone(),
                 }),
-                method: "setFlags".to_string(),
+                method: "__setFlags".to_string(),
                 arguments: vec![HirExpression::Literal {
                     value: Value::Integer(flags as i64),
                     location: loc.clone(),

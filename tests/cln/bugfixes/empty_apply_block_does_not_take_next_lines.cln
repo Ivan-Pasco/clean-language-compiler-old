@@ -1,0 +1,21 @@
+// Test: bugfixes/empty_apply_block_does_not_take_next_lines
+// Grammar: indented_expressions (grammar.ebnf: items are indented deeper
+//   than the block's header)
+// Semantic: SYN005 — an apply block with nothing indented under it is
+//   missing a part; the lines after it at the header's level are not its
+//   items (they were silently passed to `note`)
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected error:
+//   error[SYN005]: incomplete apply block
+
+start:
+	note:
+	double(21)
+	double(1)
+
+functions:
+	void note(integer v)
+		print("note {v}")
+	integer double(integer v)
+		return v * 2

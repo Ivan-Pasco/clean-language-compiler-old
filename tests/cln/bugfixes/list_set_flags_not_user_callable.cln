@@ -1,0 +1,14 @@
+// Test: bugfixes/list_set_flags_not_user_callable
+// Semantic: FUNC001 — `setFlags` is not a list method (stdlib/core.md List
+//   Module); the compiler's own call has a name users cannot write (issue #193)
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected error:
+//   setFlags
+
+start:
+	list<integer> xs = []
+	xs.setFlags(4)
+	xs.add(1)
+	xs.add(1)
+	print(xs.length())

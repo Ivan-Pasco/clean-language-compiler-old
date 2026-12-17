@@ -4,6 +4,7 @@
 //           AND parse_type() must NOT consume a trailing ':' that is NOT a precision modifier.
 //           Before the fix, parse_type() eagerly consumed ':' and errored on non-digit tokens.
 //
+// Fixed in: compiler 0.30.192 (header added 2026-12-16: the release after commit 960195e9, which added this test)
 // Expected output:
 //   ok
 

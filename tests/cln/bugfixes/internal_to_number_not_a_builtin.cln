@@ -1,0 +1,11 @@
+// Test: bugfixes/internal_to_number_not_a_builtin
+// Semantic: FUNC001 — a function is called but none of that name is defined;
+//   `to_number` is not in stdlib/core.md (conversion is `.toNumber()`).
+//   It used to crash code generation ("not found in function map", issue #212)
+// Fixed in: compiler 0.33.252
+// Expected output:
+// Expected error:
+//   error[FUNC001]
+
+start:
+	print(to_number("2.5"))
