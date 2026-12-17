@@ -38,7 +38,11 @@ fn deep_balanced_parens_still_parse() {
     let start = Instant::now();
     let parsed = CleanParser::parse_program(&source);
     let took = start.elapsed();
-    assert!(parsed.is_ok(), "balanced parens rejected: {:?}", parsed.err());
+    assert!(
+        parsed.is_ok(),
+        "balanced parens rejected: {:?}",
+        parsed.err()
+    );
     assert!(took < Duration::from_secs(2), "took {took:?}");
 }
 
