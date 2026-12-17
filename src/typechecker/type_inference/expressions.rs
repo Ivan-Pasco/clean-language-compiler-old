@@ -4,7 +4,7 @@
 use super::TypeInference;
 use crate::ast::SourceLocation;
 use crate::error::CompilerError;
-use crate::hir::{HirBinaryOp, HirType, HirUnaryOp};
+use crate::hir::{HirBinaryOp, HirUnaryOp};
 use crate::resolver::{
     ResolvedHirBlock, ResolvedHirExpression, ResolvedHirLValue, ResolvedHirStatement, SymbolId,
     SymbolKind,
@@ -120,11 +120,6 @@ impl<'a> TypeInference<'a> {
                 class_symbol_id,
                 location,
             } => self.infer_this_expression(class_symbol_id, location)?,
-            ResolvedHirExpression::Cast {
-                expression,
-                target_type,
-                location,
-            } => self.infer_cast_expression(expression, target_type, location)?,
             ResolvedHirExpression::OnError {
                 expression,
                 fallback,
@@ -1074,40 +1069,6 @@ impl<'a> TypeInference<'a> {
                 name: "this".to_string(),
             },
             instance_type,
-            location.clone(),
-        ))
-    }
-
-    /// Helper: infer a `Cast` expression.
-    pub(super) fn infer_cast_expression(
-        &mut self,
-        expression: &ResolvedHirExpression,
-        target_type: &HirType,
-        location: &SourceLocation,
-    ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
-        let tast_expression = self.infer_expression(expression)?;
-        let target_concrete_type = self.hir_type_to_concrete(target_type);
-
-        // A cast is lowered as a call to `cast_to_<type>`; the result has
-        // the target type.
-        Ok((
-            TastExpressionKind::FunctionCall {
-                function: Box::new(TastExpression {
-                    kind: TastExpressionKind::Variable {
-                        symbol_id: crate::resolver::symbol_table::SymbolId(0), // Dummy symbol
-                        name: format!("cast_to_{:?}", target_concrete_type),
-                    },
-                    expr_type: ConcreteType::Function {
-                        parameters: vec![tast_expression.expr_type.clone()],
-                        return_type: Box::new(target_concrete_type.clone()),
-                        is_background: false,
-                    },
-                    location: location.clone(),
-                }),
-                arguments: vec![tast_expression],
-                type_args: Vec::new(),
-            },
-            target_concrete_type,
             location.clone(),
         ))
     }

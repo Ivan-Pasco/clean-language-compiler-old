@@ -4,8 +4,7 @@
 # determinism check compiles each entry twice at the requested opt level and
 # fails if the two outputs differ byte-for-byte.
 #
-# Seed corpus mirrors the stage-snapshot canary (tests/test_stage_snapshots.rs)
-# so that a non-determinism regression surfaces in BOTH tests, not just one.
+# An entry that is missing or does not compile also fails the check.
 
 tests/cln/core/basics/00_minimal.cln
 tests/cln/core/basics/01_hello_world.cln
@@ -17,27 +16,16 @@ tests/cln/control/loops/else_break_inside_while.cln
 tests/cln/imports/main_multi_import.cln
 tests/cln/imports/main_deep.cln
 tests/cln/imports/start_scope_main.cln
-tests/cln/imports/screen_import_main.cln
 
-# Cross-component contract canaries — Layer 1 of the umbrella prompt
-# "Cross-Component Contract Canaries — Nightly Integration Tests"
-# (errors.cleanlanguage.dev/prompts umbrella 7fb425cb). One canary per bridge
-# namespace so a nightly determinism regression pinpoints the responsible
-# contract.
+# Bridge canaries that need no library, one per namespace, so a determinism
+# regression points at the responsible contract. The canaries that load a
+# library (crypto, db, session, auth, router, ui, canvas, storage, email,
+# api) are not listed: this check runs without installed plugins, and an
+# entry that does not compile fails it.
 tests/cln/canaries/console.cln
 tests/cln/canaries/file.cln
-tests/cln/canaries/crypto.cln
 tests/cln/canaries/http_client.cln
-tests/cln/canaries/db.cln
-tests/cln/canaries/session.cln
-tests/cln/canaries/auth.cln
-tests/cln/canaries/router.cln
-tests/cln/canaries/ui.cln
-tests/cln/canaries/canvas.cln
 tests/cln/canaries/math.cln
 tests/cln/canaries/json.cln
 tests/cln/canaries/time.cln
 tests/cln/canaries/env.cln
-tests/cln/canaries/storage.cln
-tests/cln/canaries/email.cln
-tests/cln/canaries/api.cln

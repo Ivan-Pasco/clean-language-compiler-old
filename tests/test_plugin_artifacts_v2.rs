@@ -5,7 +5,7 @@
 //! declaring those purposes lands its entries in `build-manifest.json`
 //! alongside `client_hydration` artifacts. See
 //! `src/plugin_artifacts.rs::emit_artifact_bytes` and the spec at
-//! `foundation/spec/plugins/contracts/artifacts.md` §3-§6.
+//! `foundation/spec/framework/contracts/artifacts.md` §3-§6.
 
 use clean_language_compiler::plugin_artifacts::{orchestrate, EmitContext};
 use clean_language_compiler::plugins::plugin_abi::{ArtifactSource, PluginManifest};

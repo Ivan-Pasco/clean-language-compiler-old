@@ -99,9 +99,10 @@ fn installed_plugins_ready() -> Result<(), String> {
     Ok(())
 }
 
-/// Compile the canary with `--plugins` and return `Ok(Vec<u8>)`, or
-/// `Err(reason)` if the environment doesn't have both a release binary
-/// and the required plugins installed. Tests treat `Err` as "skip".
+/// Compile the canary and return `Ok(Vec<u8>)`, or `Err(reason)` if the
+/// environment doesn't have both a release binary and the required plugins
+/// installed. Tests treat `Err` as "skip". A canary that does not compile
+/// is the regression this file exists to catch: it panics, never skips.
 fn compile_dashboard_canary() -> Result<Vec<u8>, String> {
     let cln = cln_release_binary_opt().ok_or_else(|| {
         "release cln binary missing (target/release/cln); run \
@@ -131,13 +132,12 @@ fn compile_dashboard_canary() -> Result<Vec<u8>, String> {
         .output()
         .map_err(|e| format!("failed to invoke cln: {e}"))?;
 
-    if !status.status.success() {
-        return Err(format!(
-            "cln compile failed for dashboard_shape.cln:\nstdout={}\nstderr={}",
-            String::from_utf8_lossy(&status.stdout),
-            String::from_utf8_lossy(&status.stderr)
-        ));
-    }
+    assert!(
+        status.status.success(),
+        "cln compile failed for dashboard_shape.cln:\nstdout={}\nstderr={}",
+        String::from_utf8_lossy(&status.stdout),
+        String::from_utf8_lossy(&status.stderr)
+    );
 
     std::fs::read(&out).map_err(|e| format!("read compiled WASM: {e}"))
 }

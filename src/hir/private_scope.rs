@@ -429,7 +429,6 @@ impl<'a> Walker<'a> {
                     self.expression(arg);
                 }
             }
-            HirExpression::Cast { expression, .. } => self.expression(expression),
             HirExpression::OnError {
                 expression,
                 fallback,

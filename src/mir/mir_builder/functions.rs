@@ -481,7 +481,6 @@ impl MirBuilder {
                 MirLocal {
                     name: Some(name),
                     local_type: ty,
-                    is_mutable: false,
                     location: SourceLocation::default(),
                 },
             );
@@ -502,7 +501,6 @@ impl MirBuilder {
             MirLocal {
                 name: Some("this".to_string()),
                 local_type: MirType::I32,
-                is_mutable: false,
                 location: loc.clone(),
             },
         );
@@ -866,7 +864,6 @@ impl MirBuilder {
                 MirLocal {
                     name: Some(name.to_string()),
                     local_type: MirType::I32,
-                    is_mutable: true,
                     location: SourceLocation::default(),
                 },
             );
@@ -1091,7 +1088,6 @@ impl MirBuilder {
         let local = |name: &str, local_type: MirType| MirLocal {
             name: Some(name.to_string()),
             local_type,
-            is_mutable: true,
             location: SourceLocation::default(),
         };
         let text_type = MirType::Ptr(Box::new(MirType::U8));

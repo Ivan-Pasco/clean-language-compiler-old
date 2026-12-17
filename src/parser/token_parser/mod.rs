@@ -369,8 +369,8 @@ impl TokenParser {
                         context.related_errors.push(error.to_string());
                     }
                 }
-                // LexError and PluginError carry no ErrorContext.
-                CompilerError::LexError(_) | CompilerError::PluginError { .. } => {}
+                // A PluginError carries no ErrorContext.
+                CompilerError::PluginError { .. } => {}
             }
         }
         first_error

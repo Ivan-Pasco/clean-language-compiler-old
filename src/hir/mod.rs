@@ -225,33 +225,6 @@ impl HirType {
         }
     }
 
-    /// This type with every type parameter replaced by its type in
-    /// `bindings` (left as it is when unbound).
-    pub fn substitute_type_parameters(
-        &self,
-        bindings: &std::collections::HashMap<String, HirType>,
-    ) -> HirType {
-        match self {
-            HirType::Named { name, .. } if is_type_parameter_name(name) => {
-                bindings.get(name).cloned().unwrap_or_else(|| self.clone())
-            }
-            HirType::List(inner) => {
-                HirType::List(Box::new(inner.substitute_type_parameters(bindings)))
-            }
-            HirType::Matrix(inner) => {
-                HirType::Matrix(Box::new(inner.substitute_type_parameters(bindings)))
-            }
-            HirType::Optional(inner) => {
-                HirType::Optional(Box::new(inner.substitute_type_parameters(bindings)))
-            }
-            HirType::Pairs(key, value) => HirType::Pairs(
-                Box::new(key.substitute_type_parameters(bindings)),
-                Box::new(value.substitute_type_parameters(bindings)),
-            ),
-            other => other.clone(),
-        }
-    }
-
     /// `integer?`, `number?` or `boolean?` of any width: a pointer to a
     /// boxed value, not the representation of the plain type.
     pub fn is_optional_primitive(&self) -> bool {
@@ -635,13 +608,6 @@ pub enum HirExpression {
         location: SourceLocation,
     },
 
-    /// Type cast (explicit type conversion)
-    Cast {
-        expression: Box<HirExpression>,
-        target_type: HirType,
-        location: SourceLocation,
-    },
-
     /// Namespace function call (e.g., math.sin, string.length)
     NamespaceCall {
         namespace: String,
@@ -773,7 +739,6 @@ impl HirExpression {
             HirExpression::Index { location, .. } => location,
             HirExpression::Array { location, .. } => location,
             HirExpression::Constructor { location, .. } => location,
-            HirExpression::Cast { location, .. } => location,
             HirExpression::NamespaceCall { location, .. } => location,
             HirExpression::StaticMethodCall { location, .. } => location,
             HirExpression::OnError { location, .. } => location,

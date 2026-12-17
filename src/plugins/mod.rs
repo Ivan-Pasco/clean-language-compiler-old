@@ -107,10 +107,10 @@ pub use registry::{PluginError, PluginRegistry, PluginRegistryBuilder};
 pub use wasm_adapter::WasmPluginAdapter;
 pub use wasm_loader::{AbiStampOutcome, WasmPluginLoader};
 // Typed-emission op-code lookup tables (public surface for integration tests and tooling).
-// These mirror `foundation/spec/plugins/contracts/typed-emission-ops.toml §3.9–3.10`.
+// These mirror `foundation/spec/framework/contracts/typed-emission-ops.toml §3.9–3.10`.
 pub use typed_emission::ops::{binop_from_code, unop_from_code, BINOP_MAX_CODE, UNOP_MAX_CODE};
 
-use crate::ast::{SourceLocation, Statement};
+use crate::ast::Statement;
 
 /// Result type for plugin operations
 pub type PluginResult<T> = Result<T, PluginError>;
@@ -334,7 +334,7 @@ pub trait FrameworkPlugin: Send + Sync {
     }
 
     /// Plugin Contracts v2 — invoke a lifecycle slot and return the contributed
-    /// code. See `foundation/spec/plugins/contracts/lifecycle.md` §2, §3.
+    /// code. See `foundation/spec/framework/contracts/lifecycle.md` §2, §3.
     ///
     /// `slot_name` is one of: `"module_helpers"`, `"program_init"`,
     /// `"client_init"`, `"server_init"`.
@@ -536,55 +536,6 @@ pub trait FrameworkPlugin: Send + Sync {
     }
 }
 
-/// Helper struct for creating framework blocks programmatically
-#[derive(Debug, Clone)]
-pub struct FrameworkBlockBuilder {
-    name: String,
-    content: String,
-    attributes: Vec<FrameworkAttribute>,
-    location: Option<SourceLocation>,
-}
-
-impl FrameworkBlockBuilder {
-    pub fn new(name: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            content: String::new(),
-            attributes: Vec::new(),
-            location: None,
-        }
-    }
-
-    pub fn content(mut self, content: impl Into<String>) -> Self {
-        self.content = content.into();
-        self
-    }
-
-    pub fn attribute(mut self, name: impl Into<String>, value: Option<String>) -> Self {
-        self.attributes.push(FrameworkAttribute {
-            name: name.into(),
-            value,
-            location: None,
-        });
-        self
-    }
-
-    pub fn location(mut self, loc: SourceLocation) -> Self {
-        self.location = Some(loc);
-        self
-    }
-
-    pub fn build(self) -> FrameworkBlock {
-        FrameworkBlock {
-            name: self.name,
-            content: self.content,
-            attributes: self.attributes,
-            location: self.location,
-            body_location: None,
-        }
-    }
-}
-
 /// Re-export FrameworkBlock from AST for convenience
 pub use crate::ast::{FrameworkAttribute, FrameworkBlock};
 
@@ -772,17 +723,5 @@ mod tests {
 
         // Test description
         assert!(plugin.description().contains("LSP"));
-    }
-
-    #[test]
-    fn test_framework_block_builder() {
-        let block = FrameworkBlockBuilder::new("endpoints")
-            .content("GET /users -> listUsers")
-            .attribute("version", Some("v1".to_string()))
-            .build();
-
-        assert_eq!(block.name, "endpoints");
-        assert_eq!(block.content, "GET /users -> listUsers");
-        assert_eq!(block.attributes.len(), 1);
     }
 }

@@ -131,7 +131,7 @@ pub(crate) enum Commands {
         /// Relative paths resolve against `$PWD`. Wins over
         /// `~/.cleen/plugins/<name>/`. Fast-fails when the override doesn't
         /// name a plugin loaded by this compilation, or when the path is bad.
-        /// See `foundation/spec/plugins/plugin-contract.md` §11.
+        /// See `foundation/spec/framework/plugin-contract.md` §11.
         #[arg(long = "plugin-override", value_name = "NAME=PATH")]
         plugin_override: Vec<String>,
     },

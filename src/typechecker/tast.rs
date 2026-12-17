@@ -177,8 +177,6 @@ pub struct TastFunction {
     pub parameters: Vec<TastParameter>,
     pub return_type: ConcreteType,
     pub body: TastBlock,
-    pub generic_params: Vec<TypeParameter>,
-    pub constraints: Vec<TypeConstraint>,
     pub is_background: bool,
     pub is_static: bool,
     pub visibility: Visibility,
@@ -192,7 +190,6 @@ pub struct TastParameter {
     pub name: String,
     pub param_type: ConcreteType,
     pub default_value: Option<TastExpression>,
-    pub is_variadic: bool,
     pub location: SourceLocation,
 }
 
@@ -597,15 +594,6 @@ pub enum ConcreteType {
     /// compile-time safety annotation that forces the caller to guard the value with
     /// `default`, `!` or `if … == none` before using it in a non-optional context.
     Optional(Box<ConcreteType>),
-}
-
-/// Generic type parameter
-#[derive(Debug, Clone, PartialEq)]
-pub struct TypeParameter {
-    pub name: String,
-    pub bounds: Vec<ConcreteType>,
-    pub default: Option<ConcreteType>,
-    pub location: SourceLocation,
 }
 
 /// Type constraint for type inference

@@ -319,7 +319,6 @@ impl MirBuilder {
                                 let local = MirLocal {
                                     name: Some(name.clone()),
                                     local_type: copy_type,
-                                    is_mutable: true,
                                     location: location.clone(),
                                 };
                                 context.function.locals.insert(copy_id, local);
@@ -352,7 +351,6 @@ impl MirBuilder {
                             let local = MirLocal {
                                 name: Some(name.clone()),
                                 local_type: MirType::I32, // Lists are pointers
-                                is_mutable: true,
                                 location: location.clone(),
                             };
                             context.function.locals.insert(result_id, local);
@@ -364,7 +362,6 @@ impl MirBuilder {
                             let size_local = MirLocal {
                                 name: None,
                                 local_type: MirType::I32,
-                                is_mutable: false,
                                 location: location.clone(),
                             };
                             context.function.locals.insert(size_id, size_local);
@@ -434,16 +431,14 @@ impl MirBuilder {
                     let local = MirLocal {
                         name: Some(name.clone()),
                         local_type: self.convert_concrete_type(var_type),
-                        is_mutable: true, // All Clean Language variables are mutable by default
                         location: location.clone(),
                     };
 
                     context.function.locals.insert(value_id, local);
                 } else if should_create_local {
-                    // Local already exists from initializer - just update the name and mutability
+                    // Local already exists from initializer - just update the name
                     if let Some(local) = context.function.locals.get_mut(&value_id) {
                         local.name = Some(name.clone());
-                        local.is_mutable = true;
                     }
                 }
             }
@@ -689,7 +684,6 @@ impl MirBuilder {
                         let gep_local = MirLocal {
                             name: None,               // Temporary value
                             local_type: MirType::I32, // Pointer type
-                            is_mutable: false,
                             location: target.location.clone(),
                         };
                         context.function.locals.insert(field_ptr_id, gep_local);
@@ -1589,7 +1583,6 @@ impl MirBuilder {
                 let iterator_local = MirLocal {
                     name: Some(iterator_name.clone()),
                     local_type: element_mir_type.clone(),
-                    is_mutable: false,
                     location: location.clone(),
                 };
                 context
@@ -2018,7 +2011,7 @@ impl MirBuilder {
                 expression,
                 location,
             } => {
-                // `later name = start f(...)` (19-async.md): a call is
+                // `later name = start f(...)` (docs/language/deferred-calls.md): a call is
                 // deferred to a task and `name` is bound to its environment
                 // block; reading `name` awaits the task (`async_tasks.rs`).
                 // Any other expression has its value already, so the binding
@@ -2062,7 +2055,7 @@ impl MirBuilder {
                 handler,
                 location,
             } => {
-                // `background f(...)` (19-async.md): a call is deferred to a
+                // `background f(...)` (docs/language/deferred-calls.md): a call is deferred to a
                 // task whose result is discarded (`async_tasks.rs`); its
                 // `onError` handler runs in the task. Any other expression
                 // has no call to defer and is evaluated where it stands.
@@ -2367,7 +2360,6 @@ impl MirBuilder {
         let iterator_local = MirLocal {
             name: Some(iterator_name.to_string()),
             local_type: counter_type.clone(),
-            is_mutable: true, // Mutable because it gets incremented
             location: location.clone(),
         };
         context

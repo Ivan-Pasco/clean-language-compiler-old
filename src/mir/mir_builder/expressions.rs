@@ -120,7 +120,6 @@ impl MirBuilder {
                     let local = MirLocal {
                         name: Some(format!("computed_{}", name)),
                         local_type: return_mir_type,
-                        is_mutable: false,
                         location: expression.location.clone(),
                     };
                     context.function.locals.insert(result_id, local);
@@ -156,7 +155,6 @@ impl MirBuilder {
                     let local = MirLocal {
                         name: Some(format!("loaded_state_{}", name)),
                         local_type: mir_type.clone(),
-                        is_mutable: false, // This is a loaded value, not the actual global
                         location: expression.location.clone(),
                     };
                     context.function.locals.insert(result_id, local);
@@ -225,7 +223,6 @@ impl MirBuilder {
                         MirLocal {
                             name: Some(format!("field_ptr_{}", name)),
                             local_type: MirType::I32,
-                            is_mutable: false,
                             location: expression.location.clone(),
                         },
                     );
@@ -253,7 +250,6 @@ impl MirBuilder {
                         MirLocal {
                             name: Some(format!("field_{}", name)),
                             local_type: field_mir_type,
-                            is_mutable: false,
                             location: expression.location.clone(),
                         },
                     );
@@ -299,7 +295,6 @@ impl MirBuilder {
                     let local = MirLocal {
                         name: Some(format!("funcref_{}", name)),
                         local_type: MirType::I32,
-                        is_mutable: false,
                         location: expression.location.clone(),
                     };
                     context.function.locals.insert(value_id, local);
@@ -4319,7 +4314,6 @@ impl MirBuilder {
                 let gep_local = MirLocal {
                     name: None,               // Temporary value
                     local_type: MirType::I32, // Pointer type
-                    is_mutable: false,
                     location: expression.location.clone(),
                 };
                 context.function.locals.insert(result_id, gep_local);
@@ -4412,7 +4406,6 @@ impl MirBuilder {
                 let load_local = MirLocal {
                     name: Some(format!("field_{}", property_name)),
                     local_type: field_type,
-                    is_mutable: false,
                     location: expression.location.clone(),
                 };
                 context.function.locals.insert(load_result_id, load_local);

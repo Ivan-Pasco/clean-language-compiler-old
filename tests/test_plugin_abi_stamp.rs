@@ -8,7 +8,7 @@
 //!       stamp defaults to `DEFAULT_RUNTIME_ABI_VERSION` ("1.0.0") so every
 //!       plugin built by this compiler carries an unambiguous ABI tag.
 //!
-//! See `foundation/spec/plugins/contracts/runtime-abi.md` §4.
+//! See `foundation/spec/framework/contracts/runtime-abi.md` §4.
 //! Cycle 2 will add loader-side refusal of unsupported versions.
 
 use std::process::Command;

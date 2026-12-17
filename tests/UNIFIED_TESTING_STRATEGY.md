@@ -155,8 +155,8 @@ When problems are particularly challenging:
 ### **Phase 1: Initial Assessment**
 
 ```bash
-# Run comprehensive test to establish baseline
-./scripts/test.sh
+# Run every checked file to establish a baseline
+python3 scripts/check_regressions.py --all
 ```
 
 **Expected Output Analysis**:
@@ -361,31 +361,16 @@ When encountering difficult implementations, use proven escalation:
 
 ### **Manual Execution Options**
 ```bash
-# Direct comprehensive testing
-./scripts/comprehensive_test_runner.sh
+# Every tests/cln file with an expected output or expected error
+python3 scripts/check_regressions.py --all
 
-# Quick test trigger
-./scripts/test.sh
-
-# Compile and execute every file
-./scripts/comprehensive_test.sh
-
-# Regression pins
+# Regression pins only
 python3 scripts/check_regressions.py
 ```
 
 ### **Automated Quality Assurance**
 ```bash
-# Error pattern analysis
-python3 qa/tools/error_analysis.py
-
-# Progress tracking with KPIs
-./tests/qa/scripts/generate_progress_report.sh
-
-# Validate every WASM in tests/output/
-./tests/qa/scripts/validate_all_wasm.sh
-
-# Spec-rule citation coverage
+# Spec-rule citation coverage (manual; no workflow runs it)
 python3 scripts/spec_coverage.py
 
 # Test-quality guards (R1–R4, C1–C3)
@@ -397,7 +382,6 @@ python3 scripts/check_test_quality.py
 ### **Leveraging Proven Test Suite**
 - **1054 `.cln` test files** organized in `tests/cln/` directory, plus 155 Rust test files in `tests/*.rs`
 - **Proven QA methodology** with 100% success rate achievement
-- **Existing QA procedures** in `tests/qa/` directory
 - **Production-grade quality standards** already established
 
 ### **Enhanced with Modern Intelligence**
@@ -432,10 +416,9 @@ Bypass: `git push --no-verify` or `CLN_SKIP_PRE_PUSH=1`.
   `tests/.test_quality_baseline.txt`.
 - **`regressions.yml`** — runs `check_regressions.py` on every PR + push
   to main. A previously-fixed bug re-opening blocks the merge.
-- **`spec-coverage.yml`** — ratcheted semantic-rule citation coverage
-  (54.93% baseline).
 - **`nightly.yml → wasm-determinism`** — allowlisted drift only; new
-  non-determinism blocks nightly.
+  non-determinism, or a corpus file that does not compile, fails the
+  nightly run.
 
 ### Rules the guard enforces (from `scripts/check_test_quality.py`)
 
@@ -488,6 +471,5 @@ The number of remaining baseline files is reported at the end of every
 - the former `tests/COMPREHENSIVE_QA_PROCEDURE.md` (proven methodology + detailed procedures)
 
 **📚 INTEGRATION**:
-- Links to `tests/qa/` directory for existing automation tools
 - Uses `tests/cln/` organized test structure (1054 files)
 - Connects to `scripts/` directory for execution automation

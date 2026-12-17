@@ -643,16 +643,7 @@ impl TokenParser {
         ) {
             return None;
         }
-        // The rest of the header line, then the next line.
-        let mut end = index;
-        while !matches!(
-            self.tokens.get(end).map(|t| &t.kind),
-            None | Some(TokenKind::Newline | TokenKind::Indent(_) | TokenKind::Dedent(_))
-        ) {
-            end += 1;
-        }
         // A `spec` line stays a header line wherever the code follows.
-        let _ = end;
         Some(index)
     }
 

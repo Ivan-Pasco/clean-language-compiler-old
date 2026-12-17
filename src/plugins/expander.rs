@@ -535,7 +535,7 @@ impl<'a> PluginExpander<'a> {
         self.merge_pending_into(&mut program)?;
 
         // Plugin Contracts v2 — dispatch lifecycle slots.
-        // See foundation/spec/plugins/contracts/lifecycle.md §3.
+        // See foundation/spec/framework/contracts/lifecycle.md §3.
         //
         // Slots are dispatched in a fixed order so plugins can reason about
         // what's available when they're called:
@@ -762,7 +762,7 @@ impl<'a> PluginExpander<'a> {
         // Capabilities merge with dedup: identical signatures across
         // plugins/files are silently coalesced; a name clash with a different
         // signature raises PLUGIN002.
-        // See foundation/spec/plugins/contracts/typed-emission.md §3.18.
+        // See foundation/spec/framework/contracts/typed-emission.md §3.18.
         for cap in self.pending_capabilities.drain(..) {
             merge_capability(program, cap).map_err(capability_conflict)?;
         }
@@ -1797,7 +1797,7 @@ mod tests {
 
     // ========================================================================
     // Plugin Contracts v2 — lifecycle slot dispatch (§2)
-    // foundation/spec/plugins/contracts/lifecycle.md
+    // foundation/spec/framework/contracts/lifecycle.md
     // ========================================================================
 
     /// Mock plugin that injects a deterministic Print statement for the

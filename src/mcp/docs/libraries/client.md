@@ -504,7 +504,7 @@ A complete feed component is in §7.2.
 
 **How a `later` request continues the function, what a failed request is, and the security rules for browser-side calls.**
 
-### 4.1 Async Model: `start`, `later` and the Result Object
+### 4.1 Deferred Requests: `start`, `later` and the Result Object
 
 `later ApiResponse result = start api.<verb>(...)` starts the request and continues the function when the response arrives:
 

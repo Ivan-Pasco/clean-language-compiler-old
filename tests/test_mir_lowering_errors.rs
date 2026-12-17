@@ -38,8 +38,6 @@ fn function(symbol: usize, name: &str, statements: Vec<TastStatement>) -> TastFu
             return_type: ConcreteType::Undefined,
             location: location(1),
         },
-        generic_params: Vec::new(),
-        constraints: Vec::new(),
         is_background: false,
         is_static: false,
         visibility: Visibility::Public,

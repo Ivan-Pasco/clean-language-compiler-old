@@ -21,17 +21,14 @@ A file whose `libraries:` line names a plugin that is not installed under
 ~/.cleen/plugins is skipped, so the pins also run where no plugins exist.
 
 Exits non-zero on any mismatch. Intended to be wired into CI to catch silent
-regressions on bugs that have already been resolved on errors.cleanlanguage.dev.
+regressions on bugs that have already been fixed.
 
 With --all, every file under tests/cln/ except future/ is checked, and the
 `// Fixed in: compiler` marker is not required: any file with an
 `// Expected output:` (or `// Expected error:`) header is checked. Files with
-no header are counted as unchecked and listed with --list-unchecked.
-
-Optional companion mode:
-  --sync-resolved         pulls bugs marked resolved from the errors API and
-                          creates skeleton test files for any that don't yet
-                          exist locally (dev-only; requires ERROR_API_KEY).
+no header are counted as unchecked and listed with --list-unchecked. Their
+number may only go down: --all fails when it is above the number committed in
+tests/.regression_unchecked_max.
 """
 
 from __future__ import annotations
@@ -66,6 +63,9 @@ CLN_ROOT = REPO_ROOT / "tests" / "cln"
 
 # --all mode: check every annotated file, not only opted-in bugfix pins.
 ALL_MODE = False
+# The most files --all may leave unchecked (no Expected output / Expected
+# error header). The number only goes down.
+UNCHECKED_MAX_FILE = REPO_ROOT / "tests" / ".regression_unchecked_max"
 
 
 def opted_in(source: str) -> bool:
@@ -266,8 +266,8 @@ def run_one(cln_path: Path) -> tuple[bool, str]:
 def collect_files() -> list[Path]:
     if not ALL_MODE:
         return sorted(BUGFIXES_DIR.glob("*.cln"))
-    # future/ holds unimplemented features; canaries/ are host programs run
-    # by canary_matrix.py on real hosts (file, db, http, dev bridges).
+    # future/ holds unimplemented features; canaries/ are host programs
+    # (file, db, http, dev bridges) the plain runner cannot execute.
     return sorted(
         p for p in CLN_ROOT.rglob("*.cln")
         if not {"future", "canaries"} & set(p.relative_to(CLN_ROOT).parts)
@@ -312,70 +312,33 @@ def check(list_unchecked: bool = False) -> int:
         print()
     print(f"Regression summary: {total} total, {checked} checked, {skipped} skipped "
           f"({len(unchecked)} without a header), {len(failed)} failed")
-    return 0 if not failed else 1
-
-
-def sync_resolved() -> int:
-    api_key = os.environ.get("ERROR_API_KEY")
-    if not api_key:
-        keyfile = Path.home() / ".cleen" / "error-api-key"
-        if keyfile.exists():
-            api_key = keyfile.read_text().strip()
-    if not api_key:
-        print("error: ERROR_API_KEY not set and ~/.cleen/error-api-key missing", file=sys.stderr)
-        return 2
-
-    import urllib.request
-    import json as jsonlib
-
-    req = urllib.request.Request(
-        "https://errors.cleanlanguage.dev/api/v1/bugs?component=compiler&status=resolved",
-        headers={"X-API-Key": api_key},
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = jsonlib.loads(resp.read())
-
-    existing = {p.name for p in BUGFIXES_DIR.glob("*.cln")}
-    added = 0
-    for bug in data.get("bugs", []):
-        fp_short = bug["fingerprint"][:12]
-        code = (bug.get("error_code") or "unknown").lower().replace("-", "_")
-        repro = (bug.get("minimal_repro") or "").strip()
-        if not repro:
-            continue
-        candidate = f"{code}_{fp_short}.cln"
-        if any(candidate == e or fp_short in e for e in existing):
-            continue
-        target = BUGFIXES_DIR / candidate
-        header = (
-            f"// Test: bugfixes/{target.stem}\n"
-            f"// Grammar: TODO — cite grammar.ebnf production\n"
-            f"// Semantic: {bug.get('error_code','?')} (tracking: {fp_short})\n"
-            f"// Fixed in: compiler {bug.get('fixed_in_version','?')}\n"
-            "//\n"
-            "// Expected output:\n"
-            "//   TODO — fill in from bug's expected_behavior field\n"
-            "\n"
-        )
-        target.write_text(header + repro + "\n")
-        print(f"created placeholder {target.name} (fill in Expected output before enabling)")
-        added += 1
-
-    print(f"Sync summary: {added} new placeholder(s) created; review + fill headers before committing.")
+    if failed:
+        return 1
+    if ALL_MODE:
+        try:
+            allowed = int(UNCHECKED_MAX_FILE.read_text().split()[0])
+        except (OSError, ValueError, IndexError):
+            print(f"error: {UNCHECKED_MAX_FILE} must hold one number", file=sys.stderr)
+            return 2
+        if len(unchecked) > allowed:
+            print(f"error: {len(unchecked)} files have no Expected output / Expected error "
+                  f"header, more than the {allowed} allowed by {UNCHECKED_MAX_FILE.name}. "
+                  f"Add a header to the new files (--list-unchecked shows them).",
+                  file=sys.stderr)
+            return 1
+        if len(unchecked) < allowed:
+            print(f"note: only {len(unchecked)} files lack a header; lower "
+                  f"{UNCHECKED_MAX_FILE.name} from {allowed} to keep the gain.")
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--sync-resolved", action="store_true",
-                    help="pull resolved bugs from the errors API and create placeholder .cln files")
     ap.add_argument("--all", action="store_true",
                     help="check every annotated file under tests/cln/ (except future/), not only bugfix pins")
     ap.add_argument("--list-unchecked", action="store_true",
                     help="list files that have no Expected output / Expected error header")
     args = ap.parse_args()
-    if args.sync_resolved:
-        return sync_resolved()
     global ALL_MODE
     ALL_MODE = args.all
     return check(list_unchecked=args.list_unchecked)

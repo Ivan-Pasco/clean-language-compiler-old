@@ -120,7 +120,7 @@ pub(crate) fn orchestrate_artifacts(
 
 /// Build a manifest describing every artifact this build produced and write
 /// it as a sibling of `main_wasm_path`. Plugin Contracts v2 —
-/// `foundation/spec/plugins/contracts/artifacts.md` §5. Emits unconditionally
+/// `foundation/spec/framework/contracts/artifacts.md` §5. Emits unconditionally
 /// so hosts can consume the manifest before any plugin opts into v2.
 ///
 /// `extra_artifacts` carries additional artifacts emitted alongside the main

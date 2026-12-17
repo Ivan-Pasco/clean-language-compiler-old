@@ -462,7 +462,6 @@ fn error_byte_offset(error: &CompilerError) -> Option<usize> {
         | CompilerError::Validation { context }
         | CompilerError::Module { context } => context.location.as_ref(),
         CompilerError::PluginError { location, .. } => location.as_ref(),
-        CompilerError::LexError(_) => None,
     };
     location.and_then(|l| l.byte_start)
 }

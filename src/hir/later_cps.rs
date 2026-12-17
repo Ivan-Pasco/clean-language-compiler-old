@@ -1,6 +1,6 @@
 //! `later r = api.get(url)` in browser code (frame.client): the rest of the
 //! function runs when the response arrives (grammar.ebnf §4.9
-//! later_assignment; docs/language/async.md "later with api").
+//! later_assignment; docs/language/deferred-calls.md "later with api").
 //!
 //! The browser calls an exported function by name when the response
 //! arrives, so the function is split at each `later` (continuation-passing

@@ -16,7 +16,6 @@
 
 # §1 String heap pointer initialization order
 src/codegen/mir_codegen/mod.rs                                  # §1, §2, §3, §4, §5, §6
-src/codegen/mir_codegen.rs                                      # §1, §2, §5, §6 (legacy path, still touched)
 src/codegen/mod.rs                                              # §1, §3, §5 (infrastructure fields for MirCodeGenerator)
 
 # §3 Codegen architecture — active path only, no additions to legacy path
@@ -38,9 +37,6 @@ src/plugins/wasm_adapter.rs                                     # §11, §12
 src/plugins/wasm_loader.rs                                      # §12 plugin call timeout / epoch ticker
 src/bin/wasmtime_runner.rs                                      # §11 host-registration parity
 
-# §11 Function registry — spec change control
-foundation/platform-architecture/function-registry.toml         # §11 single source of truth
-
 # Semantic pipeline — resolver + typechecker are dense and easy to break silently
 src/resolver/resolver_impl.rs                                   # cross-refs SEM/SCOPE rules; two-pass sensitivity
 src/typechecker/type_inference/                                 # SEM001-SEM010 constraint solving
@@ -49,7 +45,7 @@ src/mir/mir_builder/                                            # TAST -> MIR SS
 
 # Parser — soft keywords + namespace-call precedence
 src/parser/grammar.pest                                         # grammar changes; must match foundation/spec/grammar.ebnf
-src/parser/token_parser.rs                                      # skip_whitespace at paren_depth=0 consumes Newline
+src/parser/token_parser/                                        # skip_whitespace at paren_depth=0 consumes Newline
 
 # Builtins registry — Layer 0 vs Layer 2 boundary
 src/builtins/registry.rs                                        # what belongs in the compiler vs. plugin bridges

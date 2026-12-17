@@ -307,10 +307,10 @@ def all_rust_test_files() -> list[Path]:
             if not p.is_file():
                 continue
             try:
-                head = p.read_text(encoding="utf-8", errors="replace")[:8000]
+                text = p.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            if "#[cfg(test)]" in head or "#[test]" in head or "#[tokio::test]" in head:
+            if "#[cfg(test)]" in text or "#[test]" in text or "#[tokio::test]" in text:
                 paths.append(p)
     return paths
 

@@ -1,14 +1,23 @@
-.PHONY: build test run clean all-tests test-unit test-integration test-parser test-semantic test-compilation benchmark quality-gate test-fuzz ci pre-commit dev
+.PHONY: build test regressions run clean test-parser test-semantic test-compilation test-fuzz
 
 # Build the compiler
 build:
 	cargo build
 
-# Run basic tests
+# What the CI test job runs (.github/workflows/test-suite.yml)
 test:
+	cargo fmt --all -- --check
+	cargo clippy --all-targets --all-features -- -D warnings
 	cargo test
 
-# Run a Clean Language program
+# Every tests/cln file with an expected output or expected error
+# (.github/workflows/regressions.yml)
+regressions:
+	cargo build --release --bin cln --bin wasmtime_runner
+	python3 scripts/check_regressions.py --all
+
+# Compile a Clean Language program:
+# make run INPUT=examples/hello.cln OUTPUT=examples/hello.wasm
 run:
 	cargo run --bin cln -- compile $(INPUT) -o $(OUTPUT)
 
@@ -16,65 +25,19 @@ run:
 clean:
 	cargo clean
 
-# 🚀 BULLETPROOF TESTING PIPELINE
-
-# Run comprehensive test suite
-all-tests: test-unit test-integration test-parser test-semantic test-compilation
-	@echo "✅ All test suites completed"
-
-# Unit tests with detailed output
-test-unit:
-	@echo "🧪 Running Unit Tests..."
-	cargo test --lib --tests --verbose
-
-# Integration tests
-test-integration:
-	@echo "🔗 Running Integration Tests..."
-	cargo test --test "*" --verbose
-
-# Parser-specific tests
+# Parser tests only
 test-parser:
-	@echo "📝 Running Parser Tests..."
-	cargo test --lib parser:: --verbose
+	cargo test --lib parser::
 
-# Semantic analysis tests (name resolution + type checking)
+# Name resolution and type checking tests only
 test-semantic:
-	@echo "🔍 Running Semantic Analysis Tests..."
-	cargo test --lib resolver:: --verbose
-	cargo test --lib typechecker:: --verbose
+	cargo test --lib resolver::
+	cargo test --lib typechecker::
 
-# Full compilation pipeline tests
+# Code generation tests only
 test-compilation:
-	@echo "⚙️  Running Compilation Tests..."
-	cargo test codegen:: --verbose
+	cargo test codegen::
 
-# Performance benchmarking
-benchmark:
-	@echo "🚀 Running Performance Benchmarks..."
-	cargo bench --bench compiler_benchmarks
-
-# Quality gate - runs all checks
-quality-gate: all-tests benchmark
-	@echo "🎯 Quality Gate: All checks passed!"
-
-# Fuzzing tests (requires cargo-fuzz and a nightly toolchain)
+# Fuzz the parser (requires cargo-fuzz and a nightly toolchain)
 test-fuzz:
-	@echo "🔬 Running Fuzzing Tests..."
 	cargo +nightly fuzz run parser_random_input
-
-# Continuous integration pipeline
-ci: quality-gate
-	@echo "🚀 CI Pipeline: All stages passed!"
-
-# Pre-commit hook (run this before committing)
-pre-commit: test-unit test-parser
-	@echo "✅ Pre-commit checks passed!"
-
-# Development workflow
-dev: test-unit test-parser
-	@echo "🔄 Development cycle: Ready for next iteration!"
-
-# Example usage:
-# make run INPUT=examples/hello.cln OUTPUT=examples/hello.wasm
-# make quality-gate
-# make ci 

@@ -11,7 +11,7 @@
 //!   7. emission_ops_hash match / mismatch / absent cases.
 //!   8. Unit: binop_from_code / unop_from_code coverage within ops module.
 //!
-//! See: foundation/spec/plugins/contracts/typed-emission.md §3.9–3.10
+//! See: foundation/spec/framework/contracts/typed-emission.md §3.9–3.10
 
 use clean_language_compiler::ast::{
     BinaryOperator, Expression, FrameworkBlock, SourceLocation, Statement, UnaryOperator, Value,

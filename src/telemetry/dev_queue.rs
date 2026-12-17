@@ -60,8 +60,6 @@ fn default_occurrences() -> u32 {
 pub struct AppendOutcome {
     pub fingerprint: String,
     pub occurrences: u32,
-    /// True when this fingerprint existed before and we incremented it.
-    pub deduplicated: bool,
 }
 
 /// Append a capture to the queue. If `fingerprint` already exists, increments
@@ -73,7 +71,6 @@ pub fn append(entry: DevQueueEntry) -> AppendOutcome {
         return AppendOutcome {
             fingerprint: entry.fingerprint.clone(),
             occurrences: entry.occurrences,
-            deduplicated: false,
         };
     };
     if let Some(parent) = path.parent() {
@@ -99,14 +96,12 @@ pub fn append(entry: DevQueueEntry) -> AppendOutcome {
             AppendOutcome {
                 fingerprint: existing.fingerprint.clone(),
                 occurrences: existing.occurrences,
-                deduplicated: true,
             }
         }
         None => {
             let outcome = AppendOutcome {
                 fingerprint: entry.fingerprint.clone(),
                 occurrences: entry.occurrences,
-                deduplicated: false,
             };
             entries.push(entry);
             outcome

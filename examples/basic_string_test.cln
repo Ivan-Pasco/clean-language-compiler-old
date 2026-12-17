@@ -1,8 +1,8 @@
 start:
 	string text = "Hello"
-	integer len = string.length(text)
+	integer len = text.length()
 	print("Length: " + len.toString())
 
 	string world = " World!"
-	string combined = string.concat(text, world)
+	string combined = text + world
 	print("Combined: " + combined)

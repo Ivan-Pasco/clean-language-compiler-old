@@ -1,4 +1,4 @@
-# Asynchronous Programming
+# Deferred Calls
 
 **Status:** Old toolchain (compiler 0.33.212)
 **Mirrors:** new specs language/async.md (working specs copied 2026-12-04)
@@ -6,7 +6,7 @@
 **Scope:** The `start` expression, `later` bindings, `background` calls, and how failures in background tasks behave
 **Related:** [Functions — Background Functions](functions.md#background-functions), [Error Handling](errors.md)
 
-**In short:** `later T name = start f()` puts the call `f()` off and the program carries on. The call runs the first time the program reads `name`. `background f()` puts a call off and drops its result; it runs after the entry point (`start:`, a request handler or an event handler) returns. A program runs one task at a time: "in the background" means *later*, never *at the same time* as other code.
+**In short:** `later T name = start f()` puts the call `f()` off and the program carries on. The call runs the first time the program reads `name`. `background f()` puts a call off and drops its result; it runs after the entry point (`start:`, a request handler or an event handler) returns. A program runs one task at a time: "in the background" means *later*, never *at the same time* as other code. Clean has no `async` functions and no `await`: a call is deferred where it is made, never by marking the function.
 
 Two words are used throughout:
 
@@ -57,7 +57,7 @@ This prints `Working...`, `payload from url`, `done`, `logged login`.
 
 > **Decided:** the type is written, `later T name = start f()` (ASY-01).
 
-> **Not ported (class D):** new starts the call at once on the runtime's scheduler, independently of the starter, and a read waits for it to finish. Old runs nothing until the read or until the entry point returns, one task at a time; real concurrency needs the new async runtime. Programs that do not depend on timing give the same results. Gap ASY-02.
+> **Not ported (class D):** new starts the call at once on the runtime's scheduler, independently of the starter, and a read waits for it to finish. Old runs nothing until the read or until the entry point returns, one task at a time; real concurrency needs the new runtime's scheduler. Programs that do not depend on timing give the same results. Gap ASY-02.
 
 The forms around it are fixed:
 
@@ -115,7 +115,7 @@ start:
 
 > **Decided:** a failed `later` with no `onError` surfaces at the first read; a failed task is always logged (decision ASY-06, issue #137).
 
-An `api.*` request (frame.client) has no fallback value; a request that gets no response is handled by an `onError:` block on its `later` line, which runs instead of the lines after it ([Client §4.1](../libraries/client.md#41-async-model-start-later-and-the-result-object)).
+An `api.*` request (frame.client) has no fallback value; a request that gets no response is handled by an `onError:` block on its `later` line, which runs instead of the lines after it ([Client §4.1](../libraries/client.md#41-deferred-requests-start-later-and-the-result-object)).
 
 **A `later` line can also take an `onError:` block.** The block runs when the call fails, and it must leave (`return`, `break`, `continue` or `error(...)`), like any block whose value is used. With a block, the call runs at the `later` line and the name holds its value after it (decision ASY-05):
 

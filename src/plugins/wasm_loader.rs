@@ -16,7 +16,7 @@ use super::wasm_adapter::WasmPluginAdapter;
 
 /// Plugin Contracts v2 Phase B cycle 2 — outcome of inspecting a plugin.wasm's
 /// `clean.abi_version` custom section. See
-/// `foundation/spec/plugins/contracts/runtime-abi.md` §5.
+/// `foundation/spec/framework/contracts/runtime-abi.md` §5.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AbiStampOutcome {
     /// Stamp present and in `SUPPORTED_RUNTIME_ABI_VERSIONS` — load as normal.
@@ -244,14 +244,14 @@ impl WasmPluginLoader {
 
             // Plugin Contracts v3 sub-cycle 3 — refuse plugins whose declared
             // expansion_version is not in SUPPORTED_EXPANSION_VERSIONS (PLUGIN006).
-            // See foundation/spec/plugins/contracts/typed-emission.md §6.
+            // See foundation/spec/framework/contracts/typed-emission.md §6.
             self.check_plugin_expansion_version(plugin_name, &manifest, &plugin_dir)?;
 
             // Plugin Contracts v2 Phase D — refuse plugins whose plugin.toml
             // has no `[lifecycle]` section (PLUGIN010 LegacyV1PluginRejected).
             // Bridge-only plugins (no plugin.wasm) are exempt: they contribute
             // only aliases and keywords and never enter the expansion pipeline.
-            // See foundation/spec/plugins/contracts/lifecycle.md §6.
+            // See foundation/spec/framework/contracts/lifecycle.md §6.
             let wasm_for_lifecycle = plugin_dir.join("plugin.wasm");
             if wasm_for_lifecycle.exists() && !manifest.lifecycle.has_lifecycle_declaration() {
                 return Err(anyhow!(
@@ -264,7 +264,7 @@ impl WasmPluginLoader {
             // WASM custom section emitted by cycle 1 and refuse plugins whose
             // stamp is not in `SUPPORTED_RUNTIME_ABI_VERSIONS`. Absent stamp
             // produces a warning (Phase B contract — Phase D promotes this to
-            // an error). See foundation/spec/plugins/contracts/runtime-abi.md §5.
+            // an error). See foundation/spec/framework/contracts/runtime-abi.md §5.
             let wasm_for_abi = plugin_dir.join("plugin.wasm");
             if wasm_for_abi.exists() {
                 self.check_plugin_abi_version(plugin_name, &wasm_for_abi)?;
@@ -332,7 +332,7 @@ impl WasmPluginLoader {
     /// The override wins over both installed paths and is validated up-front
     /// by the CLI (missing plugin.wasm / missing sibling plugin.toml both
     /// hard-error before compile starts). See
-    /// `foundation/spec/plugins/plugin-contract.md` §11.
+    /// `foundation/spec/framework/plugin-contract.md` §11.
     fn find_plugin_dir(&self, name: &str) -> Result<PathBuf> {
         // Precedence 1: --plugin-override <name>=<path>. The CLI validated
         // path shape and presence of plugin.wasm/plugin.toml before dispatch;
@@ -345,7 +345,7 @@ impl WasmPluginLoader {
 
         if !plugin_base.exists() {
             return Err(anyhow!(
-                "Plugin '{}' not found. Install with: cleen plugin add {}",
+                "Plugin '{}' not found. Install with: cleen plugin install {}",
                 name,
                 name
             ));
@@ -540,7 +540,7 @@ impl WasmPluginLoader {
     /// to keep the side-effecting warning print and the return value cohesive,
     /// and to give tests a structured surface they can assert on.
     /// Stamped versions live in [`super::plugin_abi::SUPPORTED_RUNTIME_ABI_VERSIONS`].
-    /// See `foundation/spec/plugins/contracts/runtime-abi.md` §4–§5.
+    /// See `foundation/spec/framework/contracts/runtime-abi.md` §4–§5.
     /// Stamp present and in supported set → `Supported(version)`.
     /// Stamp present but not supported → `Unsupported(version)`.
     /// Stamp absent → `Absent` (load proceeds with a warning).
@@ -576,7 +576,7 @@ impl WasmPluginLoader {
              Clean Runtime ABI {}, but this compiler only supports {:?}.\n  \
              resolution: reinstall a compatible plugin build via \
              `cleen frame install` or upgrade the compiler.\n  \
-             spec: foundation/spec/plugins/contracts/runtime-abi.md",
+             spec: foundation/spec/framework/contracts/runtime-abi.md",
             plugin_name,
             wasm_path.display(),
             found,
@@ -615,7 +615,7 @@ impl WasmPluginLoader {
              (UnsupportedExpansionVersion).\n  \
              resolution: upgrade the compiler or downgrade the plugin to a \
              supported expansion ABI.\n  \
-             spec: foundation/spec/plugins/contracts/typed-emission.md §6",
+             spec: foundation/spec/framework/contracts/typed-emission.md §6",
             plugin_name,
             plugin_path.display(),
             found,
@@ -687,7 +687,7 @@ impl WasmPluginLoader {
              changed (EmissionOpsHashMismatch).\n  \
              resolution: reinstall the plugin via `cleen frame install` to rebuild against \
              the current op-code table.\n  \
-             spec: foundation/spec/plugins/contracts/typed-emission.md §3.10",
+             spec: foundation/spec/framework/contracts/typed-emission.md §3.10",
             plugin_name,
             plugin_path.display(),
         )
@@ -703,7 +703,7 @@ impl WasmPluginLoader {
              module_helpers_are_roots = true) per contracts/lifecycle.md §6.\n  \
              resolution: rebuild the plugin against the current contract, or install \
              a newer plugin version.\n  \
-             spec: foundation/spec/plugins/contracts/lifecycle.md §6",
+             spec: foundation/spec/framework/contracts/lifecycle.md §6",
             plugin_name,
             plugin_dir.display(),
         )
@@ -717,9 +717,6 @@ impl WasmPluginLoader {
     ///   - Mismatch → Err(PLUGIN006 with reinstall guidance).
     ///   - Absent  → Err(PLUGIN006); every shipped typed-emission plugin
     ///     declares the stamp.
-    ///
-    /// The check is skipped when the compiler itself was built without the
-    /// op-code table (the all-zeros `EMISSION_OPS_HASH` sentinel).
     fn check_plugin_emission_ops_hash(
         plugin_name: &str,
         manifest: &super::plugin_abi::PluginManifest,
@@ -730,23 +727,15 @@ impl WasmPluginLoader {
         let declared = manifest.compatibility.emission_ops_hash.as_deref();
 
         match declared {
-            None => {
-                // Absent case: refuse the plugin. Skip only when the compiler
-                // has the all-zeros sentinel (spec TOML absent at build time),
-                // which means we have nothing useful to validate against.
-                if EMISSION_OPS_HASH == "0".repeat(64).as_str() {
-                    return Ok(());
-                }
-                Err(anyhow!(
-                    "{}",
-                    Self::format_emission_ops_hash_mismatch_error(
-                        plugin_name,
-                        plugin_dir,
-                        "<absent>",
-                        EMISSION_OPS_HASH,
-                    )
-                ))
-            }
+            None => Err(anyhow!(
+                "{}",
+                Self::format_emission_ops_hash_mismatch_error(
+                    plugin_name,
+                    plugin_dir,
+                    "<absent>",
+                    EMISSION_OPS_HASH,
+                )
+            )),
             Some(found) => {
                 if found == EMISSION_OPS_HASH {
                     Ok(())

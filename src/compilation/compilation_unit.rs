@@ -6,7 +6,7 @@
 use crate::ast::SourceLocation;
 use crate::compilation::folders::ProjectFolder;
 use crate::hir::HirProgram;
-use crate::resolver::{GlobalSymbolTable, ResolvedHirProgram, SymbolId};
+use crate::resolver::SymbolId;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
@@ -181,12 +181,6 @@ pub struct CompilationUnit {
     /// Modules in topological order (dependencies before dependents)
     pub compilation_order: Vec<CompilationModuleId>,
 
-    /// Global symbol table (populated after resolution across all modules)
-    pub global_symbols: Option<GlobalSymbolTable>,
-
-    /// Resolved HIR for all modules (populated after Stage 4)
-    pub resolved_programs: BTreeMap<CompilationModuleId, ResolvedHirProgram>,
-
     /// The project root: `import:` paths are written from it (decision
     /// 2.3). Empty until the build sets it.
     pub project_root: PathBuf,
@@ -237,8 +231,6 @@ impl CompilationUnit {
             folders: ProjectFolder::default_list(),
             entry_module: entry_id,
             compilation_order: vec![entry_id],
-            global_symbols: None,
-            resolved_programs: BTreeMap::new(),
             next_module_id: 1,
         }
     }
@@ -315,18 +307,6 @@ impl CompilationUnit {
         self.modules.get_mut(&id)
     }
 
-    /// Get the entry module
-    pub fn get_entry_module(&self) -> &CompiledModule {
-        self.modules
-            .get(&self.entry_module)
-            .expect("Entry module must exist")
-    }
-
-    /// Check if a module exists by name
-    pub fn has_module(&self, name: &str) -> bool {
-        self.module_by_name.contains_key(name)
-    }
-
     /// Get the number of modules in the compilation unit
     pub fn module_count(&self) -> usize {
         self.modules.len()
@@ -354,8 +334,6 @@ impl Default for CompilationUnit {
             folders: ProjectFolder::default_list(),
             entry_module: CompilationModuleId(0),
             compilation_order: Vec::new(),
-            global_symbols: None,
-            resolved_programs: BTreeMap::new(),
             next_module_id: 0,
         }
     }
@@ -375,8 +353,8 @@ mod tests {
         );
 
         assert_eq!(unit.module_count(), 1);
-        assert!(unit.has_module("main"));
-        assert!(unit.get_entry_module().is_entry);
+        assert!(unit.module_by_name.contains_key("main"));
+        assert!(unit.get_module(unit.entry_module).unwrap().is_entry);
     }
 
     #[test]
@@ -394,7 +372,7 @@ mod tests {
         );
 
         assert_eq!(unit.module_count(), 2);
-        assert!(unit.has_module("utils"));
+        assert!(unit.module_by_name.contains_key("utils"));
 
         let utils = unit.get_module(utils_id).unwrap();
         assert!(!utils.is_entry);

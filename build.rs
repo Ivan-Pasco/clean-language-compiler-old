@@ -12,17 +12,14 @@
 //!    picks up edits during local development.
 //!
 //! 2. **Typed-emission op-code hash**: computes the SHA-256 of
-//!    `foundation/spec/plugins/contracts/typed-emission-ops.toml` and emits
-//!    it as the `EMISSION_OPS_HASH` environment variable consumed by
-//!    `src/plugins/plugin_abi.rs`. When the foundation copy is absent (CI
-//!    without the spec workspace), the hash of the vendored fallback copy at
-//!    `src/plugins/typed-emission-ops.toml` is used. If neither exists the
-//!    hash is the all-zeros sentinel ("0000…0000") and the loader skips the
-//!    check for plugins that omit the field.
+//!    `src/plugins/typed-emission-ops.toml` and emits it as the
+//!    `EMISSION_OPS_HASH` environment variable consumed by
+//!    `src/plugins/plugin_abi.rs`. Plugins pin this value, so the file's
+//!    bytes are the contract.
 //!
 //! See:
-//!   - foundation/spec/plugins/contracts/typed-emission.md §3.10
-//!   - foundation/spec/plugins/contracts/typed-emission-ops.toml
+//!   - foundation/spec/framework/contracts/typed-emission.md §3.10
+//!   - foundation/spec/framework/contracts/typed-emission-ops.toml
 
 use std::path::PathBuf;
 
@@ -334,43 +331,17 @@ fn main() {
 
     // ── 2. Typed-emission op-code hash ───────────────────────────────────────
     //
-    // Primary source: foundation/spec/plugins/contracts/typed-emission-ops.toml
-    // Fallback: src/plugins/typed-emission-ops.toml (vendored copy for CI)
-    // Sentinel: 64 zeros when neither is present.
-    let foundation_ops = manifest_dir
-        .parent()
-        .map(|p| p.join("foundation/spec/plugins/contracts/typed-emission-ops.toml"));
-    let vendored_ops = manifest_dir.join("src/plugins/typed-emission-ops.toml");
-
-    let ops_bytes: Option<Vec<u8>> = foundation_ops
-        .as_ref()
-        .and_then(|p| {
-            if p.is_file() {
-                std::fs::read(p).ok()
-            } else {
-                None
-            }
-        })
-        .or_else(|| {
-            if vendored_ops.is_file() {
-                std::fs::read(&vendored_ops).ok()
-            } else {
-                None
-            }
-        });
-
-    let ops_hash = match ops_bytes.as_ref() {
-        Some(bytes) => sha256_hex(bytes),
-        None => "0".repeat(64),
-    };
-
-    println!("cargo:rustc-env=EMISSION_OPS_HASH={}", ops_hash);
-
-    // Trigger rebuild when spec TOML changes.
-    if let Some(fp) = foundation_ops {
-        println!("cargo:rerun-if-changed={}", fp.display());
-    }
-    println!("cargo:rerun-if-changed={}", vendored_ops.display());
+    // The hash is taken from the copy kept in this repository. Plugins pin
+    // this exact value in `emission_ops_hash`, so the bytes of that file are
+    // the contract: a comment edit changes the hash like any other edit.
+    let ops_path = manifest_dir.join("src/plugins/typed-emission-ops.toml");
+    let ops_bytes = std::fs::read(&ops_path)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", ops_path.display()));
+    println!(
+        "cargo:rustc-env=EMISSION_OPS_HASH={}",
+        sha256_hex(&ops_bytes)
+    );
+    println!("cargo:rerun-if-changed={}", ops_path.display());
     println!("cargo:rerun-if-changed=build.rs");
 }
 

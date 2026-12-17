@@ -4,7 +4,7 @@
 **Mirrors:** new specs language/errors.md (working specs copied 2026-12-04)
 **Audience:** Clean programmers writing code that can fail, and maintainers of the old compiler and runtime
 **Scope:** Failures and traps, raising a failure with `error(...)`, handling it with `onError`, and how an unhandled failure passes up
-**Related:** [Error Codes](../platform/error-codes.md), [Semantic Rules — RUN](semantics.md), [Old spec §14 Error Handling (archived)](../archive/specification-1.0/14-error-handling.md), [Asynchronous Programming](async.md)
+**Related:** [Error Codes](../platform/error-codes.md), [Semantic Rules — RUN](semantics.md), [Old spec §14 Error Handling (archived)](../archive/specification-1.0/14-error-handling.md), [Deferred Calls](deferred-calls.md)
 
 **In short:** a *failure* is a runtime error that `onError` can handle; `onError` is written after the expression that can fail. There is no `try`, `catch` or `throw`. A failure no `onError` handles passes up to the caller and, unhandled at the top, ends the program. Inside a handler, `error` is the failure: a value with `error.message` (text) and `error.code` (`string?`). Program bugs — integer division by zero, an index out of range, integer overflow, matrix sizes that do not fit — are traps: they stop the program and `onError` never sees them.
 
@@ -213,4 +213,4 @@ start:
 	later integer c = start count() onError 0
 ```
 
-The handler of a `background` call runs inside the task when the call fails; it may not use `break` or `continue` (`SEM024`), and a `return` in it ends the task. A failing `background` call with no `onError` is logged by the host and stops (decision ASY-06). For `later`, see [async.md](async.md).
+The handler of a `background` call runs inside the task when the call fails; it may not use `break` or `continue` (`SEM024`), and a `return` in it ends the task. A failing `background` call with no `onError` is logged by the host and stops (decision ASY-06). For `later`, see [Deferred Calls](deferred-calls.md).

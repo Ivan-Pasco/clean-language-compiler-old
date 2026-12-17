@@ -21,10 +21,7 @@ pub mod dev_context;
 pub mod dev_queue;
 
 pub use config::TelemetryConfig;
-pub use dev_context::{
-    detect as detect_dev_context, detect_for_component as detect_dev_context_for_component,
-    DevContext,
-};
+pub use dev_context::{detect_for_component as detect_dev_context_for_component, DevContext};
 
 /// Components that own a GitHub repository for the old toolchain, with the
 /// repository that bug reports for them go to.
@@ -51,15 +48,10 @@ pub fn normalize_component(component: &str) -> Option<&'static str> {
     Some(normalized)
 }
 
-/// The component names accepted by [`normalize_component`] as canonical names.
-pub fn issue_components() -> impl Iterator<Item = &'static str> {
-    ISSUE_REPOS.iter().map(|(component, _)| *component)
-}
-
 /// A bug report ready to be filed as a GitHub issue.
 #[derive(Debug, Clone)]
 pub struct IssueDraft {
-    /// Canonical component (one of [`issue_components`]).
+    /// Canonical component (a name [`normalize_component`] returns).
     pub component: &'static str,
     pub title: String,
     pub body: String,
@@ -269,8 +261,7 @@ fn extract_location_snippet(error: &crate::error::CompilerError, source: &str) -
             }
             context.location.as_ref()?.line
         }
-        crate::error::CompilerError::PluginError { .. }
-        | crate::error::CompilerError::LexError(_) => return None,
+        crate::error::CompilerError::PluginError { .. } => return None,
     };
 
     if line_num == 0 {
@@ -501,24 +492,6 @@ fn extract_error_info(error: &crate::error::CompilerError) -> ErrorInfo {
             subsystem: Some("module".to_string()),
             message: context.message.clone(),
         },
-        crate::error::CompilerError::LexError(lex_err) => {
-            use crate::lexer::specification_lexer::LexError;
-            let code = match lex_err {
-                LexError::InvalidCharacter { .. } => "LEX001",
-                LexError::UnterminatedString { .. } => "LEX002",
-                LexError::UnterminatedComment { .. } => "LEX003",
-                LexError::InvalidNumber { .. } => "LEX004",
-                LexError::InvalidIndentation { .. } => "LEX006",
-                LexError::SpacesInIndentation { .. } => "LEX007",
-            };
-            ErrorInfo {
-                code: code.to_string(),
-                category: "syntax".to_string(),
-                component: "compiler".to_string(),
-                subsystem: Some("lexer".to_string()),
-                message: format!("{}", lex_err),
-            }
-        }
         crate::error::CompilerError::PluginError { message, .. } => ErrorInfo {
             code: error.code().unwrap_or_else(|| "PLUGIN003".to_string()),
             category: "plugin".to_string(),
@@ -554,7 +527,6 @@ fn location_of(error: &crate::error::CompilerError) -> Option<&crate::ast::Sourc
         | E::IO { context }
         | E::Validation { context }
         | E::Module { context } => context.location.as_ref(),
-        E::LexError(_) => None,
         E::PluginError { location, .. } => location.as_ref(),
     }
 }

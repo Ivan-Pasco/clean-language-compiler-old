@@ -210,7 +210,6 @@ fn collect_bare_names(expr: &HirExpression, out: &mut Vec<(String, SourceLocatio
                 collect_bare_names(element, out);
             }
         }
-        HirExpression::Cast { expression, .. } => collect_bare_names(expression, out),
         HirExpression::OnError {
             expression,
             fallback,

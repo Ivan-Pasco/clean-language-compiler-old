@@ -48,7 +48,7 @@ macro_rules! arena {
 
 // ─── PLUGIN018 refusal for the assemble_typed slot ───────────────────────────
 //
-// Per `foundation/spec/plugins/contracts/assemble.md` §6.2 all `batch.*` builder
+// Per `foundation/spec/framework/contracts/assemble.md` §6.2 all `batch.*` builder
 // bridges are illegal inside `assemble_typed`. Each closure calls this after
 // obtaining the arena so a single point emits PLUGIN018 + trips sticky-error.
 //
@@ -1460,7 +1460,7 @@ mod tests {
         BatchExpr, BatchField, BatchFunction, BatchMethod, BatchParam, BatchSpec, BatchStatement,
     };
 
-    /// `foundation/spec/plugins/contracts/assemble.md` §6.2 lists every
+    /// `foundation/spec/framework/contracts/assemble.md` §6.2 lists every
     /// `batch.*` builder among the bridges that MUST refuse with PLUGIN018
     /// when called from `assemble_typed`. Each `linker.func_wrap` block in
     /// this file therefore must invoke `refuse_if_assemble_typed_batch!` in

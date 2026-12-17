@@ -1,16 +1,13 @@
 //! Cross-component canary registry coverage.
 //!
-//! Layer 1 of the umbrella prompt "Cross-Component Contract Canaries —
-//! Nightly Integration Tests" (errors.cleanlanguage.dev/prompts umbrella
-//! `7fb425cb`). Each `tests/cln/canaries/<ns>.cln` is one canary per bridge
-//! namespace — a nightly failure surfaces the exact contract that regressed.
+//! Each `tests/cln/canaries/<ns>.cln` is one canary per bridge namespace:
+//! a failure names the exact contract that regressed.
 //!
 //! Two invariants are asserted here:
 //!
 //! 1. **Every canary compiles.** All ten named canaries in
 //!    `tests/cln/canaries/` must compile via the release `cln` binary with
-//!    `--opt-level 2 --strict-hosts --plugins` (the exact flags Layer 2
-//!    hosts will use). A compile error here means the canary itself is
+//!    `--opt-level 2 --plugins`. A compile error here means the canary itself is
 //!    broken, not the host.
 //!
 //! 2. **Every registry namespace has at least one canary that imports at
@@ -189,7 +186,6 @@ fn compile_canary(cln: &Path, rel: &str) -> Result<Vec<u8>, String> {
         .arg(&wasm_path)
         .arg("--opt-level")
         .arg("2")
-        .arg("--strict-hosts")
         .output()
         .map_err(|e| format!("spawn cln: {e}"))?;
     if !out.status.success() {

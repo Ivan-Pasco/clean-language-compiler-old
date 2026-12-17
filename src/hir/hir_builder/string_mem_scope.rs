@@ -842,9 +842,6 @@ impl HirBuilder {
                     Self::collect_escapes_in_expression(elem, out);
                 }
             }
-            HirExpression::Cast { expression, .. } => {
-                Self::collect_escapes_in_expression(expression, out);
-            }
             HirExpression::BinaryOp { left, right, .. } => {
                 Self::collect_escapes_in_expression(left, out);
                 Self::collect_escapes_in_expression(right, out);
@@ -877,9 +874,6 @@ impl HirBuilder {
                 // survive the scope reset.
                 Self::record_variable_leaf(left, out);
                 Self::record_variable_leaf(right, out);
-            }
-            HirExpression::Cast { expression, .. } => {
-                Self::record_variable_leaf(expression, out);
             }
             _ => {}
         }

@@ -225,7 +225,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {rel} @ opt={opt}: {detail}")
         print(f"  → Remove entries from {args.allowlist.relative_to(REPO_ROOT)} as they get fixed.")
 
-    if diffs or fails:
+    if skips:
+        print()
+        print("Not checked (a corpus entry that cannot be compiled is a failure):")
+        for src, opt, detail in skips:
+            rel = src.relative_to(REPO_ROOT) if src.is_relative_to(REPO_ROOT) else src
+            print(f"  - {rel} @ opt={opt}: {detail}")
+
+    if diffs or fails or skips:
         print()
         if diffs:
             print("Non-deterministic outputs (compiler produced different WASM on identical input):")

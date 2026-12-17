@@ -486,7 +486,6 @@ impl HirBuilder {
             HirExpression::Index { array, index, .. } => {
                 Self::expr_reads_variable(array, name) || Self::expr_reads_variable(index, name)
             }
-            HirExpression::Cast { expression, .. } => Self::expr_reads_variable(expression, name),
             HirExpression::Constructor { arguments, .. } => {
                 arguments.iter().any(|a| Self::expr_reads_variable(a, name))
             }

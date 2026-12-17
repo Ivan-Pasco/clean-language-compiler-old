@@ -50,16 +50,6 @@ This directory contains configurations for autonomous testing and development ag
 | **Spec Coverage** | `agents/spec_coverage.md` | Specification coverage analysis | Green |
 | **Test Auditor** | `agents/test_auditor.md` | Test compliance auditing | Orange |
 
-## Workflow Files
-
-| Workflow | File | Purpose |
-|----------|------|---------|
-| Nightly Tests | `workflows/nightly.md` | Daily comprehensive testing |
-| Pre-Commit | `workflows/pre_commit.md` | Quick checks before commits |
-| Bug Fix Session | `workflows/bugfix_session.md` | Autonomous fix sessions |
-| Release | `workflows/release.md` | Release verification |
-| **Spec Compliance** | `workflows/spec_compliance.md` | Specification compliance workflow |
-
 ## Usage
 
 ### Run Specific Agent
@@ -69,20 +59,12 @@ Reference the agent in your request:
 "Launch the verifier agent for release verification"
 ```
 
-### Execute Workflow
-Reference the workflow:
-```
-"Execute the nightly test workflow"
-"Run the pre-commit checks"
-```
-
 ## Integration with Project
 
 The agents work with:
 - **Test files**: `tests/cln/` (179+ .cln files)
 - **Test output**: `tests/output/` (compiled .wasm)
-- **Scripts**: `scripts/` (comprehensive_test_runner.sh, etc.)
-- **QA automation**: `tests/qa/scripts/`
+- **Scripts**: `scripts/` (`check_regressions.py`, `check_test_quality.py`, see `scripts/README.md`)
 
 ## Quality Standards
 

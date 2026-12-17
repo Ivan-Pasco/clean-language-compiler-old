@@ -2648,11 +2648,6 @@ impl NameResolver {
                 arguments,
                 location,
             } => self.resolve_constructor_expression(class_name, arguments, location),
-            HirExpression::Cast {
-                expression,
-                target_type,
-                location,
-            } => self.resolve_cast_expression(expression, target_type, location),
             HirExpression::NamespaceCall {
                 namespace,
                 function,
@@ -4250,22 +4245,6 @@ impl NameResolver {
             class_symbol_id,
             constructor_symbol_id,
             arguments: resolved_arguments,
-            location: location.clone(),
-        })
-    }
-
-    /// Resolve a `Cast` expression.
-    fn resolve_cast_expression(
-        &mut self,
-        expression: &HirExpression,
-        target_type: &HirType,
-        location: &SourceLocation,
-    ) -> Result<ResolvedHirExpression, ()> {
-        let resolved_expression = self.resolve_expression(expression)?;
-
-        Ok(ResolvedHirExpression::Cast {
-            expression: Box::new(resolved_expression),
-            target_type: target_type.clone(),
             location: location.clone(),
         })
     }
@@ -6125,9 +6104,6 @@ impl NameResolver {
             BuiltinType::Void => HirType::Void,
             BuiltinType::List(inner) => {
                 HirType::List(Box::new(Self::builtin_type_to_hir_type(inner)))
-            }
-            BuiltinType::Matrix(inner) => {
-                HirType::Matrix(Box::new(Self::builtin_type_to_hir_type(inner)))
             }
             BuiltinType::Pairs(k, v) => HirType::Pairs(
                 Box::new(Self::builtin_type_to_hir_type(k)),

@@ -38,7 +38,6 @@ fn program_referencing(missing: MirOperand) -> MirProgram {
         MirLocal {
             name: Some("handle".to_string()),
             local_type: MirType::I32,
-            is_mutable: true,
             location: Default::default(),
         },
     );

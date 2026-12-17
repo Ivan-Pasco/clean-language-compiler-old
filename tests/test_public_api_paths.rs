@@ -19,10 +19,10 @@ use clean_language_compiler::{
     parse_to_ast, plugin_abi_version_override, plugin_override_dir, render_warning,
     resolve_plugin_abi_version_for_path, set_emit_bridge_probes_override,
     set_emit_heap_probes_override, set_heap_probe_callsites, set_plugin_abi_version_override,
-    set_plugin_overrides, set_strict_hosts_override, set_target_host_class_override,
-    strict_hosts_override, take_heap_probe_callsites, target_host_class_override,
-    target_to_host_class, tests_included, type_check_project, type_check_with_external_plugins,
-    with_tests, CompilationTarget, MemoryTier, SourceDiagnostics, TypeCheckResult, VERSION,
+    set_plugin_overrides, set_target_host_class_override, take_heap_probe_callsites,
+    target_host_class_override, target_to_host_class, tests_included, type_check_project,
+    type_check_with_external_plugins, with_tests, CompilationTarget, MemoryTier, SourceDiagnostics,
+    TypeCheckResult, VERSION,
 };
 
 #[test]

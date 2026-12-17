@@ -196,11 +196,6 @@ impl DiagnosticsProvider {
                 format!("Memory error: {}", context.message),
                 default_range,
             ),
-            CompilerError::LexError(_) => (
-                DiagnosticSeverity::ERROR,
-                "Lexical analysis error".to_string(),
-                default_range,
-            ),
             CompilerError::PluginError { message, location } => {
                 let range = location
                     .as_ref()

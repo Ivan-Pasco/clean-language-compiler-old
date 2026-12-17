@@ -50,7 +50,6 @@ impl<'a> TypeInference<'a> {
                 name: param.name.clone(),
                 param_type,
                 default_value: self.parameter_default(function.symbol_id, index),
-                is_variadic: false,
                 location: param.location.clone(),
             });
         }
@@ -134,8 +133,6 @@ impl<'a> TypeInference<'a> {
             parameters: tast_parameters,
             return_type: final_return_type,
             body: tast_body,
-            generic_params: Vec::new(), // Would handle generics here
-            constraints: Vec::new(),
             is_background: false,
             is_static: false, // Top-level functions are not static methods
             visibility: self.visibility_of(function.symbol_id),
@@ -172,7 +169,6 @@ impl<'a> TypeInference<'a> {
                 name: param.name.clone(),
                 param_type,
                 default_value: self.parameter_default(constructor.symbol_id, index),
-                is_variadic: false,
                 location: param.location.clone(),
             });
         }
@@ -186,8 +182,6 @@ impl<'a> TypeInference<'a> {
             parameters: tast_parameters,
             return_type,
             body: tast_body,
-            generic_params: Vec::new(),
-            constraints: Vec::new(),
             is_background: false,
             is_static: false, // Constructors are never static
             visibility: Visibility::Public,
@@ -219,7 +213,6 @@ impl<'a> TypeInference<'a> {
                 name: param.name.clone(),
                 param_type,
                 default_value: self.parameter_default(method.symbol_id, index),
-                is_variadic: false,
                 location: param.location.clone(),
             });
         }
@@ -268,8 +261,6 @@ impl<'a> TypeInference<'a> {
             parameters: tast_parameters,
             return_type: declared_return_type,
             body: tast_body,
-            generic_params: Vec::new(), // Would handle generics here
-            constraints: Vec::new(),
             is_background: false, // Methods are typically not async
             is_static,
             visibility: self.visibility_of(method.symbol_id),
@@ -653,7 +644,6 @@ impl<'a> TypeInference<'a> {
                         collect_refs_expr(expression, out);
                         collect_refs_expr(fallback, out);
                     }
-                    Cast { expression, .. } => collect_refs_expr(expression, out),
                     Range {
                         start, end, step, ..
                     } => {

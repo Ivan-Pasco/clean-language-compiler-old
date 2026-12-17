@@ -3,7 +3,7 @@
 ## Specification Authority
 
 This reference shows how Clean Language code MUST be written for the old toolchain (compiler 0.33.x).
-- The language is defined in `foundation/docs/language/` (start at `README.md`, then `design.md`, `syntax/*`, `types/*`, `functions.md`, `modules.md`, `errors.md`, `async.md`, `state.md`, `testing.md`, `ai.md`, `stdlib/core.md`, `semantics.md`). The libraries (`frame.*` plugins) are defined in `foundation/docs/libraries/` (`server.md`, `data.md`, `ui/`, `auth.md`, `client.md`, `validator.md`, ...).
+- The language is defined in `foundation/docs/language/` (start at `README.md`, then `design.md`, `syntax/*`, `types/*`, `functions.md`, `modules.md`, `errors.md`, `deferred-calls.md`, `state.md`, `testing.md`, `ai.md`, `stdlib/core.md`, `semantics.md`). The libraries (`frame.*` plugins) are defined in `foundation/docs/libraries/` (`server.md`, `data.md`, `ui/`, `auth.md`, `client.md`, `validator.md`, ...).
 - Read those pages through MCP: `get_specification` serves them, `get_feature_spec` takes a page ref such as `language/functions` or `libraries/server`, and `list_error_codes` / `explain_error` read `docs/platform/error-codes.md` and `docs/language/semantics.md`.
 - Clean follows "one way to do things": each operation has exactly one correct form. Do NOT use alternative syntax, invented shortcuts or compatibility patterns.
 - If spec-correct code does not compile, it is a COMPILER BUG, not a code problem: call `report_error` (it drafts a GitHub issue and returns the `gh issue create` command for the user), then keep the code as the spec says. Never bend application code around a compiler limitation.

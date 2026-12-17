@@ -123,11 +123,6 @@ impl MemoryTier {
         }
     }
 
-    /// Maximum memory in bytes for this tier.
-    pub fn max_bytes(self) -> usize {
-        self.max_pages() as usize * 65536
-    }
-
     /// Tier name as used in CLI flags and custom sections.
     pub fn name(self) -> &'static str {
         match self {
@@ -160,7 +155,7 @@ impl MemoryTier {
     /// - native → heavy
     /// - embedded → embedded
     /// - wasi → minimal
-    /// - plugin → plugin (256 MB cap — compile-time tools that walk the whole
+    /// - plugin → plugin (1 GB cap — compile-time tools that walk the whole
     ///   project; see `MemoryTier::Plugin` doc for the SEM007-on-many-pages
     ///   cliff this fixed)
     /// - auto/standalone → standard (default)
@@ -252,13 +247,12 @@ mod tests {
         // one assemble call. Standard (32 MB cap) silently failed at ~50
         // pages — `mem_alloc` returned 0 once `memory.grow()` couldn't
         // extend further, the plugin's result string also went to 0, and
-        // the build failed downstream with SEM007. Plugin tier (256 MB cap)
+        // the build failed downstream with SEM007. Plugin tier (1 GB cap)
         // clears the cliff for any realistic project. See
         // `COMPILER-FRAME-UI-ASSEMBLE-OOM-KILL-ON-CLEAN-STUDIO` for the
         // case that exhausted the old cap at scale.
         assert_eq!(MemoryTier::default_for_target("plugin"), MemoryTier::Plugin);
         assert_eq!(MemoryTier::Plugin.max_pages(), 16384);
-        assert_eq!(MemoryTier::Plugin.max_bytes(), 1024 * 1024 * 1024);
     }
 
     #[test]

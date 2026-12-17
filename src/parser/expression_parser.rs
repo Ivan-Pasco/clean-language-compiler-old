@@ -755,18 +755,9 @@ pub fn parse_primary(pair: Pair<Rule>) -> Result<Expression, CompilerError> {
     })?;
 
     match inner.as_rule() {
-        Rule::number => parse_number_literal(inner),
         Rule::hex_integer | Rule::binary_integer | Rule::octal_integer | Rule::decimal_integer => {
             // Handle specific integer types directly
             parse_integer_literal(inner, &location)
-        }
-        Rule::integer => {
-            // Handle legacy integer rule (fallback)
-            let integer_inner = inner
-                .into_inner()
-                .next()
-                .expect("invariant: integer grammar child");
-            parse_integer_literal(integer_inner, &location)
         }
         Rule::float => {
             let num_str = inner.as_str();

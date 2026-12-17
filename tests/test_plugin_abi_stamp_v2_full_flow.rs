@@ -8,8 +8,8 @@
 //! starts rejecting the current version, this test breaks.
 //!
 //! See:
-//!   - foundation/spec/plugins/contracts/runtime-abi.md §4 (stamp emission)
-//!   - foundation/spec/plugins/contracts/runtime-abi.md §5 (loader behavior)
+//!   - foundation/spec/framework/contracts/runtime-abi.md §4 (stamp emission)
+//!   - foundation/spec/framework/contracts/runtime-abi.md §5 (loader behavior)
 
 use std::path::PathBuf;
 use std::process::Command;

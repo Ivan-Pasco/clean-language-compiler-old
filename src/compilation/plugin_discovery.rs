@@ -173,7 +173,7 @@ fn load_entry_plugin_registry(entry_path: &std::path::Path) -> Option<plugins::P
 /// `callbacks` field in `dist/build-manifest.json` so hosts can read the
 /// dispatch contracts (e.g. `_ui_render_page` → `component_tag_render`)
 /// without re-parsing every plugin.toml. Validation per
-/// `foundation/spec/plugins/contracts/bridge-host-classes.md` §4 already
+/// `foundation/spec/framework/contracts/bridge-host-classes.md` §4 already
 /// happens at registry build; this helper just extracts the resolved set.
 ///
 /// Returns an empty Vec when:
@@ -193,7 +193,7 @@ pub fn discover_callback_contracts<P: AsRef<std::path::Path>>(
 /// Plugin Contracts v2 — discover plugins for the given entry file, load
 /// their manifests, and return the full set keyed by plugin name. Used by
 /// the build flow to orchestrate `[[artifacts]]` emission per
-/// `foundation/spec/plugins/contracts/artifacts.md` §7.
+/// `foundation/spec/framework/contracts/artifacts.md` §7.
 ///
 /// The map is in plugin-load order. Returns an empty map on any error so the
 /// legacy emission path can gracefully take over.
@@ -235,7 +235,7 @@ pub fn discover_plugin_dirs<P: AsRef<std::path::Path>>(
 /// `DEFAULT_RUNTIME_ABI_VERSION` when the manifest is absent, unparseable, or
 /// omits the field. Returns the string the codegen will write verbatim into
 /// the `clean.abi_version` custom section.
-/// See `foundation/spec/plugins/contracts/runtime-abi.md` §4–§5.
+/// See `foundation/spec/framework/contracts/runtime-abi.md` §4–§5.
 pub fn resolve_plugin_abi_version_for_path(entry_path: &std::path::Path) -> String {
     use plugins::plugin_abi::DEFAULT_RUNTIME_ABI_VERSION;
 

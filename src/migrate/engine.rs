@@ -2121,15 +2121,6 @@ fn apply(source: &str, origin: &[usize], groups: Vec<Group>) -> (String, Vec<usi
     (out, out_origin, changes)
 }
 
-/// Whether a path looks like a plugin's source (`<plugin>/src/*.cln` next
-/// to a `plugin.toml`).
-pub fn is_plugin_source(path: &Path) -> bool {
-    path.parent()
-        .filter(|dir| dir.file_name().is_some_and(|n| n == "src"))
-        .and_then(Path::parent)
-        .is_some_and(|plugin| plugin.join("plugin.toml").is_file())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

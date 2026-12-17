@@ -5,7 +5,7 @@
 //! Also covers CLIENT_MODULE_LEAK: server-only bridge imports must not appear
 //! in frontend.wasm when the functions that use them are unreachable from _start.
 //!
-//! Spec reference: `foundation/spec/plugins/frame-ui-semantics.md` §UI-B009.
+//! Spec reference: `foundation/docs/libraries/ui.md` §UI-B009.
 
 use std::path::PathBuf;
 use tempfile::TempDir;

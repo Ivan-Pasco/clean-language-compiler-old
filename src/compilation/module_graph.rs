@@ -28,9 +28,6 @@ pub struct ModuleGraph {
     /// Adjacency list: module -> modules it imports
     dependencies: BTreeMap<CompilationModuleId, Vec<CompilationModuleId>>,
 
-    /// Reverse adjacency list: module -> modules that import it
-    dependents: BTreeMap<CompilationModuleId, Vec<CompilationModuleId>>,
-
     /// All edges with their source locations
     edges: Vec<DependencyEdge>,
 
@@ -51,7 +48,6 @@ impl ModuleGraph {
     pub fn add_module(&mut self, id: CompilationModuleId) {
         self.nodes.insert(id);
         self.dependencies.entry(id).or_default();
-        self.dependents.entry(id).or_default();
     }
 
     /// Name a module for diagnostics, e.g. `utils (src/utils.cln)`.
@@ -80,8 +76,6 @@ impl ModuleGraph {
         // Add to adjacency lists
         self.dependencies.entry(from).or_default().push(to);
 
-        self.dependents.entry(to).or_default().push(from);
-
         // Store the edge with location
         self.edges.push(DependencyEdge { from, to, location });
     }
@@ -89,14 +83,6 @@ impl ModuleGraph {
     /// Get the dependencies of a module (modules it imports)
     pub fn get_dependencies(&self, id: CompilationModuleId) -> &[CompilationModuleId] {
         self.dependencies
-            .get(&id)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
-    }
-
-    /// Get the dependents of a module (modules that import it)
-    pub fn get_dependents(&self, id: CompilationModuleId) -> &[CompilationModuleId] {
-        self.dependents
             .get(&id)
             .map(|v| v.as_slice())
             .unwrap_or(&[])
@@ -297,7 +283,6 @@ mod tests {
 
         assert_eq!(graph.module_count(), 2);
         assert_eq!(graph.get_dependencies(main), &[utils]);
-        assert_eq!(graph.get_dependents(utils), &[main]);
     }
 
     #[test]

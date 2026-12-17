@@ -203,9 +203,6 @@ pub struct MirLocal {
     /// Variable type
     pub local_type: MirType,
 
-    /// Whether this local is mutable
-    pub is_mutable: bool,
-
     /// Source location
     pub location: SourceLocation,
 }
@@ -224,9 +221,6 @@ pub struct MirGlobal {
 
     /// Initial value (for constants)
     pub initializer: Option<MirConstant>,
-
-    /// Whether this global is mutable
-    pub is_mutable: bool,
 
     /// Source location
     pub location: SourceLocation,

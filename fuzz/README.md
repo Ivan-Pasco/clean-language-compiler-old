@@ -35,7 +35,7 @@ and reduce them with `cargo +nightly fuzz tmin`.
 
 These targets are not run on every push (libfuzzer requires nightly and the
 job is open-ended). They are intended for the nightly scheduled job —
-see `.github/workflows/fuzz.yml` (when added) or run them manually on
+see `.github/workflows/fuzz.yml`, or run them manually on
 machines with spare time before a release.
 
 ## Adding a target

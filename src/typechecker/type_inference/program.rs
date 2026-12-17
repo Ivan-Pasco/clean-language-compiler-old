@@ -136,7 +136,6 @@ impl<'a> TypeInference<'a> {
                         name: p.name.clone(),
                         param_type: self.hir_type_to_concrete(&p.param_type),
                         default_value: None,
-                        is_variadic: false,
                         location: p.location.clone(),
                     })
                     .collect(),

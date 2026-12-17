@@ -2123,7 +2123,7 @@ The static-call pattern (`Auth.register(...)`) avoids the issue entirely.
 If you ever need an instance, pick a name the plugins don't own:
 `authentication`, `database`, `httpClient`, `httpRequest`, `appState`.
 
-## 6. Forbidden Patterns (will become structural errors)
+## 6. Forbidden Patterns
 
 | Code | Violation |
 |---|---|
@@ -2143,8 +2143,9 @@ If you ever need an instance, pick a name the plugins don't own:
 | `FRAME-DATA-E030` | In a project, the entity is not in `app/entities/T.cln` or the companion not in `app/data/TData.cln` |
 | `FRAME-DATA-E021` | Removed v1 block form (`Model.insert:`, `Model.update:`, `Model.delete:`, `Model.upsert:`, `Model.insert_id:`) — use `Database.save` / `Database.delete` |
 
-(Error codes are reserved but not yet enforced. They will be promoted to
-warnings, then to hard errors, over the v0.31–v0.33 release window.)
+(The `DATA*` and `FRAME-DATA-*` rows are compile errors. The `E-STRUCT-*` and
+`W-STRUCT-*` rows are conventions of this guide: the compiler does not check
+them.)
 
 ## 7. Growth Path — Don't Pre-Create Folders
 
@@ -2893,7 +2894,7 @@ fn tool_format(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcRespon
     )
 }
 
-/// Format Clean Language source:
+/// Format Clean Language source (also used by the language server):
 /// - Normalize line endings to \n
 /// - Convert space indentation to tabs, one tab per indentation step. The
 ///   step is the file's own unit (the greatest common divisor of its
@@ -2902,7 +2903,7 @@ fn tool_format(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcRespon
 /// - Trim trailing whitespace from each line
 /// - Ensure single newline at end of file
 /// - Remove consecutive blank lines (max 1)
-fn format_clean_source(source: &str) -> String {
+pub fn format_clean_source(source: &str) -> String {
     fn gcd(a: usize, b: usize) -> usize {
         if b == 0 {
             a
@@ -4795,6 +4796,35 @@ description = "demo"
         assert!(
             failures.is_empty(),
             "quick reference blocks do not compile:\n{}",
+            failures.join("\n=====\n")
+        );
+    }
+
+    /// Every example `list_examples` serves compiles: an assistant copies
+    /// them as known-good code.
+    #[test]
+    fn list_examples_programs_compile() {
+        assert!(!EXAMPLES.is_empty(), "no examples embedded");
+        let failures: Vec<String> = EXAMPLES
+            .iter()
+            .filter_map(|(name, source)| {
+                crate::type_check_with_external_plugins(source, name)
+                    .err()
+                    .map(|errors| {
+                        format!(
+                            "{name}:\n{}",
+                            errors
+                                .iter()
+                                .map(|e| e.to_string())
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        )
+                    })
+            })
+            .collect();
+        assert!(
+            failures.is_empty(),
+            "examples do not compile:\n{}",
             failures.join("\n=====\n")
         );
     }

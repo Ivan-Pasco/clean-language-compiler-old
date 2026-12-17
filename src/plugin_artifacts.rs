@@ -1,6 +1,6 @@
 //! Plugin artifact orchestration — Plugin Contracts v2 (RFC Accepted 2026-06-09).
 //!
-//! See `foundation/spec/plugins/contracts/artifacts.md`.
+//! See `foundation/spec/framework/contracts/artifacts.md`.
 //!
 //! Reads `[[artifacts]]` declarations from loaded plugins, evaluates each
 //! entry's `required_when` predicate against the current build state, and

@@ -966,7 +966,7 @@ fn state_init_prefix(start: &HirFunction, state: Option<&HirStateBlock>) -> Vec<
 /// `frontend.wasm` build. Used by `compile_multi_file_client_mode`.
 ///
 /// Heuristics, derived from the canonical app structure
-/// (`foundation/spec/plugins/frame-ui-semantics.md` §UI-S007):
+/// (`foundation/docs/libraries/ui.md` §UI-S007):
 ///   - synthetic `__page_routes_generated` module → server-only
 ///   - file path contains `/server/`, `/backend/`, `/api/`, `/pages/`, or `routes` → server-only
 ///   - files in `app/auth/` → server-only: auth configuration (sessions, JWT,

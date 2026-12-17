@@ -108,10 +108,11 @@ scripts/framework_gate.sh --framework ../clean-framework \
 ```
 
 When waiting for CI, watch the `Release Clean Language Compiler` run for the
-tag. The other workflows also run: `CI`, `Architecture Guards`, `.cln corpus`,
-`Coverage`, `Framework gate`, `regression pins` (pushes to main) and
-`JSON property tests` (pull requests touching codegen/JSON). Only `fuzz.yml`
-and `nightly.yml` are disabled (their schedules are commented out).
+tag. It publishes only when its own copies of the test suite, the regression
+pins, the architecture guards and the framework gate pass. On pushes to main
+`CI`, `Architecture Guards`, `Framework gate` and `regression pins` also run;
+`fuzz.yml` and `nightly.yml` run every night. `Coverage` and
+`JSON property tests` are switched off in the repository's Actions settings.
 
 ## Rules
 

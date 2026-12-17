@@ -5,7 +5,7 @@
 //! separate plugin loader tests — here we just verify the CLI wrapper
 //! (argument parse, validation, banner, thread-local install) does what the
 //! prompt spec requires. See prompt 69218d10 and
-//! `foundation/spec/plugins/plugin-contract.md` §11.
+//! `foundation/spec/framework/plugin-contract.md` §11.
 
 use std::path::PathBuf;
 use std::process::Command;

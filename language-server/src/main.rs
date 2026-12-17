@@ -25,19 +25,16 @@ use tracing::{debug, info, warn};
 mod completion;
 mod diagnostics;
 mod formatting;
-mod grammar_generator;
 mod hover;
+mod language;
 
 use completion::CompletionProvider;
 use diagnostics::DiagnosticsProvider;
 use formatting::FormattingProvider;
-pub use grammar_generator::GrammarGenerator;
 use hover::HoverProvider;
 
 #[derive(Debug)]
 struct TextDocumentItem {
-    #[allow(dead_code)]
-    uri: Url,
     text: Rope,
     version: i32,
 }
@@ -49,11 +46,7 @@ struct Backend {
     diagnostics_provider: Arc<DiagnosticsProvider>,
     hover_provider: Arc<HoverProvider>,
     formatting_provider: Arc<FormattingProvider>,
-    /// Plugin registry for dynamic DSL support (WASM plugins)
-    #[allow(dead_code)]
-    plugin_registry: Arc<PluginRegistry>,
     /// Language registry for static plugin definitions (plugin.toml)
-    #[allow(dead_code)]
     language_registry: Arc<LanguageRegistry>,
 }
 
@@ -83,7 +76,6 @@ impl LanguageServer for Backend {
                 definition_provider: Some(OneOf::Left(true)),
                 references_provider: Some(OneOf::Left(true)),
                 document_formatting_provider: Some(OneOf::Left(true)),
-                document_range_formatting_provider: Some(OneOf::Left(true)),
                 code_action_provider: Some(CodeActionProviderCapability::Simple(true)),
                 semantic_tokens_provider: Some(
                     SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(
@@ -167,7 +159,6 @@ impl LanguageServer for Backend {
         debug!("Document opened: {}", params.text_document.uri);
 
         let document = TextDocumentItem {
-            uri: params.text_document.uri.clone(),
             text: Rope::from_str(&params.text_document.text),
             version: params.text_document.version,
         };
@@ -299,27 +290,6 @@ impl LanguageServer for Backend {
         }
     }
 
-    async fn range_formatting(
-        &self,
-        params: DocumentRangeFormattingParams,
-    ) -> Result<Option<Vec<TextEdit>>> {
-        debug!(
-            "Range formatting requested for: {}",
-            params.text_document.uri
-        );
-
-        if let Some(document) = self.documents.get(&params.text_document.uri) {
-            let edits = self
-                .formatting_provider
-                .format_range(&document.text, &params.range, &params.options)
-                .await;
-
-            Ok(edits)
-        } else {
-            Ok(None)
-        }
-    }
-
     async fn code_action(&self, params: CodeActionParams) -> Result<Option<CodeActionResponse>> {
         debug!("Code action requested for: {}", params.text_document.uri);
 
@@ -393,64 +363,6 @@ impl Backend {
             diagnostics_provider,
             hover_provider,
             formatting_provider: Arc::new(FormattingProvider::new()),
-            plugin_registry,
-            language_registry,
-        }
-    }
-
-    /// Create a backend with specific registries
-    #[allow(dead_code)]
-    fn with_registries(
-        client: Client,
-        plugin_registry: Arc<PluginRegistry>,
-        language_registry: Arc<LanguageRegistry>,
-    ) -> Self {
-        let completion_provider = Arc::new(CompletionProvider::with_language_registry(
-            Arc::clone(&plugin_registry),
-            Arc::clone(&language_registry),
-        ));
-
-        let hover_provider = Arc::new(HoverProvider::with_language_registry(
-            Arc::clone(&plugin_registry),
-            Arc::clone(&language_registry),
-        ));
-
-        let diagnostics_provider = Arc::new(DiagnosticsProvider::new());
-
-        Self {
-            client,
-            documents: Arc::new(DashMap::new()),
-            completion_provider,
-            diagnostics_provider,
-            hover_provider,
-            formatting_provider: Arc::new(FormattingProvider::new()),
-            plugin_registry,
-            language_registry,
-        }
-    }
-
-    /// Create a backend with a specific plugin registry (legacy method)
-    #[allow(dead_code)]
-    fn with_plugins(client: Client, registry: Arc<PluginRegistry>) -> Self {
-        let language_registry = Arc::new(LanguageRegistry::new());
-
-        let completion_provider = Arc::new(CompletionProvider::with_language_registry(
-            Arc::clone(&registry),
-            Arc::clone(&language_registry),
-        ));
-        let hover_provider = Arc::new(HoverProvider::with_language_registry(
-            Arc::clone(&registry),
-            Arc::clone(&language_registry),
-        ));
-
-        Self {
-            client,
-            documents: Arc::new(DashMap::new()),
-            completion_provider,
-            diagnostics_provider: Arc::new(DiagnosticsProvider::new()),
-            hover_provider,
-            formatting_provider: Arc::new(FormattingProvider::new()),
-            plugin_registry: registry,
             language_registry,
         }
     }

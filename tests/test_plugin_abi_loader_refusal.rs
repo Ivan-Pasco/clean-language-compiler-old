@@ -12,7 +12,7 @@
 //! pulling in `wasm-encoder` for a hand-crafted module: the patches are tiny
 //! and keep the fixtures faithful to real compiler output.
 //!
-//! See `foundation/spec/plugins/contracts/runtime-abi.md` §4–§5.
+//! See `foundation/spec/framework/contracts/runtime-abi.md` §4–§5.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -216,7 +216,7 @@ fn loader_refuses_mismatched_stamp_with_actionable_error() {
         msg
     );
     assert!(
-        msg.contains("foundation/spec/plugins/contracts/runtime-abi.md"),
+        msg.contains("foundation/spec/framework/contracts/runtime-abi.md"),
         "error must point at the runtime-abi spec: {}",
         msg
     );

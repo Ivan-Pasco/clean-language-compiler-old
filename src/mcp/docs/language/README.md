@@ -25,7 +25,7 @@
 - [Functions](functions.md) — declaration, parameters, return values
 - [Modules and imports](modules.md) — file-level imports and library scope
 - [Error handling](errors.md) — `onError` and error propagation
-- [Asynchronous programming](async.md) — `start`, `later`, `background`
+- [Deferred calls](deferred-calls.md) — `start`, `later`, `background`
 - [State management](state.md) — declaration, mutation, observation
 - [Testing](testing.md) — the `tests:` block
 - [AI integration](ai.md) — `spec`, `source:`

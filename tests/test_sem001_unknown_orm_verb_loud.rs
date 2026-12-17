@@ -68,7 +68,6 @@ class User
     let config = MultiFileCompilerConfig {
         search_paths: vec![],
         opt_level: 0,
-        debug: false,
         plugin_registry: Some(Arc::new(registry)),
         release_mode: false,
         client_mode: false,

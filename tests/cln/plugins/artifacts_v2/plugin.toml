@@ -1,7 +1,7 @@
 [plugin]
 name = "test.artifacts_v2"
 version = "1.0.0"
-description = "Phase B [[artifacts]] manifest declaration — see foundation/spec/plugins/contracts/artifacts.md §2."
+description = "Phase B [[artifacts]] manifest declaration — see foundation/spec/framework/contracts/artifacts.md §2."
 
 [compatibility]
 abi_version = "1.0.0"

@@ -40,7 +40,6 @@ pub(crate) async fn handle_serve(
             target: "server".to_string(),
             memory_tier: None,
             release: false,
-            strict_hosts: false,
             emit_heap_probes: false,
             emit_bridge_probes: false,
             plugin_override: Vec::new(),

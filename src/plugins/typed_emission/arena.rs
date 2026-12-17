@@ -281,7 +281,7 @@ pub struct EmitArena {
     /// (`_emit_function`, `_emit_class_full`, `_emit_stmt_from_source`, etc.)
     /// check this at entry and refuse with PLUGIN018 when called from
     /// `AssembleTyped` — see
-    /// `foundation/spec/plugins/contracts/assemble.md` §6.2. Set once by the
+    /// `foundation/spec/framework/contracts/assemble.md` §6.2. Set once by the
     /// constructor and never mutated.
     slot: EmitSlot,
 
@@ -298,7 +298,7 @@ pub struct EmitArena {
     /// entry. Consumed by `wasm_adapter.rs::call_assemble_typed` to build the
     /// returned `AssembleOutput.transformed_sources`; the compilation pipeline
     /// then applies them in `multi_file_compiler.rs` before HIR/semantic
-    /// analysis. See `foundation/spec/plugins/contracts/assemble.md` §6.1.
+    /// analysis. See `foundation/spec/framework/contracts/assemble.md` §6.1.
     pub transformed_sources: Vec<crate::plugins::plugin_abi::TransformedSource>,
 
     /// Where code parsed by `_emit_stmt_from_source` / `_emit_expr_from_source`
@@ -314,7 +314,7 @@ pub struct EmitArena {
 /// Set by the constructor and never mutated. Structural bridges check this at
 /// entry so they can refuse with `PLUGIN018 AssembleTypedIllegalBridge` when
 /// called from `AssembleTyped`. See
-/// `foundation/spec/plugins/contracts/assemble.md` §6 for the full contract.
+/// `foundation/spec/framework/contracts/assemble.md` §6 for the full contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmitSlot {
     /// Normal expansion — `expand_block_typed` or any lifecycle slot from
@@ -334,7 +334,7 @@ impl EmitArena {
     /// Construct a fresh arena for the `assemble_typed` slot.
     /// Structural bridges refuse with PLUGIN018 when they see this slot; only
     /// `_inject_source_file` is legal. See
-    /// `foundation/spec/plugins/contracts/assemble.md`.
+    /// `foundation/spec/framework/contracts/assemble.md`.
     pub fn new_assemble_typed(ctx_handle: i32) -> Self {
         Self::new_for_slot(ctx_handle, EmitSlot::AssembleTyped)
     }
@@ -378,12 +378,12 @@ impl EmitArena {
     /// trip the sticky-error flag, and return the caller's error sentinel
     /// (typically 0 for handle-returning bridges, 1 for status-returning
     /// bridges — the caller passes its own convention).
-    /// See `foundation/spec/plugins/contracts/assemble.md` §6.2.
+    /// See `foundation/spec/framework/contracts/assemble.md` §6.2.
     pub fn refuse_in_assemble_typed(&mut self, bridge: &'static str, err_return: i32) -> i32 {
         let msg = format!(
             "{} is not legal inside assemble_typed — only _inject_source_file and \
              _transform_source_file are permitted. \
-             See foundation/spec/plugins/contracts/assemble.md §6.2.",
+             See foundation/spec/framework/contracts/assemble.md §6.2.",
             bridge
         );
         self.emit_diagnostic(EmitDiagnostic {

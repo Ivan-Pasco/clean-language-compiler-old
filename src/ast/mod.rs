@@ -491,7 +491,7 @@ pub enum Expression {
     /// This variant MUST be expanded by the plugin expander before reaching the HIR builder.
     /// If it reaches HIR construction, the HIR builder will emit a `SEM001` diagnostic.
     ///
-    /// Grammar: `foundation/spec/plugins/frame-data.ebnf` `query_expression`
+    /// Grammar: `foundation/spec/framework/grammar/frame-data.ebnf` `query_expression`
     OrmQuery {
         /// The model name, e.g. `"User"`
         model: String,

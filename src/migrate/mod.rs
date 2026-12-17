@@ -41,13 +41,6 @@ pub struct Options {
     pub rule: Option<String>,
 }
 
-/// The result for one file.
-#[derive(Debug, Clone)]
-pub struct FileReport {
-    pub path: PathBuf,
-    pub outcome: Outcome,
-}
-
 /// Folders never searched for files. `archive` holds retired documents and
 /// code kept for history (e.g. `foundation/docs/archive/`, the retired
 /// specification): they show removed forms on purpose.
@@ -354,18 +347,43 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
             changed_files += 1;
             change_count += outcome.changes.len();
             if options.write && (outcome.source != text || !outcome.new_files.is_empty()) {
-                for (new_path, content) in &outcome.new_files {
+                // The new files are written first, and only when all of
+                // them can be: the source is rewritten (or removed) after
+                // its content is safely on disk, never before.
+                let mut blocked = false;
+                for (new_path, _) in &outcome.new_files {
                     if new_path.exists() {
                         eprintln!("{}: exists already, not overwritten", new_path.display());
-                        *todos += 1;
-                        continue;
+                        blocked = true;
                     }
-                    if let Some(dir) = new_path.parent() {
-                        let _ = std::fs::create_dir_all(dir);
+                }
+                let mut written: Vec<&Path> = Vec::new();
+                if !blocked {
+                    for (new_path, content) in &outcome.new_files {
+                        let result = match new_path.parent() {
+                            Some(dir) => std::fs::create_dir_all(dir),
+                            None => Ok(()),
+                        }
+                        .and_then(|()| std::fs::write(new_path, content));
+                        match result {
+                            Ok(()) => written.push(new_path),
+                            Err(e) => {
+                                eprintln!("{}: cannot write: {e}", new_path.display());
+                                blocked = true;
+                                break;
+                            }
+                        }
                     }
-                    if let Err(e) = std::fs::write(new_path, content) {
-                        eprintln!("{}: cannot write: {e}", new_path.display());
+                }
+                if blocked {
+                    for path in written {
+                        if let Err(e) = std::fs::remove_file(path) {
+                            eprintln!("{}: cannot remove: {e}", path.display());
+                        }
                     }
+                    eprintln!("{shown}: left unchanged");
+                    *todos += 1;
+                    return false;
                 }
                 let result = if outcome.remove {
                     std::fs::remove_file(path)
@@ -374,6 +392,8 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
                 };
                 if let Err(e) = result {
                     eprintln!("{shown}: cannot write: {e}");
+                    *todos += 1;
+                    return false;
                 }
                 return true;
             }
@@ -395,7 +415,9 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(path) else {
+                // Counted, so an unreadable file is never reported as done.
                 eprintln!("{}: cannot read", path.display());
+                round_todos += 1;
                 continue;
             };
             let outcome = migrate_file_text(path, &text, options.rule.as_deref());
@@ -513,5 +535,49 @@ mod collect_files_tests {
             !files.iter().any(|f| f.ends_with("retired.md")),
             "{files:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+
+    /// A model file is only removed once every file its content moved to is
+    /// on disk. Here one target exists already, so nothing may be lost.
+    #[test]
+    fn a_model_is_kept_when_one_of_its_new_files_cannot_be_written() {
+        let root = std::env::temp_dir().join(format!("cln_migrate_keep_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let model = root.join("app/data/models/Note.cln");
+        let entity = root.join("app/entities/Note.cln");
+        std::fs::create_dir_all(model.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(entity.parent().unwrap()).unwrap();
+        let source = "libraries: data\n\n// Note model\ndata Note:\n\tfields:\n\t\tinteger id primary generated\n\t\tstring title required\n";
+        std::fs::write(&model, source).unwrap();
+        std::fs::write(&entity, "// written by hand\n").unwrap();
+
+        let code = run(
+            std::slice::from_ref(&model),
+            &Options {
+                write: true,
+                rule: None,
+            },
+        );
+        let model_after = std::fs::read_to_string(&model).ok();
+        let entity_after = std::fs::read_to_string(&entity).unwrap();
+        let data_file_written = root.join("app/data/NoteData.cln").exists();
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_eq!(entity_after, "// written by hand\n");
+        assert_eq!(
+            model_after.as_deref(),
+            Some(source),
+            "the model must stay as it was: its entity could not be written"
+        );
+        assert!(
+            !data_file_written,
+            "no part of the split may be written when another part cannot"
+        );
+        assert_eq!(code, 2, "a blocked write is a to-do left by --write");
     }
 }

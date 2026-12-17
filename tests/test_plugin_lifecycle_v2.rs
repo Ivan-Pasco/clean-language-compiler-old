@@ -18,7 +18,7 @@
 //!   4. Both produced plugin.wasms carry the cycle-1 `clean.abi_version`
 //!      stamp the loader accepts.
 //!
-//! See foundation/spec/plugins/contracts/lifecycle.md §2 + §6 ("compatibility
+//! See foundation/spec/framework/contracts/lifecycle.md §2 + §6 ("compatibility
 //! with v1.0.0").
 
 use std::path::{Path, PathBuf};

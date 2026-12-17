@@ -1,7 +1,7 @@
 [plugin]
 name = "test.lifecycle_v2"
 version = "1.0.0"
-description = "v2 plugin (declares [lifecycle]) — pairs with the v1 variant for Phase B equivalence tests. See foundation/spec/plugins/contracts/lifecycle.md §2."
+description = "v2 plugin (declares [lifecycle]) — pairs with the v1 variant for Phase B equivalence tests. See foundation/spec/framework/contracts/lifecycle.md §2."
 
 [compatibility]
 abi_version = "1.0.0"

@@ -59,7 +59,6 @@ pub const PAIRS_VAL_OFFSET: u32 = 4;
 ///   - every host that builds or reads a list (MEMORY_MODEL.md)
 pub const LIST_LENGTH_OFFSET: u32 = 0;
 pub const LIST_DATA_PTR_OFFSET: u32 = 8;
-pub const LIST_DATA_OFFSET: u32 = 16; // Inline elements of a new list
 pub const LIST_ELEMENT_SIZE_I32: u32 = 4;
 
 /// Global variable indices.

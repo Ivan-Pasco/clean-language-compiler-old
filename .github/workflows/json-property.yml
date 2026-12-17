@@ -17,7 +17,6 @@ on:
   pull_request:
     paths:
       - 'src/stdlib/json_class.rs'
-      - 'src/stdlib/json/**'
       - 'src/codegen/**'
       - 'src/mir/**'
       - 'src/hir/**'
@@ -29,7 +28,6 @@ on:
     branches: [ main ]
     paths:
       - 'src/stdlib/json_class.rs'
-      - 'src/stdlib/json/**'
       - 'src/codegen/**'
       - 'src/mir/**'
       - 'src/hir/**'
@@ -37,10 +35,10 @@ on:
       - 'tests/cln/stdlib/json/**'
       - 'tests/cln/bugfixes/json_*.cln'
       - '.github/workflows/json-property.yml'
-  # disabled 2026-08-19 — repo retired, see new Clean Language project
-  # schedule:
-  #   # 04:17 UTC daily — 1h after the fuzz nightly so they don't share a runner pool.
-  #   - cron: '17 4 * * *'
+  # Re-enabled 2026-12-17: the old toolchain is back in maintenance use.
+  schedule:
+    # 04:17 UTC daily — 1h after the fuzz nightly so they don't share a runner pool.
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 env:

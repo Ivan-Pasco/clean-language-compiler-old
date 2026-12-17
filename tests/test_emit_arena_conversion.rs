@@ -8,7 +8,7 @@
 //!    Clean source by joining captured source-origin strings.
 //!  - 0.33.38 (this landing) removes the fallback and replaces it with
 //!    the `_inject_source_file` bridge specified in
-//!    `foundation/spec/plugins/contracts/assemble.md`. Structural bridges
+//!    `foundation/spec/framework/contracts/assemble.md`. Structural bridges
 //!    called from `assemble_typed` now refuse with PLUGIN018 at the
 //!    bridge entry.
 //!

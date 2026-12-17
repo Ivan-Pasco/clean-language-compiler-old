@@ -294,9 +294,6 @@ impl HirBuilder {
                     Self::rewrite_call_arg_concats_in_expression(elem);
                 }
             }
-            HirExpression::Cast { expression, .. } => {
-                Self::rewrite_call_arg_concats_in_expression(expression);
-            }
             HirExpression::BinaryOp { left, right, .. } => {
                 Self::rewrite_call_arg_concats_in_expression(left);
                 Self::rewrite_call_arg_concats_in_expression(right);

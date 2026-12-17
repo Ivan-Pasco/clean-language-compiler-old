@@ -24,7 +24,7 @@ use wasm_encoder::{Function as WasmFunction, Instruction, ValType};
 /// active host (CLIENT_BUILD_ENTRY_LEAK).
 ///
 /// Bridges with no `hosts` field are treated as cross-host (Phase C compat):
-/// see `foundation/spec/plugins/contracts/bridge-host-classes.md` §6.2.
+/// see `foundation/spec/framework/contracts/bridge-host-classes.md` §6.2.
 fn bridge_is_host_mismatched(host_class: Option<&str>, bridge_hosts: Option<&[String]>) -> bool {
     let host_class = match host_class {
         Some(h) => h,
@@ -1159,7 +1159,7 @@ impl MirCodeGenerator<'_> {
         // ("1.0.0"), with no length prefix or JSON wrapping — the loader
         // (Phase B cycle 2) reads it directly as &str. Section name uses
         // dotted form `clean.abi_version` per
-        // foundation/spec/plugins/contracts/runtime-abi.md §4.
+        // foundation/spec/framework/contracts/runtime-abi.md §4.
         if let Some(ref ver) = self.abi_version {
             let custom = wasm_encoder::CustomSection {
                 name: std::borrow::Cow::Borrowed("clean.abi_version"),
@@ -1190,7 +1190,7 @@ impl MirCodeGenerator<'_> {
     /// - every reachable bridge accepts `"all"` or the current host class.
     ///
     /// Bridges with no `hosts` field are skipped (Phase C compatibility per
-    /// `foundation/spec/plugins/contracts/bridge-host-classes.md` §6.2 — third
+    /// `foundation/spec/framework/contracts/bridge-host-classes.md` §6.2 — third
     /// party plugins haven't migrated yet). When Phase D lands, missing
     /// `hosts` will become a deprecation warning at plugin load.
     pub(super) fn check_bridge_host_classes(
@@ -1231,7 +1231,7 @@ impl MirCodeGenerator<'_> {
                 "bridge function `{}` is declared for hosts {:?}, \
                  but this build targets host class `{}`. \
                  Calling this function on the wrong host will fail at runtime. \
-                 See foundation/spec/plugins/contracts/bridge-host-classes.md §6.",
+                 See foundation/spec/framework/contracts/bridge-host-classes.md §6.",
                 bridge.name, hosts, host_class
             );
             diagnostics.push(CompilerError::Validation {
@@ -1262,7 +1262,7 @@ impl MirCodeGenerator<'_> {
     /// return `Some("browser")`. Otherwise return `None` so the caller can
     /// fall back to the historical `server` default. Bridges without a
     /// `hosts` field are treated as unconstrained (Phase C compatibility per
-    /// `foundation/spec/plugins/contracts/bridge-host-classes.md` §6.2).
+    /// `foundation/spec/framework/contracts/bridge-host-classes.md` §6.2).
     pub(crate) fn infer_host_class_from_mir(&self, mir_program: &MirProgram) -> Option<String> {
         let reachable = self.collect_all_called_names_from_mir(mir_program);
 
@@ -2518,7 +2518,7 @@ impl MirCodeGenerator<'_> {
 
         for stub in stubs {
             let body: Vec<Instruction> = match stub.wasm_return {
-                None | Some(WasmType::Unit) => Vec::new(),
+                None => Vec::new(),
                 Some(WasmType::I32) => vec![Instruction::I32Const(0)],
                 Some(WasmType::I64) => vec![Instruction::I64Const(0)],
                 Some(WasmType::F32) => vec![Instruction::F32Const(0.0)],
@@ -2569,7 +2569,6 @@ impl MirCodeGenerator<'_> {
             BuiltinType::Boolean => WasmType::I32,
             BuiltinType::Void => WasmType::I32,
             BuiltinType::List(_) => WasmType::I32,
-            BuiltinType::Matrix(_) => WasmType::I32,
             BuiltinType::Pairs(_, _) => WasmType::I32,
             BuiltinType::Any => WasmType::I32,
             BuiltinType::Handler => WasmType::I32,

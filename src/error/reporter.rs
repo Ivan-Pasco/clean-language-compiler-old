@@ -21,8 +21,6 @@ pub struct Colors {
     pub cyan: &'static str,
     pub magenta: &'static str,
     pub bright_red: &'static str,
-    pub bright_yellow: &'static str,
-    pub bright_blue: &'static str,
     pub dim: &'static str,
 }
 
@@ -41,8 +39,6 @@ impl Colors {
                 cyan: "\x1b[36m",
                 magenta: "\x1b[35m",
                 bright_red: "\x1b[91m",
-                bright_yellow: "\x1b[93m",
-                bright_blue: "\x1b[94m",
                 dim: "\x1b[2m",
             }
         } else {
@@ -56,8 +52,6 @@ impl Colors {
                 cyan: "",
                 magenta: "",
                 bright_red: "",
-                bright_yellow: "",
-                bright_blue: "",
                 dim: "",
             }
         }
@@ -91,15 +85,6 @@ impl ErrorReporter {
             max_suggestions: 5,
             indent: "  ".to_string(),
         }
-    }
-
-    /// Report a single error with full formatting
-    pub fn report_error(
-        &self,
-        error: &CompilerError,
-        source_code: Option<&str>,
-    ) -> Result<(), io::Error> {
-        self.write_error(&mut io::stderr(), error, source_code)
     }
 
     fn write_error(
@@ -190,9 +175,6 @@ impl ErrorReporter {
                 },
                 c.blue,
             ),
-            CompilerError::LexError(lex_error) => {
-                return writeln!(writer, "Lexical error: {}", lex_error);
-            }
             CompilerError::PluginError { message, location } => {
                 let code = error.code().unwrap_or_default();
                 // The code is printed once, in the brackets.
@@ -578,7 +560,6 @@ impl ErrorReporter {
                 CompilerError::Runtime { .. } => "runtime",
                 CompilerError::Validation { .. } => "validation",
                 CompilerError::Module { .. } => "module",
-                CompilerError::LexError(_) => "lexical",
                 CompilerError::PluginError { .. } => "plugin",
             };
 
@@ -600,12 +581,6 @@ impl ErrorReporter {
         }
 
         Ok(())
-    }
-}
-
-impl Default for ErrorReporter {
-    fn default() -> Self {
-        Self::new(true) // Use colors by default
     }
 }
 

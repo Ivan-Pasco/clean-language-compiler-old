@@ -1,6 +1,6 @@
 // Example — Clean Language `can` (capabilities) with runtime dispatch
 //
-// Demonstrates: capability declaration with a default body, two classes
+// Demonstrates: a capability declaration (signatures only), two classes
 // claiming it, and dynamic dispatch through a capability-typed parameter.
 
 start:
@@ -18,14 +18,13 @@ start:
 	print("done")
 
 can Draw:
-	draw()
+	void draw()
 	string label()
-		return "shape"
 
 class Circle can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("○ circle")
 			string label()
 				return "circle"
@@ -33,9 +32,11 @@ class Circle can Draw
 class Square can Draw
 	functions:
 		public:
-			draw()
+			void draw()
 				print("□ square")
+			string label()
+				return "square"
 
 functions:
-	render(Draw shape)
+	void render(Draw shape)
 		shape.draw()

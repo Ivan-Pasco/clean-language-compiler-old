@@ -640,7 +640,7 @@ impl PluginRegistry {
 
     /// Plugin Contracts v2 — invoke a lifecycle slot across every registered
     /// plugin in load order and return the contributed code per plugin.
-    /// See foundation/spec/plugins/contracts/lifecycle.md §2, §3.
+    /// See foundation/spec/framework/contracts/lifecycle.md §2, §3.
     ///
     /// Each plugin sees a fresh snapshot of the shared per-build state taken
     /// just before dispatch, so reads of `frame.ui:components` etc. reflect
@@ -707,7 +707,7 @@ impl PluginRegistry {
     /// loaded plugin's `[bridge.functions.callback]` blocks. Used to populate
     /// the `callbacks` field in `build-manifest.json` so hosts can read the
     /// dispatch contract without re-parsing every plugin.toml.
-    /// See foundation/spec/plugins/contracts/bridge-host-classes.md §4.
+    /// See foundation/spec/framework/contracts/bridge-host-classes.md §4.
     pub fn callback_contracts(&self) -> Vec<crate::build_manifest::CallbackContract> {
         let mut out = Vec::new();
         for (declaring_plugin, manifest) in &self.manifests {
@@ -1505,7 +1505,7 @@ impl PluginRegistryBuilder {
         // For each [bridge.functions.callback] block:
         //   1. plugin_target must reference a loaded plugin (PLUGIN021).
         //   2. (bridge_function, purpose) must not collide across plugins (PLUGIN022).
-        // See foundation/spec/plugins/contracts/bridge-host-classes.md §4.
+        // See foundation/spec/framework/contracts/bridge-host-classes.md §4.
         //
         // "Loaded" includes plugins that supplied a manifest via `add_manifest`
         // even without a corresponding FrameworkPlugin object. The production

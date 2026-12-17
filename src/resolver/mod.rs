@@ -443,13 +443,6 @@ pub enum ResolvedHirExpression {
         location: SourceLocation,
     },
 
-    /// Type cast with resolved expression and target type
-    Cast {
-        expression: Box<ResolvedHirExpression>,
-        target_type: HirType,
-        location: SourceLocation,
-    },
-
     /// Error handling expression (expression onError fallback)
     OnError {
         expression: Box<ResolvedHirExpression>,
@@ -505,7 +498,6 @@ impl ResolvedHirExpression {
             ResolvedHirExpression::Array { location, .. } => location,
             ResolvedHirExpression::Constructor { location, .. } => location,
             ResolvedHirExpression::This { location, .. } => location,
-            ResolvedHirExpression::Cast { location, .. } => location,
             ResolvedHirExpression::OnError { location, .. } => location,
             ResolvedHirExpression::Conditional { location, .. } => location,
             ResolvedHirExpression::BaseCall { location, .. } => location,

@@ -19,7 +19,7 @@ pub struct PluginManifest {
     /// through `[exports].expand` using the v1 string-emission ABI, which
     /// preserves backwards compatibility for every plugin that predates v3.
     ///
-    /// See foundation/spec/plugins/contracts/typed-emission.md §2.1.
+    /// See foundation/spec/framework/contracts/typed-emission.md §2.1.
     #[serde(default)]
     pub blocks: HashMap<String, PluginBlockConfig>,
     /// Bridge functions that the plugin expects the runtime to provide
@@ -44,11 +44,11 @@ pub struct PluginManifest {
     #[serde(default)]
     pub build: PluginBuildMeta,
     /// Plugin lifecycle slot declarations.
-    /// Plugin Contracts v2 — see foundation/spec/plugins/contracts/lifecycle.md.
+    /// Plugin Contracts v2 — see foundation/spec/framework/contracts/lifecycle.md.
     #[serde(default)]
     pub lifecycle: PluginLifecycle,
     /// Side-channel artifacts the plugin declares it produces.
-    /// Plugin Contracts v2 — see foundation/spec/plugins/contracts/artifacts.md.
+    /// Plugin Contracts v2 — see foundation/spec/framework/contracts/artifacts.md.
     #[serde(default)]
     pub artifacts: Vec<PluginArtifact>,
     /// Explicit language-name → bridge-function aliases (`[aliases]`).
@@ -57,7 +57,7 @@ pub struct PluginManifest {
 }
 
 /// Result of resolving the expand dispatch for a single block.
-/// See foundation/spec/plugins/contracts/typed-emission.md §2.1 and §6.
+/// See foundation/spec/framework/contracts/typed-emission.md §2.1 and §6.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlockDispatch {
     /// WASM export name the compiler should call.
@@ -156,13 +156,13 @@ pub struct PluginCompatibility {
     #[serde(default = "default_min_compiler")]
     pub min_compiler_version: String,
     /// Clean Runtime ABI version the plugin's WASM was compiled against.
-    /// Plugin Contracts v2 — see foundation/spec/plugins/contracts/runtime-abi.md.
+    /// Plugin Contracts v2 — see foundation/spec/framework/contracts/runtime-abi.md.
     /// Absent on plugins that predate the versioned ABI; such a plugin loads
     /// against the same bridge surface as every other plugin.
     #[serde(default)]
     pub abi_version: Option<String>,
     /// Highest expansion ABI version the plugin is built against.
-    /// Plugin Contracts v3 — see foundation/spec/plugins/contracts/typed-emission.md §2.1.
+    /// Plugin Contracts v3 — see foundation/spec/framework/contracts/typed-emission.md §2.1.
     ///
     /// Absent or `"1.0.0"`: plugin uses v1 string emission for every block;
     /// the compiler re-parses the returned source. `"3.0.0"`: plugin opts
@@ -202,7 +202,7 @@ impl Default for PluginCompatibility {
 ///
 /// Allows a single plugin to mix v1 (string emission) and v3 (typed emission)
 /// expand entry points on a block-by-block basis. See
-/// foundation/spec/plugins/contracts/typed-emission.md §2.1.
+/// foundation/spec/framework/contracts/typed-emission.md §2.1.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PluginBlockConfig {
     /// WASM export name to call for this block's expansion.
@@ -283,7 +283,7 @@ pub struct PluginExports {
     /// length-prefixed JSON string describing the project context and the
     /// returned pointer is a length-prefixed JSON string containing an array
     /// of diagnostic entries. See
-    /// foundation/spec/plugins/contracts/lint-extension.md.
+    /// foundation/spec/framework/contracts/lint-extension.md.
     #[serde(default)]
     pub lint: Option<String>,
 }
@@ -381,7 +381,7 @@ pub struct BridgeFunction {
     #[serde(default)]
     pub expand_strings: bool,
     /// Host classes the function is available on.
-    /// Plugin Contracts v2 — see foundation/spec/plugins/contracts/bridge-host-classes.md §2.
+    /// Plugin Contracts v2 — see foundation/spec/framework/contracts/bridge-host-classes.md §2.
     /// Allowed values: "all" (default if omitted), "server", "browser", "native".
     /// Absent is treated as `["all"]` with a deprecation warning at plugin load.
     #[serde(default)]
@@ -1000,7 +1000,7 @@ pub const PLUGIN_ABI_VERSION: u32 = 1;
 
 // ============================================================================
 // Plugin Contracts v2
-// See foundation/spec/plugins/contracts/
+// See foundation/spec/framework/contracts/
 //
 // All fields are additive and #[serde(default)] so v1.0.0 plugins continue to
 // load unchanged. A plugin opts into v2 by declaring any [lifecycle] slot, any
@@ -1009,7 +1009,7 @@ pub const PLUGIN_ABI_VERSION: u32 = 1;
 // ============================================================================
 
 /// Plugin contract revision implemented by this compiler.
-/// Sections §11+ of plugin-contract.md reference foundation/spec/plugins/contracts/.
+/// Sections §11+ of plugin-contract.md reference foundation/spec/framework/contracts/.
 pub const PLUGIN_CONTRACT_VERSION: &str = "1.0.0";
 
 /// Clean Runtime ABI versions this compiler can load plugin WASM stamped against.
@@ -1023,21 +1023,18 @@ pub const DEFAULT_RUNTIME_ABI_VERSION: &str = "1.0.0";
 /// Expansion ABI versions this compiler accepts in a plugin's
 /// `[compatibility].expansion_version` field. A plugin declaring a version
 /// outside this set is refused at load time with PLUGIN006.
-/// See `foundation/spec/plugins/contracts/typed-emission.md` §6.
+/// See `foundation/spec/framework/contracts/typed-emission.md` §6.
 pub const SUPPORTED_EXPANSION_VERSIONS: &[&str] = &["1.0.0", "3.0.0"];
 
-/// SHA-256 (lowercase hex) of `foundation/spec/plugins/contracts/typed-emission-ops.toml`
-/// at the time this compiler was built. Checked against a typed-emission plugin's `emission_ops_hash` at load
-/// time: a missing or different hash refuses the plugin with PLUGIN006 (see
+/// SHA-256 (lowercase hex) of `src/plugins/typed-emission-ops.toml`, computed
+/// from the raw file bytes by the build script. Checked against a
+/// typed-emission plugin's `emission_ops_hash` at load time: a missing or
+/// different hash refuses the plugin with PLUGIN006 (see
 /// `PluginCompatibility::emission_ops_hash`).
-///
-/// The build script (`build.rs`) computes this hash from the raw file bytes.
-/// Sentinel "0000…0000" (64 zeros) means the spec TOML was not present at
-/// build time and hash validation is disabled.
 pub const EMISSION_OPS_HASH: &str = env!("EMISSION_OPS_HASH");
 
 /// Plugin Contracts v2 — shared per-build state.
-/// See `foundation/spec/plugins/contracts/lifecycle.md` §2.5.
+/// See `foundation/spec/framework/contracts/lifecycle.md` §2.5.
 ///
 /// `BuildState` is a thread-safe key/value store the compiler owns for the
 /// duration of one `cln compile` / `cln build` invocation. Plugins read and
@@ -1057,7 +1054,7 @@ pub fn new_build_state() -> BuildState {
 
 /// Plugin Contracts v2 — JSON build context passed to every lifecycle slot
 /// call.
-/// See `foundation/spec/plugins/contracts/lifecycle.md` §2.1.
+/// See `foundation/spec/framework/contracts/lifecycle.md` §2.1.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct BuildContext {
     /// Host class the build is producing for.
@@ -1148,7 +1145,7 @@ impl BuildContext {
 }
 
 /// Plugin lifecycle slot declarations.
-/// See foundation/spec/plugins/contracts/lifecycle.md.
+/// See foundation/spec/framework/contracts/lifecycle.md.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PluginLifecycle {
     /// WASM export contributing per-file helper functions and classes.
@@ -1204,7 +1201,7 @@ impl PluginLifecycle {
 }
 
 /// Build artifact a plugin declares it produces.
-/// See foundation/spec/plugins/contracts/artifacts.md §2.
+/// See foundation/spec/framework/contracts/artifacts.md §2.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PluginArtifact {
     /// Conventional file name (e.g. "frontend.wasm", "theme.css").
@@ -1699,7 +1696,7 @@ mod tests {
     }
 
     // ========================================================================
-    // Plugin Contracts v2 (foundation/spec/plugins/contracts/)
+    // Plugin Contracts v2 (foundation/spec/framework/contracts/)
     // ========================================================================
 
     #[test]
@@ -2047,7 +2044,7 @@ mod tests {
 
     // ------------------------------------------------------------------
     // Plugin Contracts v3 — typed-emission dispatch
-    // See foundation/spec/plugins/contracts/typed-emission.md §2.1, §6.
+    // See foundation/spec/framework/contracts/typed-emission.md §2.1, §6.
     // ------------------------------------------------------------------
 
     #[test]

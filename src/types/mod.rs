@@ -8,7 +8,6 @@ pub enum WasmType {
     F32,
     F64,
     V128,
-    Unit,
 }
 
 impl WasmType {
@@ -20,7 +19,6 @@ impl WasmType {
             WasmType::F32 => ValType::F32,
             WasmType::F64 => ValType::F64,
             WasmType::V128 => ValType::V128,
-            WasmType::Unit => ValType::I32, // Map Unit to I32 for WebAssembly compatibility
         }
     }
 
@@ -32,7 +30,6 @@ impl WasmType {
             WasmType::F32 => wasmparser::ValType::F32,
             WasmType::F64 => wasmparser::ValType::F64,
             WasmType::V128 => wasmparser::ValType::V128,
-            WasmType::Unit => wasmparser::ValType::I32, // Map Unit to I32 for WebAssembly compatibility
         }
     }
 }

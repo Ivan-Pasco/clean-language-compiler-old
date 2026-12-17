@@ -88,9 +88,6 @@ pub struct MultiFileCompilerConfig {
     /// Optimization level (0-3)
     pub opt_level: u8,
 
-    /// Whether to include debug information
-    pub debug: bool,
-
     /// Plugin registry for framework block expansion
     pub plugin_registry: Option<Arc<PluginRegistry>>,
 
@@ -111,7 +108,6 @@ impl std::fmt::Debug for MultiFileCompilerConfig {
         f.debug_struct("MultiFileCompilerConfig")
             .field("search_paths", &self.search_paths)
             .field("opt_level", &self.opt_level)
-            .field("debug", &self.debug)
             .field(
                 "plugin_registry",
                 &self.plugin_registry.as_ref().map(|_| "..."),
@@ -131,7 +127,6 @@ impl Default for MultiFileCompilerConfig {
                 PathBuf::from("./src/"),
             ],
             opt_level: 2,
-            debug: false,
             plugin_registry: None,
             release_mode: false,
             client_mode: false,
@@ -167,7 +162,7 @@ impl MultiFileCompilerConfig {
     /// Plugin Contracts v2 — declare this is the nested client (browser) build.
     /// Controls which lifecycle slots `PluginExpander` dispatches:
     /// `is_server_build = !client_mode`, `is_client_build = client_mode`.
-    /// See foundation/spec/plugins/contracts/lifecycle.md §3.
+    /// See foundation/spec/framework/contracts/lifecycle.md §3.
     pub fn with_client_mode(mut self, client_mode: bool) -> Self {
         self.client_mode = client_mode;
         self
@@ -733,7 +728,6 @@ impl MultiFileCompiler {
         let config = MultiFileCompilerConfig {
             search_paths: vec![temp_dir.clone()],
             opt_level: self.config.opt_level,
-            debug: self.config.debug,
             plugin_registry: self.config.plugin_registry.clone(),
             release_mode: self.config.release_mode,
             client_mode: self.config.client_mode,

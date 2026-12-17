@@ -1253,7 +1253,6 @@ impl MirBuilder {
         let local = MirLocal {
             name: None, // Temporary values don't need names
             local_type: mir_type,
-            is_mutable: false, // Temporary results are immutable
             location,
         };
         context.function.locals.insert(value_id, local);

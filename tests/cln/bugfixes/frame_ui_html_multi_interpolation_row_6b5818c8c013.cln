@@ -1,5 +1,5 @@
 // Test: bugfixes/frame_ui_html_multi_interpolation_row_6b5818c8c013
-// Grammar: frame.ui `html:` block (foundation/spec/plugins/frame-ui.ebnf)
+// Grammar: frame.ui `html:` block (foundation/spec/framework/grammar/frame-ui.ebnf)
 // Regression: dashboard fp 6b5818c8c013.
 //   Error code: SYN001 (raised inside emitted fragment).
 //   Sibling of f967ad3debd1 and 2bd910ed867b — same root cause

@@ -423,8 +423,6 @@ impl MirBuilder {
                     return_type: ConcreteType::String,
                     location: location.clone(),
                 },
-                generic_params: Vec::new(),
-                constraints: Vec::new(),
                 is_background: false,
                 is_static: false,
                 visibility: Visibility::Public,
@@ -984,8 +982,6 @@ impl MirBuilder {
                 parameters: Vec::new(),
                 return_type: ConcreteType::Undefined,
                 body: watch_block.body.clone(),
-                generic_params: Vec::new(),
-                constraints: Vec::new(),
                 is_background: false,
                 is_static: false,
                 visibility: crate::typechecker::tast::Visibility::Private,
@@ -1043,8 +1039,6 @@ impl MirBuilder {
                     parameters: Vec::new(),
                     return_type: comp_decl.computed_type.clone(),
                     body: comp_decl.body.clone(),
-                    generic_params: Vec::new(),
-                    constraints: Vec::new(),
                     is_background: false,
                     is_static: false,
                     visibility: Visibility::Private,
@@ -1122,8 +1116,6 @@ impl MirBuilder {
                 // `""` when the test passes, why it failed otherwise (TST-06).
                 return_type: ConcreteType::String,
                 body: test.body.clone(),
-                generic_params: Vec::new(),
-                constraints: Vec::new(),
                 is_background: false,
                 is_static: false,
                 visibility: Visibility::Private,
@@ -1208,7 +1200,6 @@ impl MirBuilder {
                     name: decl.name.clone(),
                     global_type: mir_type.clone(),
                     initializer,
-                    is_mutable: true, // State variables are mutable
                     location: decl.location.clone(),
                 };
                 mir_program.globals.insert(decl.symbol_id, global);
@@ -1233,7 +1224,6 @@ impl MirBuilder {
                         MirType::F64 => Some(MirConstant::Float(0.0)),
                         _ => Some(MirConstant::Integer(0)),
                     },
-                    is_mutable: true,
                     location: SourceLocation::new(0, 0, ""),
                 };
                 mir_program.globals.insert(*symbol_id, global);

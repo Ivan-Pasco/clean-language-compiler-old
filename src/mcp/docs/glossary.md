@@ -53,7 +53,7 @@ Defined in: [Error Handling — Failures and traps](language/errors.md#failures-
 
 **future**  
 The placeholder a `later` declaration holds while its call has not run. In the old toolchain reading it runs the call there, if it has not run yet.  
-Defined in: [Asynchronous Programming — Start Expression](language/async.md#start-expression)
+Defined in: [Deferred Calls — Start Expression](language/deferred-calls.md#start-expression)
 
 **host function**  
 In the old toolchain a **bridge function**: a function the runtime (`clean-server`) implements and a plugin declares in its `plugin.toml` `[bridge]` section, or in an `external:` block of its source. There is no `host function` declaration.  

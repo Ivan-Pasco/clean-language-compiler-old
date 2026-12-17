@@ -145,7 +145,7 @@ macro_rules! fail_bridge {
 
 /// PLUGIN018 gate: refuse the current structural bridge when the arena is
 /// servicing `assemble_typed`. See
-/// `foundation/spec/plugins/contracts/assemble.md` §6.2.
+/// `foundation/spec/framework/contracts/assemble.md` §6.2.
 ///
 /// `$bridge` is a &'static str name shown in the diagnostic. `$err_return` is
 /// the caller's error sentinel (0 for handle-returning bridges, 1 for
@@ -620,7 +620,7 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
                         code: "PLUGIN_INVALID_BINOP_CODE".to_string(),
                         message: format!(
                             "invalid binary op code {} (valid range 0..={}; \
-                             see foundation/spec/plugins/contracts/typed-emission-ops.toml [binop])",
+                             see foundation/spec/framework/contracts/typed-emission-ops.toml [binop])",
                             op_code,
                             super::ops::BINOP_MAX_CODE,
                         ),
@@ -657,7 +657,7 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
                         code: "PLUGIN_INVALID_UNOP_CODE".to_string(),
                         message: format!(
                             "invalid unary op code {} (valid range 0..={}; \
-                             see foundation/spec/plugins/contracts/typed-emission-ops.toml [unop])",
+                             see foundation/spec/framework/contracts/typed-emission-ops.toml [unop])",
                             op_code,
                             super::ops::UNOP_MAX_CODE,
                         ),
@@ -2003,7 +2003,7 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
     //  - virtual_path collides with a path already registered in this arena
     //
     // Returns 0 on success, 1 on failure. See
-    // `foundation/spec/plugins/contracts/assemble.md` §6.1.
+    // `foundation/spec/framework/contracts/assemble.md` §6.1.
     linker.func_wrap(
         "env",
         "_inject_source_file",
@@ -2021,7 +2021,7 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
                         code: "PLUGIN014".to_string(),
                         message: "_inject_source_file: virtual_path_lp is empty or unreadable — \
                              expected a length-prefixed non-empty Clean source path (see \
-                             foundation/spec/plugins/contracts/assemble.md §6.1)"
+                             foundation/spec/framework/contracts/assemble.md §6.1)"
                             .to_string(),
                         span_json: String::new(),
                     });
@@ -2108,7 +2108,7 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
     // dropped by design (same behavior as v1 `transformed_sources`).
     //
     // Returns 0 on success, 1 on failure. See
-    // `foundation/spec/plugins/contracts/assemble.md` §6.1.
+    // `foundation/spec/framework/contracts/assemble.md` §6.1.
     linker.func_wrap(
         "env",
         "_transform_source_file",
@@ -2122,7 +2122,7 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
                         code: "PLUGIN014".to_string(),
                         message: "_transform_source_file: path_lp is empty or unreadable — \
                              expected a length-prefixed non-empty Clean source path (see \
-                             foundation/spec/plugins/contracts/assemble.md §6.1)"
+                             foundation/spec/framework/contracts/assemble.md §6.1)"
                             .to_string(),
                         span_json: String::new(),
                     });

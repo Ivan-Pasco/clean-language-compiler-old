@@ -1,14 +1,13 @@
 //! Per-thread build options set by the CLI before a compile.
 //!
-//! `cln compile --target browser|node|server`, `--strict-hosts`, the probe
+//! `cln compile --target browser|node|server`, the probe
 //! flags, `--plugin-override` and `cln test` need to reach the code
 //! generator without changing the signature of every `compile_multi_file_*`
 //! entry point. The CLI writes them into thread-local state before the
 //! compile; the pipeline reads them. When unset (library or test callers),
-//! the defaults apply: the `client_mode`-derived host class and the
-//! `CLEAN_STRICT_HOSTS` environment variable.
+//! the defaults apply: the `client_mode`-derived host class.
 //!
-//! See foundation/spec/plugins/contracts/bridge-host-classes.md §6.
+//! See foundation/spec/framework/contracts/bridge-host-classes.md §6.
 
 use crate::CompilationTarget;
 
@@ -17,12 +16,11 @@ thread_local! {
     /// with the code generator's default (server) target.
     static COMPILATION_TARGET: std::cell::Cell<Option<CompilationTarget>> = const { std::cell::Cell::new(None) };
     static TARGET_HOST_CLASS: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
-    static STRICT_HOSTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Plugin Contracts v2 Phase B — when set, `compile_multi_file_with_memory_tier`
     /// stamps the produced WASM with this Clean Runtime ABI version as a
     /// `clean.abi_version` custom section. Set by `handle_compile` when the CLI
     /// receives `--target=plugin`; cleared otherwise so user-code builds carry
-    /// no stamp. See foundation/spec/plugins/contracts/runtime-abi.md §4.
+    /// no stamp. See foundation/spec/framework/contracts/runtime-abi.md §4.
     static PLUGIN_ABI_VERSION: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
     /// STATE-A heap-probe hunt — when true, codegen emits `env._probe_ptr`,
     /// `env._probe_ptr_dump`, `env._probe_ptr_reset` imports and injects a
@@ -75,7 +73,7 @@ pub(crate) fn compilation_target_override() -> Option<CompilationTarget> {
 /// into the next plugin WASM produced on this thread. Pass `None` to clear
 /// (subsequent compiles emit no stamp). The CLI populates this from the
 /// sibling `plugin.toml`'s `[compatibility].abi_version` when `--target=plugin`
-/// is set. See `foundation/spec/plugins/contracts/runtime-abi.md` §4.
+/// is set. See `foundation/spec/framework/contracts/runtime-abi.md` §4.
 pub fn set_plugin_abi_version_override(abi_version: Option<String>) {
     PLUGIN_ABI_VERSION.with(|cell| {
         *cell.borrow_mut() = abi_version;
@@ -108,28 +106,6 @@ pub fn set_target_host_class_override(host_class: Option<String>) {
 /// Read the active host-class override for the current thread, if any.
 pub fn target_host_class_override() -> Option<String> {
     TARGET_HOST_CLASS.with(|cell| cell.borrow().clone())
-}
-
-/// Set the `--strict-hosts` flag for the current thread. When true, the
-/// codegen bridge-host validator promotes `BRIDGE-HOST-MISMATCH` warnings to
-/// hard errors instead of substituting server stubs.
-pub fn set_strict_hosts_override(strict: bool) {
-    STRICT_HOSTS.with(|cell| cell.set(strict));
-}
-
-/// Read the active `--strict-hosts` override for the current thread.
-pub fn strict_hosts_override() -> bool {
-    STRICT_HOSTS.with(|cell| cell.get())
-}
-
-/// True when bridge-host mismatches must be hard errors: either the
-/// `--strict-hosts` override is set on this thread or `CLEAN_STRICT_HOSTS`
-/// is `1`/`true`.
-pub(crate) fn strict_hosts_enabled() -> bool {
-    strict_hosts_override()
-        || std::env::var("CLEAN_STRICT_HOSTS")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false)
 }
 
 /// Set the `--emit-heap-probes` flag for the current thread.

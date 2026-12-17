@@ -4,12 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag'
-        required: true
-        default: 'v0.1.0'
 
 jobs:
   build:
@@ -30,11 +24,6 @@ jobs:
             os: ubuntu-22.04
             name: cln-linux-x86_64
             archive: tar.gz
-          # Temporarily disabled ARM64 Linux due to cross-compilation issues
-          # - target: aarch64-unknown-linux-gnu
-          #   os: ubuntu-latest
-          #   name: cln-linux-aarch64
-          #   archive: tar.gz
           - target: x86_64-apple-darwin
             os: macos-latest
             name: cln-macos-x86_64
@@ -157,10 +146,24 @@ jobs:
     uses: ./.github/workflows/framework-gate.yml
     secrets: inherit
 
+  # The same checks every push gets (ci.yml, regressions.yml,
+  # architecture-guards.yml): a tag whose tests are red is not published.
+  tests:
+    name: Test suite
+    uses: ./.github/workflows/test-suite.yml
+
+  regressions:
+    name: Regression pins
+    uses: ./.github/workflows/regressions.yml
+
+  architecture-guards:
+    name: Architecture guards
+    uses: ./.github/workflows/architecture-guards.yml
+
   release:
     name: Create Release
     runs-on: ubuntu-latest
-    needs: [build, framework-gate]
+    needs: [build, framework-gate, tests, regressions, architecture-guards]
     permissions:
       contents: write
     steps:
@@ -196,22 +199,21 @@ jobs:
         find artifacts -name "compile-options.json" -type f | head -1 | while read file; do
           mv "$file" .
         done
-        # List what we have
-        ls -la *.tar.gz *.zip cln-* clean-language-server-* compile-options.json 2>/dev/null || echo "Some files may be missing"
+        # List what we have (the upload below fails on a missing file)
+        ls -la *.tar.gz *.zip cln-* clean-language-server-* compile-options.json
 
     - name: Create Release
       uses: softprops/action-gh-release@v2
       with:
+        fail_on_unmatched_files: true
         files: |
           *.tar.gz
           *.zip
           cln-linux-x86_64
-          cln-linux-aarch64
           cln-macos-x86_64
           cln-macos-aarch64
           cln-windows-x86_64.exe
           clean-language-server-linux-x86_64
-          clean-language-server-linux-aarch64
           clean-language-server-macos-x86_64
           clean-language-server-macos-aarch64
           clean-language-server-windows-x86_64.exe
@@ -233,7 +235,6 @@ jobs:
           Choose between direct binaries (for cleanmanager) or archives:
 
           - **Linux x86_64**: `cln-linux-x86_64` or `cln-linux-x86_64.tar.gz`
-          - **Linux ARM64**: `cln-linux-aarch64` or `cln-linux-aarch64.tar.gz`
           - **macOS x86_64**: `cln-macos-x86_64` or `cln-macos-x86_64.tar.gz`
           - **macOS ARM64**: `cln-macos-aarch64` or `cln-macos-aarch64.tar.gz`
           - **Windows x86_64**: `cln-windows-x86_64.exe` or `cln-windows-x86_64.zip`
@@ -256,22 +257,9 @@ jobs:
           cln run hello.cln
           
           # Check version
-          cln version
+          cln --version
           ```
           
           For more information, visit: https://www.cleanlanguage.dev
         draft: false
         prerelease: false
-
-    - name: Notify clean-errors to rebuild verifier image
-      if: success() && env.DISPATCH_PAT != ''
-      env:
-        DISPATCH_PAT: ${{ secrets.CLEAN_ERRORS_DISPATCH_PAT }}
-      run: |
-        VERSION="${GITHUB_REF_NAME#v}"
-        curl -fsSL -X POST \
-          -H "Accept: application/vnd.github+json" \
-          -H "Authorization: Bearer ${DISPATCH_PAT}" \
-          -H "X-GitHub-Api-Version: 2022-11-28" \
-          https://api.github.com/repos/Ivan-Pasco/clean-errors/dispatches \
-          -d "{\"event_type\":\"compiler-released\",\"client_payload\":{\"version\":\"${VERSION}\"}}"

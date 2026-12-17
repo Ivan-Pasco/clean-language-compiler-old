@@ -1,5 +1,5 @@
 //! `background` and `later` call sites lowered to host-scheduled tasks
-//! (specification 19-async.md, HOST_BRIDGE.md §Async).
+//! (docs/language/deferred-calls.md, HOST_BRIDGE.md §Async).
 //!
 //! A deferred call is split in two:
 //!
@@ -904,7 +904,7 @@ impl MirBuilder {
         }
         self.end_error_region(&mut context, &location)?;
         // An error raised by the call ends the task here and goes no further
-        // (19-async.md, Background Task Error Handling). It is never silent:
+        // (docs/language/deferred-calls.md, Background Task Error Handling). It is never silent:
         // the host logs it (`_async_task_failed`, issue #137), and a `later`
         // read raises it (state 2, message at offset 4; ASY-06).
         let failed = self.new_async_temp(&mut context, MirType::I32, &location);

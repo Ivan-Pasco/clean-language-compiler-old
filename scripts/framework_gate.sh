@@ -33,7 +33,7 @@
 # Usage:
 #   scripts/framework_gate.sh --framework DIR --cln PATH --server PATH
 #                             [--runner PATH] [--website DIR | --no-website]
-#                             [--keep]
+#                             [--compiler-tests] [--keep]
 #
 #   --framework  a cleen-framework-old checkout
 #   --cln        compiler under test (e.g. target/release/cln)
@@ -42,6 +42,9 @@
 #   --website    website checkout for step 6 (a missing default is skipped
 #                with a note; a missing --website DIR is an error)
 #   --no-website skip step 6
+#   --compiler-tests  also run this repo's `cargo test` with the freshly
+#                built plugins installed; a test that skips itself for a
+#                missing plugin or framework checkout fails the gate
 #   --keep       keep the scratch folder (printed at the end) for debugging
 #
 # Needs: bash, python3, curl, openssl, wasm-tools (plugin build.sh scripts
@@ -53,6 +56,7 @@ CLN=""
 SERVER=""
 RUNNER=""
 KEEP=0
+COMPILER_TESTS=0
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WEBSITE="$REPO_ROOT/../Web Site Clean"
 WEBSITE_GIVEN=0
@@ -64,8 +68,9 @@ while [ $# -gt 0 ]; do
         --runner) RUNNER="$2"; shift 2 ;;
         --website) WEBSITE="$2"; WEBSITE_GIVEN=1; shift 2 ;;
         --no-website) WEBSITE=""; shift ;;
+        --compiler-tests) COMPILER_TESTS=1; shift ;;
         --keep) KEEP=1; shift ;;
-        -h|--help) sed -n '2,48p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,51p' "$0"; exit 0 ;;
         *) echo "framework_gate: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -108,6 +113,9 @@ cp "$SERVER" "$GATE_HOME/.cleen/bin/clean-server"
 # Copy the checkout without its git data and build outputs.
 rsync -a --exclude .git --exclude node_modules --exclude 'tests/framework/output' "$FRAMEWORK/" "$FW/"
 
+# cargo and rustup stay where they are installed when HOME moves.
+export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
 export HOME="$GATE_HOME"
 export CLEEN_CLN="$GATE_HOME/.cleen/bin/cln"
 export CLEEN_SERVER="$GATE_HOME/.cleen/bin/clean-server"
@@ -145,6 +153,26 @@ website_canary() {
     echo "website: built and served GET / -> 200"
 }
 
+# The compiler's own tests that need installed plugins or the framework
+# checkout skip themselves where those are missing (the plain CI test job).
+# Here both exist, so every one of them must run: a skip for a missing
+# plugin or framework is a failure.
+compiler_tests_with_plugins() {
+    local log="$WORK/compiler-tests.log"
+    (cd "$REPO_ROOT" && cargo test -- --nocapture) > "$log" 2>&1
+    local status=$?
+    grep -E '^test result|^test .* FAILED|panicked at' "$log" | grep -v '^test result: ok' | head -40
+    if [ $status -ne 0 ]; then
+        tail -60 "$log"
+        return 1
+    fi
+    if grep -iE 'skip(ping|ped)?\b.*(not installed|not found|unavailable|clean-framework)' "$log"; then
+        echo "compiler tests: the lines above are tests that skipped although the plugins are installed"
+        return 1
+    fi
+    echo "compiler tests: $(grep -c '^test result: ok' "$log") test binaries passed, none skipped for a missing plugin"
+}
+
 FAILED=()
 step() {
     local name="$1"; shift
@@ -169,7 +197,10 @@ if [ ${#FAILED[@]} -eq 0 ]; then
 fi
 if [ ${#FAILED[@]} -eq 0 ] && [ -n "$RUNNER" ]; then
     step "regression pins (with plugins)" \
-        env CLN="$CLEEN_CLN" WASMTIME_RUNNER="$RUNNER" python3 "$REPO_ROOT/scripts/check_regressions.py"
+        env CLN="$CLEEN_CLN" WASMTIME_RUNNER="$RUNNER" python3 "$REPO_ROOT/scripts/check_regressions.py" --all
+fi
+if [ ${#FAILED[@]} -eq 0 ] && [ "$COMPILER_TESTS" = 1 ]; then
+    step "compiler tests (with plugins)" compiler_tests_with_plugins
 fi
 if [ ${#FAILED[@]} -eq 0 ]; then
     cd "$FW"

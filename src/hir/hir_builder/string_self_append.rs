@@ -252,9 +252,6 @@ impl HirBuilder {
                     Self::analyze_expr_for_accumulator(arg, acc_name, out);
                 }
             }
-            HirExpression::Cast { expression, .. } => {
-                Self::analyze_expr_for_accumulator(expression, acc_name, out);
-            }
             HirExpression::NamespaceCall { arguments, .. } => {
                 for arg in arguments {
                     Self::analyze_expr_for_accumulator(arg, acc_name, out);

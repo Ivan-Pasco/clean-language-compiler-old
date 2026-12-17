@@ -1,7 +1,7 @@
 /// Plugin Contracts v3 — Typed AST Emission subsystem.
 ///
 /// This module implements the host-side of the typed-emission ABI described in
-/// `foundation/spec/plugins/contracts/typed-emission.md`.
+/// `foundation/spec/framework/contracts/typed-emission.md`.
 ///
 /// Architecture:
 ///   - `arena`          — single-call arena with 1-indexed handles and consumption tracking

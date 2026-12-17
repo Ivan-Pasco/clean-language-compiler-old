@@ -1,6 +1,6 @@
 //! Build manifest emission — Plugin Contracts v2 (RFC, Accepted 2026-06-09).
 //!
-//! See `foundation/spec/plugins/contracts/artifacts.md` §5–§7 for the contract.
+//! See `foundation/spec/framework/contracts/artifacts.md` §5–§7 for the contract.
 //!
 //! Every compiler build emits a `build-manifest.json` listing every output the
 //! build produced (the main WASM, `frontend.wasm`, future plugin-declared
@@ -58,7 +58,7 @@ pub struct BuildManifest {
 }
 
 /// Resolved callback contract from a `[bridge.functions.callback]` block.
-/// Plugin Contracts v2 — `foundation/spec/plugins/contracts/bridge-host-classes.md` §4.
+/// Plugin Contracts v2 — `foundation/spec/framework/contracts/bridge-host-classes.md` §4.
 ///
 /// Hosts read this list at startup to learn which bridge functions dispatch
 /// back into the WASM module and how (e.g. `_ui_render_page` looking up

@@ -1408,15 +1408,6 @@ impl<'a> Walker<'_, 'a> {
                     self.expression(arg);
                 }
             }
-            HirExpression::Cast {
-                expression,
-                target_type,
-                location,
-            } => {
-                let location = location.clone();
-                self.type_names(target_type, &location);
-                self.expression(expression)
-            }
             HirExpression::OnError {
                 expression,
                 fallback,

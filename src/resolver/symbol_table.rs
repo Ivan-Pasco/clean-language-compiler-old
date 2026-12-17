@@ -704,44 +704,6 @@ impl GlobalSymbolTable {
         None
     }
 
-    /// Look up a symbol in a specific class scope (for method/field access)
-    pub fn lookup_class_member(&self, class_id: SymbolId, member_name: &str) -> Option<SymbolId> {
-        if let Some(symbol) = self.symbols.get(&class_id) {
-            if let SymbolKind::Class {
-                fields, methods, ..
-            } = &symbol.kind
-            {
-                // Check fields
-                for &field_id in fields {
-                    if let Some(field_symbol) = self.symbols.get(&field_id) {
-                        if field_symbol.name == member_name {
-                            return Some(field_id);
-                        }
-                    }
-                }
-
-                // Check methods
-                for &method_id in methods {
-                    if let Some(method_symbol) = self.symbols.get(&method_id) {
-                        if method_symbol.name == member_name {
-                            return Some(method_id);
-                        }
-                    }
-                }
-
-                // Check parent class if exists
-                if let SymbolKind::Class {
-                    parent: Some(parent_id),
-                    ..
-                } = &symbol.kind
-                {
-                    return self.lookup_class_member(*parent_id, member_name);
-                }
-            }
-        }
-        None
-    }
-
     /// Look up a method declared by `class_id` or any of its ancestors,
     /// nearest class first. A field that shares the method's name is never
     /// returned: a call `obj.n()` names the method even when the class also
@@ -1561,56 +1523,5 @@ mod tests {
 
         // Should not find parameter in global scope
         assert_eq!(table.lookup_symbol("x"), None);
-    }
-
-    #[test]
-    fn test_class_member_lookup() {
-        let mut table = GlobalSymbolTable::new();
-
-        // Create class
-        let class_id = table.create_symbol(
-            "TestClass".to_string(),
-            SymbolKind::Class {
-                fields: vec![],
-                methods: vec![],
-                parent: None,
-            },
-            table.current_scope_id(),
-            SourceLocation {
-                file: "test".to_string(),
-                line: 1,
-                column: 1,
-                byte_start: None,
-                byte_end: None,
-            },
-        );
-
-        // Create field
-        let field_id = table.create_symbol(
-            "field".to_string(),
-            SymbolKind::Field {
-                class_id,
-                field_type: HirType::Integer,
-            },
-            table.current_scope_id(),
-            SourceLocation {
-                file: "test".to_string(),
-                line: 2,
-                column: 1,
-                byte_start: None,
-                byte_end: None,
-            },
-        );
-
-        // Update class to include field
-        if let Some(symbol) = table.get_symbol_mut(class_id) {
-            if let SymbolKind::Class { fields, .. } = &mut symbol.kind {
-                fields.push(field_id);
-            }
-        }
-
-        // Should find field in class
-        assert_eq!(table.lookup_class_member(class_id, "field"), Some(field_id));
-        assert_eq!(table.lookup_class_member(class_id, "nonexistent"), None);
     }
 }

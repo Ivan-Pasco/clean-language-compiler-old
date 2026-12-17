@@ -8,8 +8,8 @@ use crate::{
     collect_package_plugins, compilation_target_override, extend_with_registry_bridges,
     extend_with_source_plugin_bridges, extract_package_target, handler_bridges_from_slice,
     plugin_abi_version_override, plugin_load_failure, remap_entry_paths, report_compile_warnings,
-    set_target_host_class_override, strict_hosts_enabled, target_host_class_override,
-    target_to_host_class, user_facing_warnings, MemoryTier, TypeCheckResult,
+    set_target_host_class_override, target_host_class_override, target_to_host_class,
+    user_facing_warnings, MemoryTier, TypeCheckResult,
 };
 
 /// Compiles Clean Language with multi-file support and a specific memory tier.
@@ -31,7 +31,7 @@ use crate::{
 ///     browser does not attempt to call `_http_listen` etc. on `_start()`
 ///   - Component classes and their `events:` handlers are preserved as exports
 ///
-/// Spec reference: `foundation/spec/plugins/frame-ui-semantics.md` §UI-B009.
+/// Spec reference: `foundation/docs/libraries/ui.md` §UI-B009.
 pub fn compile_multi_file_with_memory_tier<P: AsRef<std::path::Path>>(
     entry_path: P,
     search_paths: Vec<std::path::PathBuf>,
@@ -266,11 +266,8 @@ pub(crate) fn compile_multi_file_impl(
     //      BRIDGE-HOST-MISMATCH. See infer_host_class_from_mir.
     //   4. "server" default.
     //
-    // See foundation/spec/plugins/contracts/bridge-host-classes.md §6.
+    // See foundation/spec/framework/contracts/bridge-host-classes.md §6.
     //
-    // Strict mode (warnings → errors) is opt-in via either:
-    //   - CLI flag `--strict-hosts` (sets the thread-local override), or
-    //   - CLEAN_STRICT_HOSTS=1 environment variable (compat).
     // The nested client build is the browser build whatever the package
     // `target:` of the build that started it set (a `target: server`
     // manifest must not turn frontend.wasm into a server build, whose
@@ -287,14 +284,13 @@ pub(crate) fn compile_multi_file_impl(
         })
     };
     mir_codegen.set_host_class(Some(host_class));
-    mir_codegen.set_strict_hosts(strict_hosts_enabled());
     mir_codegen.set_client_mode(client_mode);
 
     // Plugin Contracts v2 Phase B — when the CLI signalled a plugin build,
     // stamp the resolved Clean Runtime ABI version (per sibling plugin.toml,
     // or DEFAULT_RUNTIME_ABI_VERSION) into the WASM. The loader will check
     // this in Phase B cycle 2; for now it's a passive tag.
-    // See foundation/spec/plugins/contracts/runtime-abi.md §4.
+    // See foundation/spec/framework/contracts/runtime-abi.md §4.
     if let Some(abi) = plugin_abi_version_override() {
         mir_codegen.set_abi_version(Some(abi));
     } else {
@@ -380,7 +376,6 @@ fn locate_at_plugin_block(mut error: CompilerError) -> CompilerError {
         | CompilerError::Module { context } => {
             context.message.push_str(&format!(" ({note})"));
         }
-        CompilerError::LexError(_) => {}
     }
     error
 }
@@ -931,7 +926,7 @@ pub(crate) fn snapshot_build_state(
 /// the `_start` export is a no-op so the browser does not attempt to invoke
 /// server bridge functions (`_http_listen`, `_db_query`, etc.) at hydration.
 ///
-/// Spec: `foundation/spec/plugins/frame-ui-semantics.md` §UI-B009.
+/// Spec: `foundation/docs/libraries/ui.md` §UI-B009.
 pub fn compile_multi_file_client_mode<P: AsRef<std::path::Path>>(
     entry_path: P,
     search_paths: Vec<std::path::PathBuf>,

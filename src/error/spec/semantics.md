@@ -1635,7 +1635,7 @@ functions:
 ```
 
 ### FUNC014 — Background Function Must Return Void
-Not available in the old toolchain: a function cannot be marked `background`. Work runs in the background only when the call says so, `background syncCache()` ([Asynchronous Programming](async.md)). A `background` mark after a parameter list is `SYN002` (`` A function cannot be marked `background`: write `background f()` where you call it ``).
+Not available in the old toolchain: a function cannot be marked `background`. Work runs in the background only when the call says so, `background syncCache()` ([Deferred Calls](deferred-calls.md)). A `background` mark after a parameter list is `SYN002` (`` A function cannot be marked `background`: write `background f()` where you call it ``).
 
 ```clean
 start:

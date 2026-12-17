@@ -231,22 +231,6 @@ impl ValidationContext {
         self.warnings
             .push(CompilerError::validation_warning(message, location));
     }
-
-    /// Add a warning with a spec error code (e.g. "FUNC005")
-    pub fn warning_with_code(&mut self, message: &str, location: SourceLocation, code: &str) {
-        self.warnings.push(CompilerError::Validation {
-            context: Box::new(
-                crate::error::ErrorContext::new(
-                    message,
-                    None,
-                    crate::error::ErrorType::Validation,
-                    Some(location),
-                )
-                .with_severity(crate::error::ErrorSeverity::Warning)
-                .with_error_code(code),
-            ),
-        });
-    }
 }
 
 /// HIR Validator - performs semantic validation on HIR
@@ -744,9 +728,6 @@ impl HirValidator {
                 for arg in arguments {
                     Self::scan_expr_for_route_registrations(context, arg);
                 }
-            }
-            HirExpression::Cast { expression, .. } => {
-                Self::scan_expr_for_route_registrations(context, expression);
             }
             HirExpression::NamespaceCall { arguments, .. } => {
                 for arg in arguments {
@@ -1637,7 +1618,7 @@ impl HirValidator {
                     "time",
                     // fs — bytes-safe filesystem bridges (opaque handle
                     // convention). See foundation/spec/type-system.md §9b
-                    // and foundation/spec/plugins/frame-server.ebnf
+                    // and foundation/spec/framework/grammar/frame-server.ebnf
                     // `fs_expression`.
                     "fs",
                     // The constructor of the `bytes` type, bytes.fromList
@@ -1927,15 +1908,6 @@ impl HirValidator {
                 for arg in arguments {
                     Self::validate_expression(context, arg);
                 }
-            }
-
-            HirExpression::Cast {
-                expression,
-                target_type,
-                location,
-            } => {
-                Self::validate_expression(context, expression);
-                Self::validate_type(context, target_type, location);
             }
 
             HirExpression::NamespaceCall {

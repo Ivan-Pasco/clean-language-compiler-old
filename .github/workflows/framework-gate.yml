@@ -47,8 +47,8 @@ jobs:
           if git ls-remote "https://x-access-token:${TOKEN}@github.com/Ivan-Pasco/cleen-framework-old.git" HEAD >/dev/null 2>&1; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=Framework gate skipped::Cannot read Ivan-Pasco/cleen-framework-old. Add a repository secret named FRAMEWORK_REPO_TOKEN with read access to that repository's contents; until then the plugin rebuild and framework tests do not run."
+            echo "::error title=Framework gate cannot run::Cannot read Ivan-Pasco/cleen-framework-old. Add a repository secret named FRAMEWORK_REPO_TOKEN with read access to that repository's contents."
+            exit 1
           fi
 
       - name: Checkout framework (main)
@@ -110,4 +110,5 @@ jobs:
             --framework "$GITHUB_WORKSPACE/clean-framework" \
             --cln "$PWD/target/release/cln" \
             --server "$RUNNER_TEMP/server/clean-server" \
-            --runner "$PWD/target/release/wasmtime_runner"
+            --runner "$PWD/target/release/wasmtime_runner" \
+            --compiler-tests

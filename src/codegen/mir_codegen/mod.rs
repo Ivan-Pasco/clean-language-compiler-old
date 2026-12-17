@@ -59,12 +59,6 @@ pub struct MirCodegenResult {
     /// Generated WASM bytecode.
     pub wasm_bytes: Vec<u8>,
 
-    /// Generation statistics.
-    pub stats: MirCodegenStats,
-
-    /// Warnings produced during generation.
-    pub warnings: Vec<CompilerError>,
-
     /// Heap-probe callsites collected during generation.
     ///
     /// Populated only when `--emit-heap-probes` is set. The CLI writes this
@@ -90,22 +84,6 @@ pub struct ProbeCallsite {
     /// Source location of the call in the form `<file>:<line>`, threaded
     /// through from the MIR instruction's `SourceLocation`.
     pub source: String,
-}
-
-/// Statistics about MIR code generation.
-#[derive(Debug, Default)]
-pub struct MirCodegenStats {
-    /// Number of functions generated.
-    pub functions_generated: usize,
-
-    /// Number of basic blocks generated.
-    pub blocks_generated: usize,
-
-    /// Number of instructions generated.
-    pub instructions_generated: usize,
-
-    /// Generation time in microseconds.
-    pub generation_time_us: u64,
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +165,6 @@ pub(super) struct PendingHostMismatchedStub {
 #[derive(Debug, Default)]
 pub(super) struct FunctionStats {
     pub(super) blocks_generated: usize,
-    pub(super) instructions_generated: usize,
 }
 
 // ---------------------------------------------------------------------------
@@ -390,16 +367,10 @@ pub struct MirCodeGenerator<'a> {
     pub(super) user_defined_function_names: HashSet<String>,
 
     /// Host class this build targets, used by Plugin Contracts v2 bridge-host
-    /// enforcement (`foundation/spec/plugins/contracts/bridge-host-classes.md` §6).
+    /// enforcement (`foundation/spec/framework/contracts/bridge-host-classes.md` §6).
     /// `None` disables the check (e.g. plugin builds). Values: `"server"`,
     /// `"browser"`, `"native"`.
     pub(super) host_class: Option<String>,
-
-    /// When true, bridge-host mismatches against the active `host_class` are
-    /// returned as compile errors. When false (Phase C default), mismatches
-    /// are emitted as warnings and the build proceeds. Set via the
-    /// `CLEAN_STRICT_HOSTS=1` environment variable or `--strict-hosts` CLI flag.
-    pub(super) strict_hosts: bool,
 
     /// When true, the output is a browser `frontend.wasm`. DCE roots are
     /// restricted to `_start` + explicitly exported functions only — user-defined
@@ -410,7 +381,7 @@ pub struct MirCodeGenerator<'a> {
 
     /// Clean Runtime ABI version to stamp into the WASM as a `clean.abi_version`
     /// custom section. Only populated for plugin builds; when `None`, no stamp
-    /// is emitted. See `foundation/spec/plugins/contracts/runtime-abi.md` §4.
+    /// is emitted. See `foundation/spec/framework/contracts/runtime-abi.md` §4.
     pub(super) abi_version: Option<String>,
 
     /// The program's named folders (decision 05), written as the
@@ -492,7 +463,6 @@ impl MirCodeGenerator<'_> {
             referenced_function_indices: HashSet::new(),
             user_defined_function_names: HashSet::new(),
             host_class: None,
-            strict_hosts: false,
             client_mode: false,
             abi_version: None,
             folders: None,
@@ -503,7 +473,7 @@ impl MirCodeGenerator<'_> {
     /// Set the Clean Runtime ABI version to stamp into a plugin WASM as a
     /// `clean.abi_version` custom section. Pass `None` to suppress the stamp
     /// (default for non-plugin builds). See
-    /// `foundation/spec/plugins/contracts/runtime-abi.md` §4 for the contract.
+    /// `foundation/spec/framework/contracts/runtime-abi.md` §4 for the contract.
     /// Phase B emits the stamp only — the loader does not yet refuse mismatched
     /// versions (that lands in Phase B cycle 2).
     pub fn set_abi_version(&mut self, abi_version: Option<String>) {
@@ -525,17 +495,10 @@ impl MirCodeGenerator<'_> {
     }
 
     /// Set the host class for Plugin Contracts v2 bridge-host enforcement.
-    /// See `foundation/spec/plugins/contracts/bridge-host-classes.md` §6.
+    /// See `foundation/spec/framework/contracts/bridge-host-classes.md` §6.
     /// Pass `"server"`, `"browser"`, `"native"`, or `None` to disable the check.
     pub fn set_host_class(&mut self, host_class: Option<String>) {
         self.host_class = host_class;
-    }
-
-    /// Promote bridge-host mismatches from warnings to errors.
-    /// Phase C default is false; Phase D default will be true. May also be set
-    /// via the `CLEAN_STRICT_HOSTS=1` environment variable in `compile_multi_file_*`.
-    pub fn set_strict_hosts(&mut self, strict: bool) {
-        self.strict_hosts = strict;
     }
 
     /// Mark this as a browser (`frontend.wasm`) build.
@@ -631,9 +594,7 @@ impl MirCodeGenerator<'_> {
             );
         }
 
-        let start_time = std::time::Instant::now();
-        let mut stats = MirCodegenStats::default();
-        let warnings = Vec::new();
+        let mut functions_generated: u32 = 0;
 
         // Set up WASM generator with runtime imports
         if self.wasm_generator.include_runtime_imports {
@@ -646,10 +607,9 @@ impl MirCodeGenerator<'_> {
             // Plugin Contracts v2 — bridge-host-class enforcement.
             // For each reachable bridge function, check that its declared
             // `hosts` includes the active build's host class. See
-            // foundation/spec/plugins/contracts/bridge-host-classes.md §6.
-            // Phase D: PLUGIN007 is unconditionally an error (was previously
-            // a warning promoted with --strict-hosts). All shipped v3 plugins
-            // declare `hosts` correctly, so any mismatch surfaces a bug.
+            // foundation/spec/framework/contracts/bridge-host-classes.md §6.
+            // A mismatch is always an error (PLUGIN026): all shipped v3
+            // plugins declare `hosts` correctly, so one surfaces a bug.
             let host_diagnostics = self
                 .check_bridge_host_classes(&self.collect_reachable_names_from_mir(&mir_program));
             if !host_diagnostics.is_empty() {
@@ -1328,7 +1288,7 @@ impl MirCodeGenerator<'_> {
         // Generate all functions in sorted order
         for (_symbol_id, function) in sorted_functions {
             let func_name = function.name.clone();
-            let func_index = self.wasm_generator.function_count + stats.functions_generated as u32;
+            let func_index = self.wasm_generator.function_count + functions_generated;
             debug_mir!(
                 function_name = %func_name,
                 func_index = func_index,
@@ -1339,11 +1299,10 @@ impl MirCodeGenerator<'_> {
                     debug_mir!(
                         function_name = %func_name,
                         func_index = func_index,
+                        blocks = function_stats.blocks_generated,
                         "Successfully generated function"
                     );
-                    stats.functions_generated += 1;
-                    stats.blocks_generated += function_stats.blocks_generated;
-                    stats.instructions_generated += function_stats.instructions_generated;
+                    functions_generated += 1;
                 }
                 Err(error) => {
                     // The error itself is reported to the user; this is a trace.
@@ -1361,9 +1320,9 @@ impl MirCodeGenerator<'_> {
 
         // Update function_count after all generation (must happen AFTER, because
         // pre-registered indices were based on the count before generation started)
-        self.wasm_generator.function_count += stats.functions_generated as u32;
+        self.wasm_generator.function_count += functions_generated;
         tracing::debug!(
-            functions_generated = stats.functions_generated,
+            functions_generated = functions_generated,
             new_function_count = self.wasm_generator.function_count,
             "Updated function_count after generation"
         );
@@ -1384,8 +1343,6 @@ impl MirCodeGenerator<'_> {
         // Finalise WASM module
         let wasm_bytes = self.finalize_module().map_err(|e| vec![e])?;
 
-        stats.generation_time_us = start_time.elapsed().as_micros() as u64;
-
         let probe_callsites = std::mem::take(&mut self.probe_callsites);
 
         // Publish callsites to the crate-level thread-local so the CLI can
@@ -1397,8 +1354,6 @@ impl MirCodeGenerator<'_> {
 
         Ok(MirCodegenResult {
             wasm_bytes,
-            stats,
-            warnings,
             probe_callsites,
         })
     }

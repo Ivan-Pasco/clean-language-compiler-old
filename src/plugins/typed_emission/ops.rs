@@ -1,6 +1,6 @@
 //! Typed-emission op-code lookup tables.
 //!
-//! These tables mirror `foundation/spec/plugins/contracts/typed-emission-ops.toml`
+//! These tables mirror `foundation/spec/framework/contracts/typed-emission-ops.toml`
 //! exactly. The numbering is STABLE FOREVER — a new op gets the next available
 //! integer; no slot is ever reused or renumbered.
 //!
@@ -8,7 +8,7 @@
 //! `_expr_unop_op(ctx, op_code, operand)` using these codes instead of
 //! LP-string operator names, enabling ABI-stable numeric dispatch.
 //!
-//! See: foundation/spec/plugins/contracts/typed-emission.md §3.9–3.10
+//! See: foundation/spec/framework/contracts/typed-emission.md §3.9–3.10
 
 use crate::ast::{BinaryOperator, UnaryOperator};
 

@@ -32,7 +32,6 @@ pub enum ErrorType {
     Validation,
     Module,
     Import,
-    Export,
     Semantic,
 }
 
@@ -40,8 +39,6 @@ pub enum ErrorType {
 pub enum ErrorSeverity {
     Error,
     Warning,
-    Info,
-    Hint,
 }
 
 impl ErrorContext {
@@ -125,8 +122,6 @@ impl From<ErrorContext> for String {
         let severity_str = match error.severity {
             ErrorSeverity::Error => "Error",
             ErrorSeverity::Warning => "Warning",
-            ErrorSeverity::Info => "Info",
-            ErrorSeverity::Hint => "Hint",
         };
 
         if let Some(code) = &error.error_code {
@@ -238,7 +233,6 @@ pub enum CompilerError {
     Module {
         context: Box<ErrorContext>,
     },
-    LexError(crate::lexer::specification_lexer::LexError),
     /// Error from plugin system (loading, execution, expansion)
     PluginError {
         message: String,
@@ -604,7 +598,7 @@ impl CompilerError {
             | CompilerError::Runtime { context }
             | CompilerError::Validation { context }
             | CompilerError::Module { context } => Some(context),
-            CompilerError::LexError(_) | CompilerError::PluginError { .. } => None,
+            CompilerError::PluginError { .. } => None,
         }
     }
 
@@ -614,7 +608,6 @@ impl CompilerError {
     /// (`PLUGIN003`). Every error has a code (gap ECR-02).
     pub fn code(&self) -> Option<String> {
         match self {
-            CompilerError::LexError(lex_error) => Some(lex_error.error_code().to_string()),
             CompilerError::PluginError { message, .. } => Some(
                 plugin_message_code(message)
                     .unwrap_or("PLUGIN003")
@@ -630,7 +623,6 @@ impl CompilerError {
     pub fn location(&self) -> Option<&SourceLocation> {
         match self {
             CompilerError::PluginError { location, .. } => location.as_ref(),
-            CompilerError::LexError(lex_error) => Some(lex_error.location()),
             _ => self.context().and_then(|context| context.location.as_ref()),
         }
     }
@@ -647,14 +639,12 @@ impl CompilerError {
             | CompilerError::Validation { context }
             | CompilerError::Module { context } => context.location.as_mut(),
             CompilerError::PluginError { location, .. } => location.as_mut(),
-            CompilerError::LexError(_) => None,
         }
     }
 
     /// Get the error message
     pub fn message(&self) -> &str {
         match self {
-            CompilerError::LexError(_lex_error) => "Lexical error",
             CompilerError::PluginError { message, .. } => message,
             _ => self.context().map_or("", |context| &context.message),
         }
@@ -717,9 +707,6 @@ fn levenshtein_distance(s1: &str, s2: &str) -> usize {
 impl fmt::Display for CompilerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CompilerError::LexError(lex_error) => {
-                write!(f, "Lexical error: {}", lex_error)
-            }
             CompilerError::PluginError { message, location } => {
                 write!(f, "Plugin error: {}", message)?;
                 if let Some(loc) = location {
@@ -763,7 +750,7 @@ impl fmt::Display for CompilerError {
                         write!(f, "Module error: {}", context.message)?;
                         context
                     }
-                    CompilerError::LexError(_) | CompilerError::PluginError { .. } => {
+                    CompilerError::PluginError { .. } => {
                         unreachable!()
                     }
                 };

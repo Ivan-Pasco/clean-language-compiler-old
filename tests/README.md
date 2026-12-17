@@ -49,9 +49,8 @@ for d in tests/cln/*/; do echo "$(find "$d" -name '*.cln' | wc -l) $d"; done | s
 | Folder | Purpose |
 |--------|---------|
 | `tests/output/` | Compiled WASM from `tests/cln/` (never commit hand-made files here) |
-| `tests/qa/` | QA helper scripts (see `tests/qa/README.md`) |
 | `tests/docs-features/` | Fixtures for the doc-code synchronisation checks |
-| `tests/snapshots/`, `tests/results/` | Snapshot data and historical result logs |
+| `tests/results/` | Historical result logs |
 
 ---
 
@@ -111,16 +110,10 @@ cargo run --bin cln -- test tests/cln/testing/
 
 ### **Batch Testing**
 ```bash
-# Every file under tests/cln/ by category, stops on the first failure
-./scripts/comprehensive_test_runner.sh
+# Every file under tests/cln/ with an expected output or expected error
+python3 scripts/check_regressions.py --all
 
-# Compile and execute every file
-./scripts/comprehensive_test.sh
-
-# Pass/fail counts for everything except future/
-./scripts/test_all.sh
-
-# Regression pins (tests/cln/bugfixes/)
+# Regression pins only (tests/cln/bugfixes/)
 python3 scripts/check_regressions.py
 
 # Rust tests
@@ -163,7 +156,7 @@ cargo run --bin cln -- compile tests/cln/[category]/[file].cln -o tests/output/[
 
 ### **CI/CD Integration**
 
-GitHub workflows in `.github/workflows/`: `ci.yml` (build and tests), `architecture-guards.yml` (test-quality and boundary guards), `regressions.yml` (`check_regressions.py --all`: every `tests/cln/` file with an `Expected output` or `Expected error` header, outside `future/` and `canaries/`), `coverage.yml`, `framework-gate.yml` (framework plugins build with this compiler), `json-property.yml`, `release.yml` (tag `v*`). `fuzz.yml` and `nightly.yml` run every night. Git hooks in `.githooks/` run `check_test_quality.py`, `check_regressions.py` and `cargo test --lib` (install with `scripts/install-hooks.sh`).
+GitHub workflows in `.github/workflows/`: `ci.yml` (build and tests), `architecture-guards.yml` (test-quality and boundary guards), `regressions.yml` (`check_regressions.py --all`: every `tests/cln/` file with an `Expected output` or `Expected error` header, outside `future/` and `canaries/`), `framework-gate.yml` (framework plugins build with this compiler), `json-property.yml`, `release.yml` (tag `v*`). `fuzz.yml` and `nightly.yml` run every night. Git hooks in `.githooks/` run `check_test_quality.py`, `check_regressions.py` and `cargo test --lib` (install with `scripts/install-hooks.sh`).
 
 ---
 

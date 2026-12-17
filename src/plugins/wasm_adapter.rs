@@ -49,7 +49,7 @@ pub struct WasmPluginAdapter {
     /// this adapter creates, where the `_build_state_set` /
     /// `_build_state_get` bridges read it, so every plugin loaded with the
     /// same `BuildState` shares the same keystore.
-    /// See `foundation/spec/plugins/contracts/lifecycle.md` §2.5.
+    /// See `foundation/spec/framework/contracts/lifecycle.md` §2.5.
     build_state: crate::plugins::BuildState,
     /// Monotonically-increasing counter for typed-emission ctx handles.
     /// Each `call_expand_typed` call allocates a fresh ctx by fetching-and-
@@ -105,7 +105,7 @@ fn intern_str_list(items: &[String]) -> &'static [&'static str] {
 
 /// Verify at load time that a plugin's declared `exports.assemble` export
 /// matches one of the two ABI shapes described in
-/// `foundation/spec/plugins/contracts/assemble.md` §5.3:
+/// `foundation/spec/framework/contracts/assemble.md` §5.3:
 ///
 /// - v1 signature: `(i32) -> i32`  — `assemble(input_lp) -> output_lp`
 /// - v3 signature: `(i32, i32) -> i32` — `assemble_typed(ctx, input_lp) -> status`
@@ -123,7 +123,7 @@ fn validate_assemble_export_signature(
     let export = module.get_export(export_name).ok_or_else(|| {
         anyhow!(
             "plugin `{}`: manifest declares `exports.assemble = \"{}\"` but the WASM module has \
-             no export by that name. See foundation/spec/plugins/contracts/assemble.md §5.3.",
+             no export by that name. See foundation/spec/framework/contracts/assemble.md §5.3.",
             plugin_name,
             export_name
         )
@@ -135,7 +135,7 @@ fn validate_assemble_export_signature(
             return Err(anyhow!(
                 "plugin `{}`: export `{}` is a {:?}, not a function. The assemble hook must be \
                  a function with one of the two signatures in \
-                 foundation/spec/plugins/contracts/assemble.md §5.3.",
+                 foundation/spec/framework/contracts/assemble.md §5.3.",
                 plugin_name,
                 export_name,
                 other
@@ -160,7 +160,7 @@ fn validate_assemble_export_signature(
     Err(anyhow!(
         "plugin `{}`: export `{}` has signature ({} params, {} results) which matches neither \
          the v1 assemble signature `(i32) -> i32` nor the v3 assemble_typed signature \
-         `(i32, i32) -> i32`. See foundation/spec/plugins/contracts/assemble.md §5.3.",
+         `(i32, i32) -> i32`. See foundation/spec/framework/contracts/assemble.md §5.3.",
         plugin_name,
         export_name,
         params.len(),
@@ -254,7 +254,7 @@ impl WasmPluginAdapter {
 
         // Assemble hook signature validation.
         //
-        // `foundation/spec/plugins/contracts/assemble.md` §5.3 requires the
+        // `foundation/spec/framework/contracts/assemble.md` §5.3 requires the
         // compiler to detect the ABI shape (v1 `(i32) -> i32` vs v3
         // `(i32, i32) -> i32`) FROM THE EXPORT'S FUNCTION SIGNATURE at load
         // time, and to reject any other signature with a diagnostic that
@@ -3619,7 +3619,7 @@ impl WasmPluginAdapter {
         // Slot discriminator: the arena is created for `AssembleTyped` so
         // structural bridges refuse with PLUGIN018 and only
         // `_inject_source_file` / `_transform_source_file` succeed. See
-        // `foundation/spec/plugins/contracts/assemble.md` §6.
+        // `foundation/spec/framework/contracts/assemble.md` §6.
         let ctx = self.next_ctx_handle();
         let mut state = PluginState::new();
         state.emit_arena = Some(crate::plugins::typed_emission::EmitArena::new_assemble_typed(ctx));
@@ -3641,7 +3641,7 @@ impl WasmPluginAdapter {
             // `transformed_sources`, populated by `_inject_source_file` and
             // `_transform_source_file` — the two legal typed-emission
             // bridges inside `assemble_typed` per
-            // `foundation/spec/plugins/contracts/assemble.md` §6.1.
+            // `foundation/spec/framework/contracts/assemble.md` §6.1.
             //
             // Structural bridges refuse with PLUGIN018 upstream (see the
             // `refuse_if_assemble_typed!` gate at the entry of every
@@ -6026,38 +6026,34 @@ mod tests {
         );
     }
 
+    /// Whether frame.ui is installed under `~/.cleen/plugins`.
+    fn installed_frame_ui() -> bool {
+        let Some(home) = dirs::home_dir() else {
+            return false;
+        };
+        let root = home.join(".cleen").join("plugins").join("frame.ui");
+        std::fs::read_to_string(root.join(".active-version"))
+            .is_ok_and(|active| root.join(active.trim()).join("plugin.wasm").exists())
+    }
+
     /// Integration test: verify the frame.ui plugin compiled with the CURRENT compiler
     /// loads and instantiates cleanly via the full WasmPluginAdapter path.
     ///
-    /// This test requires /tmp/test_plugins/frame.ui/2.6.6/plugin.wasm to exist.
-    /// Build it with:
-    ///   ./target/debug/cln compile \
-    ///     /path/to/clean-framework/plugins/frame.ui/src/main.cln \
-    ///     -o /tmp/test_plugins/frame.ui/2.6.6/plugin.wasm --target=plugin
-    ///
-    /// If the file is missing, the test is skipped (not failed) so CI doesn't break
-    /// on machines where the framework checkout isn't available.
+    /// Uses the installed frame.ui (`~/.cleen/plugins/frame.ui`); skipped
+    /// only where frame.ui is not installed.
     #[test]
     fn test_frame_ui_plugin_expand_html_block_nonempty() {
-        use std::path::PathBuf;
-
-        let plugin_wasm = PathBuf::from("/tmp/test_plugins/frame.ui/2.6.6/plugin.wasm");
-        if !plugin_wasm.exists() {
-            eprintln!("SKIP: /tmp/test_plugins/frame.ui/2.6.6/plugin.wasm not found");
+        if !installed_frame_ui() {
+            eprintln!("skipping: frame.ui plugin not installed");
             return;
         }
 
-        let loader_result = super::super::wasm_loader::WasmPluginLoader::with_plugins_dir(
-            PathBuf::from("/tmp/test_plugins"),
-        );
-        let mut loader = match loader_result {
-            Ok(l) => l,
-            Err(e) => panic!("Failed to create plugin loader: {}", e),
-        };
+        let mut loader = super::super::wasm_loader::WasmPluginLoader::new()
+            .expect("Failed to create plugin loader");
 
         let registry = loader
             .load_plugins(&["frame.ui".to_string()])
-            .expect("Failed to load frame.ui from /tmp/test_plugins");
+            .expect("Failed to load the installed frame.ui");
 
         // Create a minimal html: FrameworkBlock that exercises expand_html_block
         // with {!expr} raw interpolations — the pattern that was broken.
@@ -6102,28 +6098,20 @@ mod tests {
     /// If the complex-function-returns-empty bug (0.30.49+) is still present, this test
     /// will fail because html_block_to_code will return "".
     ///
-    /// Requires /tmp/test_plugins/frame.ui/2.6.6/plugin.wasm (skipped if absent).
+    /// Uses the installed frame.ui (skipped only where it is not installed).
     #[test]
     fn test_frame_ui_plugin_html_block_to_code_direct_wasm() {
-        use std::path::PathBuf;
-
-        let plugin_wasm = PathBuf::from("/tmp/test_plugins/frame.ui/2.6.6/plugin.wasm");
-        if !plugin_wasm.exists() {
-            eprintln!("SKIP: /tmp/test_plugins/frame.ui/2.6.6/plugin.wasm not found");
+        if !installed_frame_ui() {
+            eprintln!("skipping: frame.ui plugin not installed");
             return;
         }
 
-        let loader_result = super::super::wasm_loader::WasmPluginLoader::with_plugins_dir(
-            PathBuf::from("/tmp/test_plugins"),
-        );
-        let mut loader = match loader_result {
-            Ok(l) => l,
-            Err(e) => panic!("Failed to create plugin loader: {}", e),
-        };
+        let mut loader = super::super::wasm_loader::WasmPluginLoader::new()
+            .expect("Failed to create plugin loader");
 
         let registry = loader
             .load_plugins(&["frame.ui".to_string()])
-            .expect("Failed to load frame.ui from /tmp/test_plugins");
+            .expect("Failed to load the installed frame.ui");
 
         use crate::ast::SourceLocation;
         use crate::plugins::FrameworkBlock;
@@ -6287,7 +6275,7 @@ start:
 // ─────────────────────────────────────────────────────────────────────────────
 // Assemble hook signature validation tests
 //
-// `foundation/spec/plugins/contracts/assemble.md` §5.3 requires the compiler
+// `foundation/spec/framework/contracts/assemble.md` §5.3 requires the compiler
 // to detect the ABI shape of `exports.assemble` from its WASM function
 // signature at plugin load time and reject any signature that matches
 // neither the v1 nor the v3 shape. These tests exercise

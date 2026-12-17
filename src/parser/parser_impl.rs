@@ -11,18 +11,6 @@ use crate::ast::{
 use crate::error::{CompilerError, ErrorUtils};
 use pest::{iterators::Pair, Parser};
 
-/// Parse context to track file information and improve error reporting
-#[derive(Clone)]
-pub struct ParseContext {
-    pub file_path: String,
-}
-
-impl ParseContext {
-    pub fn new(file_path: String) -> Self {
-        Self { file_path }
-    }
-}
-
 /// Parser for whole Clean programs and plugin fragments on the Pest grammar.
 ///
 /// Parsing stops at the first syntax error, which is returned as-is.

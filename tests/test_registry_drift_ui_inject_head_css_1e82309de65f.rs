@@ -50,7 +50,10 @@ fn ui_inject_head_css_absent_from_registry_source() {
         .parent()
         .expect("workspace parent must exist")
         .join("foundation")
-        .join("platform-architecture")
+        // Fixed: was `platform-architecture`, a folder that no longer exists
+        // (the test always skipped); the registry lives in `spec/platform`.
+        .join("spec")
+        .join("platform")
         .join("function-registry.toml");
 
     if !registry_path.is_file() {

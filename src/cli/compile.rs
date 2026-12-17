@@ -17,7 +17,6 @@ pub(crate) struct CompileRequest {
     pub(crate) target: String,
     pub(crate) memory_tier: Option<String>,
     pub(crate) release: bool,
-    pub(crate) strict_hosts: bool,
     pub(crate) emit_heap_probes: bool,
     pub(crate) emit_bridge_probes: bool,
     pub(crate) plugin_override: Vec<String>,
@@ -34,7 +33,6 @@ pub(crate) async fn handle_compile(
         target,
         memory_tier: memory_tier_str,
         release,
-        strict_hosts,
         emit_heap_probes,
         emit_bridge_probes,
         plugin_override,
@@ -58,8 +56,8 @@ pub(crate) async fn handle_compile(
         clean_language_compiler::set_plugin_overrides(std::collections::HashMap::new());
     }
 
-    // Plugin Contracts v2 — thread `--target` and `--strict-hosts` into the
-    // compile pipeline via thread-local overrides so the codegen bridge-host
+    // Plugin Contracts v2 — thread `--target` into the
+    // compile pipeline via a thread-local override so the codegen bridge-host
     // validator uses the right host class (browser/server). Without this the
     // validator silently defaulted to "server" and replaced every
     // browser-only bridge call with a `0`-returning stub.
@@ -67,7 +65,6 @@ pub(crate) async fn handle_compile(
     clean_language_compiler::set_target_host_class_override(
         clean_language_compiler::target_to_host_class(&target).map(str::to_string),
     );
-    clean_language_compiler::set_strict_hosts_override(strict_hosts);
     // STATE-A heap-probe hunt — thread --emit-heap-probes and its
     // bridge-scoped superset --emit-bridge-probes. Both feed the same
     // callsite table + `.probes.json` sidecar.
@@ -79,7 +76,7 @@ pub(crate) async fn handle_compile(
     // [compatibility].abi_version (default 1.0.0) and stash it for the
     // codegen stage to stamp into the WASM as a `clean.abi_version` custom
     // section. Cleared for every other target so user-code builds carry no
-    // stamp per foundation/spec/plugins/contracts/runtime-abi.md §4
+    // stamp per foundation/spec/framework/contracts/runtime-abi.md §4
     // ("user code doesn't get the stamp — it's plugin-specific").
     if target == "plugin" {
         let abi = clean_language_compiler::resolve_plugin_abi_version_for_path(Path::new(&input));
@@ -332,7 +329,7 @@ fn write_build_outputs(
 
     // Plugin Contracts v2 — emit build-manifest.json alongside the WASM so
     // hosts can locate artifacts by purpose rather than path coincidence.
-    // See foundation/spec/plugins/contracts/artifacts.md §5.
+    // See foundation/spec/framework/contracts/artifacts.md §5.
     write_build_manifest(
         Path::new(output),
         wasm_binary,
