@@ -293,7 +293,15 @@ function_call = { identifier ~ type_arguments? ~ "(" ~ (WHITESPACE | NEWLINE | I
 
 // FIXED: Simplified method chaining using existing proven approach
 // Method call syntax for value.method() patterns
-method_call_base = { builtin_class_name | string | number | boolean | identifier | "(" ~ single_line_expression ~ ")" }
+// A balanced `( ... )` run, skipped without building pairs. The rules below
+// that start with "(" look ahead with it before parsing, so only the one that
+// can match runs. Without it every nesting level re-parsed its content once
+// per "(" rule and an unclosed run of parens took exponential time (fuzz
+// target parser_random_input: 14 parens took 100 s).
+paren_skip = @{ "(" ~ (paren_skip | raw_string_skip | !("(" | ")" | "\"") ~ ANY)* ~ ")" }
+raw_string_skip = _{ "\"" ~ ("\\" ~ ANY | !"\"" ~ ANY)* ~ "\"" }
+
+method_call_base = { builtin_class_name | string | number | boolean | identifier | &(paren_skip ~ ".") ~ "(" ~ single_line_expression ~ ")" }
 method_name = { member_name | "greaterThan" | "lessThan" | "equal" | "greaterEqual" | "lessEqual" | "number" | "integer" | "boolean" | "string" | "length" | "isDefined" | "isNotDefined" | "isEmpty" | "isNotEmpty" | "mustBeTrue" | "mustBeFalse" | "mustBeEqual" | "mustNotBeEqual" | "toString" | "toInteger" | "toNumber" | "toBoolean" | "keepBetween" | "yesNo" | "prompt" | "and" | "or" | "not" | "start" | "stop" }
 method_call_segment = { "." ~ method_name ~ "(" ~ (WHITESPACE | NEWLINE | INDENT)* ~ argument_list? ~ (WHITESPACE | NEWLINE | INDENT)* ~ ")" }
 
@@ -313,7 +321,7 @@ method_call = { method_call_base ~ method_call_segment }
 
 // Parenthesized expression with method call(s)
 // Handles cases like (a + b).toString() or (x * y).toInteger().toString()
-parenthesized_method_call = { "(" ~ parenthesized_expr ~ ")" ~ method_call_segment+ }
+parenthesized_method_call = { &(paren_skip ~ ".") ~ "(" ~ parenthesized_expr ~ ")" ~ method_call_segment+ }
 
 // Three-level chained method call: namespace.class.method() patterns (most specific)
 three_level_method_call = { identifier ~ "." ~ member_name ~ "." ~ method_name ~ "(" ~ (WHITESPACE | NEWLINE | INDENT)* ~ argument_list? ~ (WHITESPACE | NEWLINE | INDENT)* ~ ")" }
@@ -348,7 +356,7 @@ primary = {
     // This handles cases like (a + b).toString()
     parenthesized_method_call |
     // Parenthesized expressions - flexible indentation for multiline expressions
-    "(" ~ parenthesized_expr ~ ")" |
+    &paren_skip ~ "(" ~ parenthesized_expr ~ ")" |
     // base_call must come AFTER base_identifier to allow "base" as variable name
     // It requires "base(", not just "base", so it's unambiguous
     base_call |
@@ -470,7 +478,7 @@ list_literal = { "[" ~ (list_element ~ ("," ~ " "* ~ list_element)*)? ~ "]" }
 // constant or name is taken as written when it is the whole element.
 list_element = {
     (pairs_literal | number | boolean | string | identifier) ~ &(("," | "]"))
-  | "(" ~ single_line_expression ~ ")" ~ &(("," | "]"))
+  | &(paren_skip ~ ("," | "]")) ~ "(" ~ single_line_expression ~ ")" ~ &(("," | "]"))
   | single_line_expression
 }
 matrix_row = { "[" ~ (single_line_expression ~ ("," ~ single_line_expression)*)? ~ "]" }
@@ -513,7 +521,7 @@ single_line_primary = {
     function_call |
     list_access |
     property_access |
-    "(" ~ single_line_expression ~ ")" |
+    &paren_skip ~ "(" ~ single_line_expression ~ ")" |
     error_variable |
     identifier
 }
