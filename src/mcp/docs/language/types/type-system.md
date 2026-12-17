@@ -201,7 +201,7 @@ Any other use where a `T` is needed is SEM001: "value of type 'integer?' might b
 | Assert it: `name!` | A `T` | The program ends with RUN004 "Reference error: `!` was applied to none" |
 | Test it: `if name isnt none` | A `T` inside the branch | The branch does not run |
 
-**After `if name isnt none`, `name` is a `T` inside the branch** (and inside the `else` branch of `if name is none`), until the branch assigns it. The test `if name != none` works too but does not narrow: there you still write `name!`.
+**After `if name isnt none`, `name` is a `T` inside the branch** (and inside the `else` branch of `if name is none`), until the branch assigns it. `if name != none` and `if name == none` are SEM004: test absence with `isnt none` / `is none` (decision 1.3).
 
 **Using a `T?` as a `T` is an error with the code of the place it is used in:** stored into a `T` is SEM001 "type mismatch in assignment", passed as an argument SEM016, returned SEM015, used with an operator SEM004, and indexed with `[...]` IDX005 "cannot index `items` because it may be `none`".
 
@@ -249,7 +249,7 @@ JSON has no form for bytes. `json.dataToText` and `json.prettyDataToText` of a v
 - be printed with `print(data)` or a placeholder `"{data}"`;
 - be converted with `asBoolean()`, `asInteger()`, `asNumber()`, `asString()`, `asBytes()`, `asList()`, `asPairs()` or `ClassName.fromData(value)` ([Converting](#converting)).
 
-**Every other use is SEM023.** That covers operators (arithmetic, comparison, `==`, `!=`, `and`, `or`, `not`, and `+` with text), conditions, every other method (`toString()`, `toInteger()`, `length()`, `get()`, `isEmpty()`, ...), storing it in a typed variable, field, argument, return value or list item, using it as an index or a range bound, and `iterate` over it. The message names the expression and what it was used as: "`data` is `any`; convert it before using it as `integer`", "`data` is `any`; convert it before calling `length()` on it". `data == none` is SEM023 too; the help says "Test an `any` for absence with `data is none`".
+**Every other use is SEM023.** That covers operators (arithmetic, comparison, `==`, `!=`, `and`, `or`, `not`, and `+` with text), conditions, every other method (`toString()`, `toInteger()`, `length()`, `get()`, `isEmpty()`, ...), storing it in a typed variable, field, argument, return value or list item, using it as an index or a range bound, and `iterate` over it. The message names the expression and what it was used as: "`data` is `any`; convert it before using it as `integer`", "`data` is `any`; convert it before calling `length()` on it". `data == none` is SEM004, as on any other value: "Test absence with `is none`, not `== none`".
 
 ```clean
 // cln migrate: keep (fails: SEM023)
@@ -537,7 +537,7 @@ number total = wide * 1.5       // integer mixed with number: a number
 ```
 
 **Narrowing is written with the conversion method; the declared type picks the size.**
-A value stored into a smaller size or the other signedness — in a declaration, assignment, argument, return value, field or list element — is converted with `.toInteger()` or `.toNumber()`. A value that does not fit is a failure `onError` handles ("300 does not fit in integer:8").
+A value stored into a smaller size or the other signedness — in a declaration, assignment, argument, return value, field or list element — is converted with `.toInteger()` or `.toNumber()`. A value that does not fit is a failure `onError` handles ("300 does not fit in integer:8"). An unsigned value stored into a wider signed type needs no method, because every value fits (`integer:16u` into `integer:32`, `integer:32u` into `integer`); the same width (`integer:32u` into `integer:32`) still needs `.toInteger()`.
 
 ```clean
 integer big = 300
@@ -550,7 +550,15 @@ Without the method it is SEM001 "Narrowing assignment: `integer` is not narrowed
 
 > **Decided:** a narrowing is written `value.toInteger()` / `value.toNumber()` and the declared type picks the size (decision TYP-05, 2026-12-07).
 
-**A `list<integer>` is not a `list<number>`.** Storing one where the other is expected is SEM001 "A `list<integer>` is not a `list<number>`": the old hidden copy changed sharing (writes to one list did not reach the other) without a sign in the code. Copy the items into a new `list<number>` with `iterate` and `add`. A list literal (`list<number> xs = [1, 2]`) is new and takes the target type.
+**A list value keeps its item type.** A list is shared, never copied, so a list stored where a list of another item type is expected is SEM001 "A `list<integer>` is not a `list<number>`". This covers:
+
+- `list<integer>` where a `list<number>` is expected: the items are stored differently, so it needed a hidden copy, and writes to one list would not reach the other;
+- any typed list where a `list<any>` is expected (`list<integer>`, `list<string>`, a class list), for the same reason;
+- a list of a child class where a list of its parent is expected (`list<Dog>` as `list<Animal>`): through the `Animal` name a `Cat` could be added to the dog list.
+
+A list of a class is still accepted where a list of a capability it has is expected (`list<Todo>` as `list<Persist>`), so library helpers such as `Database.saveAll(todos)` keep working.
+
+Declare the list with the wider item type from the start (`list<Animal> animals = [Dog("rex")]`), or copy the items into a new list with `iterate` and `add`. A list literal (`list<number> xs = [1, 2]`) is new and takes the target type.
 
 > **Decided:** `+` joins text with text only; `"Age: " + 3` is `SEM004`, write `"Age: {age}"` (decision 2.4).
 

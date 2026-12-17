@@ -271,7 +271,7 @@ impl<'a> SpecificationLexer<'a> {
 
     /// Get next token after handling indentation (prevents recursion)
     fn next_token_after_indentation(&mut self) -> Result<Token, LexError> {
-        // Skip whitespace (but preserve newlines and tabs)
+        // Skip whitespace (but preserve newlines)
         self.skip_whitespace();
 
         let start_location = self.current_location();
@@ -1124,9 +1124,12 @@ impl<'a> SpecificationLexer<'a> {
         }
     }
 
+    /// Skip spaces and tabs between tokens. Only the tabs that start a line
+    /// are indentation (`handle_indentation`); a tab between words is
+    /// whitespace like a space (syntax/lexical.md, issue #226).
     fn skip_whitespace(&mut self) {
         while let Some(&ch) = self.peek() {
-            if ch.is_whitespace() && ch != '\n' && ch != '\t' {
+            if ch.is_whitespace() && ch != '\n' {
                 self.advance();
             } else {
                 break;
@@ -1168,7 +1171,7 @@ pub fn brace_opens_placeholder(rest: &str) -> (bool, usize) {
 
     // Leading whitespace (same set skip_whitespace() skips)
     while let Some(&c) = ahead.peek() {
-        if c.is_whitespace() && c != '\n' && c != '\t' {
+        if c.is_whitespace() && c != '\n' {
             ahead.next();
             scanned += 1;
         } else {

@@ -1,0 +1,16 @@
+// Test: bugfixes/pile_remove_empty_string_run022
+// Semantic: RUN022 — `remove()` on an empty `.line` / `.pile` list stops,
+//   like `peek()` and `first()` (developer decision 2026-12-16, issue #224);
+//   it used to give the zero value, which looks like a real item
+// Fixed in: compiler 0.33.255
+// Expected output:
+//   a
+//   error[RUN022]: index 0 is outside a list of length 0
+
+start:
+	list<string>.pile items = []
+	items.add("a")
+	string first = items.remove()
+	print(first)
+	string next = items.remove()
+	print(next)

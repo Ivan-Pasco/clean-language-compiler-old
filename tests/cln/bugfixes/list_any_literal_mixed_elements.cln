@@ -16,6 +16,10 @@
 // list<string> passed to list<any> was read back as garbage because its
 // elements were raw 4-byte values where any values are boxed.
 //
+// Fixed: was storing a `list<integer>` / `list<string>` value as `list<any>`
+// (a hidden copy); the developer decision of 2026-12-16 (issue #222) makes
+// that SEM001, so the lists are declared `list<any>` from the start.
+//
 // Updated: convergence decision 02 TYP-13 — an `any` is converted with
 // `asInteger()` / `asString()` (not by assignment or `.toString()`).
 
@@ -26,15 +30,14 @@ start:
 	print(la)
 	list<any> two = [1, "four"]
 	print(two)
-	list<integer> xs = [7, 8]
+	list<any> xs = [7, 8]
 	print(xs[0])
 	any a = getFirst(xs)
 	integer av = a.asInteger() onError -1
 	print("A:" + av.toString())
 	integer i = getFirst(xs).asInteger() onError -1
 	print("E:" + i.toString())
-	list<string> ss = ["p", "q"]
-	list<any> w = ss
+	list<any> w = ["p", "q"]
 	any f = w[1]
 	string fs = f.asString() onError ""
 	print("W:" + fs)

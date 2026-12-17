@@ -1,0 +1,16 @@
+// Test: bugfixes/line_remove_empty_number_run022
+// Semantic: RUN022 — `remove()` on an empty `.line` / `.pile` list stops,
+//   like `peek()` and `first()` (developer decision 2026-12-16, issue #224);
+//   it used to give the zero value, which looks like a real item
+// Fixed in: compiler 0.33.255
+// Expected output:
+//   2.5
+//   error[RUN022]: index 0 is outside a list of length 0
+
+start:
+	list<number>.line items = []
+	items.add(2.5)
+	number first = items.remove()
+	print(first)
+	number next = items.remove()
+	print(next)

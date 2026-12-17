@@ -1,0 +1,13 @@
+// Test: bugfixes/typed_list_not_stored_as_list_of_any
+// Semantic: SEM001 — a list is shared, never copied, so a `list<integer>`
+//   value is not a `list<any>` (it needed a hidden copy; developer decision
+//   2026-12-16, issue #222). A list literal still takes the declared type.
+// Fixed in: compiler 0.33.255
+// Expected output:
+// Expected error:
+//   error[SEM001]: A `list<integer>` is not a `list<any>`
+
+start:
+	list<integer> nums = [1, 2]
+	list<any> things = nums
+	print(things.length())

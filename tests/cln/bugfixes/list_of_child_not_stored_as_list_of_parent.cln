@@ -1,0 +1,25 @@
+// Test: bugfixes/list_of_child_not_stored_as_list_of_parent
+// Semantic: SEM001 — a list is shared, never copied, so a `list<Dog>` is not
+//   a `list<Animal>`: through the `Animal` name a `Cat` could be added to the
+//   dog list (developer decision 2026-12-16, issue #221)
+// Fixed in: compiler 0.33.255
+// Expected output:
+// Expected error:
+//   error[SEM001]: A `list<Dog>` is not a `list<Animal>`
+
+start:
+	list<Dog> dogs = [Dog("rex")]
+	list<Animal> animals = dogs
+	animals.add(Cat("tom"))
+	print(dogs.length())
+
+class Animal
+	string name
+
+class Dog is Animal
+	constructor(string dogName)
+		base(dogName)
+
+class Cat is Animal
+	constructor(string catName)
+		base(catName)

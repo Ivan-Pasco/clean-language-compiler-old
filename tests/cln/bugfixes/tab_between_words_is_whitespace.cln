@@ -1,0 +1,16 @@
+// Test: bugfixes/tab_between_words_is_whitespace
+// Grammar: WHITESPACE (syntax/lexical.md: whitespace includes spaces and tabs;
+//   only the tabs that start a line are indentation) — issue #226
+// Fixed in: compiler 0.33.255
+// Expected output:
+//   30
+//   130
+//   total 130
+
+start:
+	integer age =	30
+	integer price	=	100
+	print(age)
+	print(age +	price)
+	integer total =	age + price
+	print("total {	total	}")

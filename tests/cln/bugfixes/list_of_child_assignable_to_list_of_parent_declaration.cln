@@ -1,12 +1,14 @@
 // Test: bugfixes/list_of_child_assignable_to_list_of_parent_declaration
 // Grammar: variable_declaration, list_type
-// Semantic: type-system §5 and §10 — `list<T1>` converts to `list<T2>` when T1
-//   is a subtype of T2; a declaration accepts it like an assignment,
-//   argument and return do
+// Semantic: SEM001 — a `list<Dog>` value is not a `list<Animal>` in a
+//   declaration, like in an assignment, argument and return
 // Fixed in: compiler 0.33.195
+// Fixed: expected `1` / `...` (lists were covariant); the developer decision of
+//   2026-12-16 (issue #221) makes this SEM001: a list is shared, so through
+//   the `Animal` name another animal could be added to the dog list
 // Expected output:
-//   1
-//   ...
+// Expected error:
+//   error[SEM001]: A `list<Dog>` is not a `list<Animal>`
 //
 // Regression: `list<Animal> as = ds` with `list<Dog> ds` failed with SEM004
 // "Type annotation ... contradicts the inferred type" while assignment, argument

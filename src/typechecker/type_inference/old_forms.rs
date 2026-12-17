@@ -745,10 +745,11 @@ impl<'a> TypeInference<'a> {
         let (ConcreteType::Array(from), ConcreteType::Array(to)) = (&value.expr_type, slot) else {
             return;
         };
-        if !(from.is_signed_integer() && matches!(**to, ConcreteType::Number)) {
+        if matches!(value.kind, TastExpressionKind::ArrayLiteral { .. }) {
             return;
         }
-        if matches!(value.kind, TastExpressionKind::ArrayLiteral { .. }) {
+        if !(from.is_signed_integer() && matches!(**to, ConcreteType::Number)) {
+            self.check_list_shared_element_type(value, from, to, location);
             return;
         }
         let location = if value.location.line != 0 {
@@ -774,6 +775,73 @@ impl<'a> TypeInference<'a> {
         self.errors.push(CompilerError::semantic_error_with_code(
             message.to_string(),
             Some("list<number> values = []\niterate n in counts\n\tvalues.add(n)".to_string()),
+            Some(location.clone()),
+            "SEM001",
+        ));
+    }
+}
+
+impl<'a> TypeInference<'a> {
+    /// A list is shared, never copied, so a list value stored in a slot of
+    /// another element type must have exactly that element type (developer
+    /// decision 2026-12-16, issues #221 and #222):
+    /// - `list<Dog>` stored as `list<Animal>` (a parent class): through the
+    ///   `Animal` name a `Cat` could be added to the dog list;
+    /// - `list<integer>` stored as `list<any>`: it needed a hidden copy.
+    ///
+    /// A list literal is new and takes the slot's type, so it is not checked.
+    fn check_list_shared_element_type(
+        &mut self,
+        value: &TastExpression,
+        from: &ConcreteType,
+        to: &ConcreteType,
+        location: &SourceLocation,
+    ) {
+        let object = |t: &ConcreteType| {
+            matches!(
+                t,
+                ConcreteType::Class { .. } | ConcreteType::Interface { .. }
+            )
+        };
+        let into_any = matches!(to, ConcreteType::Any)
+            && !matches!(
+                from,
+                ConcreteType::Any | ConcreteType::Unknown | ConcreteType::Generic { .. }
+            );
+        // A list of a capability (`list<Persist>`) still accepts a list of a
+        // class that has it: library helpers such as `Database.saveAll`
+        // only read it (developer decision 2026-12-17; the read-only gap is
+        // tracked separately).
+        let to_class = matches!(to, ConcreteType::Class { .. });
+        let into_parent = object(from) && to_class && from != to;
+        if !(into_any || into_parent) {
+            return;
+        }
+        let location = if value.location.line != 0 {
+            &value.location
+        } else {
+            location
+        };
+        let from_name = from.source_name(Some(self.symbol_table));
+        let to_name = to.source_name(Some(self.symbol_table));
+        let message = format!(
+            "A `list<{from_name}>` is not a `list<{to_name}>`: a list is shared, never copied, \
+             so its item type must match exactly"
+        );
+        let help = if into_any {
+            "Declare the list as `list<any>` from the start, or copy the items:\n\
+             list<any> copy = []\niterate item in items\n\tcopy.add(item)"
+                .to_string()
+        } else {
+            format!(
+                "Declare the list as `list<{to_name}>` from the start; through a \
+                 `list<{to_name}>` name any `{to_name}` could be added to the \
+                 `list<{from_name}>`"
+            )
+        };
+        self.errors.push(CompilerError::semantic_error_with_code(
+            message,
+            Some(help),
             Some(location.clone()),
             "SEM001",
         ));

@@ -1,0 +1,32 @@
+// Test: bugfixes/list_of_class_passed_as_list_of_capability
+// Semantic: SEM001 — the list item-type rule covers parent classes only: a
+//   `list<Box>` is still accepted where a `list<Measure>` capability list is
+//   expected, as `Database.saveAll(todos)` needs (developer decision
+//   2026-12-17, issue #221)
+// Fixed in: compiler 0.33.255
+// Expected output:
+//   6
+//   8
+
+start:
+	list<Box> boxes = [Box(3), Box(4)]
+	printAll(boxes)
+
+can Measure:
+	integer big()
+
+class Box can Measure
+	integer size
+
+	constructor(integer s)
+		size = s
+
+	functions:
+		public:
+			integer big()
+				return size * 2
+
+functions:
+	void printAll(list<Measure> items)
+		iterate m in items
+			print(m.big())

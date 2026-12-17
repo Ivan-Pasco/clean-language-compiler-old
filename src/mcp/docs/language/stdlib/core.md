@@ -247,7 +247,7 @@ The list module works on `list<T>` values.
 | `items.length()` | integer | Number of elements |
 | `items.add(item)` | void | Add item to the end |
 | `items.remove(index)` | element type | Remove and return element at index |
-| `items.remove()` | element type | `.line` / `.pile` lists only: remove and return the next item (front / top) |
+| `items.remove()` | element type | `.line` / `.pile` lists only: remove and return the next item (front / top); an empty list stops with `RUN022` |
 | `items.peek()` | element type | `.line` / `.pile` lists only: the next item, not removed |
 | `items.removeLast()` | element type | Remove and return the last element |
 | `items.insert(index, item)` | void | Insert item at position |
@@ -740,8 +740,8 @@ start:
 | object | `pairs<string, any>` | `{"key": "value"}` → `pairs` |
 | array | `list<any>` | `[1, 2, 3]` → `list<any>` |
 | string | `string` | `"hello"` → `"hello"` |
-| number, whole and within ±2^53 | `integer` | `42` → `42` |
-| number, with a fraction or larger | `number` | `3.14` → `3.14` |
+| number written without `.` or exponent, within 64 bits | `integer` | `42` → `42`, `-0` → `0` |
+| number with `.` or exponent, or beyond 64 bits | `number` | `3.14` → `3.14`, `-0.0` → `-0.0` |
 | boolean | `boolean` | `true` → `true` |
 | null | `none` | `null` → `none` |
 

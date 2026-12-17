@@ -1,0 +1,14 @@
+// Test: bugfixes/json_minus_zero_reads_as_integer
+// Semantic: stdlib/core.md "JSON Type Mapping" — a JSON number written
+//   without `.` or exponent reads as `integer` (decision 03 3.5), so `-0` is
+//   the integer 0; `-0.0` stays a number; big IDs stay exact (issue #225)
+// Fixed in: compiler 0.33.255
+// Expected output:
+//   [0,-0.0,9007199254740993]
+//   0
+
+start:
+	any d = json.textToData("[-0, -0.0, 9007199254740993]") onError none
+	print(json.dataToText(d))
+	integer z = d[0].asInteger() onError 99
+	print(z)

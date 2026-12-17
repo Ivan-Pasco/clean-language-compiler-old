@@ -3026,7 +3026,7 @@ start:
 - A list read, written or shrunk at an index outside `0` to `length() - 1` (`items[i]`, `items[i] = v`, `items.remove(i)`): `error[RUN022]: index <i> is outside a list of length <n>`. A matrix index outside the matrix names the matrix: `row index <i> is outside a matrix of <n> rows` (`A[i]`), `column index <j> is outside a matrix of <n> columns` (`A[i][j]`).
 - A text position outside the text: `charAt(i)` and `charCodeAt(i)` need `0 <= i < length()`, `substring(start, end)` needs `0 <= start <= end <= length()`: `index <i> is outside a text of length <n>`, or `substring end <e> is before its start <s>`. Nothing is clamped.
 - A `bytes` read `data[i]` outside `0` to `length() - 1`: `index <i> is outside bytes of length <n>`. `data.slice(start, end)` clamps and never traps.
-- `first()` or `last()` on an empty list: `index 0 is outside a list of length 0`.
+- `first()`, `last()` or `peek()` on an empty list, and `remove()` without an index on an empty `.line` / `.pile` list: `index 0 is outside a list of length 0`. `removeLast()` on an empty list: `index -1 is outside a list of length 0`.
 
 Reading a missing element of an `any` value is not this code: it gives `none`.
 

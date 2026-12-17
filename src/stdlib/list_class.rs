@@ -890,7 +890,7 @@ enum RemoveAt {
     /// `.pop()` / `.removeLast()`: params (list). Halts on an empty list.
     Last,
     /// Index-less `.remove()`: params (list). The front element of a `.line`
-    /// list, otherwise the last one; an empty list yields the zero value.
+    /// list, otherwise the last one. Halts (RUN022) on an empty list.
     Behavior,
 }
 
@@ -914,17 +914,10 @@ fn gen_remove(elem: Elem, at: RemoveAt, index_error: u32) -> Vec<Instruction<'st
             Instruction::LocalSet(1),
         ]),
         RemoveAt::Behavior => {
-            v.extend([
-                Instruction::LocalGet(2),
-                Instruction::I32Eqz,
-                Instruction::If(BlockType::Empty),
-            ]);
-            v.push(match elem {
-                Elem::F64 => Instruction::F64Const(0.0),
-                Elem::I64 => Instruction::I64Const(0),
-                Elem::I32 | Elem::Str | Elem::Boxed => Instruction::I32Const(0),
-            });
-            v.extend([Instruction::Return, Instruction::End]);
+            // An empty list stops with RUN022, like `peek()` and `first()`
+            // (developer decision 2026-12-16, issue #224); it used to give
+            // the zero value, which looks like a real item.
+            v.extend(emit_halt_if_empty(0, 2, index_error));
             v.extend(front_access_condition(0));
             v.extend([
                 Instruction::If(BlockType::Result(ValType::I32)),
