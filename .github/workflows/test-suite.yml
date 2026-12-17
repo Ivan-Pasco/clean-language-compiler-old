@@ -8,6 +8,11 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # The suite links about 190 test programs, each with the whole compiler
+  # and wasmtime inside. With full debug info they do not fit on the runner's
+  # disk (the linker dies with a bus error), so keep line numbers only.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
   test:
@@ -16,6 +21,12 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+
+    # Preinstalled SDKs this job never uses; removing them frees about 20 GB.
+    - name: Free disk space
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        df -h /
 
     - name: Setup Rust
       uses: dtolnay/rust-toolchain@stable
@@ -49,3 +60,7 @@ jobs:
       run: |
         cargo build --bin cln
         ./target/debug/cln --version
+
+    - name: Disk left
+      if: always()
+      run: df -h /
