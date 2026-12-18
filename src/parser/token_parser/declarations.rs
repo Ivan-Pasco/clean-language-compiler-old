@@ -798,7 +798,17 @@ impl TokenParser {
     fn setup_item_after_indent(&self) -> SetupItem {
         let mut next = self.cursor + 1;
         match self.tokens.get(next).map(|t| &t.kind) {
-            Some(TokenKind::Description) => SetupItem::Description,
+            // `description` is a soft keyword: it opens the setup block only
+            // when a text follows it, so a variable or parameter named
+            // `description` can still be used on the first body line.
+            Some(TokenKind::Description)
+                if matches!(
+                    self.tokens.get(next + 1).map(|t| &t.kind),
+                    Some(TokenKind::StringLiteral(_))
+                ) =>
+            {
+                SetupItem::Description
+            }
             Some(TokenKind::Input) => {
                 next += 1;
                 while matches!(

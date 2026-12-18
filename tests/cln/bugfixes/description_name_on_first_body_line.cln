@@ -1,0 +1,23 @@
+// Test: bugfixes/description_name_on_first_body_line
+// Grammar: setup_block ("description" string_literal), function_body
+// Fixed in: compiler 0.33.258
+// Expected output:
+//   hi!
+//   doc
+//
+// `description` is a soft keyword: it starts the setup block only when a
+// text follows it. A parameter named `description` used on the first body
+// line was read as the header and failed with SYN002.
+
+start:
+	print(shout("hi"))
+	print(documented())
+
+functions:
+	string shout(string description)
+		description = description + "!"
+		return description
+
+	string documented()
+		description "Returns a fixed word"
+		return "doc"
