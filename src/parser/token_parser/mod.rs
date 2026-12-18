@@ -387,6 +387,7 @@ impl TokenParser {
         let mut capabilities: Vec<crate::ast::Capability> = Vec::new();
         let mut tests = Vec::new();
         let mut imports = Vec::new();
+        let mut seen_import = false;
         let mut plugins = Vec::new();
         let mut statements = Vec::new();
         let mut screen_blocks_vec: Vec<crate::ast::Statement> = Vec::new();
@@ -523,10 +524,23 @@ impl TokenParser {
                         }
                     }
                 }
-                TokenKind::Import => match self.parse_import() {
-                    Ok(mut import_items) => imports.append(&mut import_items),
-                    Err(e) => self.errors.push(e),
-                },
+                TokenKind::Import => {
+                    // A file has at most one `import:` block (grammar.ebnf §6, `program`).
+                    let duplicate = seen_import.then(|| {
+                        self.unsupported_syntax_error(
+                            "a file has at most one `import:` block".to_string(),
+                            "list every import in the first `import:` block",
+                        )
+                    });
+                    seen_import = true;
+                    match self.parse_import() {
+                        Ok(mut import_items) => match duplicate {
+                            Some(error) => self.errors.push(error),
+                            None => imports.append(&mut import_items),
+                        },
+                        Err(e) => self.errors.push(e),
+                    }
+                }
                 TokenKind::Start => {
                     // Parse start() function (special case - no 'function' keyword)
                     match self.parse_start_function() {

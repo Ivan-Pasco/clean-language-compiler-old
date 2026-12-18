@@ -1,0 +1,19 @@
+// Test: bugfixes/second_import_block_rejected
+// Grammar: program, import_block (grammar.ebnf 6: at most one import_block)
+// Fixed in: compiler 0.33.258
+// Expected output:
+// Expected error:
+//   SYN002
+//   a file has at most one `import:` block
+//   second_import_block_rejected.cln:15:1
+//
+// A second `import:` block was accepted; the section guards covered
+// state:, constant:, source: and start: but not import:.
+
+import:
+	go_import_utils
+import:
+	module_call_helpers
+
+start:
+	print(go_import_utils.add(2, 3))
