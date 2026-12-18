@@ -506,6 +506,18 @@ impl TokenParser {
                 }
                 Ok(None)
             }
+            TokenKind::Identifier(name)
+                if !is_valid_key_name(name) && !is_plugin_generated(&token.location) =>
+            {
+                Err(CompilerError::syntax_error_with_code(
+                    format!(
+                        "`{name}` is not a valid pairs key: a bare key is a name (a letter, then letters, digits and `_`); quote any other key"
+                    ),
+                    Some(format!("pairs<string, integer> p = {{ \"{name}\": 1 }}")),
+                    Some(token.location.clone()),
+                    "SYN002",
+                ))
+            }
             TokenKind::Identifier(_) => Ok(None),
             _ if is_valid_key_name(&token.text) => {
                 // A keyword as a bare key (`type:`, `error:`, `class:`).

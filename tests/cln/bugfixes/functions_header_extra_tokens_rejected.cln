@@ -1,0 +1,16 @@
+// Test: bugfixes/functions_header_extra_tokens_rejected
+// Grammar: functions_block ("functions" ":" NEWLINE)
+// Fixed in: compiler 0.33.258
+// Expected output:
+// Expected error:
+//   SYN002
+//   Expected a new line after `functions:`
+//   functions_header_extra_tokens_rejected.cln:15:12
+//
+// A function written on the `functions:` line itself was accepted.
+
+start:
+	print(f())
+
+functions: integer f()
+	return 1

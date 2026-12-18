@@ -887,7 +887,7 @@ impl TokenParser {
                         }
                         break;
                     }
-                    // Parse key — can be a string literal, identifier, or integer
+                    // Parse key — a quoted text or a bare name
                     let key_expr = self.parse_expression()?;
                     let key = match key_expr {
                         Expression::Literal(val) => val,
@@ -895,7 +895,8 @@ impl TokenParser {
                         Expression::Variable(name) => Value::String(name),
                         _ => {
                             return Err(CompilerError::parse_error(
-                                "Object literal keys must be string literals, identifiers, or integers".to_string(),
+                                "A pairs key is a name, or quoted text when it is not a valid name"
+                                    .to_string(),
                                 Some(self.current().location.clone()),
                                 None,
                             ));

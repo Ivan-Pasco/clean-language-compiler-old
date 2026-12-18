@@ -1,0 +1,17 @@
+// Test: bugfixes/class_header_extra_tokens_rejected
+// Grammar: class_declaration (the header ends with NEWLINE)
+// Fixed in: compiler 0.33.258
+// Expected output:
+// Expected error:
+//   SYN002
+//   Expected a new line after the class header
+//   class_header_extra_tokens_rejected.cln:16:11
+//
+// Words after `class Foo` on the header line became a field that the
+// automatic constructor took.
+
+start:
+	print("x")
+
+class Foo integer extra
+	integer a = 1

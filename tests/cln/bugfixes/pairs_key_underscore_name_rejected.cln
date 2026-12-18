@@ -1,0 +1,15 @@
+// Test: bugfixes/pairs_key_underscore_name_rejected
+// Grammar: pairs_literal (pair_key = name | string_literal)
+// Fixed in: compiler 0.33.258
+// Expected output:
+// Expected error:
+//   SYN002
+//   `_x` is not a valid pairs key
+//   pairs_key_underscore_name_rejected.cln:14:31
+//
+// A bare key must be a valid name (a letter first, decision 2.9); `_x`
+// was accepted.
+
+start:
+	pairs<string, integer> p = { _x: 1 }
+	print(p)

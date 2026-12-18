@@ -80,6 +80,8 @@ impl TokenParser {
 
         // Consume ":"
         self.expect(&TokenKind::Colon)?;
+        // grammar.ebnf `functions_block`: "functions" ":" NEWLINE.
+        self.expect_header_line_end("`functions:`", "functions:\n\tinteger f()\n\t\treturn 1")?;
         self.skip_whitespace();
 
         // Skip newline after colon
@@ -915,6 +917,29 @@ impl TokenParser {
         inputs.declare(name, type_, default_value, location)
     }
 
+    /// A block header (`class Name ...`, `functions:`) ends its line: the
+    /// next token must start a new line (or be a comment or the file's end).
+    fn expect_header_line_end(&self, header: &str, example: &str) -> Result<(), CompilerError> {
+        match self.current_kind() {
+            TokenKind::Newline
+            | TokenKind::Comment(_)
+            | TokenKind::BlockComment(_)
+            | TokenKind::Indent(_)
+            | TokenKind::Dedent(_)
+            | TokenKind::Eof => Ok(()),
+            _ => {
+                let token = self.current();
+                Err(CompilerError::parse_error(
+                    format!("Expected a new line after {header}, found `{}`", token.text),
+                    Some(token.location.clone()),
+                    Some(format!(
+                        "Start the block's contents on the next line:\n{example}"
+                    )),
+                ))
+            }
+        }
+    }
+
     pub(super) fn parse_class(&mut self) -> Result<Class, CompilerError> {
         self.expect(&TokenKind::Class)?;
         self.skip_whitespace();
@@ -924,18 +949,13 @@ impl TokenParser {
         let location = name_token.location.clone();
         self.check_declared_name(&name, &location, crate::migrate::collector::NameRole::Type)?;
 
-        self.skip_whitespace();
-
         // Base class (optional, using "is" keyword)
         let base_class = if self.eat(&TokenKind::Is) {
-            self.skip_whitespace();
             let parent_token = self.expect_identifier()?;
             Some(parent_token.text.clone())
         } else {
             None
         };
-
-        self.skip_whitespace();
 
         // Capability conformance clause (optional): `can C1, C2, ...`
         // Grammar: can_clause = "can", identifier, { ",", identifier }
@@ -945,17 +965,16 @@ impl TokenParser {
             self.skip_whitespace();
             let first_cap = self.expect_identifier()?;
             class_capabilities.push(first_cap.text.clone());
-            loop {
-                self.skip_whitespace();
-                if !self.eat(&TokenKind::Comma) {
-                    break;
-                }
+            while self.eat(&TokenKind::Comma) {
                 self.skip_whitespace();
                 let cap_token = self.expect_identifier()?;
                 class_capabilities.push(cap_token.text.clone());
             }
-            self.skip_whitespace();
         }
+
+        // grammar.ebnf `class_declaration`: the header ends with NEWLINE.
+        self.expect_header_line_end("the class header", "class Point\n\tinteger x\n\tinteger y")?;
+        self.skip_whitespace();
 
         // DON'T skip indentation here - let parse_class_body handle it
 
