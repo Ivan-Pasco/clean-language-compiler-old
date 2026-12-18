@@ -1,0 +1,33 @@
+// Test: bugfixes/sem009_unknown_generic_type_rejected
+// Grammar: type, parameter, variable_declaration
+// Semantic: SEM009 — a type name the program does not define is an error,
+//   with or without type arguments. Only `list`, `matrix`, `pairs` and the
+//   result types a loaded library declares take type arguments.
+// Fixed in: compiler 0.33.259
+// Expected output:
+// Expected error:
+//   Undefined type 'matrx<number>'
+//   Undefined type 'Dog<integer>'
+//   Undefined type 'lst<string>'
+//
+// Regression (#227): a type written `Name<...>` that the compiler did not
+// know was treated as "work the type out later", so a misspelled `matrix`
+// or `list`, or type arguments on a class that takes none, passed the check.
+
+start:
+	print("y")
+
+class Dog
+	public:
+		integer legs
+
+functions:
+	void probe(matrx<number> value)
+		print("x")
+
+	void kennel(Dog<integer> value)
+		print("x")
+
+	void names()
+		lst<string> found = []
+		print("x")

@@ -464,16 +464,14 @@ impl HirBuilder {
                 Ok(HirType::Any)
             }
             Type::Handler => Ok(HirType::Handler),
-            // A generic type without a plugin instance template
-            // (`Box<Item>`): the type checker infers the concrete type from
-            // the value.
-            Type::Generic(..) => {
-                self.type_inference_counter += 1;
-                Ok(HirType::Inferred {
-                    id: self.type_inference_counter,
-                    location: SourceLocation::default(),
-                })
-            }
+            // `Name<...>` that is neither a built-in container nor a result
+            // type a loaded library declares. Angle brackets belong to those
+            // only (grammar.ebnf, design.md Rule 6c), so no class has this
+            // name and the validator reports it as SEM009.
+            Type::Generic(..) => Ok(HirType::Named {
+                name: ast_type.to_string(),
+                location: SourceLocation::default(),
+            }),
             Type::TypeParameter(_) => Err(CompilerError::syntax_error(
                 format!("Type '{}' is not supported here", ast_type),
                 None,

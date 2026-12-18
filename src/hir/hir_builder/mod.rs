@@ -517,24 +517,28 @@ mod tests {
             HirType::Named { name, .. } => assert_eq!(name, "PagedResult_Item"),
             other => panic!("expected the instance class, got {other:?}"),
         }
-        // A generic type whose base declares no template is left alone.
+        // A generic type whose base declares no template names no class:
+        // it keeps its written form, which the validator reports as SEM009.
+        // Fixed: was expecting an inferred type; grammar.ebnf ("Angle
+        // brackets belong to the built-in containers only") makes it an
+        // undefined type (#227).
         let other = Type::Generic(
             Box::new(Type::Object("Box".to_string())),
             vec![Type::Object("Item".to_string())],
         );
-        assert!(!matches!(
-            builder.build_type(&other).expect("lowers"),
-            HirType::Named { .. }
-        ));
+        match builder.build_type(&other).expect("lowers") {
+            HirType::Named { name, .. } => assert_eq!(name, other.to_string()),
+            other => panic!("expected an unknown named type, got {other:?}"),
+        }
         // Two type arguments never match the single-placeholder template.
         let two_args = Type::Generic(
             Box::new(Type::Object("PagedResult".to_string())),
             vec![Type::Object("A".to_string()), Type::Object("B".to_string())],
         );
-        assert!(!matches!(
-            builder.build_type(&two_args).expect("lowers"),
-            HirType::Named { .. }
-        ));
+        match builder.build_type(&two_args).expect("lowers") {
+            HirType::Named { name, .. } => assert_eq!(name, two_args.to_string()),
+            other => panic!("expected an unknown named type, got {other:?}"),
+        }
     }
 
     #[test]
