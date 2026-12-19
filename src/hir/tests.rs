@@ -83,7 +83,6 @@ fn simple_add_function() -> Function {
     Function {
         name: "add".to_string(),
         type_parameters: vec![],
-        type_constraints: vec![],
         parameters: vec![
             Parameter {
                 name: "a".to_string(),
@@ -143,7 +142,6 @@ mod hir_builder_tests {
         let start_fn = Function {
             name: "start".to_string(),
             type_parameters: vec![],
-            type_constraints: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![
@@ -191,7 +189,6 @@ mod hir_builder_tests {
             type_parameters: vec![],
             description: None,
             base_class: None,
-            base_class_type_args: vec![],
             fields: vec![Field {
                 name: "name".to_string(),
                 type_: Type::String,
@@ -242,7 +239,6 @@ mod hir_builder_tests {
         let start_fn = Function {
             name: "start".to_string(),
             type_parameters: vec![],
-            type_constraints: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![Statement::VariableDecl {
@@ -298,7 +294,6 @@ mod hir_builder_tests {
         let start_fn = Function {
             name: "start".to_string(),
             type_parameters: vec![],
-            type_constraints: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![
@@ -367,7 +362,6 @@ mod integration_tests {
         let start_fn = Function {
             name: "start".to_string(),
             type_parameters: vec![],
-            type_constraints: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![Statement::VariableDecl {
@@ -439,7 +433,6 @@ mod integration_tests {
             type_parameters: vec![],
             description: None,
             base_class: None,
-            base_class_type_args: vec![],
             fields: vec![Field {
                 name: "name".to_string(),
                 type_: Type::String,
@@ -450,7 +443,6 @@ mod integration_tests {
             methods: vec![Function {
                 name: "getName".to_string(),
                 type_parameters: vec![],
-                type_constraints: vec![],
                 parameters: vec![],
                 return_type: Type::String,
                 body: vec![Statement::Return {
@@ -477,7 +469,6 @@ mod integration_tests {
             type_parameters: vec![],
             description: None,
             base_class: Some("Animal".to_string()),
-            base_class_type_args: vec![],
             fields: vec![Field {
                 name: "breed".to_string(),
                 type_: Type::String,

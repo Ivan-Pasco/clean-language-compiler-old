@@ -14,7 +14,7 @@
 //! compiler in ~/.cleen/plugins and skip when they are not installed.
 
 use clean_language_compiler::ast::Statement;
-use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse};
+use clean_language_compiler::parser::fragment::{FragmentParser, SingleStatementParse};
 use std::path::PathBuf;
 
 fn plugins_installed() -> bool {
@@ -60,8 +60,18 @@ fn contains(haystack: &[u8], needle: &str) -> bool {
 #[test]
 fn html_block_header_attributes_reach_the_plugin() {
     // frame-ui.ebnf: html_block = "html" [ html_var_attribute ] ":" …
+    // The plugin registry hands a loaded plugin's block keywords and header
+    // attributes to the fragment parser; do the same for frame.ui's `html`.
+    use clean_language_compiler::parser::fragment::{
+        register_fragment_block_header_attributes, register_fragment_block_keywords,
+    };
+    register_fragment_block_keywords(&["html".to_string()]);
+    register_fragment_block_header_attributes(&std::collections::HashMap::from([(
+        "html".to_string(),
+        vec!["var".to_string()],
+    )]));
     let source = "html var=\"page\":\n\t<p>x</p>\n";
-    match CleanParser::parse_single_statement(source) {
+    match FragmentParser::parse_single_statement(source) {
         SingleStatementParse::Statement(Statement::FrameworkBlock {
             name, attributes, ..
         }) => {

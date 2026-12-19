@@ -1131,7 +1131,7 @@ impl PluginRegistry {
         }
         // Plugin fragments parsed by `_emit_stmt_from_source` (endpoint
         // handler bodies) must see the same block keywords as source files.
-        crate::parser::grammar::register_fragment_block_keywords(&keywords);
+        crate::parser::fragment::register_fragment_block_keywords(&keywords);
         keywords
     }
 
@@ -1146,7 +1146,7 @@ impl PluginRegistry {
                 attributes.insert(block_name.clone(), names.to_vec());
             }
         }
-        crate::parser::grammar::register_fragment_block_header_attributes(&attributes);
+        crate::parser::fragment::register_fragment_block_header_attributes(&attributes);
         attributes
     }
 

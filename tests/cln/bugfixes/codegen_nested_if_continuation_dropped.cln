@@ -1,4 +1,10 @@
 // Test: bugfixes/codegen_nested_if_continuation_dropped
+// Grammar: while_statement, if_statement, else_block
+// Fixed in: compiler 0.30.382
+// Expected output:
+//   MARKER piece=Y
+//   R=Y
+//
 // Regression: CMP-HTML-BLOCK-INTERPOLATION-DROPS-VARIABLE-OPERANDS
 //
 // When a while-body if/else has nested if/else (or single-arm if) in

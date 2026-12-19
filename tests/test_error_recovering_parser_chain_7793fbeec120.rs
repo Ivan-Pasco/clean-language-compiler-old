@@ -1,3 +1,7 @@
+//! Note: the second (pest) parser this history refers to was removed in
+//! 0.33.261. Fragments are read by the same parser as source files, and
+//! this test keeps the behaviour pinned there.
+//!
 //! Regression test for dashboard fingerprint 7793fbeec120.
 //!
 //! Error code: FRAME-UI-HTML-STATIC-SEGMENTS-DROPPED (reclassified compiler bug).
@@ -39,7 +43,7 @@
 //! through `_emit_stmt_from_source` hit the buggy code path.
 
 use clean_language_compiler::ast::{BinaryOperator, Expression, Statement, Value};
-use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse};
+use clean_language_compiler::parser::fragment::{FragmentParser, SingleStatementParse};
 
 /// Depth of `Binary(Add, ...)` chain reachable from an expression's outermost
 /// node. For `a + b + c + d` (left-associative) this is 3.
@@ -82,7 +86,7 @@ fn error_recovering_parser_preserves_4_operand_add_chain() {
     let source =
         "string __html = \"\"\n__html = __html + \"<div>\" + \"hello world\" + \"</div>\"\nreturn __html\n";
 
-    let result = CleanParser::parse_single_statement(source);
+    let result = FragmentParser::parse_single_statement(source);
     let Statement::If { then_branch, .. } = (match result {
         SingleStatementParse::Statement(s) => s,
         SingleStatementParse::ExpressionNotStatement => {
@@ -132,7 +136,7 @@ fn error_recovering_parser_preserves_5_operand_add_chain() {
     // string-builder. Before the fix this chain also lost operands, causing
     // the FRAME-UI-HTML-ATTR-INTERP-CORRUPTION sibling report (f80a6277160b).
     let source = "string s = \"a\" + \"b\" + \"c\" + \"d\" + \"e\"\n";
-    let result = CleanParser::parse_single_statement(source);
+    let result = FragmentParser::parse_single_statement(source);
     let stmt = match result {
         SingleStatementParse::Statement(s) => s,
         SingleStatementParse::ExpressionNotStatement => {

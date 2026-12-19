@@ -2020,7 +2020,6 @@ mod tests {
         user_program.start_function = Some(Function {
             name: "start".to_string(),
             type_parameters: Vec::new(),
-            type_constraints: Vec::new(),
             parameters: Vec::new(),
             return_type: crate::ast::Type::Void,
             body: vec![Statement::Print {

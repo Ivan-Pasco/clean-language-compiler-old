@@ -11,8 +11,6 @@
 
 use libfuzzer_sys::fuzz_target;
 
-use clean_language_compiler::parser::CleanParser;
-
 fuzz_target!(|data: &[u8]| {
     let Ok(raw) = std::str::from_utf8(data) else {
         return;
@@ -38,5 +36,5 @@ fuzz_target!(|data: &[u8]| {
         "start:\n\tany v = json.textToData(\"{escaped}\")\n\tprint(json.dataToText(v))\n"
     );
 
-    let _ = CleanParser::parse_program(&source);
+    let _ = clean_language_compiler::parse_to_ast(&source, "fuzz.cln");
 });

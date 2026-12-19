@@ -1,3 +1,7 @@
+//! Note: the second (pest) parser this history refers to was removed in
+//! 0.33.261. Fragments are read by the same parser as source files, and
+//! this test keeps the behaviour pinned there.
+//!
 //! Regression tests for dashboard fingerprints ff689b2222b3 and 0f628d47cad7.
 //!
 //! Both fingerprints trace to divergences between the token-driven
@@ -30,10 +34,10 @@
 //! plugins (frame.ui, frame.server) that build Clean source fragments
 //! for the compiler to parse.
 
-use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse};
+use clean_language_compiler::parser::fragment::{FragmentParser, SingleStatementParse};
 
 fn assert_parses(src: &str) {
-    match CleanParser::parse_single_statement(src) {
+    match FragmentParser::parse_single_statement(src) {
         SingleStatementParse::Statement(_) => {}
         SingleStatementParse::ExpressionNotStatement => {
             panic!(
@@ -103,7 +107,7 @@ fn hard_keywords_still_rejected_as_arguments() {
     // remain reserved.
     for kw in ["return", "if", "else", "not"] {
         let src = format!("return _html_escape({})", kw);
-        match CleanParser::parse_single_statement(&src) {
+        match FragmentParser::parse_single_statement(&src) {
             SingleStatementParse::ParseError { .. } => {}
             other => panic!(
                 "hard keyword `{}` must still be rejected as identifier; got: {:?}",

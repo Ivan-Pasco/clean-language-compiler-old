@@ -61,7 +61,6 @@ impl TokenParser {
         Ok(Function {
             name: "start".to_string(),
             type_parameters: Vec::new(),
-            type_constraints: Vec::new(),
             parameters: Vec::new(), // start: has no parameters
             return_type: Type::Void,
             body,
@@ -497,7 +496,6 @@ impl TokenParser {
         Ok(Function {
             name: func_name,
             type_parameters: Vec::new(),
-            type_constraints: Vec::new(),
             parameters,
             return_type,
             body,
@@ -1006,7 +1004,6 @@ impl TokenParser {
             type_parameters: Vec::new(),
             description: None,
             base_class,
-            base_class_type_args: Vec::new(),
             fields,
             methods,
             constructor,
@@ -1416,7 +1413,6 @@ impl TokenParser {
                                     type_parameters: Vec::new(),
                                     description: None,
                                     base_class: None,
-                                    base_class_type_args: Vec::new(),
                                     fields: sub_fields,
                                     methods: Vec::new(),
                                     constructor: None,
@@ -2281,8 +2277,7 @@ impl TokenParser {
                 self.check_handler_type(&type_token.location);
                 Type::Handler
             }
-            // Generic class type (grammar.ebnf `type`): `PagedResult<Item>`,
-            // the same Type::Generic node the pest type parser builds.
+            // A library result type with a type argument: `PagedResult<Item>`.
             other if matches!(self.current_kind(), TokenKind::Less) => {
                 self.bump(); // consume '<'
                 self.skip_whitespace();

@@ -3,6 +3,8 @@
 //          multiplicative_expression → power_expression → unary_expression → primary
 // Semantic: SPEC-C5-PRECEDENCE (fingerprint cc827b9aeb61)
 // Fixed in: compiler 0.33.88
+// Expected output:
+//   compiled
 //
 // Runtime check is done via Rust unit tests in
 //   src/parser/expression_parser.rs::tests::test_spec_c5_*

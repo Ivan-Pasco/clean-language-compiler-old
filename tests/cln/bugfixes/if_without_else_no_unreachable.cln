@@ -1,4 +1,12 @@
-// Test: if statement without else clause should not generate spurious unreachable
+// Test: bugfixes/if_without_else_no_unreachable
+// Grammar: if_statement
+// Fixed in: compiler 0.13.0
+// Expected output:
+//   After first if
+//   Score 2 is invalid
+//   Done
+//
+// An if statement without else clause should not generate spurious unreachable
 // Bug: Previously generated: if { then } else { unreachable } end
 // Fix: Now generates: if { then } end (no else clause)
 

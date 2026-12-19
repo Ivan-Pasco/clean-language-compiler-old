@@ -1327,8 +1327,8 @@ pub fn class_to_ast(
 
 /// Parse a class-spec field's `default` (Clean expression source text).
 fn parse_field_default(field: &str, source: &str) -> Result<Expression, BatchSchemaError> {
-    use crate::parser::grammar::{CleanParser, SingleExpressionParse};
-    match CleanParser::parse_single_expression(source) {
+    use crate::parser::fragment::{FragmentParser, SingleExpressionParse};
+    match FragmentParser::parse_single_expression(source) {
         SingleExpressionParse::Expression(expr) => Ok(expr),
         SingleExpressionParse::StatementNotExpression => Err(BatchSchemaError::Json {
             message: format!(

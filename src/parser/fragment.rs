@@ -1,11 +1,14 @@
-use super::parser_impl::ErrorRecoveringParser;
+//! Parsing of Clean source fragments that plugins hand to the compiler
+//! (typed-emission bridges `_emit_stmt_from_source` / `_emit_expr_from_source`).
+//! A fragment is wrapped in a synthetic `start:` block and parsed by the same
+//! token-driven parser as a source file, so it means exactly what it would
+//! mean inside a function body.
+
 use crate::ast::{Expression, Program, Statement};
 use crate::error::CompilerError;
-use pest_derive::Parser;
 
-#[derive(Parser)]
-#[grammar = "parser/grammar.pest"]
-pub struct CleanParser;
+/// Parser for plugin source fragments.
+pub struct FragmentParser;
 
 /// Outcome of `parse_single_statement`, used by the v3 typed-emission bridge
 /// `_emit_stmt_from_source` (typed-emission.md §3.11).
@@ -31,13 +34,7 @@ pub enum SingleExpressionParse {
     ParseError { message: String, byte_offset: usize },
 }
 
-impl CleanParser {
-    /// Static method for parsing program from source string
-    pub fn parse_program(source: &str) -> Result<Program, CompilerError> {
-        let mut parser = ErrorRecoveringParser::new(source, "");
-        parser.parse_program()
-    }
-
+impl FragmentParser {
     /// Parse a Clean-source fragment as a single statement (or a small sequence
     /// which is flattened into a synthetic block). Used by the v3 typed-emission
     /// bridge `_emit_stmt_from_source` (typed-emission.md §3.11).
@@ -78,15 +75,18 @@ impl CleanParser {
         }
         let wrapped = format!("start:\n{}\n", indented);
         // Plugin fragments (endpoint handler bodies, plugin-built method
-        // bodies) must parse exactly like a regular function body, so the
-        // token-driven parser used for source files goes first: it handles ORM
-        // query blocks (`User u = User.first:` + indented `where:`), generic
-        // class types, field assignment and statements after nested blocks the
-        // same way as everywhere else. The pest grammar remains the fallback
-        // and the source of diagnostics.
-        let program = match parse_with_token_parser_result(&wrapped) {
+        // bodies) parse exactly like a regular function body: ORM query
+        // blocks (`User u = User.first:` + indented `where:`), field
+        // assignment and statements after nested blocks included.
+        let program = match parse_wrapped(&wrapped) {
             Ok(p) => p,
-            Err(Some(e)) if is_removed_form_error(&e) => {
+            Err(e) => {
+                // A fragment that is a valid expression but not a statement
+                // is PLUGIN012 (typed-emission.md §3.11), not a syntax error.
+                // A removed form (`null`, `printl`, ...) is reported as it is.
+                if !is_removed_form_error(&e) && is_valid_expression(trimmed) {
+                    return SingleStatementParse::ExpressionNotStatement;
+                }
                 let byte_offset = error_byte_offset(&e)
                     .map(|b| statement_fragment_offset(trimmed, b))
                     .unwrap_or(0);
@@ -95,37 +95,12 @@ impl CleanParser {
                     byte_offset,
                 };
             }
-            Err(_) => {
-                let mut parser = ErrorRecoveringParser::new(&wrapped, "<plugin-fragment>");
-                match parser.parse_program() {
-                    Ok(p) => p,
-                    Err(e) => {
-                        // Before returning ParseError, probe whether the fragment
-                        // parses as a valid expression — if so, this is PLUGIN012
-                        // territory (typed-emission.md §3.11), not a syntax error.
-                        if is_valid_expression(trimmed) {
-                            return SingleStatementParse::ExpressionNotStatement;
-                        }
-                        let byte_offset = error_byte_offset(&e)
-                            .map(|b| statement_fragment_offset(trimmed, b))
-                            .unwrap_or(0);
-                        return SingleStatementParse::ParseError {
-                            message: e.to_string(),
-                            byte_offset,
-                        };
-                    }
-                }
-            }
         };
 
         // The parser stores the `start:` block in `program.start_function`.
         // Multiple synthetic containers are checked as a defense against grammar
         // refactors that move the storage location.
-        let body: Vec<Statement> = if let Some(f) = &program.start_function {
-            f.body.clone()
-        } else if let Some(f) = program.functions.iter().find(|f| f.name == "start") {
-            f.body.clone()
-        } else {
+        let Some(body) = start_body(&program).cloned() else {
             return SingleStatementParse::ParseError {
                 message: "internal: synthetic start block missing after parse".to_string(),
                 byte_offset: 0,
@@ -219,111 +194,71 @@ impl CleanParser {
             };
         }
 
-        // Expression fragments parse exactly like expressions in a source file
-        // (string interpolation included), so the token-driven parser used
-        // for source files and statement fragments goes first. The pest
-        // wrappers below remain the fallback and the source of diagnostics.
-        if !trimmed.contains('\n') {
-            let wrapped = format!("start:\n\tany __x = {}\n", trimmed);
-            if let Some(program) = parse_with_token_parser(&wrapped) {
-                let body = program
-                    .start_function
-                    .as_ref()
-                    .map(|f| &f.body)
-                    .or_else(|| {
-                        program
-                            .functions
-                            .iter()
-                            .find(|f| f.name == "start")
-                            .map(|f| &f.body)
-                    });
+        // The fragment becomes the initial value of a synthetic `any`
+        // variable, so it parses exactly like an expression in a source file
+        // (string interpolation included) whatever its type is.
+        let wrapper_lhs = "any __x = ";
+        let wrapped = format!("start:\n\t{wrapper_lhs}{trimmed}\n");
+        let error = match parse_wrapped(&wrapped) {
+            Ok(program) => {
                 if let Some(
                     [Statement::VariableDecl {
                         initializer: Some(expr),
                         ..
                     }],
-                ) = body.map(Vec::as_slice)
+                ) = start_body(&program).map(Vec::as_slice)
                 {
                     let frame = FragmentFrame {
-                        first_line_shift: "\tany __x = ".len(),
+                        first_line_shift: 1 + wrapper_lhs.len(),
                         other_line_shift: 0,
                         leading_lines,
                         leading_columns,
                     };
                     return SingleExpressionParse::Expression(frame.rebased(expr.clone()));
                 }
+                None
             }
-        }
+            Err(e) => Some(e),
+        };
 
-        // Try wrapping the fragment as the RHS of a typed variable declaration.
-        // The concrete type is unknown, so probe each primitive prefix — if any
-        // wrapper parses cleanly, the fragment is a valid expression.
-        let mut last_err: Option<(String, usize)> = None;
-        for prefix in ["integer", "number", "string", "boolean"] {
-            // Wrapped shape: `start:\n\t<prefix> __x = <fragment>\n`
-            let wrapper_lhs = format!("{} __x = ", prefix);
-            let wrapped = format!("start:\n\t{}{}\n", wrapper_lhs, trimmed);
-            // Byte offset of the first fragment byte inside `wrapped`:
-            //   "start:\n" + "\t" + wrapper_lhs
-            let wrapped_prefix_len = "start:\n".len() + 1 + wrapper_lhs.len();
-
-            let mut parser = ErrorRecoveringParser::new(&wrapped, "<plugin-fragment-expr>");
-            let program = match parser.parse_program() {
-                Ok(p) => p,
-                Err(e) => {
-                    let byte_offset = error_byte_offset(&e)
-                        .and_then(|b| b.checked_sub(wrapped_prefix_len))
-                        .map(|b| leading_ws + b.min(trimmed.len()))
-                        .unwrap_or(0);
-                    last_err = Some((e.to_string(), byte_offset));
-                    continue;
-                }
-            };
-
-            // Extract the initializer expression from the synthetic variable decl.
-            let body: &Vec<Statement> = if let Some(f) = &program.start_function {
-                &f.body
-            } else if let Some(f) = program.functions.iter().find(|f| f.name == "start") {
-                &f.body
-            } else {
-                continue;
-            };
-
-            let frame = FragmentFrame {
-                first_line_shift: 1 + wrapper_lhs.len(),
-                other_line_shift: 0,
-                leading_lines,
-                leading_columns,
-            };
-            for stmt in body {
-                if let Statement::VariableDecl {
-                    initializer: Some(expr),
-                    ..
-                } = stmt
-                {
-                    return SingleExpressionParse::Expression(frame.rebased(expr.clone()));
-                }
-                // Some grammars route the typed initialiser through an Assignment
-                // statement instead of VariableDecl; accept that shape too.
-                if let Statement::Assignment { value, .. } = stmt {
-                    return SingleExpressionParse::Expression(frame.rebased(value.clone()));
-                }
-            }
-        }
-
-        // Every wrapper failed. Distinguish "not an expression but IS a
-        // statement" (PLUGIN016) from "not parseable at all" (PLUGIN015).
+        // Not an expression. A fragment that is a statement (`return 42`,
+        // `x = 1`) is PLUGIN016; anything else is PLUGIN015.
         if let SingleStatementParse::Statement(_) = Self::parse_single_statement(trimmed) {
             return SingleExpressionParse::StatementNotExpression;
         }
 
-        let (message, byte_offset) =
-            last_err.unwrap_or_else(|| ("source is not a valid Clean expression".to_string(), 0));
-        SingleExpressionParse::ParseError {
-            message,
-            byte_offset,
+        // Byte offset of the first fragment byte inside `wrapped`:
+        //   "start:\n" + "\t" + wrapper_lhs
+        let wrapped_prefix_len = "start:\n".len() + 1 + wrapper_lhs.len();
+        match error {
+            Some(e) => SingleExpressionParse::ParseError {
+                message: e.to_string(),
+                byte_offset: error_byte_offset(&e)
+                    .and_then(|b| b.checked_sub(wrapped_prefix_len))
+                    .map(|b| leading_ws + b.min(trimmed.len()))
+                    .unwrap_or(0),
+            },
+            None => SingleExpressionParse::ParseError {
+                message: "source is not a valid Clean expression".to_string(),
+                byte_offset: 0,
+            },
         }
     }
+}
+
+/// The body of the synthetic `start:` block a fragment was wrapped in.
+fn start_body(program: &Program) -> Option<&Vec<Statement>> {
+    program
+        .start_function
+        .as_ref()
+        .map(|f| &f.body)
+        .or_else(|| {
+            program
+                .functions
+                .iter()
+                .find(|f| f.name == "start")
+                .map(|f| &f.body)
+        })
 }
 
 /// How a fragment sits in the wrapper program it is parsed in: the wrapper's
@@ -412,22 +347,15 @@ pub fn register_fragment_block_header_attributes(
 }
 
 /// Parse a wrapped plugin fragment (`start:` + indented body) with the
-/// token-driven parser used for regular source files. Returns `None` when the
-/// lexer or parser rejects it.
-fn parse_with_token_parser(wrapped: &str) -> Option<Program> {
-    parse_with_token_parser_result(wrapped).ok()
-}
-
-/// The token parser's result for a wrapped fragment; `Err(None)` when the
-/// fragment does not lex.
-fn parse_with_token_parser_result(wrapped: &str) -> Result<Program, Option<CompilerError>> {
+/// token-driven parser used for regular source files.
+fn parse_wrapped(wrapped: &str) -> Result<Program, CompilerError> {
     use crate::lexer::specification_lexer::{SourceCode, SpecificationLexer};
     use crate::parser::SpecificationParser;
 
     let source_code = SourceCode::new(wrapped.to_string(), "<plugin-fragment>".to_string());
     let tokens = SpecificationLexer::new(&source_code)
         .tokenize()
-        .map_err(|_| None)?;
+        .map_err(CompilerError::from)?;
     let keywords = FRAGMENT_BLOCK_KEYWORDS
         .read()
         .map(|k| k.clone())
@@ -437,12 +365,11 @@ fn parse_with_token_parser_result(wrapped: &str) -> Result<Program, Option<Compi
         parser.set_block_header_attributes(attributes.clone());
     }
     parser.set_lenient_section_order(true);
-    parser.parse_program().map_err(Some)
+    parser.parse_program()
 }
 
 /// Whether a parse error is the rejection of a form convergence Phase 4A
-/// removed. Such an error is reported as it is: the pest fallback must not
-/// accept the old form (it still knows `null`, `printl`, ...).
+/// removed (`null`, `printl`, ...). Such an error is reported as it is.
 fn is_removed_form_error(error: &CompilerError) -> bool {
     let text = error.to_string();
     crate::parser::token_parser::old_forms::REMOVED_FORM_MESSAGES
@@ -504,22 +431,19 @@ fn is_statement_shaped_expression(expr: &crate::ast::Expression) -> bool {
     )
 }
 
-/// Attempt to parse the fragment as a Clean expression. Returns true if it
-/// parses cleanly as an expression but not as a statement.
+/// Whether the fragment is a Clean expression: it parses as the initial
+/// value of a variable.
 fn is_valid_expression(source: &str) -> bool {
-    // Probe the expression parser by wrapping the fragment as the initializer
-    // of a variable declaration. If that whole program parses, the fragment
-    // is a valid expression; otherwise it isn't. We try multiple wrappers to
-    // cover integer/number/string/boolean-shaped fragments without inferring
-    // a type — the parser accepts whichever matches.
-    for prefix in ["integer x", "number x", "string x", "boolean x"] {
-        let wrapped = format!("start:\n\t{} = {}\n", prefix, source.trim());
-        let mut parser = ErrorRecoveringParser::new(&wrapped, "<plugin-fragment-expr-probe>");
-        if parser.parse_program().is_ok() {
-            return true;
-        }
-    }
-    false
+    let wrapped = format!("start:\n\tany __x = {}\n", source.trim());
+    parse_wrapped(&wrapped).is_ok_and(|program| {
+        matches!(
+            start_body(&program).map(Vec::as_slice),
+            Some([Statement::VariableDecl {
+                initializer: Some(_),
+                ..
+            }])
+        )
+    })
 }
 
 #[cfg(test)]
@@ -532,7 +456,7 @@ mod tests {
     #[test]
     fn single_statement_parse_error_reports_fragment_offset() {
         let fragment = "integer x = 1\nprint(x\n";
-        match CleanParser::parse_single_statement(fragment) {
+        match FragmentParser::parse_single_statement(fragment) {
             SingleStatementParse::ParseError { byte_offset, .. } => {
                 // The error is on the second line (`print(x` is unclosed).
                 assert!(
@@ -546,9 +470,7 @@ mod tests {
     }
 
     /// `this` is reserved and unused (grammar.ebnf): plugin-emitted text that
-    /// uses it is rejected with the SYN002 that names the bare-name form, by
-    /// the pest grammar the fragment parser falls back to as well as by the
-    /// token parser.
+    /// uses it is rejected with the SYN002 that names the bare-name form.
     #[test]
     fn plugin_fragment_using_this_is_rejected() {
         for fragment in [
@@ -559,30 +481,15 @@ mod tests {
             "integer n = this.count + 1\n",
         ] {
             let wrapped = format!("start:\n\t{}", fragment);
-            let pest_error = ErrorRecoveringParser::new(&wrapped, "<plugin-fragment>")
-                .parse_program()
-                .expect_err("the pest grammar must reject `this`");
+            let error = parse_wrapped(&wrapped).expect_err("`this` must be rejected");
             assert_eq!(
-                pest_error.context().and_then(|c| c.error_code.as_deref()),
+                error.context().and_then(|c| c.error_code.as_deref()),
                 Some("SYN002"),
                 "{}: {}",
                 fragment,
-                pest_error
+                error
             );
-            assert!(
-                pest_error
-                    .to_string()
-                    .contains(crate::parser::THIS_NOT_USED_MESSAGE),
-                "{}: {}",
-                fragment,
-                pest_error
-            );
-            assert!(
-                parse_with_token_parser(&wrapped).is_none(),
-                "the token parser must reject `{}`",
-                fragment
-            );
-            match CleanParser::parse_single_statement(fragment) {
+            match FragmentParser::parse_single_statement(fragment) {
                 SingleStatementParse::ParseError { message, .. } => assert!(
                     message.contains(crate::parser::THIS_NOT_USED_MESSAGE),
                     "{}: {}",
@@ -594,34 +501,38 @@ mod tests {
         }
         // A name that starts with `this` is an ordinary name.
         assert!(matches!(
-            CleanParser::parse_single_statement("integer thisCount = 1\n"),
+            FragmentParser::parse_single_statement("integer thisCount = 1\n"),
             SingleStatementParse::Statement(_)
         ));
         assert!(matches!(
-            CleanParser::parse_single_expression("this.count"),
+            FragmentParser::parse_single_expression("this.count"),
             SingleExpressionParse::ParseError { .. }
         ));
     }
 
-    /// The pest grammar (fragment fallback and diagnostics) accepts any
-    /// keyword after `.` (grammar.ebnf `member_name`) but still rejects a
-    /// keyword as a plain identifier.
+    /// A fragment accepts any keyword after `.` (grammar.ebnf `member_name`)
+    /// but still rejects a keyword as a plain identifier.
     #[test]
-    fn pest_grammar_accepts_keywords_as_member_names() {
-        use pest::Parser;
-        for source in [
-            "start:\n\tstring t = auth.tenant.require()\n",
-            "start:\n\tany k = item.type\n",
-            "start:\n\tjob.start = 2\n",
-            "start:\n\tinteger n = obj.state.length()\n",
+    fn fragment_accepts_keywords_as_member_names() {
+        for fragment in [
+            "string t = auth.tenant.require()\n",
+            "any k = item.type\n",
+            "job.start = 2\n",
+            "integer n = obj.state.length()\n",
         ] {
             assert!(
-                CleanParser::parse(Rule::program, source).is_ok(),
-                "pest must parse `{}`",
-                source
+                matches!(
+                    FragmentParser::parse_single_statement(fragment),
+                    SingleStatementParse::Statement(_)
+                ),
+                "`{}` must parse",
+                fragment
             );
         }
-        assert!(CleanParser::parse(Rule::identifier, "while").is_err());
+        assert!(matches!(
+            FragmentParser::parse_single_statement("integer while = 1\n"),
+            SingleStatementParse::ParseError { .. }
+        ));
     }
 
     /// Regression: `"{x}"` in an expression fragment
@@ -629,7 +540,7 @@ mod tests {
     /// literal in a statement fragment was interpolated.
     #[test]
     fn single_expression_fragment_interpolates_strings() {
-        match CleanParser::parse_single_expression("\"v{n}\" == \"v5\"") {
+        match FragmentParser::parse_single_expression("\"v{n}\" == \"v5\"") {
             SingleExpressionParse::Expression(Expression::Binary(left, ..)) => {
                 assert!(
                     matches!(*left, Expression::StringInterpolation(_)),
@@ -647,7 +558,7 @@ mod tests {
     #[test]
     fn single_expression_parse_error_reports_fragment_offset() {
         let fragment = "  1 + (2 * ";
-        match CleanParser::parse_single_expression(fragment) {
+        match FragmentParser::parse_single_expression(fragment) {
             SingleExpressionParse::ParseError { byte_offset, .. } => {
                 assert!(
                     byte_offset > "  1 ".len() && byte_offset <= fragment.len(),
@@ -700,42 +611,41 @@ mod tests {
 
     /// Regression (issue #41): a fragment whose `else if` arm ends with a
     /// nested `if` — frame.ui's generated setBound. The nested `if` took the
-    /// following `else if` and that arm never ran. The pest side is covered
-    /// by `pest_else_belongs_to_the_if_at_its_indentation`.
+    /// following `else if` and that arm never ran. Source files are covered
+    /// by `else_belongs_to_the_if_at_its_indentation`.
     #[test]
     fn fragment_else_if_after_nested_if_stays_in_the_outer_chain() {
         // Changed in 0.33.186: this. is not part of Clean (developer decision)
         let fragment = "if __field == \"agree\"\n\tif __value != \"\"\n\t\tagree = __value.toBoolean()\nelse if __field == \"size\"\n\tif __value != \"\"\n\t\tsize = __value.toInteger()\nelse if __field == \"bio\"\n\tbio = __value\n";
-        match CleanParser::parse_single_statement(fragment) {
+        match FragmentParser::parse_single_statement(fragment) {
             SingleStatementParse::Statement(stmt) => assert_three_arm_chain(&stmt),
             _ => panic!("fragment must parse as a statement"),
         }
     }
 
-    /// The pest grammar gives an `else` to the `if` at its own indentation in
-    /// every block form: `start:`, function bodies, class methods and
+    /// An `else` belongs to the `if` at its own indentation in every block
+    /// form of a source file: `start:`, function bodies, class methods and
     /// constructors.
     #[test]
-    fn pest_else_belongs_to_the_if_at_its_indentation() {
+    fn else_belongs_to_the_if_at_its_indentation() {
         let chain = |indent: &str| {
             [
                 "if f == \"agree\"",
                 "\tif v != \"\"",
-                "\t\tprintl(\"agree\")",
+                "\t\tprint(\"agree\")",
                 "else if f == \"size\"",
                 "\tif v != \"\"",
-                "\t\tprintl(\"size\")",
+                "\t\tprint(\"size\")",
                 "else if f == \"bio\"",
-                "\tprintl(\"bio\")",
+                "\tprint(\"bio\")",
             ]
             .iter()
             .map(|line| format!("{}{}\n", indent, line))
             .collect::<String>()
         };
         let parse = |source: &str| {
-            ErrorRecoveringParser::new(source, "")
-                .parse_program()
-                .unwrap_or_else(|e| panic!("pest must parse `{}`: {}", source, e))
+            crate::parse_to_ast(source, "else_chain.cln")
+                .unwrap_or_else(|e| panic!("must parse `{}`: {:?}", source, e))
         };
 
         let program = parse(&format!(

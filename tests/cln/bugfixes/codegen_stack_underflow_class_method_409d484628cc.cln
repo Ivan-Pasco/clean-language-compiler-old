@@ -1,4 +1,10 @@
 // Test: bugfixes/codegen_stack_underflow_class_method_409d484628cc
+// Grammar: class_declaration, class_functions_block, if_statement, return_statement
+// Fixed in: compiler 0.33.7
+// Expected output:
+//   42
+//   false
+//
 // Regression: dashboard fp 409d484628cc.
 //   Error code: CODEGEN-STACK-UNDERFLOW-CLASS-METHOD
 //   Message: "generated WebAssembly is invalid: type mismatch:

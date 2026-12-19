@@ -216,7 +216,7 @@ impl TokenParser {
             // grammar.ebnf reset_statement production.
             TokenKind::Reset => self.parse_reset_statement(),
             // standalone_on_error: "onError" , ":" , indented_block
-            // (grammar.ebnf §4.7) — same AST node the pest grammar produces.
+            // (grammar.ebnf §4.7).
             TokenKind::OnError => {
                 let location = self.current().location.clone();
                 match self.try_parse_on_error_block()? {

@@ -1,4 +1,6 @@
 // Test: bugfixes/ssr_concat_in_loop_no_oom
+// Grammar: while_statement, assignment, additive_expression
+// Fixed in: compiler 0.30.365
 // Regression: CMP-SSR-MALLOC-OOM-PAGE-RENDER
 //
 // Before the fix, the canonical `string acc = ""; while …; acc = acc + …`

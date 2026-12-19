@@ -1270,7 +1270,7 @@ impl EmitArena {
     ///
     /// A multi-statement fragment from `_emit_stmt_from_source` arrives
     /// wrapped in a synthetic `if true` (no location; see
-    /// `CleanParser::parse_single_statement`). Splicing the wrapper would
+    /// `FragmentParser::parse_single_statement`). Splicing the wrapper would
     /// scope its declarations to it, so `html var="page":` could never define
     /// `page` for the code after it. The wrapper is unwrapped here; a
     /// user-written `if true` always carries a location and is kept.

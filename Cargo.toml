@@ -1,6 +1,6 @@
 [package]
 name = "clean-language-compiler"
-version = "0.33.260"
+version = "0.33.261"
 authors = ["Ivan Pasco Lizarraga"]
 edition = "2021"
 homepage = "https://www.cleanlanguage.dev"
@@ -14,8 +14,6 @@ categories = ["compilers", "wasm", "development-tools"]
 
 [dependencies]
 # Parsing
-pest = "2.7"
-pest_derive = "2.7"
 
 # WebAssembly
 wasm-encoder = "0.35"

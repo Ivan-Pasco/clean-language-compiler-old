@@ -1,4 +1,9 @@
 // Test: bugfixes/codegen_outer_merge_inlined_in_nested
+// Grammar: while_statement, if_statement, else_block
+// Fixed in: compiler 0.30.384
+// Expected output:
+//   R=[hello]
+//
 // Regression: CMP-HTML-BLOCK-INTERPOLATION-DROPS-VARIABLE-OPERANDS
 //             (final codegen path — plugin html_block_to_code shape)
 //

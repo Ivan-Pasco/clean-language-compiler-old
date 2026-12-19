@@ -1,3 +1,9 @@
+// Test: bugfixes/multiple_break_simple
+// Grammar: while_statement, break_statement, if_statement
+// Fixed in: compiler 0.30.50
+// Expected output:
+//   5
+//
 // Bugfix test: multiple break — simplest possible reproduction
 // No string methods, no imports — pure integer logic
 

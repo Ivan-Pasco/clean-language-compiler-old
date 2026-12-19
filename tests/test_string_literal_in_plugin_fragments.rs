@@ -1,3 +1,7 @@
+//! Note: the second (pest) parser this history refers to was removed in
+//! 0.33.261. Fragments are read by the same parser as source files, and
+//! this test keeps the behaviour pinned there.
+//!
 //! Plugin fragments (endpoint handler bodies, html: expansions) go through the
 //! pest parser via `parse_single_statement`. Its `string` rule was a normal
 //! (non-atomic) rule, so implicit WHITESPACE skipping removed spaces right
@@ -5,10 +9,10 @@
 //! while the same code in `start:` produced "x y".
 
 use clean_language_compiler::ast::{Expression, Statement, Value};
-use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse};
+use clean_language_compiler::parser::fragment::{FragmentParser, SingleStatementParse};
 
 fn string_literals(source: &str) -> Vec<String> {
-    let stmt = match CleanParser::parse_single_statement(source) {
+    let stmt = match FragmentParser::parse_single_statement(source) {
         SingleStatementParse::Statement(s) => s,
         _ => panic!("fragment must parse: {source}"),
     };

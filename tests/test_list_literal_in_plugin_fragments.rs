@@ -1,3 +1,7 @@
+//! Note: the second (pest) parser this history refers to was removed in
+//! 0.33.261. Fragments are read by the same parser as source files, and
+//! this test keeps the behaviour pinned there.
+//!
 //! Plugin fragments go through the pest parser (`parse_single_statement`).
 //! grammar.ebnf `list_element` allows a parenthesized expression; the pest
 //! rule matches it as `single_line_expression`, which the list parser used to
@@ -5,12 +9,12 @@
 //! endpoint handler while compiling fine at top level (#22 follow-up).
 
 use clean_language_compiler::ast::{Expression, Statement};
-use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse};
+use clean_language_compiler::parser::fragment::{FragmentParser, SingleStatementParse};
 
 #[test]
 fn parenthesized_list_element_parses_in_a_fragment() {
     let source = "list<integer> n = [1, (2 + 3), x]\n";
-    match CleanParser::parse_single_statement(source) {
+    match FragmentParser::parse_single_statement(source) {
         SingleStatementParse::Statement(Statement::VariableDecl {
             initializer: Some(init),
             ..
@@ -34,7 +38,7 @@ fn call_list_element_parses_in_a_fragment() {
         "messages = messages + [live.message()]\n",
         "list<integer> n = [f(1), 2 + 3, -4]\n",
     ] {
-        match CleanParser::parse_single_statement(source) {
+        match FragmentParser::parse_single_statement(source) {
             SingleStatementParse::Statement(_) => {}
             _ => panic!("fragment with a call list element must parse: {source}"),
         }

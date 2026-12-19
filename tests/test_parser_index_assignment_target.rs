@@ -11,14 +11,12 @@
 //!    accept it as an `Expression::ListAssignment`, a node with no lowering,
 //!    so the write was silently dropped and the program printed the old value.
 //!    It must be a syntax error.
-//! 2. The pest parser (plugin fragments fall back to it) built the same
-//!    unlowered node for `xs[0] = 5`; it must build the
-//!    `AssignmentTarget::Index` assignment the token parser builds.
+//! 2. `xs[0] = 5` builds an `AssignmentTarget::Index` assignment (the
+//!    removed second parser once built the unlowered node for it).
 //! 3. `obj.items[0] = x` writes an element of a field (issue #151): an
 //!    `AssignmentTarget::Index` whose path names the field.
 
 use clean_language_compiler::ast::{AssignmentTarget, Statement};
-use clean_language_compiler::parser::ErrorRecoveringParser;
 
 #[test]
 fn nested_index_assignment_is_a_syntax_error() {
@@ -50,10 +48,10 @@ fn single_index_assignment_still_parses() {
 }
 
 #[test]
-fn pest_parser_builds_index_assignment() {
+fn fragment_wrapper_source_builds_index_assignment() {
     let src = "start:\n\tlist<integer> xs = [1, 2]\n\txs[0] = 9\n";
-    let mut parser = ErrorRecoveringParser::new(src, "<pest-index-assignment>");
-    let program = parser.parse_program().expect("valid source");
+    let program =
+        clean_language_compiler::parse_to_ast(src, "index-assignment.cln").expect("valid source");
     let body = program
         .start_function
         .clone()
@@ -116,10 +114,10 @@ fn field_method_call_with_index_is_not_an_assignment() {
 }
 
 #[test]
-fn pest_parser_builds_field_index_assignment() {
+fn field_index_assignment_is_built() {
     let src = "start:\n\tBox b = Box()\n\tb.items[0] = 9\n";
-    let mut parser = ErrorRecoveringParser::new(src, "<pest-field-index-assignment>");
-    let program = parser.parse_program().expect("valid source");
+    let program = clean_language_compiler::parse_to_ast(src, "field-index-assignment.cln")
+        .expect("valid source");
     let body = program
         .start_function
         .clone()

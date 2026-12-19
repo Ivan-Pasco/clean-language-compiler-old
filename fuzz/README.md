@@ -15,7 +15,7 @@ rustup install nightly      # libfuzzer requires nightly
 
 | Target | Entry point | What it catches |
 |---|---|---|
-| `parser_random_input` | `CleanParser::parse_program` | Parser panics, infinite loops, stack overflows on arbitrary UTF-8 |
+| `parser_random_input` | `parse_to_ast`, `FragmentParser` | Parser panics, infinite loops, stack overflows on arbitrary UTF-8 |
 | `json_textToData` | Parser fed `json.textToData("...")` source | Front-end crashes triggered by adversarial JSON-shaped string literals |
 
 ## Run

@@ -1,15 +1,18 @@
+//! Note: the second (pest) parser this history refers to was removed in
+//! 0.33.261. Fragments are read by the same parser as source files, and
+//! this test keeps the behaviour pinned there.
+//!
 //! The pest fragment grammar (`CleanParser::parse_program`, used for plugin
 //! fragments) must parse nested parentheses in time that does not grow
 //! exponentially with the depth. Found by the `parser_random_input` fuzz
 //! target: `o"{ OOOOO(((((...` with 21 unclosed parens timed out (14 took
 //! about 100 s), because every "(" rule re-parsed the nested content.
 
-use clean_language_compiler::parser::CleanParser;
 use std::time::{Duration, Instant};
 
 fn parse_time(source: &str) -> Duration {
     let start = Instant::now();
-    let _ = CleanParser::parse_program(source);
+    let _ = clean_language_compiler::parse_to_ast(source, "test.cln");
     start.elapsed()
 }
 
@@ -36,7 +39,7 @@ fn deep_balanced_parens_still_parse() {
         ")".repeat(30)
     );
     let start = Instant::now();
-    let parsed = CleanParser::parse_program(&source);
+    let parsed = clean_language_compiler::parse_to_ast(&source, "test.cln");
     let took = start.elapsed();
     assert!(
         parsed.is_ok(),
@@ -49,6 +52,6 @@ fn deep_balanced_parens_still_parse() {
 #[test]
 fn parenthesized_method_call_and_list_item_still_parse() {
     let source = "start:\n\tinteger a = 2\n\tstring s = (a + 1).toString()\n\tlist<integer> xs = [(a + 1), 4]\n\tprint(s)\n";
-    let parsed = CleanParser::parse_program(source);
+    let parsed = clean_language_compiler::parse_to_ast(source, "test.cln");
     assert!(parsed.is_ok(), "rejected: {:?}", parsed.err());
 }

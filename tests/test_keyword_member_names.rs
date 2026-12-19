@@ -4,7 +4,7 @@
 
 use clean_language_compiler::ast::{AssignmentTarget, Expression, Statement};
 use clean_language_compiler::lexer::specification_lexer::{SourceCode, SpecificationLexer};
-use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse};
+use clean_language_compiler::parser::fragment::{FragmentParser, SingleStatementParse};
 use clean_language_compiler::parser::SpecificationParser;
 
 fn parse(source: &str) -> Result<Vec<Statement>, String> {
@@ -61,7 +61,7 @@ fn keywords_are_member_names_in_plugin_fragments() {
     ] {
         assert!(
             matches!(
-                CleanParser::parse_single_statement(fragment),
+                FragmentParser::parse_single_statement(fragment),
                 SingleStatementParse::Statement(_)
             ),
             "fragment `{}` must parse",

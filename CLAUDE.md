@@ -103,7 +103,7 @@ Every `cln` subcommand, flag, environment variable and exit code: [`foundation/d
 | Component | Location | Purpose |
 |-----------|----------|---------|
 | Lexer | `src/lexer/` | Token stream with indentation tokens |
-| Parser | `src/parser/` | Token-driven recursive-descent parser (`token_parser/`); the Pest grammar only parses fragments |
+| Parser | `src/parser/` | Token-driven recursive-descent parser (`token_parser/`); `fragment.rs` parses plugin source fragments with it |
 | HIR | `src/hir/` | High-level intermediate representation |
 | Resolver | `src/resolver/` | Name resolution and symbol management |
 | Type Checker | `src/typechecker/` | Type inference and checking |
@@ -116,7 +116,7 @@ Full documentation: [`foundation/docs/compiler/`](../foundation/docs/compiler/) 
 
 ## Development Workflow
 
-1. Update the token parser in `src/parser/token_parser/` if needed (`src/parser/grammar.pest` only for fragment parsing)
+1. Update the token parser in `src/parser/token_parser/` if needed
 2. Extend AST in `src/ast/mod.rs`
 3. Add parsing logic in `src/parser/`
 4. Implement semantic analysis in `src/hir/` (validation), `src/resolver/` and `src/typechecker/`

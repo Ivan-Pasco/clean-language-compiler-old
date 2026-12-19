@@ -3217,11 +3217,8 @@ impl WasmPluginAdapter {
 
     /// Parse plugin-generated Clean Language source code using the production parser pipeline.
     ///
-    /// Plugin output must be parsed with the same `SpecificationLexer` + `SpecificationParser`
-    /// pipeline used by the main compiler. The legacy `ErrorRecoveringParser` (used by
-    /// `CleanParser::parse_program`) uses a different pest grammar that does not correctly
-    /// handle all valid Clean Language constructs (e.g., class declarations with multiple
-    /// `functions:` blocks containing whitespace-only lines).
+    /// Plugin output is parsed with the same `SpecificationLexer` + `SpecificationParser`
+    /// pipeline as a source file.
     fn parse_plugin_code(&self, source: &str) -> Result<crate::ast::Program> {
         use crate::lexer::specification_lexer::{SourceCode, SpecificationLexer};
         use crate::parser::SpecificationParser;

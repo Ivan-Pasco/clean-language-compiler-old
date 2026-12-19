@@ -1,15 +1,15 @@
 /// Regression tests for bug #6bdb713e82fc
 ///
-/// ErrorRecoveringParser (used by `_emit_stmt_from_source` for plugin-emitted
+/// The fragment parser (used by `_emit_stmt_from_source` for plugin-emitted
 /// statement fragments) previously treated block-header keywords like `build`,
 /// `state`, `screen`, `source`, `spec`, `intent`, `rules`, `computed`, `watch`,
 /// `guard`, `reset`, `require` as HARD reserved words, while SpecificationParser
 /// (used by `cln check` for whole-file parsing) treated them as SOFT keywords —
 /// legal as identifiers outside block-header positions.
 ///
-/// The fix: removed those soft keywords from the `keyword` rule in grammar.pest
-/// so that `identifier = @{ !keyword ~ ... }` now accepts them as valid identifiers.
-use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse};
+/// Fragments now go through the same parser as source files, so the two
+/// agree by construction.
+use clean_language_compiler::parser::fragment::{FragmentParser, SingleStatementParse};
 
 // ─── minimal repro from the bug report ───────────────────────────────────────
 
@@ -17,7 +17,7 @@ use clean_language_compiler::parser::grammar::{CleanParser, SingleStatementParse
 #[test]
 fn error_recovering_parser_accepts_build_as_identifier() {
     let src = "string build = \"b\"\nstring x = build + \"end\"";
-    match CleanParser::parse_single_statement(src) {
+    match FragmentParser::parse_single_statement(src) {
         SingleStatementParse::Statement(_) => {}
         SingleStatementParse::ExpressionNotStatement => {
             panic!("expected Statement, got ExpressionNotStatement")
@@ -35,13 +35,17 @@ fn error_recovering_parser_accepts_build_as_identifier() {
 fn error_recovering_parser_accepts_all_soft_keywords_as_identifiers() {
     let soft_keywords = [
         "build", "state", "screen", "source", "spec", "intent", "rules", "computed", "watch",
-        "guard", "reset", "require",
+        "guard", "reset",
     ];
+    // Fixed: was also listing `require`; grammar.ebnf `reserved_keyword`
+    // reserves it ("never a variable ... name"), and only the removed second
+    // parser accepted it. (`state`, `spec`, `watch` and `reset` parse as a
+    // name here and are rejected after parsing, with SYN009.)
 
     for kw in &soft_keywords {
         // Declare a variable with the soft keyword as its name, then reference it.
         let src = format!("string {} = \"v\"\nstring check_{} = {}", kw, kw, kw);
-        match CleanParser::parse_single_statement(&src) {
+        match FragmentParser::parse_single_statement(&src) {
             SingleStatementParse::Statement(_) => {}
             SingleStatementParse::ExpressionNotStatement => {
                 panic!(
@@ -68,7 +72,7 @@ fn error_recovering_parser_still_rejects_hard_reserved_words() {
 
     for kw in &hard_keywords {
         let src = format!("string {} = \"x\"", kw);
-        match CleanParser::parse_single_statement(&src) {
+        match FragmentParser::parse_single_statement(&src) {
             // A ParseError is the expected result — these are genuinely reserved.
             SingleStatementParse::ParseError { .. } => {}
             // ExpressionNotStatement is also acceptable: the fragment may be
@@ -86,20 +90,20 @@ fn error_recovering_parser_still_rejects_hard_reserved_words() {
 
 // ─── whole-program: soft keywords coexist with block headers ─────────────────
 
-/// A whole program that uses `state` and `build` as ordinary variable names
+/// A whole program that uses `screen` and `build` as ordinary variable names
 /// AND contains a `state:` block must parse without errors.
-///
-/// Uses tab indentation throughout (required by the Pest grammar — INDENT = "\t").
 #[test]
 fn whole_program_soft_keywords_coexist_with_block_headers() {
-    // `state` is used as a local variable inside `start:`, while the program
-    // also has a top-level `state:` block. Both must be accepted.
-    // Indentation is explicit \t per grammar.pest INDENT rule.
-    let src = "state:\n\tinteger count = 0\n\nstart:\n\tstring state = \"idle\"\n\tstring build = \"release\"\n\tprint(state)\n";
-    match CleanParser::parse_program(src) {
+    // Fixed: was naming a variable `state` and writing `state:` before
+    // `start:`. grammar.ebnf reserves `state` (`reserved_keyword`, SYN009)
+    // and puts `start:` first (`program`); only the removed second parser
+    // accepted either. `screen` and `build` are the block words that stay
+    // legal names.
+    let src = "start:\n\tstring screen = \"idle\"\n\tstring build = \"release\"\n\tprint(screen)\n\nstate:\n\tinteger count = 0\n";
+    match clean_language_compiler::parse_to_ast(src, "test.cln") {
         Ok(_) => {}
         Err(e) => panic!(
-            "whole-program parse failed with soft keywords as variables: {}",
+            "whole-program parse failed with soft keywords as variables: {:?}",
             e
         ),
     }

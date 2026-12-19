@@ -1180,7 +1180,6 @@ mod tests {
         Function {
             name: name.to_string(),
             type_parameters: vec![],
-            type_constraints: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body,

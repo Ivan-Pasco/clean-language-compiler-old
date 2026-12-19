@@ -370,7 +370,7 @@ start:
 
 ## File Module
 
-**The file module reads and writes files, only inside the folders the app names.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server implements (decision 05, compiler 0.33.248 and clean-server 1.9.152). `file.list`, `file.isFolder`, `file.makeFolder`, `file.copy` and `file.size` come from decision 06 (not implemented yet).
+**The file module reads and writes files, only inside the folders the app names.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server implements (decision 05, compiler 0.33.248 and clean-server 1.9.152). `file.list`, `file.isFolder`, `file.makeFolder`, `file.copy` and `file.size` come from decision 06 (compiler 0.33.260, clean-server 1.9.154, clean-runner 0.2.16).
 
 **Named folders.** Every path starts with a folder name: `file.read("uploads/cat.jpg")` reads `cat.jpg` in the folder named `uploads`. The package manifest lists the folders ([Modules](../modules.md#named-folders)); with no list, the app has one writable folder, `data`. A path cannot leave its folder: a `..` that climbs out, an absolute path, or a link that points outside is refused, and so is a write to a `read-only` folder. A literal path that names no folder is `BLD012`; a literal write to a read-only folder is `BLD013`. A path built at run time is checked when the call runs.
 
@@ -434,7 +434,6 @@ start:
 **Folders (decision 06):**
 
 ```clean
-// cln migrate: keep (fails: FUNC001)
 start:
 	file.makeFolder("data/reports/2026")
 	file.write("data/reports/2026/q4.md", "# Q4")
@@ -454,12 +453,11 @@ start:
 | Call | Returns | Description |
 |------|---------|-------------|
 | `env.get(name)` | string | The value of an environment variable; `""` when it is not set or access is denied. Use `default` for a fallback: `env.get("PORT") default "3000"` |
-| `env.args()` | list\<string\> | The words typed after the program's name, in order: `specs check auth` gives `["check", "auth"]`. An empty list when there are none. Command-line programs only (decision 06, not implemented yet) |
+| `env.args()` | list\<string\> | The words typed after the program's name, in order: `specs check auth` gives `["check", "auth"]`. An empty list when there are none. Command-line programs only (decision 06, compiler 0.33.260 and clean-runner 0.2.16) |
 
 `env.args()` in a program with `endpoints:`, or in browser code, is `BLD017`: a web server has no command words.
 
 ```clean
-// cln migrate: keep (fails: FUNC001)
 start:
 	list<string> words = env.args()
 	if words.length() == 0
@@ -470,7 +468,7 @@ start:
 
 ## Process Module
 
-**The process module runs other programs and ends the program with an exit code.** Only command-line programs have it: a program with `start:` and no `endpoints:` ([Command-Line Programs](../modules.md#command-line-programs)). Calling it in a program with `endpoints:`, or in browser code, is `BLD017` (decision 06, not implemented yet).
+**The process module runs other programs and ends the program with an exit code.** Only command-line programs have it: a program with `start:` and no `endpoints:` ([Command-Line Programs](../modules.md#command-line-programs)). Calling it in a program with `endpoints:`, or in browser code, is `BLD017` (decision 06, compiler 0.33.260 and clean-runner 0.2.16).
 
 | Call | Returns | Description |
 |------|---------|-------------|
@@ -490,7 +488,8 @@ start:
 - The program gets the same environment variables as the Clean program.
 
 ```clean
-// cln migrate: keep (fails: FUNC001)
+// cln migrate: keep (fails: BLD016)
+// Needs `commands:` with `git: "git"` in the package manifest.
 start:
 	ProcessResult r = process.run("git", ["status", "--short"]) onError:
 		print("git did not run: " + error.message)

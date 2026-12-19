@@ -1,6 +1,10 @@
 // Test: bugfixes/vld001_json_namespace_direct_call
 // Grammar: function_declaration, function_call
 // Semantic: FUNC001, TYPE001
+// Fixed in: compiler 0.30.142
+// Expected output:
+//   "hello"
+//
 // Bug: VLD001 "'json' is a namespace, not a function — use 'json.function_name()' syntax"
 //      When frame.data or frame.ui is loaded alongside frame.server, 'json' gets
 //      registered as a namespace (because json.get/json.encode are used). The resolver

@@ -44,7 +44,6 @@ src/hir/hir_builder/                                            # AST -> HIR lis
 src/mir/mir_builder/                                            # TAST -> MIR SSA lowering; string-type Ptr(U8) vs Ptr(I8)
 
 # Parser — soft keywords + namespace-call precedence
-src/parser/grammar.pest                                         # grammar changes; must match foundation/spec/grammar.ebnf
 src/parser/token_parser/                                        # skip_whitespace at paren_depth=0 consumes Newline
 
 # Builtins registry — Layer 0 vs Layer 2 boundary

@@ -993,9 +993,9 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             };
             let origin = origin_offset.max(0) as usize;
 
-            use crate::parser::grammar::{CleanParser, SingleStatementParse};
+            use crate::parser::fragment::{FragmentParser, SingleStatementParse};
             let mark = crate::migrate::collector::mark();
-            let result = CleanParser::parse_single_statement(&source);
+            let result = FragmentParser::parse_single_statement(&source);
 
             let a = arena!(caller);
             if a.check_ctx(ctx).is_err() {
@@ -1078,9 +1078,9 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             };
             let origin = origin_offset.max(0) as usize;
 
-            use crate::parser::grammar::{CleanParser, SingleExpressionParse};
+            use crate::parser::fragment::{FragmentParser, SingleExpressionParse};
             let mark = crate::migrate::collector::mark();
-            let result = CleanParser::parse_single_expression(&source);
+            let result = FragmentParser::parse_single_expression(&source);
 
             let a = arena!(caller);
             if a.check_ctx(ctx).is_err() {
@@ -3294,7 +3294,7 @@ mod tests {
 
     // ── §3.11: _emit_stmt_from_source ─────────────────────────────────────────
 
-    use crate::parser::grammar::{CleanParser, SingleStatementParse};
+    use crate::parser::fragment::{FragmentParser, SingleStatementParse};
 
     #[test]
     fn parse_single_statement_happy_path_call() {
@@ -3303,7 +3303,7 @@ mod tests {
         // `print(...)` may be parsed via `print_parenthesized_stmt` or via the
         // generic function-call expression path depending on grammar routing.
         let src = "print(\"hi\")";
-        match CleanParser::parse_single_statement(src) {
+        match FragmentParser::parse_single_statement(src) {
             SingleStatementParse::Statement(_) => {}
             other => panic!("expected Statement, got {:?}", type_name(&other)),
         }
@@ -3312,7 +3312,7 @@ mod tests {
     #[test]
     fn parse_single_statement_return_stmt() {
         let src = "return 42";
-        match CleanParser::parse_single_statement(src) {
+        match FragmentParser::parse_single_statement(src) {
             SingleStatementParse::Statement(Statement::Return { .. }) => {}
             other => panic!("expected return statement, got {:?}", type_name(&other)),
         }
@@ -3322,7 +3322,7 @@ mod tests {
     fn parse_single_statement_expression_not_statement() {
         // `1 + 1` is a valid expression but not a valid bare statement.
         let src = "1 + 1";
-        match CleanParser::parse_single_statement(src) {
+        match FragmentParser::parse_single_statement(src) {
             SingleStatementParse::ExpressionNotStatement => {}
             other => panic!(
                 "expected ExpressionNotStatement, got {:?}",
@@ -3334,7 +3334,7 @@ mod tests {
     #[test]
     fn parse_single_statement_syntax_error() {
         let src = "return + +";
-        match CleanParser::parse_single_statement(src) {
+        match FragmentParser::parse_single_statement(src) {
             SingleStatementParse::ParseError { .. } => {}
             other => panic!("expected ParseError, got {:?}", type_name(&other)),
         }
@@ -3343,7 +3343,7 @@ mod tests {
     #[test]
     fn parse_single_statement_multiple_stmts_wraps_in_block() {
         let src = "x = 1\nprint(x)";
-        match CleanParser::parse_single_statement(src) {
+        match FragmentParser::parse_single_statement(src) {
             SingleStatementParse::Statement(Statement::If {
                 then_branch,
                 condition: Expression::Literal(Value::Boolean(true)),
@@ -3360,7 +3360,7 @@ mod tests {
     fn emit_stmt_from_source_arena_alloc_and_single_consumption() {
         // Simulate the bridge body directly: parse then alloc_stmt into arena.
         let mut arena = make_arena(42);
-        let result = CleanParser::parse_single_statement("print(\"hello\")");
+        let result = FragmentParser::parse_single_statement("print(\"hello\")");
         let stmt = match result {
             SingleStatementParse::Statement(s) => s,
             _ => panic!("expected happy path"),
@@ -3411,7 +3411,7 @@ mod tests {
 
     // ── §3.16: _emit_expr_from_source (Amendment 6) ───────────────────────────
 
-    use crate::parser::grammar::SingleExpressionParse;
+    use crate::parser::fragment::SingleExpressionParse;
 
     fn expr_type_name(v: &SingleExpressionParse) -> &'static str {
         match v {
@@ -3424,7 +3424,7 @@ mod tests {
     #[test]
     fn parse_single_expression_happy_path_ident() {
         let src = "session";
-        match CleanParser::parse_single_expression(src) {
+        match FragmentParser::parse_single_expression(src) {
             SingleExpressionParse::Expression(Expression::Variable(name)) => {
                 assert_eq!(name, "session");
             }
@@ -3438,7 +3438,7 @@ mod tests {
     #[test]
     fn parse_single_expression_field_access() {
         let src = "user.id";
-        match CleanParser::parse_single_expression(src) {
+        match FragmentParser::parse_single_expression(src) {
             SingleExpressionParse::Expression(Expression::PropertyAccess { .. }) => {}
             SingleExpressionParse::Expression(other) => {
                 // Some grammar paths may route `x.y` through a variable or
@@ -3454,7 +3454,7 @@ mod tests {
     #[test]
     fn parse_single_expression_method_call() {
         let src = "session.user_id.toString()";
-        match CleanParser::parse_single_expression(src) {
+        match FragmentParser::parse_single_expression(src) {
             SingleExpressionParse::Expression(_) => {}
             other => panic!(
                 "expected Expression for method-call chain, got {}",
@@ -3466,7 +3466,7 @@ mod tests {
     #[test]
     fn parse_single_expression_literal() {
         let src = "42";
-        match CleanParser::parse_single_expression(src) {
+        match FragmentParser::parse_single_expression(src) {
             SingleExpressionParse::Expression(Expression::Literal(Value::Integer(42))) => {}
             other => panic!(
                 "expected integer literal 42, got {}",
@@ -3478,7 +3478,7 @@ mod tests {
     #[test]
     fn parse_single_expression_binop() {
         let src = "a + b";
-        match CleanParser::parse_single_expression(src) {
+        match FragmentParser::parse_single_expression(src) {
             SingleExpressionParse::Expression(Expression::Binary { .. }) => {}
             SingleExpressionParse::Expression(other) => {
                 // Accept any non-atom expression shape — the actual AST enum
@@ -3498,7 +3498,7 @@ mod tests {
     fn parse_single_expression_syntax_error() {
         // Doubled `..` is not a valid expression, statement, or anything else.
         let src = "session..";
-        match CleanParser::parse_single_expression(src) {
+        match FragmentParser::parse_single_expression(src) {
             SingleExpressionParse::ParseError { .. } => {}
             other => panic!(
                 "expected ParseError for `session..`, got {}",
@@ -3511,7 +3511,7 @@ mod tests {
     fn parse_single_expression_statement_not_expression() {
         // `return 42` is a valid statement but not an expression.
         let src = "return 42";
-        match CleanParser::parse_single_expression(src) {
+        match FragmentParser::parse_single_expression(src) {
             SingleExpressionParse::StatementNotExpression => {}
             other => panic!(
                 "expected StatementNotExpression for `return 42`, got {}",
@@ -3523,7 +3523,7 @@ mod tests {
     #[test]
     fn emit_expr_from_source_arena_alloc_and_single_consumption() {
         let mut arena = make_arena(43);
-        let result = CleanParser::parse_single_expression("42");
+        let result = FragmentParser::parse_single_expression("42");
         let expr = match result {
             SingleExpressionParse::Expression(e) => e,
             other => panic!("expected happy path, got {}", expr_type_name(&other)),

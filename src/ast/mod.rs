@@ -1573,16 +1573,9 @@ pub enum FunctionModifier {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct TypeConstraint {
-    pub type_parameter: String,
-    pub constraint_type: Type,
-}
-
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Function {
     pub name: String,
     pub type_parameters: Vec<String>,
-    pub type_constraints: Vec<TypeConstraint>,
     pub parameters: Vec<Parameter>,
     pub return_type: Type,
     pub body: Vec<Statement>,
@@ -1603,7 +1596,6 @@ impl Function {
         Self {
             name,
             type_parameters: Vec::new(),
-            type_constraints: Vec::new(),
             parameters,
             return_type,
             body,
@@ -1686,7 +1678,6 @@ pub struct Class {
     pub type_parameters: Vec<String>,
     pub description: Option<String>,
     pub base_class: Option<String>, // Using "is" inheritance
-    pub base_class_type_args: Vec<Type>,
     pub fields: Vec<Field>,
     pub methods: Vec<Function>,
     pub constructor: Option<Constructor>,
@@ -1709,7 +1700,6 @@ impl Class {
             type_parameters: Vec::new(),
             description: None,
             base_class: None,
-            base_class_type_args: Vec::new(),
             fields: Vec::new(),
             methods: Vec::new(),
             constructor: None,

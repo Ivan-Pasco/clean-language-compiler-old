@@ -92,7 +92,7 @@ pub(crate) enum Commands {
 
         /// Accepted for compatibility; has no effect. A call to a bridge
         /// function the target host class does not provide is always a
-        /// compile error (PLUGIN007), so there is no warning mode to promote.
+        /// compile error (PLUGIN026), so there is no warning mode to promote.
         /// Other components' scripts still pass the flag (issue #82).
         #[arg(long, hide = true)]
         strict_hosts: bool,

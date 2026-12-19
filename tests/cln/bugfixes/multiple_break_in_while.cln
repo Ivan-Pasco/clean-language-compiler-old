@@ -1,3 +1,8 @@
+// Test: bugfixes/multiple_break_in_while
+// Fixed in: compiler 0.30.50
+// Expected output:
+//   hello
+//
 // Bugfix test: multiple break in while loop inside function
 // TASKS.md: CRITICAL - Multiple break produces unreachable trap
 // Grammar: while_statement, break_statement, if_statement, function_declaration

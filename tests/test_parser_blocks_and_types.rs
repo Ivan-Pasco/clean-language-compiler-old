@@ -1,6 +1,5 @@
-//! Regression tests for the pest (legacy) parser, which still backs plugin
-//! fragments (`CleanParser::parse_single_statement` falls back to it) and the
-//! error-recovering parse.
+//! Regression tests for block nesting and container types in the parser
+//! (source files and plugin fragments share it).
 //!
 //! 1. A nested block (the body of an `if` inside a `while`/function body) used
 //!    to swallow every following line that was indented at least two levels,
@@ -12,13 +11,10 @@
 //!    (grammar.ebnf `list_type`, `matrix_type`, `pairs_type`).
 
 use clean_language_compiler::ast::{Statement, Type};
-use clean_language_compiler::parser::ErrorRecoveringParser;
 
 fn start_body(src: &str) -> Vec<Statement> {
-    let mut parser = ErrorRecoveringParser::new(src, "<legacy-parser-test>");
-    let program = parser
-        .parse_program()
-        .unwrap_or_else(|e| panic!("legacy parser rejected the source: {e}\n{src}"));
+    let program = clean_language_compiler::parse_to_ast(src, "blocks_and_types.cln")
+        .unwrap_or_else(|e| panic!("the parser rejected the source: {e:?}\n{src}"));
     program
         .start_function
         .clone()
@@ -119,17 +115,24 @@ fn list_matrix_pairs_keep_their_type_arguments() {
     );
 }
 
-/// grammar.ebnf `standalone_on_error = "onError" , ":" , indented_block`.
-/// The `"onError"` and `":"` literals produce no pest pairs, but the parser
-/// skipped two children before reading the block, so every standalone
-/// `onError:` failed with "Expected block after onError:".
+/// grammar.ebnf section 4.7: an `onError:` block is allowed only on the line
+/// after a block expression; anywhere else a stand-alone `onError:` is a
+/// syntax error (the region form was removed, ERR-11).
+// Fixed: was expecting a `StandaloneErrorHandler` statement for an `onError:`
+// that opens a block, which only the removed second parser still built.
 #[test]
-fn standalone_on_error_block_keeps_its_body() {
-    let body = start_body("start:\n\tonError:\n\t\tprint(\"failed\")\n");
-    match &body[0] {
-        Statement::StandaloneErrorHandler { body, .. } => assert_eq!(body.len(), 1),
-        other => panic!("expected a standalone onError handler, got {other:?}"),
-    }
+fn standalone_on_error_block_is_rejected() {
+    let errors = clean_language_compiler::parse_to_ast(
+        "start:\n\tonError:\n\t\tprint(\"failed\")\n",
+        "blocks_and_types.cln",
+    )
+    .expect_err("a stand-alone `onError:` must not parse");
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.to_string().contains("stand-alone `onError:` was removed")),
+        "{errors:?}"
+    );
 }
 
 /// A syntax error within 50 bytes of a multi-byte character (`—` in a
@@ -137,12 +140,12 @@ fn standalone_on_error_block_keeps_its_body() {
 /// ("byte index is not a char boundary") instead of reporting the error.
 #[test]
 fn syntax_error_near_multibyte_character_is_reported() {
-    let mut parser = ErrorRecoveringParser::new(
+    let parsed = clean_language_compiler::parse_to_ast(
         // The error is at the final `/`, 50 bytes past the middle of `—`.
         "// Test: core/capabilities — capability names may appear as parameter types\n/",
-        "<legacy-parser-test>",
+        "blocks_and_types.cln",
     );
-    assert!(parser.parse_program().is_err());
+    assert!(parsed.is_err());
 }
 
 #[test]

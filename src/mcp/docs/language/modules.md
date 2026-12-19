@@ -136,7 +136,7 @@ package: PhotoApp
 
 ### Command-Line Programs
 
-**A program with `start:` and no `endpoints:` is a command-line program** (decision 06, not implemented yet). There is no setting for it: the kind of program follows from its blocks. It runs with `cln run` (which runs it with clean-runner), starts at `start:` and ends when `start:` ends. Only a command-line program can read its command words (`env.args()`), run other programs and choose its exit code (`process.*`, [Process Module](stdlib/core.md#process-module)); a program with `endpoints:`, or browser code, that calls them is `BLD017`.
+**A program with `start:` and no `endpoints:` is a command-line program** (decision 06, compiler 0.33.260 and clean-runner 0.2.16). There is no setting for it: the kind of program follows from its blocks. It runs with `cln run` (which runs it with clean-runner), starts at `start:` and ends when `start:` ends. Only a command-line program can read its command words (`env.args()`), run other programs and choose its exit code (`process.*`, [Process Module](stdlib/core.md#process-module)); a program with `endpoints:`, or browser code, that calls them is `BLD017`.
 
 **The manifest's `commands:` list names the only programs it can run.** Each line is a name the code uses and the program it starts, found on the `PATH`:
 

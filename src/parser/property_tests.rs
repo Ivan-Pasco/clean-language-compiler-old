@@ -2,7 +2,6 @@
 
 #[cfg(test)]
 mod tests {
-    use super::super::CleanParser;
     use proptest::prelude::*;
 
     proptest! {
@@ -10,8 +9,10 @@ mod tests {
         fn test_parser_doesnt_panic_on_random_input(s in "\\PC*") {
             // The parser and its error formatting must never panic, on ASCII
             // or on multibyte (non-control) Unicode input.
-            if let Err(e) = CleanParser::parse_program(&s) {
-                let _ = e.to_string();
+            if let Err(errors) = crate::parse_to_ast(&s, "proptest.cln") {
+                for e in errors {
+                    let _ = e.to_string();
+                }
             }
         }
 
@@ -25,7 +26,7 @@ mod tests {
         #[test]
         fn test_empty_and_whitespace_only(s in "\\s*") {
             // Whitespace-only inputs should either parse successfully or fail gracefully
-            let result = CleanParser::parse_program(&s);
+            let result = crate::parse_to_ast(&s, "proptest.cln");
             // We don't care about the result, just that it doesn't panic
             drop(result);
         }
@@ -42,7 +43,7 @@ mod tests {
             ];
 
             for context in contexts {
-                let _ = CleanParser::parse_program(&context);
+                let _ = crate::parse_to_ast(&context, "proptest.cln");
             }
         }
     }

@@ -1037,16 +1037,13 @@ fn tool_check(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcRespons
         .and_then(|v| v.as_str())
         .unwrap_or("<stdin>");
 
-    let lint_warnings = lint_endpoint_organization(source, file_path);
-
     match type_check_with_external_plugins(source, file_path) {
         Ok(result) => {
-            let mut diagnostics: Vec<serde_json::Value> = result
+            let diagnostics: Vec<serde_json::Value> = result
                 .diagnostics
                 .iter()
                 .map(|w| diagnostic_to_json(w, "warning"))
                 .collect();
-            diagnostics.extend(lint_warnings);
             JsonRpcResponse::success(
                 id,
                 json!({
@@ -1059,9 +1056,7 @@ fn tool_check(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcRespons
             )
         }
         Err(errors) => {
-            let mut diagnostics: Vec<serde_json::Value> =
-                errors.iter().map(error_to_json).collect();
-            diagnostics.extend(lint_warnings);
+            let diagnostics: Vec<serde_json::Value> = errors.iter().map(error_to_json).collect();
             JsonRpcResponse::success(
                 id,
                 json!({
@@ -1198,9 +1193,7 @@ fn tool_diagnostics(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcR
     // Type-check and return only diagnostics with severity filtering
     let severity_filter = args.get("severity").and_then(|v| v.as_str());
 
-    let lint_warnings = lint_endpoint_organization(source, file_path);
-
-    let (success, mut all_diagnostics): (bool, Vec<serde_json::Value>) =
+    let (success, all_diagnostics): (bool, Vec<serde_json::Value>) =
         match type_check_with_external_plugins(source, file_path) {
             Ok(result) => (
                 true,
@@ -1212,7 +1205,6 @@ fn tool_diagnostics(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcR
             ),
             Err(errors) => (false, errors.iter().map(error_to_json).collect()),
         };
-    all_diagnostics.extend(lint_warnings);
 
     let diagnostics: Vec<serde_json::Value> = if let Some(filter) = severity_filter {
         all_diagnostics
@@ -3212,171 +3204,6 @@ fn tool_get_changelog(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
 }
 
 /// Convert a CompilerError to JSON for MCP responses
-/// Lint: enforce "one resource per endpoints file" (Rule C in get_quick_reference).
-///
-/// Emits soft warnings — never errors. Always enabled. Codes:
-///   W-API-001 — endpoints: block has more than 6 route declarations
-///   W-API-002 — file containing endpoints: exceeds 150 non-blank/non-comment lines
-///   W-API-003 — endpoints: block mixes 2+ unrelated top-level resources
-fn lint_endpoint_organization(source: &str, file_path: &str) -> Vec<serde_json::Value> {
-    const MAX_ROUTES_PER_BLOCK: usize = 6;
-    const MAX_FILE_LINES: usize = 150;
-    const HTTP_VERBS: &[&str] = &["GET", "POST", "PUT", "DELETE", "PATCH", "STREAM", "LIVE"];
-
-    let mut warnings: Vec<serde_json::Value> = Vec::new();
-    let lines: Vec<&str> = source.lines().collect();
-
-    // Track whether the file contains any endpoints: block (gates W-API-002).
-    let mut has_endpoints_block = false;
-    let mut significant_line_count = 0usize;
-
-    for raw in &lines {
-        let trimmed = raw.trim_start();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if trimmed.starts_with("//") {
-            continue;
-        }
-        significant_line_count += 1;
-    }
-
-    let indent_width =
-        |s: &str| -> usize { s.chars().take_while(|c| *c == '\t' || *c == ' ').count() };
-
-    let mut i = 0;
-    while i < lines.len() {
-        let line = lines[i];
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("endpoints:") {
-            has_endpoints_block = true;
-            let base_indent = indent_width(line);
-            let block_start_line = i + 1; // 1-indexed
-            let mut routes: Vec<String> = Vec::new();
-            let mut j = i + 1;
-            while j < lines.len() {
-                let inner = lines[j];
-                let inner_trim = inner.trim_start();
-                if inner_trim.is_empty() || inner_trim.starts_with("//") {
-                    j += 1;
-                    continue;
-                }
-                if indent_width(inner) <= base_indent {
-                    break;
-                }
-                if let Some(rest) = HTTP_VERBS.iter().find_map(|verb| {
-                    let needle = format!("{} ", verb);
-                    inner_trim.strip_prefix(&needle)
-                }) {
-                    if let Some(path) = extract_quoted_path(rest) {
-                        routes.push(path);
-                    }
-                }
-                j += 1;
-            }
-
-            if routes.len() > MAX_ROUTES_PER_BLOCK {
-                warnings.push(json!({
-                    "severity": "warning",
-                    "code": "W-API-001",
-                    "message": format!(
-                        "endpoints: block declares {} routes (limit {}). Split by resource into separate files under app/server/api/<resource>.cln. See Rule C in get_quick_reference.",
-                        routes.len(),
-                        MAX_ROUTES_PER_BLOCK
-                    ),
-                    "file": file_path,
-                    "line": block_start_line,
-                    "column": 1,
-                }));
-            }
-
-            let mut distinct_segments: Vec<String> = Vec::new();
-            for path in &routes {
-                let seg = top_level_segment(path);
-                if !distinct_segments.contains(&seg) {
-                    distinct_segments.push(seg);
-                }
-            }
-            if distinct_segments.len() >= 2 {
-                warnings.push(json!({
-                    "severity": "warning",
-                    "code": "W-API-003",
-                    "message": format!(
-                        "endpoints: block mixes {} unrelated resources ({}). Split each resource into its own file (one resource per endpoints file). See Rule C in get_quick_reference.",
-                        distinct_segments.len(),
-                        distinct_segments
-                            .iter()
-                            .map(|s| format!("/{}", s))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                    "file": file_path,
-                    "line": block_start_line,
-                    "column": 1,
-                }));
-            }
-
-            i = j;
-            continue;
-        }
-        i += 1;
-    }
-
-    if has_endpoints_block && significant_line_count > MAX_FILE_LINES {
-        warnings.push(json!({
-            "severity": "warning",
-            "code": "W-API-002",
-            "message": format!(
-                "File contains {} non-blank/non-comment lines (limit {} for files with endpoints:). Split by resource into separate files under app/server/api/<resource>.cln. See Rule C in get_quick_reference.",
-                significant_line_count,
-                MAX_FILE_LINES
-            ),
-            "file": file_path,
-            "line": 1,
-            "column": 1,
-        }));
-    }
-
-    warnings
-}
-
-/// Extract the first quoted string from `rest`. Returns the path without quotes.
-fn extract_quoted_path(rest: &str) -> Option<String> {
-    let bytes = rest.as_bytes();
-    let mut idx = 0;
-    while idx < bytes.len() && bytes[idx] != b'"' {
-        idx += 1;
-    }
-    if idx >= bytes.len() {
-        return None;
-    }
-    idx += 1;
-    let start = idx;
-    while idx < bytes.len() && bytes[idx] != b'"' {
-        idx += 1;
-    }
-    if idx > start {
-        Some(rest[start..idx].to_string())
-    } else {
-        None
-    }
-}
-
-/// Return the top-level resource segment of a route path.
-/// `/users` -> "users", `/users/:id` -> "users", `/` -> "root", `/api/v1/users` -> "api".
-fn top_level_segment(path: &str) -> String {
-    let trimmed = path.trim_start_matches('/');
-    if trimmed.is_empty() {
-        return "root".to_string();
-    }
-    let seg = trimmed.split('/').next().unwrap_or("");
-    if seg.starts_with(':') || seg.is_empty() {
-        "root".to_string()
-    } else {
-        seg.to_string()
-    }
-}
-
 fn error_to_json(error: &crate::error::CompilerError) -> serde_json::Value {
     diagnostic_to_json(error, "error")
 }
@@ -4246,122 +4073,6 @@ fn tool_get_feature_spec(id: serde_json::Value, args: &serde_json::Value) -> Jso
                 )
             }),
         ),
-    }
-}
-
-#[cfg(test)]
-mod endpoint_lint_tests {
-    use super::*;
-
-    fn codes(warnings: &[serde_json::Value]) -> Vec<&str> {
-        warnings
-            .iter()
-            .filter_map(|w| w.get("code").and_then(|c| c.as_str()))
-            .collect()
-    }
-
-    #[test]
-    fn no_warning_below_thresholds() {
-        let src = "endpoints:\n\tGET \"/users\" -> list()\n\tPOST \"/users\" -> create()\n";
-        let warnings = lint_endpoint_organization(src, "api/users.cln");
-        assert!(
-            warnings.is_empty(),
-            "expected no warnings, got {:?}",
-            warnings
-        );
-    }
-
-    #[test]
-    fn w_api_001_fires_at_7_routes_same_resource() {
-        let mut src = String::from("endpoints:\n");
-        for i in 0..7 {
-            src.push_str(&format!("\tGET \"/users/{}\" -> h{}()\n", i, i));
-        }
-        let warnings = lint_endpoint_organization(&src, "api/users.cln");
-        let codes = codes(&warnings);
-        assert!(
-            codes.contains(&"W-API-001"),
-            "expected W-API-001 in {:?}",
-            codes
-        );
-        assert!(
-            !codes.contains(&"W-API-003"),
-            "unexpected W-API-003 in {:?}",
-            codes
-        );
-    }
-
-    #[test]
-    fn w_api_003_fires_when_resources_mixed() {
-        let src = "endpoints:\n\tGET \"/users\" -> a()\n\tGET \"/orders\" -> b()\n";
-        let warnings = lint_endpoint_organization(src, "api.cln");
-        let codes = codes(&warnings);
-        assert!(
-            codes.contains(&"W-API-003"),
-            "expected W-API-003 in {:?}",
-            codes
-        );
-    }
-
-    #[test]
-    fn w_api_003_does_not_fire_for_subpaths_of_same_resource() {
-        let src = "endpoints:\n\tGET \"/users\" -> a()\n\tGET \"/users/:id\" -> b()\n\tGET \"/users/:id/profile\" -> c()\n";
-        let warnings = lint_endpoint_organization(src, "api/users.cln");
-        let codes = codes(&warnings);
-        assert!(
-            !codes.contains(&"W-API-003"),
-            "unexpected W-API-003 in {:?}",
-            codes
-        );
-    }
-
-    #[test]
-    fn w_api_002_fires_only_when_endpoints_present_and_over_limit() {
-        // 200 significant lines but no endpoints block -> no warning
-        let mut src = String::new();
-        for i in 0..200 {
-            src.push_str(&format!("integer x{} = {}\n", i, i));
-        }
-        let warnings = lint_endpoint_organization(&src, "stuff.cln");
-        assert!(codes(&warnings).is_empty());
-
-        // Now add an endpoints block -> warning
-        src.push_str("endpoints:\n\tGET \"/health\" -> ok()\n");
-        let warnings = lint_endpoint_organization(&src, "api.cln");
-        let codes = codes(&warnings);
-        assert!(
-            codes.contains(&"W-API-002"),
-            "expected W-API-002 in {:?}",
-            codes
-        );
-    }
-
-    #[test]
-    fn comments_and_blank_lines_do_not_count_toward_line_limit() {
-        let mut src = String::new();
-        for _ in 0..400 {
-            src.push_str("// just a comment\n\n");
-        }
-        src.push_str("endpoints:\n\tGET \"/x\" -> h()\n");
-        let warnings = lint_endpoint_organization(&src, "api.cln");
-        let codes = codes(&warnings);
-        assert!(
-            !codes.contains(&"W-API-002"),
-            "comments should not trigger W-API-002, got {:?}",
-            codes
-        );
-    }
-
-    #[test]
-    fn all_seven_http_verbs_count_as_routes() {
-        let src = "endpoints:\n\tGET \"/u\" -> a()\n\tPOST \"/u\" -> b()\n\tPUT \"/u\" -> c()\n\tDELETE \"/u\" -> d()\n\tPATCH \"/u\" -> e()\n\tSTREAM \"/u\" -> f()\n\tLIVE \"/u\" -> g()\n";
-        let warnings = lint_endpoint_organization(src, "api/u.cln");
-        let codes = codes(&warnings);
-        assert!(
-            codes.contains(&"W-API-001"),
-            "7 routes should trip W-API-001, got {:?}",
-            codes
-        );
     }
 }
 

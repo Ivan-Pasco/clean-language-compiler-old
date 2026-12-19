@@ -1,4 +1,9 @@
 // Test: bugfixes/ssr_concat_in_call_arg_no_oom
+// Grammar: while_statement, method_call, argument_list, additive_expression
+// Fixed in: compiler 0.30.377
+// Expected output:
+//   5000
+//
 // Regression: CMP-SSR-MALLOC-OOM-PAGE-RENDER (Step 3.5 — call-arg routing)
 //
 // The Step 3 fix (commit 42c63311) routed body-local string-concat
