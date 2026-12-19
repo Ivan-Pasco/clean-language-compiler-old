@@ -70,7 +70,7 @@
 #
 # =============================================================================
 
-version = "1.0.0"
+version = "1.1.0"
 status  = "frozen"
 
 # =============================================================================
@@ -995,7 +995,7 @@ name       = "file_read_bytes"
 module     = "env"
 params     = ["i32", "i32"]
 returns    = "i32"
-host_class = "server"
+host_class = ["server", "native"]
 semantics  = "stub"
 source     = "wasm_adapter.rs:file_read_bytes_stub"
 
@@ -1004,7 +1004,7 @@ name       = "file_write_bytes"
 module     = "env"
 params     = ["i32", "i32", "i32"]
 returns    = "i32"
-host_class = "server"
+host_class = ["server", "native"]
 semantics  = "stub"
 source     = "wasm_adapter.rs:file_write_bytes_stub"
 
@@ -1013,9 +1013,90 @@ name       = "file_last_error"
 module     = "env"
 params     = []
 returns    = "i32"
-host_class = "server"
+host_class = ["server", "native"]
 semantics  = "stub"
 source     = "wasm_adapter.rs:file_last_error_stub"
+
+[[bridge]]
+name       = "file_list_dir"
+module     = "env"
+params     = ["i32", "i32"]
+returns    = "i32"
+host_class = ["server", "native"]
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "file_is_directory"
+module     = "env"
+params     = ["i32", "i32"]
+returns    = "i32"
+host_class = ["server", "native"]
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "file_mkdir"
+module     = "env"
+params     = ["i32", "i32"]
+returns    = "i32"
+host_class = ["server", "native"]
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "file_copy"
+module     = "env"
+params     = ["i32", "i32", "i32", "i32"]
+returns    = "i32"
+host_class = ["server", "native"]
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "file_size"
+module     = "env"
+params     = ["i32", "i32"]
+returns    = "i64"
+host_class = ["server", "native"]
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "_env_args"
+module     = "env"
+params     = []
+returns    = "i32"
+host_class = "native"
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "_process_run"
+module     = "env"
+params     = ["i32", "i32", "i32", "i32", "i32", "i32", "i64"]
+returns    = "i32"
+host_class = "native"
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "_process_last_error"
+module     = "env"
+params     = []
+returns    = "i32"
+host_class = "native"
+semantics  = "wired"
+source     = "decision 06"
+
+[[bridge]]
+name       = "_process_exit"
+module     = "env"
+params     = ["i32"]
+returns    = ""
+host_class = "native"
+semantics  = "wired"
+source     = "decision 06"
 
 [[bridge]]
 name       = "_fs_write_bytes"

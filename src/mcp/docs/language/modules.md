@@ -134,6 +134,27 @@ package: PhotoApp
 - A name is one lowercase word, listed once. A path is relative and has no `..`. Anything else is `BLD014`.
 - The compiler writes the list into the program (a `clean:folders` section), and the server keeps every file call inside it. Where each folder is on disk can be changed by the operator ([File Module](stdlib/core.md#file-module)).
 
+### Command-Line Programs
+
+**A program with `start:` and no `endpoints:` is a command-line program** (decision 06, not implemented yet). There is no setting for it: the kind of program follows from its blocks. It runs with `cln run` (which runs it with clean-runner), starts at `start:` and ends when `start:` ends. Only a command-line program can read its command words (`env.args()`), run other programs and choose its exit code (`process.*`, [Process Module](stdlib/core.md#process-module)); a program with `endpoints:`, or browser code, that calls them is `BLD017`.
+
+**The manifest's `commands:` list names the only programs it can run.** Each line is a name the code uses and the program it starts, found on the `PATH`:
+
+```text
+package: Specs
+	version: "0.1.0"
+	folders:
+		here: "."
+	commands:
+		git: "git"
+		cargo: "cargo"
+```
+
+- `process.run("git", ["status"])` starts `git`; a name not in the list is refused (`BLD016` when the name is a literal, a failure when it is built at run time).
+- A name is one lowercase word, listed once; the program is a non-empty text with no spaces. Anything else is `BLD015`. With no `commands:` list the program can run nothing.
+- The compiler writes the list into the program (a `clean:commands` section) and clean-runner refuses anything else.
+- **Folders start where the program is run.** For a command-line program a folder's path is taken from the folder the user runs it in, not the project folder: `here: "."` above is "the folder I was started in". Paths still stay inside the named folders.
+
 ### Module Resolution
 
 **An import path is looked up once, from the project root, exactly as written.** The project root is:

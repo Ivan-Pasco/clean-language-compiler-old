@@ -361,6 +361,11 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
             "file.lines",
             "file.readBytes",
             "file.writeBytes",
+            "file.list",
+            "file.isFolder",
+            "file.makeFolder",
+            "file.copy",
+            "file.size",
         ],
     ),
     ("fs", &["fs.write_bytes"]),
@@ -416,7 +421,12 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
     ),
     // Removed names (decision AUT-30), kept so a call is reported as removed.
     ("jwt", &["jwt.sign", "jwt.verify", "jwt.decode"]),
-    ("env", &["env.get"]),
+    ("env", &["env.get", "env.args"]),
+    // Command-line programs only (decision 06; BLD017 elsewhere).
+    (
+        "process",
+        &["process.run", "process.runFor", "process.exit"],
+    ),
     ("time", &["time.now", "time.unixSeconds"]),
     (
         "req",
@@ -1249,6 +1259,54 @@ impl GlobalSymbolTable {
                 vec![HirType::String, HirType::Bytes],
                 HirType::Void,
             ),
+            // The folder functions of decision 06, inside the named folders.
+            // A failure raises.
+            (
+                "file.list",
+                vec![HirType::String],
+                HirType::List(Box::new(HirType::String)),
+            ),
+            ("file.isFolder", vec![HirType::String], HirType::Boolean),
+            ("file.makeFolder", vec![HirType::String], HirType::Void),
+            (
+                "file.copy",
+                vec![HirType::String, HirType::String],
+                HirType::Void,
+            ),
+            ("file.size", vec![HirType::String], HirType::Integer),
+            // env.args() — the words after the program's name (decision 06,
+            // command-line programs only).
+            ("env.args", vec![], HirType::List(Box::new(HirType::String))),
+            // process.run(name, args[, folder]) / process.runFor(seconds,
+            // name, args) — run a listed program and wait for it; the result
+            // is a ProcessResult (decision 06). The third argument of
+            // `process.run` is optional (see `required_counts` in the
+            // multi-file front end). `process.exit(code)` ends the program.
+            (
+                "process.run",
+                vec![
+                    HirType::String,
+                    HirType::List(Box::new(HirType::String)),
+                    HirType::String,
+                ],
+                HirType::Named {
+                    name: "ProcessResult".to_string(),
+                    location: Default::default(),
+                },
+            ),
+            (
+                "process.runFor",
+                vec![
+                    HirType::Integer,
+                    HirType::String,
+                    HirType::List(Box::new(HirType::String)),
+                ],
+                HirType::Named {
+                    name: "ProcessResult".to_string(),
+                    location: Default::default(),
+                },
+            ),
+            ("process.exit", vec![HirType::Integer], HirType::Void),
             // fs.write_bytes(path, data) — writes `bytes` (decision TYP-02)
             // under the storage root. Returns the integer error code
             // (0 = success).

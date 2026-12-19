@@ -8,6 +8,7 @@ use std::path::Path;
 pub(crate) async fn handle_run(
     input: String,
     debug: bool,
+    words: Vec<String>,
     output_config: &OutputConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if !Path::new(&input).exists() {
@@ -46,13 +47,13 @@ pub(crate) async fn handle_run(
             if output_config.shows_progress() {
                 println!("🚀 Running compiled WebAssembly...");
             }
-            execute_via_clean_runner(&temp_wasm.to_string_lossy(), debug)
+            execute_via_clean_runner(&temp_wasm.to_string_lossy(), &words, debug)
         }
         Some("wasm") => {
             if debug {
                 eprintln!("[debug] module: {input}");
             }
-            execute_via_clean_runner(&input, debug)
+            execute_via_clean_runner(&input, &words, debug)
         }
         Some(ext) => Err(format!(
             "Unsupported file extension '.{ext}'. Supported formats: .cln (Clean Language source), .wasm (WebAssembly binary)"

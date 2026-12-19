@@ -1001,6 +1001,7 @@ impl NameResolver {
             if self
                 .symbol_table
                 .has_symbol_in_current_scope(&function.name)
+                && !self.is_command_line_namespace_only(&function.name)
             {
                 // SEM003: function name already declared in this scope.
                 self.error_with_code(
@@ -5143,6 +5144,22 @@ impl NameResolver {
     /// Register builtin functions in the symbol table to allow validation
     /// This is a simplified version that registers commonly used builtins
     /// Full validation is done in the semantic analyzer
+    /// True when `name` is `process` and the only thing declared under it is
+    /// the built-in namespace of the command-line functions (decision 06).
+    ///
+    /// `process` is an ordinary word: programs written before the namespace
+    /// existed have functions called `process`, and they keep compiling. A
+    /// program that declares one cannot also call `process.run`; the
+    /// `process.*` calls then fail to resolve.
+    fn is_command_line_namespace_only(&self, name: &str) -> bool {
+        name == "process"
+            && self
+                .symbol_table
+                .lookup_symbol_in_scope(name, self.symbol_table.current_scope_id())
+                .and_then(|id| self.symbol_table.get_symbol(id))
+                .is_some_and(|symbol| matches!(symbol.kind, SymbolKind::Namespace { .. }))
+    }
+
     fn register_builtin_functions(&mut self) {
         // Create a dummy source location for builtin functions
         let builtin_location = SourceLocation {

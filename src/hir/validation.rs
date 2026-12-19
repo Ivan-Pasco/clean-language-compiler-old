@@ -1616,6 +1616,8 @@ impl HirValidator {
                     "jwt",
                     "env",
                     "time",
+                    // process — run other programs and exit (decision 06).
+                    "process",
                     // fs — bytes-safe filesystem bridges (opaque handle
                     // convention). See foundation/spec/type-system.md §9b
                     // and foundation/spec/framework/grammar/frame-server.ebnf

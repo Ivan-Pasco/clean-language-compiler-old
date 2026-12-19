@@ -111,6 +111,27 @@ impl ProjectFolder {
         }
     }
 
+    /// Judge a literal path given to a `file.*` function that also accepts a
+    /// bare folder name (`file.list("data")`, `file.isFolder("data")`,
+    /// `file.makeFolder("data")`: the call is on the folder itself). Any other
+    /// path is judged by [`check_literal_path`](Self::check_literal_path).
+    pub fn check_literal_folder_path(
+        folders: &[ProjectFolder],
+        path: &str,
+        writes: bool,
+    ) -> Option<PathProblem> {
+        if !path.contains(['/', '\\', '\0']) {
+            if let Some(folder) = folders.iter().find(|f| f.name == path) {
+                return if writes && folder.read_only {
+                    Some(PathProblem::ReadOnly(folder.name.clone()))
+                } else {
+                    None
+                };
+            }
+        }
+        Self::check_literal_path(folders, path, writes)
+    }
+
     /// The BLD012 message.
     pub fn outside_folders_message(folders: &[ProjectFolder], path: &str) -> String {
         let names: Vec<String> = folders.iter().map(|f| format!("`{}`", f.name)).collect();
@@ -263,7 +284,7 @@ fn invalid_folder(name: &str, reason: &str, location: SourceLocation) -> Compile
 }
 
 /// `line` without its `//` comment (a `//` inside quotes is text).
-fn without_comment(line: &str) -> &str {
+pub(super) fn without_comment(line: &str) -> &str {
     let mut in_quotes = false;
     let bytes = line.as_bytes();
     for (i, byte) in bytes.iter().enumerate() {
@@ -329,6 +350,39 @@ mod tests {
         assert!(texts[0]
             .contains("Invalid folder `Up` in `folders:`: the name must be one lowercase word"));
         assert!(texts[1].contains("the name is listed twice"));
+    }
+
+    #[test]
+    fn a_bare_folder_name_is_a_path_for_the_folder_calls() {
+        let folders = vec![
+            folder("data", "data", false),
+            folder("config", "config", true),
+        ];
+        let check = |p: &str, w: bool| ProjectFolder::check_literal_folder_path(&folders, p, w);
+        assert_eq!(check("data", false), None);
+        assert_eq!(check("data", true), None);
+        assert_eq!(check("config", false), None);
+        assert_eq!(
+            check("config", true),
+            Some(PathProblem::ReadOnly("config".into()))
+        );
+        assert_eq!(check("data/sub", true), None);
+        assert_eq!(
+            check("config/sub", true),
+            Some(PathProblem::ReadOnly("config".into()))
+        );
+        for bad in ["other", "data/", "..", "/data", "data/../x", "a.txt"] {
+            assert_eq!(
+                check(bad, false),
+                Some(PathProblem::OutsideFolders),
+                "{bad}"
+            );
+        }
+        // The file calls still need a path inside the folder.
+        assert_eq!(
+            ProjectFolder::check_literal_path(&folders, "data", false),
+            Some(PathProblem::OutsideFolders)
+        );
     }
 
     #[test]

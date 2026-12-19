@@ -18,6 +18,10 @@ impl super::CodeGenerator {
         let file_class = FileClass::new();
         file_class.register_functions(self)?;
 
+        // The command-line functions (decision 06): `env.args`,
+        // `process.run`, `process.exit`.
+        crate::stdlib::process_class::ProcessClass::new().register_functions(self)?;
+
         Ok(())
     }
 

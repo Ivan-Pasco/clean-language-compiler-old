@@ -31,6 +31,7 @@ use tracing::{debug, trace, warn};
 
 mod any_methods;
 mod async_tasks;
+mod command_line;
 mod expressions;
 mod from_data;
 mod functions;

@@ -16,6 +16,7 @@ use crate::resolver::*;
 use std::collections::{HashMap, HashSet};
 
 mod any_strict;
+pub(crate) mod command_line;
 pub mod constraint_solver;
 mod contract_effects;
 mod definite_assignment;

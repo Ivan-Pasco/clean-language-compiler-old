@@ -1,0 +1,21 @@
+// Test: stdlib/file_folder_functions_compile
+// Grammar: function_call
+// Semantic: BLD012, BLD013 — the folder functions take a bare folder name or
+//   a path inside a folder (decision 06)
+// Fixed in: compiler 0.33.260
+// Expected output:
+// Expected compile: success
+//
+// file.list, file.isFolder, file.makeFolder, file.copy and file.size compile
+// and import their host functions. (The test runner has no file host, so this
+// only checks the compile.)
+
+start:
+	list<string> names = file.list("data")
+	list<string> inner = file.list("data/reports")
+	boolean exists = file.isFolder("data")
+	file.makeFolder("data/reports/2026")
+	file.copy("data/a.txt", "data/b.txt")
+	integer size = file.size("data/a.txt")
+	print(names.length() + inner.length() + size)
+	print(exists)

@@ -11,6 +11,7 @@ pub mod math_class;
 pub mod matrix_class;
 pub mod method_style;
 pub mod patterns;
+pub mod process_class;
 pub mod string_class;
 pub mod text;
 

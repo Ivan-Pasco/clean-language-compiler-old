@@ -8,6 +8,11 @@ use wasm_encoder::{BlockType, Instruction, MemArg};
 /// `FileClass::register_fail_helper`).
 const FILE_FAIL: &str = "__file_fail";
 
+/// The host half of `file.list` (decision 06): the names in a folder as the
+/// JSON text the host gives. The program converts it into a `list<string>`
+/// (`mir_builder/command_line.rs`).
+pub const FILE_LIST_JSON: &str = "__file_list";
+
 /// File class implementation for Clean Language
 /// Provides file I/O operations as static methods
 pub struct FileClass;
@@ -192,6 +197,66 @@ impl FileClass {
                 "file.writeBytes",
                 &[WasmType::I32, WasmType::I32],
                 None,
+                body,
+            )?;
+        }
+
+        self.register_folder_operations(codegen)
+    }
+
+    /// The folder functions of decision 06: `file.isFolder`,
+    /// `file.makeFolder`, `file.copy`, `file.size`, and the host half of
+    /// `file.list` (`__file_list`, the JSON text of the names: the program
+    /// turns it into a `list<string>`).
+    fn register_folder_operations(&self, codegen: &mut CodeGenerator) -> Result<(), CompilerError> {
+        if codegen.get_file_import_index("file_list_dir").is_some() {
+            let body = self.generate_list_json(codegen)?;
+            register_stdlib_function_with_locals(
+                codegen,
+                FILE_LIST_JSON,
+                &[WasmType::I32],
+                Some(WasmType::I32),
+                &[WasmType::I32], // 1: the host's JSON text
+                body,
+            )?;
+        }
+
+        if codegen.get_file_import_index("file_is_directory").is_some() {
+            let body = self.generate_is_folder(codegen)?;
+            register_stdlib_function_with_locals(
+                codegen,
+                "file.isFolder",
+                &[WasmType::I32],
+                Some(WasmType::I32),
+                &[WasmType::I32], // 1: the host's answer
+                body,
+            )?;
+        }
+
+        if codegen.get_file_import_index("file_mkdir").is_some() {
+            let body = self.generate_make_folder(codegen)?;
+            register_stdlib_function(codegen, "file.makeFolder", &[WasmType::I32], None, body)?;
+        }
+
+        if codegen.get_file_import_index("file_copy").is_some() {
+            let body = self.generate_copy(codegen)?;
+            register_stdlib_function(
+                codegen,
+                "file.copy",
+                &[WasmType::I32, WasmType::I32],
+                None,
+                body,
+            )?;
+        }
+
+        if codegen.get_file_import_index("file_size").is_some() {
+            let body = self.generate_size(codegen)?;
+            register_stdlib_function_with_locals(
+                codegen,
+                "file.size",
+                &[WasmType::I32],
+                Some(WasmType::I64),
+                &[WasmType::I64], // 1: the host's answer
                 body,
             )?;
         }
@@ -762,6 +827,144 @@ impl FileClass {
             0,
         )?);
         code.push(Instruction::End);
+        Ok(code)
+    }
+    /// The host's import `name`, or the codegen error naming it.
+    fn import_index(codegen: &CodeGenerator, name: &str) -> Result<u32, CompilerError> {
+        codegen.get_file_import_index(name).ok_or_else(|| {
+            CompilerError::codegen_error(
+                format!("File import function '{name}' not found"),
+                Some("Make sure file imports are properly registered".to_string()),
+                None,
+            )
+        })
+    }
+
+    /// `(ptr + 4, length)` of the string in local `local`: how a path is
+    /// handed to the host.
+    fn string_arguments(local: u32) -> Vec<Instruction<'static>> {
+        vec![
+            Instruction::LocalGet(local),
+            Instruction::I32Const(4),
+            Instruction::I32Add,
+            Instruction::LocalGet(local),
+            Instruction::I32Load(MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }),
+        ]
+    }
+
+    /// `__file_list(path)`: the host's JSON text of the names in the folder.
+    /// An empty folder is `[]` with no reason; a reason in `file_last_error`
+    /// raises `cannot list the folder <path>: <reason>`.
+    fn generate_list_json(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let import_index = Self::import_index(codegen, "file_list_dir")?;
+        let mut code = Self::string_arguments(0);
+        code.extend([Instruction::Call(import_index), Instruction::LocalSet(1)]);
+        code.extend(Self::last_error_is_set(codegen)?);
+        code.push(Instruction::If(BlockType::Empty));
+        code.extend(Self::raise_with_path(
+            codegen,
+            "cannot list the folder ",
+            0,
+        )?);
+        code.extend([
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(1),
+        ]);
+        Ok(code)
+    }
+
+    /// `file.isFolder(path)`: the host answers 1 (a folder), 0 (none) or -1
+    /// (the path is refused or the check failed); -1 raises `cannot check the
+    /// folder <path>: <reason>`.
+    fn generate_is_folder(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let import_index = Self::import_index(codegen, "file_is_directory")?;
+        let mut code = Self::string_arguments(0);
+        code.extend([
+            Instruction::Call(import_index),
+            Instruction::LocalTee(1),
+            Instruction::I32Const(-1),
+            Instruction::I32Eq,
+            Instruction::If(BlockType::Empty),
+        ]);
+        code.extend(Self::raise_with_path(
+            codegen,
+            "cannot check the folder ",
+            0,
+        )?);
+        code.extend([
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(1),
+        ]);
+        Ok(code)
+    }
+
+    /// `file.makeFolder(path)`: the host gives 1 when the folder is there,
+    /// 0 when it could not be made (`cannot create the folder <path>:
+    /// <reason>`).
+    fn generate_make_folder(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let import_index = Self::import_index(codegen, "file_mkdir")?;
+        let mut code = Self::string_arguments(0);
+        code.push(Instruction::Call(import_index));
+        code.extend(Self::raise_unless_done(
+            codegen,
+            "cannot create the folder ",
+        )?);
+        Ok(code)
+    }
+
+    /// `file.copy(from, to)`: the host gives 1 when the file was copied, 0
+    /// when not (`cannot copy the file <from>: <reason>`).
+    fn generate_copy(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let import_index = Self::import_index(codegen, "file_copy")?;
+        let mut code = Self::string_arguments(0);
+        code.extend(Self::string_arguments(1));
+        code.push(Instruction::Call(import_index));
+        code.extend(Self::raise_unless_done(codegen, "cannot copy the file ")?);
+        Ok(code)
+    }
+
+    /// `file.size(path)`: the size in bytes; the host's -1 raises `cannot
+    /// check the file <path>: <reason>`.
+    fn generate_size(
+        &self,
+        codegen: &mut CodeGenerator,
+    ) -> Result<Vec<Instruction<'static>>, CompilerError> {
+        let import_index = Self::import_index(codegen, "file_size")?;
+        let mut code = Self::string_arguments(0);
+        code.extend([
+            Instruction::Call(import_index),
+            Instruction::LocalTee(1),
+            Instruction::I64Const(0),
+            Instruction::I64LtS,
+            Instruction::If(BlockType::Empty),
+        ]);
+        code.extend(Self::raise_with_path(codegen, "cannot check the file ", 0)?);
+        code.extend([
+            Instruction::I64Const(0),
+            Instruction::Return,
+            Instruction::End,
+            Instruction::LocalGet(1),
+        ]);
         Ok(code)
     }
 }

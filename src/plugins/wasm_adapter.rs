@@ -2714,6 +2714,86 @@ impl WasmPluginAdapter {
             },
         )?;
 
+        // Folder functions and command-line functions (decision 06): a plugin
+        // runs in the compile-time sandbox, which has no file system and no
+        // other programs. Calling one is a failure, like the file functions
+        // above.
+        linker.func_wrap(
+            "env",
+            "file_list_dir",
+            |_: Caller<'_, PluginState>, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("list"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "file_is_directory",
+            |_: Caller<'_, PluginState>, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("isFolder"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "file_mkdir",
+            |_: Caller<'_, PluginState>, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("makeFolder"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "file_copy",
+            |_: Caller<'_, PluginState>, _: i32, _: i32, _: i32, _: i32| -> wasmtime::Result<i32> {
+                Err(no_file_access("copy"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "file_size",
+            |_: Caller<'_, PluginState>, _: i32, _: i32| -> wasmtime::Result<i64> {
+                Err(no_file_access("size"))
+            },
+        )?;
+        fn no_command_line(function: &str) -> wasmtime::Error {
+            wasmtime::Error::new(PluginRaisedError(format!(
+                "`{}` is not available inside a plugin: the plugin sandbox is not a command-line program",
+                function
+            )))
+        }
+        linker.func_wrap(
+            "env",
+            "_env_args",
+            |_: Caller<'_, PluginState>| -> wasmtime::Result<i32> {
+                Err(no_command_line("env.args"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "_process_run",
+            |_: Caller<'_, PluginState>,
+             _: i32,
+             _: i32,
+             _: i32,
+             _: i32,
+             _: i32,
+             _: i32,
+             _: i64|
+             -> wasmtime::Result<i32> { Err(no_command_line("process.run")) },
+        )?;
+        linker.func_wrap(
+            "env",
+            "_process_last_error",
+            |_: Caller<'_, PluginState>| -> wasmtime::Result<i32> {
+                Err(no_command_line("process.run"))
+            },
+        )?;
+        linker.func_wrap(
+            "env",
+            "_process_exit",
+            |_: Caller<'_, PluginState>, _: i32| -> wasmtime::Result<()> {
+                Err(no_command_line("process.exit"))
+            },
+        )?;
+
         // env._fs_write_bytes - Write opaque byte handle to path (stub).
         // Params: (path_ptr, path_len, handle). Handle is a pointer to a
         // length-prefixed byte buffer. Real hosts do the actual write;

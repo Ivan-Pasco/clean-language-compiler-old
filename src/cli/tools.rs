@@ -117,8 +117,25 @@ fn find_clean_runner() -> Result<String, Box<dyn std::error::Error>> {
     Err("clean-runner not found under ~/.cleen/clean-runner/<version>/ or on PATH".into())
 }
 
+/// The exit status of the program that `cln run` ran, when it is not 0.
+/// `cln` ends with the same status (decision 06).
+#[derive(Debug)]
+pub(crate) struct RunnerExit(pub(crate) i32);
+
+impl std::fmt::Display for RunnerExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "clean-runner exited with code {}", self.0)
+    }
+}
+
+impl std::error::Error for RunnerExit {}
+
+/// Run `wasm_path` with clean-runner, giving it the command `words`.
+/// A non-zero exit status is returned as a [`RunnerExit`]; a runner killed by
+/// a signal counts as 1.
 pub(crate) fn execute_via_clean_runner(
     wasm_path: &str,
+    words: &[String],
     debug: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let runner = find_clean_runner()?;
@@ -127,16 +144,13 @@ pub(crate) fn execute_via_clean_runner(
     }
     let status = std::process::Command::new(&runner)
         .arg(wasm_path)
+        .args(words)
         .status()
         .map_err(|e| format!("Failed to launch clean-runner '{runner}': {e}"))?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "clean-runner exited with code {}",
-            status.code().unwrap_or(-1)
-        )
-        .into())
+        Err(Box::new(RunnerExit(status.code().unwrap_or(1))))
     }
 }
 

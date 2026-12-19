@@ -1,0 +1,13 @@
+// Test: fail/process_run_for_unlisted_command
+// Grammar: function_call
+// Semantic: BLD016 — the literal name given to process.runFor must be listed
+//   in the manifest's `commands:` (decision 06)
+// Fixed in: compiler 0.33.260
+// Expected output:
+// Expected error:
+//   BLD016
+//   `curl` is not a listed command: add it to `commands:` in the package manifest
+
+start:
+	ProcessResult result = process.runFor(5, "curl", ["https://example.com"])
+	print(result.code)

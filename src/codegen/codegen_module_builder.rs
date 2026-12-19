@@ -93,6 +93,54 @@ impl super::CodeGenerator {
         Ok(current_offset)
     }
 
+    /// Emit the host import `name` (module `env`) with the given signature
+    /// and record its index for the wrapper that calls it. Skipped, like
+    /// every gated import, when no call reaches it (`emit_import`).
+    fn register_raw_file_import(
+        &mut self,
+        name: &str,
+        params: &[WasmType],
+        result: Option<WasmType>,
+    ) -> Result<(), CompilerError> {
+        let function_type = self.add_function_type(params, result)?;
+        if self.emit_import(
+            "env",
+            name,
+            wasm_encoder::EntityType::Function(function_type),
+        ) {
+            self.file_import_indices
+                .insert(name.to_string(), self.function_count);
+            self.function_count += 1;
+        }
+        Ok(())
+    }
+
+    /// Register the host imports of command-line programs (decision 06,
+    /// HOST_BRIDGE.md "Command-Line Programs"): `_env_args`, `_process_run`,
+    /// `_process_last_error` and `_process_exit`. Host class `native`: only a
+    /// command-line host provides them, so each is imported only when the
+    /// program calls it.
+    pub(crate) fn register_command_line_imports(&mut self) -> Result<(), CompilerError> {
+        self.register_raw_file_import("_env_args", &[], Some(WasmType::I32))?;
+        // _process_run(name, args, folder: (ptr, len) each, timeout_ms: i64) -> i32
+        self.register_raw_file_import(
+            "_process_run",
+            &[
+                WasmType::I32,
+                WasmType::I32,
+                WasmType::I32,
+                WasmType::I32,
+                WasmType::I32,
+                WasmType::I32,
+                WasmType::I64,
+            ],
+            Some(WasmType::I32),
+        )?;
+        self.register_raw_file_import("_process_last_error", &[], Some(WasmType::I32))?;
+        self.register_raw_file_import("_process_exit", &[WasmType::I32], None)?;
+        Ok(())
+    }
+
     /// Register file system import functions
     pub(crate) fn register_file_imports(&mut self) -> Result<(), CompilerError> {
         // file_write(pathPtr: i32, pathLen: i32, contentPtr: i32, contentLen: i32) -> i32
@@ -214,6 +262,37 @@ impl super::CodeGenerator {
                 .insert("file_last_error".to_string(), self.function_count);
             self.function_count += 1;
         }
+
+        // The folder functions of decision 06 (HOST_BRIDGE.md "File I/O"):
+        // file_list_dir(path) -> i32 (a JSON array of names as a string),
+        // file_is_directory(path) -> i32 (1, 0 or -1), file_mkdir(path) ->
+        // i32 (1 or 0), file_copy(from, to) -> i32 (1 or 0), file_size(path)
+        // -> i64 (the size, or -1).
+        self.register_raw_file_import(
+            "file_list_dir",
+            &[WasmType::I32, WasmType::I32],
+            Some(WasmType::I32),
+        )?;
+        self.register_raw_file_import(
+            "file_is_directory",
+            &[WasmType::I32, WasmType::I32],
+            Some(WasmType::I32),
+        )?;
+        self.register_raw_file_import(
+            "file_mkdir",
+            &[WasmType::I32, WasmType::I32],
+            Some(WasmType::I32),
+        )?;
+        self.register_raw_file_import(
+            "file_copy",
+            &[WasmType::I32, WasmType::I32, WasmType::I32, WasmType::I32],
+            Some(WasmType::I32),
+        )?;
+        self.register_raw_file_import(
+            "file_size",
+            &[WasmType::I32, WasmType::I32],
+            Some(WasmType::I64),
+        )?;
 
         // _fs_write_bytes(pathPtr: i32, pathLen: i32, handle: i32) -> i32
         // Handle is a pointer to a length-prefixed byte buffer produced by

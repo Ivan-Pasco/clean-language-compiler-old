@@ -29,9 +29,11 @@
 //! - `plugin_discovery` — the plugins and bridge functions a program uses
 //! - `entry_file` — scratch entry files for compiles from source text
 //! - `warnings` — which warnings reach the user
-//! - `multi_file_compiler`, `module_graph`, `compilation_unit`, `folders` —
-//!   module discovery, the dependency graph and project folders
+//! - `multi_file_compiler`, `module_graph`, `compilation_unit`, `folders`,
+//!   `commands` — module discovery, the dependency graph, project folders
+//!   and the programs a command-line program may run
 
+pub mod commands;
 pub mod compilation_unit;
 pub(crate) mod entry_file;
 pub mod folders;

@@ -1048,6 +1048,19 @@ impl MirBuilder {
                     }
                 };
 
+                // `file.list`, `env.args`, `process.run*`: the host's JSON
+                // text, read back into the result (command_line.rs).
+                if let Some(rewritten) = function_name_opt.as_deref().and_then(|name| {
+                    Self::command_line_rewrite(
+                        name,
+                        arguments,
+                        &expression.expr_type,
+                        &expression.location,
+                    )
+                }) {
+                    return self.build_expression(context, &rewritten);
+                }
+
                 // A test's comparison and failure text (TST-06).
                 match function_name_opt.as_deref() {
                     Some(crate::ast::TEST_EQUAL | crate::ast::ASSERT_EQUAL) => {

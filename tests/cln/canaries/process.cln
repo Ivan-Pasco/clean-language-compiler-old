@@ -1,0 +1,19 @@
+// Test: canaries/process
+// Namespace: process (Layer 2, native hosts: clean-runner)
+// Registry entries covered: _process_run, _process_last_error, _process_exit
+// Grammar: 5.3 function calls
+// Semantic: BLD016 — a name built at run time is checked by the host
+// Expected output:
+// Expected compile: success
+//
+// The compile-only canary of the command-line functions (decision 06): a
+// server host has no `_process_*` bridges, so there is nothing to run here.
+// The name is built at run time, so the manifest's `commands:` list is the
+// host's check, not the compiler's.
+
+start:
+	string tool = "echo"
+	ProcessResult result = process.run(tool, ["canary"])
+	print("process.run:" + result.output)
+	if result.code != 0
+		process.exit(result.code)

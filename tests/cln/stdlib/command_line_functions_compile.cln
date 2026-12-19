@@ -1,0 +1,22 @@
+// Test: stdlib/command_line_functions_compile
+// Grammar: function_call
+// Semantic: BLD016 — a name built at run time is checked by the host, not the
+//   compiler (decision 06)
+// Fixed in: compiler 0.33.260
+// Expected output:
+// Expected compile: success
+//
+// env.args, process.run (with and without a folder), process.runFor and
+// process.exit compile and import their host functions. (The test runner has
+// no command-line host, so this only checks the compile.)
+
+start:
+	list<string> words = env.args()
+	string tool = "git"
+	ProcessResult status = process.run(tool, ["status", "--short"])
+	ProcessResult inFolder = process.run(tool, words, "data")
+	ProcessResult limited = process.runFor(30, tool, ["fetch"])
+	print(status.output)
+	print(inFolder.errors)
+	if limited.code != 0
+		process.exit(limited.code)

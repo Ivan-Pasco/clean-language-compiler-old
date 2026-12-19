@@ -389,6 +389,11 @@ pub struct MirCodeGenerator<'a> {
     /// no section.
     pub(super) folders: Option<Vec<crate::compilation::folders::ProjectFolder>>,
 
+    /// The programs the program may run (decision 06), written as the
+    /// `clean:commands` custom section. `None` for plugin builds, which carry
+    /// no section.
+    pub(super) commands: Option<Vec<crate::compilation::commands::ProjectCommand>>,
+
     /// Heap-probe callsites collected during codegen. Populated only when
     /// `--emit-heap-probes` is active. Consumed by `MirCodegenResult` and the
     /// CLI's sidecar writer. See [`ProbeCallsite`].
@@ -466,6 +471,7 @@ impl MirCodeGenerator<'_> {
             client_mode: false,
             abi_version: None,
             folders: None,
+            commands: None,
             probe_callsites: Vec::new(),
         }
     }
@@ -487,6 +493,16 @@ impl MirCodeGenerator<'_> {
         folders: Option<Vec<crate::compilation::folders::ProjectFolder>>,
     ) {
         self.folders = folders;
+    }
+
+    /// Set the commands written as the `clean:commands` custom section
+    /// (contract C1). Every program build sets them (an empty list when the
+    /// manifest names none); plugin builds pass `None`.
+    pub fn set_commands(
+        &mut self,
+        commands: Option<Vec<crate::compilation::commands::ProjectCommand>>,
+    ) {
+        self.commands = commands;
     }
 
     /// Set the memory budget tier.
@@ -697,6 +713,11 @@ impl MirCodeGenerator<'_> {
             debug_mir!("DEBUG MIR: Registering file imports");
             self.wasm_generator
                 .register_file_imports()
+                .map_err(|e| vec![e])?;
+
+            debug_mir!("DEBUG MIR: Registering command-line imports");
+            self.wasm_generator
+                .register_command_line_imports()
                 .map_err(|e| vec![e])?;
 
             debug_mir!("DEBUG MIR: Registering string.split import");

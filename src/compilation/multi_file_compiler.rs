@@ -368,6 +368,7 @@ impl MultiFileCompiler {
         unit.project_root = root.clone();
         unit.strip_checks = Self::manifest_strip_checks(&root);
         unit.folders = Self::manifest_folders(&root)?;
+        unit.commands = Self::manifest_commands(&root)?;
 
         // Discover and load all modules via explicit import: statements
         let mut discovered: HashSet<CompilationModuleId> = HashSet::new();
@@ -1420,6 +1421,23 @@ impl MultiFileCompiler {
                 super::folders::parse_manifest_folders(&text, &manifest.display().to_string())
             }
             _ => Ok(super::folders::ProjectFolder::default_list()),
+        }
+    }
+
+    /// The `commands:` list of the package manifest (`main.cln` starting with
+    /// `package:`) at the project root: the programs a command-line program
+    /// may run with `process.run` (decision 06). A program with no manifest,
+    /// or a manifest with no list, can run nothing. An invalid entry is
+    /// BLD015.
+    pub(crate) fn manifest_commands(
+        root: &Path,
+    ) -> Result<Vec<super::commands::ProjectCommand>, Vec<CompilerError>> {
+        let manifest = root.join("main.cln");
+        match fs::read_to_string(&manifest) {
+            Ok(text) if Self::is_manifest_file(&text) => {
+                super::commands::parse_manifest_commands(&text, &manifest.display().to_string())
+            }
+            _ => Ok(Vec::new()),
         }
     }
 

@@ -314,10 +314,13 @@ Not available in the old toolchain. The old compiler reads `.cln` files and comm
 | BLD012 | `PathOutsideFolders` | A literal `file.*` path that does not start with a folder named in the manifest (`data` by default), climbs out with `..`, or is absolute (decision 05) |
 | BLD013 | `WriteToReadOnlyFolder` | A literal path given to `file.write`, `file.writeBytes`, `file.append` or `file.delete` in a `read-only` folder (decision 05) |
 | BLD014 | `InvalidFolderEntry` | A `folders:` entry with a bad name (not one lowercase word, or listed twice) or a bad path (empty, absolute, `..`) (decision 05) |
+| BLD015 | `InvalidCommandEntry` | A `commands:` entry with a bad name (not one lowercase word, or listed twice) or a bad program (empty, or with a space) (decision 06) |
+| BLD016 | `CommandNotListed` | A literal name given to `process.run` / `process.runFor` that is not in the manifest's `commands:` list (decision 06) |
+| BLD017 | `CommandLineOnly` | `env.args`, `process.run`, `process.runFor` or `process.exit` in a program with `endpoints:` or in browser code (decision 06) |
 
 > **Not ported (class D):** new `BLD001`–`BLD004` are build limits (file size, import depth, compile time, edge provider) of the new architecture.
 
-> **Decided:** `BLD010`–`BLD014` exist only in old: the `app/web/` layout check and the `package:` manifest are old's project layout (SMB-04). Feedback asks new to register them.
+> **Decided:** `BLD010`–`BLD017` exist only in old: the `app/web/` layout check and the `package:` manifest are old's project layout (SMB-04). Feedback asks new to register them.
 
 ### 5.12 Libraries (LIB)
 

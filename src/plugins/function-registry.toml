@@ -1035,7 +1035,7 @@ module      = "env"
 params      = ["string", "i32"]
 returns     = "ptr"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Read file at given path (ptr+len) with mode flag; returns contents as length-prefixed string, or the null pointer 0 on any failure (missing, unreadable, path not readable, not UTF-8; decision ERR-13), which the compiler raises. An existing empty file returns a valid empty string."
 
 [[functions]]
@@ -1046,7 +1046,7 @@ module      = "env"
 params      = ["string", "string"]
 returns     = "boolean"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Write content to file; path and content as (ptr+len) pairs; returns 1 on success, 0 on failure"
 
 [[functions]]
@@ -1057,7 +1057,7 @@ module      = "env"
 params      = ["string"]
 returns     = "i32"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Check if a regular file exists; path as (ptr+len), `<folder>/<rest>` inside the module's named folders (decision 05). Returns 1 if it exists, 0 if not, -1 when the path is refused (not inside a named folder, invalid path) or the check failed; the reason is in file_last_error."
 
 [[functions]]
@@ -1068,7 +1068,7 @@ module      = "env"
 params      = ["string"]
 returns     = "boolean"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Delete file; path as (ptr+len); returns 1 on success and when no file exists at the path (it does nothing then; decisions STD-24, ERR-13), 0 on any other failure"
 
 [[functions]]
@@ -1079,7 +1079,7 @@ module      = "env"
 params      = ["string", "string"]
 returns     = "boolean"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Append content to file; path and content as (ptr+len) pairs; returns 1 on success, 0 on failure"
 
 [[functions]]
@@ -1090,7 +1090,7 @@ module      = "env"
 params      = ["string"]
 returns     = "bytes"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Read the bytes of the file at path (`<folder>/<rest>` inside the module's named folders, decision 05) as a length-prefixed buffer ([4-byte LE length][bytes]). Same shape and failure convention as _fs_read_bytes: on failure the buffer is empty and file_last_error names the reason (not inside a named folder, no file, permission denied, invalid path, io: ...). file.readBytes."
 
 [[functions]]
@@ -1101,7 +1101,7 @@ module      = "env"
 params      = ["string", "bytes"]
 returns     = "i32"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Write a byte sequence to path (`<folder>/<rest>` inside the module's named folders, decision 05). Same signature, atomicity (path.tmp + rename), parent creation, write cap and return codes as _fs_write_bytes: 0 on success, non-zero on failure (1 permission or read-only folder, 2 disk full, 3 invalid path or not inside a named folder, 4 parent not a folder, 5 I/O, 7 too large); the reason is read with file_last_error. file.writeBytes."
 
 [[functions]]
@@ -1112,8 +1112,63 @@ module      = "env"
 params      = []
 returns     = "string"
 aliases     = []
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "The reason the last failed file_* call on this thread gave, as a length-prefixed string, or \"\" when the last file call succeeded. Reasons: not inside a named folder, folder <name> is read-only, no file, permission denied, disk full, not a folder, invalid path, not text (text read of non-UTF-8), too large, io: <detail>. The compiler raises `cannot read the file <path>: <reason>` (and the same for write, append, delete, check, bytes)."
+
+[[functions]]
+name        = "file_list_dir"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = ["string"]
+returns     = "ptr"
+aliases     = []
+hosts       = ["server", "native"]
+description = "Names in a folder inside the module's named folders (decision 06), as a JSON array of strings sorted by byte order; a bare folder name lists that folder. \"[]\" on failure, with the reason in file_last_error."
+
+[[functions]]
+name        = "file_is_directory"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = ["string"]
+returns     = "i32"
+aliases     = []
+hosts       = ["server", "native"]
+description = "1 if a folder is at path (inside the named folders, decision 06), 0 if not (missing or a file), -1 when the path is refused or the check failed; the reason is in file_last_error."
+
+[[functions]]
+name        = "file_mkdir"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = ["string"]
+returns     = "i32"
+aliases     = []
+hosts       = ["server", "native"]
+description = "Create a folder and its missing parents inside the named folders (decision 06); an existing folder is success. 1 success, 0 failure (reason in file_last_error)."
+
+[[functions]]
+name        = "file_copy"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = ["string", "string"]
+returns     = "i32"
+aliases     = []
+hosts       = ["server", "native"]
+description = "Copy a file inside the named folders, replacing the target and creating its missing parents (decision 06). 1 success, 0 failure (reason in file_last_error)."
+
+[[functions]]
+name        = "file_size"
+layer       = 2
+category    = "file_io"
+module      = "env"
+params      = ["string"]
+returns     = "integer"
+aliases     = []
+hosts       = ["server", "native"]
+description = "Size of a file in bytes inside the named folders (decision 06), -1 on failure (reason in file_last_error)."
 
 [[functions]]
 name        = "_fs_write_bytes"
@@ -1592,6 +1647,51 @@ returns     = "ptr"
 aliases     = ["env.get"]
 hosts       = ["server"]
 description = "Get environment variable by name; returns empty string if not found or access is denied"
+
+
+[[functions]]
+name        = "_env_args"
+layer       = 2
+category    = "env"
+module      = "env"
+params      = []
+returns     = "ptr"
+aliases     = []
+hosts       = ["native"]
+description = "The words after the program's name as a JSON array of strings (decision 06); \"[]\" when none. Command-line programs only (BLD017 elsewhere)."
+
+[[functions]]
+name        = "_process_run"
+layer       = 2
+category    = "process"
+module      = "env"
+params      = ["string", "string", "string", "integer"]
+returns     = "ptr"
+aliases     = []
+hosts       = ["native"]
+description = "Run the program listed as name in the clean:commands section (decision 06) with args (a JSON array of strings), no shell, in folder (\"\" = where the runner started, else a named-folder path), timeout_ms 0 = no limit. Returns {\"code\",\"output\",\"errors\"} as JSON, or a null pointer when it could not run (reason in _process_last_error). A non-zero exit code is a normal result."
+
+[[functions]]
+name        = "_process_last_error"
+layer       = 2
+category    = "process"
+module      = "env"
+params      = []
+returns     = "ptr"
+aliases     = []
+hosts       = ["native"]
+description = "Why the last _process_run returned a null pointer: not a listed command, not found, not inside a named folder, stopped after <n> seconds, io: <detail>; \"\" after a call that ran."
+
+[[functions]]
+name        = "_process_exit"
+layer       = 2
+category    = "process"
+module      = "env"
+params      = ["i32"]
+returns     = "void"
+aliases     = []
+hosts       = ["native"]
+description = "End the program now with the exit code (clamped 0-255), flushing output (decision 06)."
 
 # ============================================================
 # LAYER 2 - TIME (1 function)

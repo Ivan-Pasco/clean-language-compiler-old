@@ -146,10 +146,13 @@ mod tests {
         // 157 → 156: http_build_query removed with http.buildQuery (STD-29).
         // 156 → 159: file_read_bytes, file_write_bytes, file_last_error for
         // named folders (decision 05).
+        // 159 → 168: file_list_dir, file_is_directory, file_mkdir, file_copy,
+        // file_size, _env_args, _process_run, _process_last_error,
+        // _process_exit for command-line programs (decision 06).
         assert_eq!(
             bridges.len(),
-            159,
-            "v1.toml must catalogue exactly 159 bridges (matches \
+            168,
+            "v1.toml must catalogue exactly 168 bridges (matches \
              `grep -c 'func_wrap(' src/plugins/wasm_adapter.rs` at authoring \
              time). Update this assertion AND wasm_adapter.rs together when \
              adding entries."

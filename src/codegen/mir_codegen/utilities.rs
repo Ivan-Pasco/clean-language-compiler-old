@@ -1153,6 +1153,18 @@ impl MirCodeGenerator<'_> {
             module.section(&custom);
         }
 
+        // clean:commands custom section — the programs the program's
+        // `process.run` calls may start (decision 06, contract C1). Program
+        // builds only; written in every program, empty without a list.
+        if let Some(ref commands) = self.commands {
+            let json = crate::compilation::commands::ProjectCommand::section_json(commands);
+            let custom = wasm_encoder::CustomSection {
+                name: std::borrow::Cow::Borrowed(crate::compilation::commands::COMMANDS_SECTION),
+                data: std::borrow::Cow::Borrowed(json.as_bytes()),
+            };
+            module.section(&custom);
+        }
+
         // 10. clean.abi_version custom section — Plugin Contracts v2 Phase B.
         // Emitted only for plugin builds (when abi_version was supplied via
         // `set_abi_version`). Payload is the raw UTF-8 version string
@@ -1256,7 +1268,10 @@ impl MirCodeGenerator<'_> {
     /// the compiler used to default to `server`, which fails for client entry
     /// files that only call browser-declared bridges (e.g. `ui.observeVisible`).
     ///
-    /// Rule: if every reachable bridge with a `hosts` field accepts `browser`
+    /// Rule: a reachable bridge that only the `native` host class provides
+    /// (the command-line functions of decision 06) selects `native`.
+    ///
+    /// Otherwise: if every reachable bridge with a `hosts` field accepts `browser`
     /// (either via `"all"` or by naming `"browser"`), and at least one
     /// reachable bridge is browser-restricted (does NOT accept `server`),
     /// return `Some("browser")`. Otherwise return `None` so the caller can
@@ -1267,6 +1282,23 @@ impl MirCodeGenerator<'_> {
         let reachable = self.collect_all_called_names_from_mir(mir_program);
 
         let mut any_browser_restricted = false;
+
+        // A reachable bridge only a command-line host provides (`_env_args`,
+        // `_process_run`, ...: hosts `["native"]`, decision 06) makes this a
+        // command-line program build.
+        let calls_native_only_bridge = self.bridge_functions.iter().any(|bridge| {
+            let Some(hosts) = bridge.hosts.as_deref() else {
+                return false;
+            };
+            let provides = |class: &str| hosts.iter().any(|h| h == "all" || h == class);
+            provides("native")
+                && !provides("server")
+                && !provides("browser")
+                && reachable.contains(&bridge.name)
+        });
+        if calls_native_only_bridge {
+            return Some("native".to_string());
+        }
 
         for bridge in &self.bridge_functions {
             let hosts = match bridge.hosts.as_deref() {
@@ -1945,6 +1977,20 @@ impl MirCodeGenerator<'_> {
             ("file.exists", "file_last_error"),
             ("file.readBytes", "file_last_error"),
             ("file.writeBytes", "file_last_error"),
+            // folder functions (decision 06)
+            ("__file_list", "file_list_dir"),
+            ("__file_list", "file_last_error"),
+            ("file.isFolder", "file_is_directory"),
+            ("file.isFolder", "file_last_error"),
+            ("file.makeFolder", "file_mkdir"),
+            ("file.makeFolder", "file_last_error"),
+            ("file.copy", "file_last_error"),
+            ("file.size", "file_last_error"),
+            // command-line functions (decision 06)
+            ("__env_args", "_env_args"),
+            ("__process_run", "_process_run"),
+            ("__process_run", "_process_last_error"),
+            ("process.exit", "_process_exit"),
             // http response accessors: "http.responseCode" → "http_responseCode" (wrong)
             //                          actual import:        "http_get_response_code"
             ("http.responseCode", "http_get_response_code"),

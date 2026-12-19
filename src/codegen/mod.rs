@@ -374,6 +374,11 @@ pub(crate) fn is_reachability_gated_import(field: &str) -> bool {
     if field.starts_with("_env_") || field.starts_with("env_") {
         return true;
     }
+    // _process_* — running other programs and exiting (decision 06): only a
+    // command-line host provides them.
+    if field.starts_with("_process_") {
+        return true;
+    }
     if field.starts_with("_time_") || field.starts_with("time_") {
         return true;
     }

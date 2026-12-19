@@ -3,7 +3,7 @@
 **Status:** Old toolchain (compiler 0.33.204)
 **Mirrors:** new specs language/stdlib/core.md (working specs copied 2026-12-04)
 **Audience:** Clean developers, compiler and standard-library maintainers.
-**Scope:** The built-in modules — `math`, `string`, `list`, matrices, `file`, `http`, `time`, `input`, `json` — and how the JSON parser is tested.
+**Scope:** The built-in modules — `math`, `string`, `list`, matrices, `file`, `env`, `process`, `http`, `time`, `input`, `json` — and how the JSON parser is tested.
 **Related:** [Method-Style Syntax](../syntax/method-syntax.md), [Modules](../modules.md), [Type System](../types/type-system.md), [Error Handling](../errors.md).
 
 **In short:** the standard library is the set of built-in modules every program can use without a plugin. An operation on one value is usually a method on it, such as `text.trim()`; an operation with no single owner is a namespace call, such as `math.sqrt(x)`. Every operation has one name and one calling style; a second spelling (a namespace copy such as `string.length(t)`, an alias such as `.push()` or `.size()`) is `FUNC001` with a message that names the one form.
@@ -370,7 +370,7 @@ start:
 
 ## File Module
 
-**The file module reads and writes files, only inside the folders the app names.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server implements (decision 05, compiler 0.33.248 and clean-server 1.9.152).
+**The file module reads and writes files, only inside the folders the app names.** Calls go to host bridge imports (`file_read`, `file_write`, ...) that the old server implements (decision 05, compiler 0.33.248 and clean-server 1.9.152). `file.list`, `file.isFolder`, `file.makeFolder`, `file.copy` and `file.size` come from decision 06 (not implemented yet).
 
 **Named folders.** Every path starts with a folder name: `file.read("uploads/cat.jpg")` reads `cat.jpg` in the folder named `uploads`. The package manifest lists the folders ([Modules](../modules.md#named-folders)); with no list, the app has one writable folder, `data`. A path cannot leave its folder: a `..` that climbs out, an absolute path, or a link that points outside is refused, and so is a write to a `read-only` folder. A literal path that names no folder is `BLD012`; a literal write to a read-only folder is `BLD013`. A path built at run time is checked when the call runs.
 
@@ -384,6 +384,11 @@ start:
 | `file.append(path, content)` | nothing | Append content to end of file (creates if missing); raises `cannot append to the file <path>: <reason>` on failure |
 | `file.exists(path)` | boolean | True if a file exists at path; a path outside the named folders raises `cannot check the file <path>: <reason>` |
 | `file.delete(path)` | nothing | Delete a file; deleting a file that is not there does nothing; raises `cannot delete the file <path>: <reason>` when the file is there and cannot be deleted |
+| `file.list(path)` | list\<string\> | Names of the files and folders in a folder (names only, no path), sorted; `file.list("specs")` lists the named folder itself; raises `cannot list the folder <path>: <reason>` |
+| `file.isFolder(path)` | boolean | True if a folder is at path; a missing path is `false`; a path outside the named folders raises `cannot check the folder <path>: <reason>` |
+| `file.makeFolder(path)` | nothing | Create a folder and any missing parents; an existing folder is not a failure; raises `cannot create the folder <path>: <reason>` |
+| `file.copy(from, to)` | nothing | Copy a file, replacing `to`; missing parent folders of `to` are created; raises `cannot copy the file <from>: <reason>` |
+| `file.size(path)` | integer | Size of a file in bytes; raises `cannot check the file <path>: <reason>` |
 
 The `<reason>` is a short text: `not inside a named folder`, `folder <name> is read-only`, `no file`, `permission denied`, `disk full`, `not a folder`, `invalid path`, `not text`, `too large`, or `io: <detail>`.
 
@@ -425,6 +430,78 @@ start:
 	file.delete("data/activity.log")
 	file.delete("data/hello.bin")
 ```
+
+**Folders (decision 06):**
+
+```clean
+// cln migrate: keep (fails: FUNC001)
+start:
+	file.makeFolder("data/reports/2026")
+	file.write("data/reports/2026/q4.md", "# Q4")
+	file.copy("data/reports/2026/q4.md", "data/reports/latest.md")
+	list<string> names = file.list("data/reports")   // result: ["2026", "latest.md"]
+	iterate name in names
+		if file.isFolder("data/reports/" + name)
+			print(name + "/")
+		else
+			print(name + " " + file.size("data/reports/" + name).toString() + " bytes")
+```
+
+## Env Module
+
+**The env module reads the settings a program was started with.**
+
+| Call | Returns | Description |
+|------|---------|-------------|
+| `env.get(name)` | string | The value of an environment variable; `""` when it is not set or access is denied. Use `default` for a fallback: `env.get("PORT") default "3000"` |
+| `env.args()` | list\<string\> | The words typed after the program's name, in order: `specs check auth` gives `["check", "auth"]`. An empty list when there are none. Command-line programs only (decision 06, not implemented yet) |
+
+`env.args()` in a program with `endpoints:`, or in browser code, is `BLD017`: a web server has no command words.
+
+```clean
+// cln migrate: keep (fails: FUNC001)
+start:
+	list<string> words = env.args()
+	if words.length() == 0
+		print("usage: specs <command>")
+		process.exit(2)
+	print("command: " + words[0])
+```
+
+## Process Module
+
+**The process module runs other programs and ends the program with an exit code.** Only command-line programs have it: a program with `start:` and no `endpoints:` ([Command-Line Programs](../modules.md#command-line-programs)). Calling it in a program with `endpoints:`, or in browser code, is `BLD017` (decision 06, not implemented yet).
+
+| Call | Returns | Description |
+|------|---------|-------------|
+| `process.run(name, args)` | ProcessResult | Run the program listed as `name` in the manifest's `commands:` with the words in `args`; waits until it ends |
+| `process.run(name, args, folder)` | ProcessResult | The same, run inside `folder`, a path that starts with a named folder; by default it runs in the folder the program was started from |
+| `process.runFor(seconds, name, args)` | ProcessResult | The same as `process.run(name, args)`, stopped after `seconds`; a stopped program is a failure |
+| `process.exit(code)` | nothing | End the program now with the exit code `code` (0–255); nothing after it runs |
+
+`ProcessResult` has three fields: `output` (what the program wrote to standard output, as text), `errors` (standard error, as text) and `code` (its exit code, `integer`).
+
+**What is a failure.** `process.run` raises a failure only when the program could not run: `name` is not in `commands:` (`cannot run <name>: not a listed command`), the program is not installed (`cannot run <name>: not found`), the folder is refused (`cannot run <name>: not inside a named folder`), or the time limit passed (`cannot run <name>: stopped after <n> seconds`). A program that runs and ends with a non-zero code is a normal result: read `code` and decide. This is how Python, Go and Rust behave.
+
+**Safety.**
+
+- Only programs listed by name in the manifest's `commands:` can run ([Command-Line Programs](../modules.md#command-line-programs)). A literal `name` that is not listed is `BLD016`.
+- `args` is always a list of words. No shell is used, so `;`, `|`, `>` and `$(...)` in a word are plain text, never commands.
+- The program gets the same environment variables as the Clean program.
+
+```clean
+// cln migrate: keep (fails: FUNC001)
+start:
+	ProcessResult r = process.run("git", ["status", "--short"]) onError:
+		print("git did not run: " + error.message)
+		process.exit(1)
+	if r.code != 0
+		print("git failed: " + r.errors)
+		process.exit(r.code)
+	print(r.output)
+```
+
+> **Not ported (class D):** in the new architecture `env.args()`, `process.exit()` and `file.*` lower onto `wasi:cli` and `wasi:filesystem`; running a program has no WASI form and needs a `clean:process` interface. Sent to the new spec in `convergence/feedback-to-new.md`.
 
 ## Http Module
 

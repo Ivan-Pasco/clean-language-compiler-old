@@ -529,6 +529,9 @@ impl HirBuilder {
             | Statement::Break { .. }
             | Statement::Continue { .. }
             | Statement::Error { .. } => false,
+            // `process.exit(code)` ends the program: nothing after it runs
+            // (decision 06, "Nothing after it runs").
+            Statement::Expression { expr, .. } if Self::is_process_exit(expr) => false,
             Statement::If {
                 then_branch,
                 else_branch: Some(else_branch),
@@ -538,6 +541,29 @@ impl HirBuilder {
                     || Self::statements_can_fall_through(else_branch)
             }
             _ => true,
+        }
+    }
+
+    /// True for the call `process.exit(code)`, however the parser shaped it.
+    fn is_process_exit(expression: &Expression) -> bool {
+        match expression {
+            Expression::NamespaceCall {
+                namespace,
+                function,
+                ..
+            } => namespace == "process" && function == "exit",
+            Expression::StaticMethodCall {
+                namespace,
+                class_name,
+                method,
+                ..
+            } => namespace.is_empty() && class_name == "process" && method == "exit",
+            Expression::MethodCall { object, method, .. } => {
+                method == "exit"
+                    && matches!(&**object, Expression::Variable(name) if name == "process")
+            }
+            Expression::Call(name, _) => name == "process.exit",
+            _ => false,
         }
     }
 

@@ -70,6 +70,11 @@ async fn async_main() {
 
     let args = Args::parse();
     if let Err(e) = run(args).await {
+        // The program (or the runner) ended with a status: pass it through
+        // unchanged; the runner has already said what went wrong.
+        if let Some(exit) = e.downcast_ref::<cli::tools::RunnerExit>() {
+            std::process::exit(exit.0);
+        }
         // A message that starts with its code (`COM015: ...`) prints in the
         // diagnostic form `error[COM015]: ...`.
         let message = e.to_string();
@@ -185,7 +190,11 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
                 handle_parse(input, show_tree, &output_config).await
             }
         }
-        Commands::Run { input, debug } => handle_run(input, debug, &output_config).await,
+        Commands::Run {
+            input,
+            debug,
+            words,
+        } => handle_run(input, debug, words, &output_config).await,
         Commands::Options {
             export_json,
             output,

@@ -193,6 +193,10 @@ pub(crate) enum Commands {
         /// Print the source and module sizes and the runner used, on stderr
         #[arg(short, long)]
         debug: bool,
+
+        /// The command words for the program (it reads them with `env.args()`)
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        words: Vec<String>,
     },
     /// Start a development HTTP server for a Clean Language web application
     Serve {

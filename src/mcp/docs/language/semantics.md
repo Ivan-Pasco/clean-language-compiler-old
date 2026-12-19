@@ -36,7 +36,7 @@ Where the old compiler prints a different code than the rule's heading for the s
 | `IMPORT` — imports | `IMPORT001`–`IMPORT006` | §9 Import Rules |
 | `PLUGIN` — plugins (new: `LIB`) | `PLUGIN001`–`PLUGIN027` | §10 Library Rules |
 | `COM` — compilation | `COM001`–`COM006`, `COM009`, `COM015` | §11 Compilation Rules |
-| `BLD` — build | `BLD010`–`BLD014` | §12 Build Rules |
+| `BLD` — build | `BLD010`–`BLD017` | §12 Build Rules |
 | `RUN` — runtime | `RUN001`–`RUN010`, `RUN012`, `RUN013`, `RUN021`–`RUN023` | §13 Runtime Rules |
 
 ---
@@ -2868,7 +2868,7 @@ The old multi-file compiler has two layout codes of its own:
 **Message (old):** ``Folder layout out of date: `app/web/` is no longer recognized. Move: `app/web/` → `app/ui/web/`, `app/ui/` (any non-target content) → `app/ui/shared/`. Update `entry:` in main.cln accordingly.``
 
 ### BLD011 — Code After Package Manifest
-**Condition:** A file whose first line is `package:` is the project manifest: it holds build settings only (`entry:`, `shared:`, `folders:`, `target:`, `plugins:`, `stripChecks:`), all indented under `package:`, and is never compiled itself. A second top-level line such as `start:` or `functions:` is this error.
+**Condition:** A file whose first line is `package:` is the project manifest: it holds build settings only (`entry:`, `shared:`, `folders:`, `commands:`, `target:`, `plugins:`, `stripChecks:`), all indented under `package:`, and is never compiled itself. A second top-level line such as `start:` or `functions:` is this error.
 
 **Message (old):** ``` `start:` follows the `package:` manifest. A manifest file holds only build configuration; code after it is never compiled.```
 
@@ -2911,6 +2911,35 @@ package: MyApp
 	folders:
 		uploads: "../shared"             // BLD014
 ```
+
+Command-line programs (decision 06, [Command-Line Programs](modules.md#command-line-programs), [Process Module](stdlib/core.md#process-module)) add three codes. A command name built at run time is checked by clean-runner when the call runs, and a refused call raises a failure.
+
+### BLD015 — Invalid Command Entry
+**Condition:** A line of the manifest's `commands:` list has a name that is not one lowercase word, a name already listed, or a program that is empty or contains a space; or the line is not `name: "program"`.
+
+**Message:** `` Invalid command `{name}` in `commands:`: {reason} ``
+
+```text
+package: Specs
+	commands:
+		git: "git status"                // BLD015
+```
+
+### BLD016 — Command Not Listed
+**Condition:** The literal name given to `process.run` or `process.runFor` is not in the manifest's `commands:` list (with no list, no name is listed).
+
+**Message:** `` `{name}` is not a listed command: add it to `commands:` in the package manifest ``
+
+```clean
+// cln migrate: keep (fails: BLD016)
+start:
+	ProcessResult r = process.run("rm", ["-rf", "data"])   // BLD016
+```
+
+### BLD017 — Command-Line Only
+**Condition:** `env.args`, `process.run`, `process.runFor` or `process.exit` is called in a program that has `endpoints:`, or in browser code. Only a command-line program (`start:` and no `endpoints:`) has command words, an exit code and other programs to run.
+
+**Message:** `` `{call}` is only for command-line programs: this program has `endpoints:` ``
 ---
 
 ## 13. Runtime Rules (RUN)

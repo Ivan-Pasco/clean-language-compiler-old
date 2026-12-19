@@ -106,6 +106,13 @@ impl MirBuilder {
                         | "file.exists"
                         | "file.readBytes"
                         | "file.writeBytes"
+                        | crate::stdlib::file_class::FILE_LIST_JSON
+                        | "file.isFolder"
+                        | "file.makeFolder"
+                        | "file.copy"
+                        | "file.size"
+                        // the command-line functions (decision 06)
+                        | crate::stdlib::process_class::PROCESS_RUN_JSON
                         // a `later` whose task failed (ASY-06)
                         | "__async_later_check"
                         // a watch handler that raised (STA-11)

@@ -68,6 +68,8 @@ const CANARIES: &[&str] = &[
     "tests/cln/canaries/crypto_password.cln",
     // Layer 3 dev-mode capture.
     "tests/cln/canaries/dev_capture.cln",
+    // Layer 2 command-line functions (decision 06), native hosts only.
+    "tests/cln/canaries/process.cln",
 ];
 
 /// Registry categories (`[[functions]] category = "..."`) that are pure-WASM

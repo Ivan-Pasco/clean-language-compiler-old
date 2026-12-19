@@ -4,6 +4,7 @@
 //! from the entry point file to all transitively imported modules.
 
 use crate::ast::SourceLocation;
+use crate::compilation::commands::ProjectCommand;
 use crate::compilation::folders::ProjectFolder;
 use crate::hir::HirProgram;
 use crate::resolver::SymbolId;
@@ -194,6 +195,11 @@ pub struct CompilationUnit {
     /// the program as its `clean:folders` section.
     pub folders: Vec<ProjectFolder>,
 
+    /// The programs a command-line program may run (decision 06): the
+    /// manifest's `commands:` list, or none. Written into the program as its
+    /// `clean:commands` section.
+    pub commands: Vec<ProjectCommand>,
+
     /// Counter for generating unique module IDs
     next_module_id: usize,
 }
@@ -229,6 +235,7 @@ impl CompilationUnit {
             project_root: PathBuf::new(),
             strip_checks: false,
             folders: ProjectFolder::default_list(),
+            commands: Vec::new(),
             entry_module: entry_id,
             compilation_order: vec![entry_id],
             next_module_id: 1,
@@ -332,6 +339,7 @@ impl Default for CompilationUnit {
             project_root: PathBuf::new(),
             strip_checks: false,
             folders: ProjectFolder::default_list(),
+            commands: Vec::new(),
             entry_module: CompilationModuleId(0),
             compilation_order: Vec::new(),
             next_module_id: 0,

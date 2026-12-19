@@ -66,6 +66,8 @@ struct MultiFileFrontend {
     strip_checks: bool,
     /// The folders the program's `file.*` calls may use (decision 05).
     folders: Vec<compilation::folders::ProjectFolder>,
+    /// The programs the program may run (decision 06).
+    commands: Vec<compilation::commands::ProjectCommand>,
     /// Functions and classes written in source files (plugin-generated
     /// declarations excluded).
     function_count: usize,
@@ -185,6 +187,7 @@ pub(crate) fn compile_multi_file_impl(
         build_state: build_state_arc,
         strip_checks,
         folders,
+        commands,
         ..
     } = run_multi_file_frontend(
         entry_path,
@@ -296,6 +299,7 @@ pub(crate) fn compile_multi_file_impl(
     } else {
         // A program build (not a plugin) carries its folder list.
         mir_codegen.set_folders(Some(folders));
+        mir_codegen.set_commands(Some(commands));
     }
 
     let codegen_result = mir_codegen.generate(mir_result.program)?;
@@ -443,6 +447,8 @@ fn run_multi_file_frontend_stages(
         Some(reg) => add_plugin_types(&mut merged_hir, reg)?,
         None => std::collections::HashMap::new(),
     };
+    // `ProcessResult`, the type `process.run` returns (decision 06).
+    add_process_result_type(&mut merged_hir, &unit)?;
 
     // Stage 3b: HIR semantic validation (ordering rules, contract placement, etc.)
     let validation_warnings = validate_merged_hir(
@@ -480,10 +486,14 @@ fn run_multi_file_frontend_stages(
     // Stage 5: Type checking
     // Required-param-count overrides for language alias functions that have
     // param_defaults: the resolver encodes param types but not optionality.
-    let required_counts = registry
+    let mut required_counts = registry
         .as_ref()
         .map(|reg| required_param_counts(reg, &resolved_hir))
         .unwrap_or_default();
+    // `process.run(name, args)` may also take the folder to run in.
+    if let Some(run) = resolved_hir.symbol_table.lookup_symbol("process.run") {
+        required_counts.insert(run, 2);
+    }
     let type_result = crate::typechecker::TypeChecker::check_project(
         resolved_hir,
         required_counts,
@@ -503,6 +513,25 @@ fn run_multi_file_frontend_stages(
         }
     }
 
+    // BLD016 / BLD017: the command-line calls (decision 06). Plugin builds
+    // have no commands.
+    let commands = unit.commands.clone();
+    if plugin_abi_version_override().is_none() {
+        let restriction =
+            if client_mode || target_host_class_override().as_deref() == Some("browser") {
+                Some(typechecker::command_line::NotCommandLine::BrowserCode)
+            } else if program_has_endpoints(&unit) {
+                Some(typechecker::command_line::NotCommandLine::HasEndpoints)
+            } else {
+                None
+            };
+        let command_errors =
+            typechecker::command_line::check(&type_result.tast, &commands, restriction);
+        if !command_errors.is_empty() {
+            return Err(command_errors);
+        }
+    }
+
     Ok(MultiFileFrontend {
         type_result,
         warnings,
@@ -513,6 +542,7 @@ fn run_multi_file_frontend_stages(
         build_state,
         strip_checks,
         folders,
+        commands,
         function_count,
         type_count,
     })
@@ -726,6 +756,99 @@ fn add_plugin_types(
         }
     }
     Ok(plugin_types)
+}
+
+/// True when `source` uses `word` as a name: not inside a longer name and
+/// not as a member (`x.process`). A `word` that ends with `.` is a namespace
+/// prefix (`process.`), so what follows it is not checked. A cheap,
+/// over-approximate test (a mention in a comment or text counts) that decides
+/// only whether the built-in type of a library is added to the program.
+fn mentions_name(source: &str, word: &str) -> bool {
+    let is_name_char = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
+    let is_prefix = word.ends_with('.');
+    source.match_indices(word).any(|(at, _)| {
+        let starts_name = source[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|before| !is_name_char(before));
+        let ends_name = is_prefix
+            || source[at + word.len()..]
+                .chars()
+                .next()
+                .is_none_or(|after| !(after.is_alphanumeric() || after == '_'));
+        starts_name && ends_name
+    })
+}
+
+/// True when a source file of the program has an `endpoints:` block: the
+/// program is a web server, not a command-line program (decision 06).
+fn program_has_endpoints(unit: &compilation::CompilationUnit) -> bool {
+    unit.modules
+        .values()
+        .filter(|module| !module.plugin_generated)
+        .any(|module| {
+            module.source.lines().any(|line| {
+                line.split("//")
+                    .next()
+                    .is_some_and(|code| code.trim_end() == "endpoints:")
+            })
+        })
+}
+
+/// Add the built-in class `ProcessResult` (`output`, `errors`, `code`) to the
+/// program when its code uses the `process` module or the type (decision 06).
+/// `process.run` returns it, filled from the JSON object the host gives
+/// (`ProcessResult.fromData`). A program that declares its own class of that
+/// name while using `process` is an error: the name is the module's.
+fn add_process_result_type(
+    program: &mut crate::hir::HirProgram,
+    unit: &compilation::CompilationUnit,
+) -> Result<(), Vec<CompilerError>> {
+    use crate::hir::{HirClass, HirField, HirType};
+    const NAME: &str = "ProcessResult";
+    let uses_process = unit
+        .modules
+        .values()
+        .filter(|module| !module.plugin_generated)
+        .any(|module| {
+            mentions_name(&module.source, "process.") || mentions_name(&module.source, NAME)
+        });
+    if !uses_process {
+        return Ok(());
+    }
+    if let Some(user_class) = program.classes.iter().find(|c| c.name == NAME) {
+        return Err(vec![CompilerError::validation_error(
+            format!(
+                "`{NAME}` is the type of the `process` module's results: name this class \
+                 something else"
+            ),
+            user_class.location.clone(),
+        )]);
+    }
+    let field = |name: &str, field_type: HirType| HirField {
+        name: name.to_string(),
+        field_type,
+        initializer: None,
+        is_private: false,
+        list_behavior: crate::ast::ListBehavior::Default,
+        location: Default::default(),
+    };
+    program.classes.push(HirClass {
+        name: NAME.to_string(),
+        type_parameters: Vec::new(),
+        parent: None,
+        fields: vec![
+            field("output", HirType::String),
+            field("errors", HirType::String),
+            field("code", HirType::Integer),
+        ],
+        constructor: None,
+        methods: Vec::new(),
+        invariants: Vec::new(),
+        capabilities: Vec::new(),
+        location: Default::default(),
+    });
+    Ok(())
 }
 
 /// Stage 3b: HIR validation (ordering rules, contract placement, ...) of
