@@ -56,11 +56,6 @@ jobs:
         CLEAN_PLUGIN_REGISTRY_VALIDATION: all
       run: cargo test --verbose
 
-    - name: Run language server tests
-      # The editor's completions and hover examples are compiled against the
-      # compiler's own table: a new built-in fails here until it is covered.
-      run: cargo test --manifest-path language-server/Cargo.toml --target-dir target
-
     - name: Test cln binary
       run: |
         cargo build --bin cln

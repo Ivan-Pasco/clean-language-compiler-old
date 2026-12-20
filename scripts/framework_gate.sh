@@ -42,8 +42,8 @@
 #   --website    website checkout for step 6 (a missing default is skipped
 #                with a note; a missing --website DIR is an error)
 #   --no-website skip step 6
-#   --compiler-tests  also run this repo's `cargo test` with the freshly
-#                built plugins installed; a test that skips itself for a
+#   --compiler-tests  also run this repo's `cargo test` and the language
+#                server's tests with the freshly built plugins installed; a test that skips itself for a
 #                missing plugin or framework checkout fails the gate
 #   --keep       keep the scratch folder (printed at the end) for debugging
 #
@@ -201,6 +201,10 @@ if [ ${#FAILED[@]} -eq 0 ] && [ -n "$RUNNER" ]; then
 fi
 if [ ${#FAILED[@]} -eq 0 ] && [ "$COMPILER_TESTS" = 1 ]; then
     step "compiler tests (with plugins)" compiler_tests_with_plugins
+    # The editor's completions and hover examples are compiled against the
+    # compiler's own table and the installed plugins.
+    step "language server tests (with plugins)" \
+        bash -c 'cd "$1" && cargo test --manifest-path language-server/Cargo.toml --target-dir target' _ "$REPO_ROOT"
 fi
 if [ ${#FAILED[@]} -eq 0 ]; then
     cd "$FW"
