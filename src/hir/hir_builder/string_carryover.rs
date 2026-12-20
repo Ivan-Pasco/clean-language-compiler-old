@@ -212,7 +212,6 @@ impl HirBuilder {
             HirExpression::Call { .. }
                 | HirExpression::NamespaceCall { .. }
                 | HirExpression::MethodCall { .. }
-                | HirExpression::StaticMethodCall { .. }
         )
     }
 
@@ -470,8 +469,7 @@ impl HirBuilder {
             }
             HirExpression::UnaryOp { operand, .. } => Self::expr_reads_variable(operand, name),
             HirExpression::Call { arguments, .. }
-            | HirExpression::NamespaceCall { arguments, .. }
-            | HirExpression::StaticMethodCall { arguments, .. } => {
+            | HirExpression::NamespaceCall { arguments, .. } => {
                 arguments.iter().any(|a| Self::expr_reads_variable(a, name))
             }
             HirExpression::MethodCall {
@@ -485,9 +483,6 @@ impl HirBuilder {
             HirExpression::FieldAccess { object, .. } => Self::expr_reads_variable(object, name),
             HirExpression::Index { array, index, .. } => {
                 Self::expr_reads_variable(array, name) || Self::expr_reads_variable(index, name)
-            }
-            HirExpression::Constructor { arguments, .. } => {
-                arguments.iter().any(|a| Self::expr_reads_variable(a, name))
             }
             HirExpression::Array { elements, .. } => {
                 elements.iter().any(|e| Self::expr_reads_variable(e, name))

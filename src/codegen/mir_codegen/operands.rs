@@ -26,7 +26,6 @@ impl MirCodeGenerator<'_> {
                                 value_id.0
                             ),
                             None,
-                            crate::error::ErrorType::Codegen,
                             None,
                         )),
                     });
@@ -129,7 +128,6 @@ impl MirCodeGenerator<'_> {
                                 crate::error::ErrorContext::new(
                                     format!("String index {} not found in string pool", index),
                                     None,
-                                    crate::error::ErrorType::Codegen,
                                     None,
                                 )
                                 .with_error_code("COM001"),
@@ -142,7 +140,6 @@ impl MirCodeGenerator<'_> {
                             crate::error::ErrorContext::new(
                                 "No string pool available for string constant",
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 None,
                             )
                             .with_error_code("COM001"),
@@ -187,7 +184,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 format!("String constant {} not found in string pool", index),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 Some(crate::ast::SourceLocation::default()),
                             )),
                         });
@@ -197,7 +193,6 @@ impl MirCodeGenerator<'_> {
                         context: Box::new(crate::error::ErrorContext::new(
                             "String pool not initialized for input function call".to_string(),
                             None,
-                            crate::error::ErrorType::Codegen,
                             Some(crate::ast::SourceLocation::default()),
                         )),
                     });
@@ -263,7 +258,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 format!("String constant {} not found in string pool", index),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 Some(crate::ast::SourceLocation::default()),
                             )),
                         });
@@ -273,7 +267,6 @@ impl MirCodeGenerator<'_> {
                         context: Box::new(crate::error::ErrorContext::new(
                             "String pool not initialized for print function call".to_string(),
                             None,
-                            crate::error::ErrorType::Codegen,
                             Some(crate::ast::SourceLocation::default()),
                         )),
                     });
@@ -307,7 +300,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 "float_to_string function not found for print".to_string(),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 None,
                             )),
                         })?;
@@ -381,7 +373,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 "int_to_string function not found for print".to_string(),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 None,
                             )),
                         })?;
@@ -425,7 +416,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 "bool_to_string function not found for print".to_string(),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 None,
                             )),
                         })?;
@@ -549,7 +539,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 "float_to_string function not found for print".to_string(),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 None,
                             )),
                         })?;
@@ -567,7 +556,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 "int_to_string function not found for print".to_string(),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 None,
                             )),
                         })?;
@@ -585,7 +573,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 "bool_to_string function not found for print".to_string(),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 None,
                             )),
                         })?;
@@ -761,7 +748,6 @@ impl MirCodeGenerator<'_> {
                         value_id.0
                     ),
                     Some("Ensure MIR builder adds all ValueIds to function.locals before generating instructions".to_string()),
-                    crate::error::ErrorType::Codegen,
                     None,
                 )),
             })

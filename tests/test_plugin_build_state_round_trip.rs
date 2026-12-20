@@ -49,6 +49,8 @@
 //!   parser/HIR object-literal-field-value preservation work (b343e79a) plus
 //!   the plugin's own template rework.
 
+mod support;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -106,21 +108,15 @@ fn build_block(content: &str) -> FrameworkBlock {
     }
 }
 
+const SOURCE_PATH: &str = "tests/cln/plugins/build_state_round_trip/main.cln";
+
 #[test]
 fn build_state_round_trip_does_not_trap() {
-    // 1. Compile the .cln source to plugin WASM bytes (same path `cleen` uses).
-    let source_path = "tests/cln/plugins/build_state_round_trip/main.cln";
-    let source = fs::read_to_string(source_path).unwrap_or_else(|e| {
-        panic!("plugin source {} unreadable: {}", source_path, e);
+    // 1. Compile the .cln source to plugin WASM bytes with the command a
+    //    plugin's build uses.
+    let wasm = support::build_plugin_wasm(SOURCE_PATH).unwrap_or_else(|output| {
+        panic!("plugin source failed to compile:\n{}", output);
     });
-    let wasm = clean_language_compiler::compile_for_plugin(&source, source_path).unwrap_or_else(
-        |errors| {
-            for e in &errors {
-                eprintln!("compile error: {}", e);
-            }
-            panic!("plugin source failed to compile — {} errors", errors.len());
-        },
-    );
 
     // 2. Build a WasmPluginAdapter with a synthetic manifest. The adapter
     //    sets up the full host environment that production uses (all
@@ -151,13 +147,11 @@ fn build_state_round_trip_does_not_trap() {
 }
 
 /// Sister test: ensure the smoke plugin even compiles to plugin WASM. If
-/// `compile_for_plugin` regresses for an `external:` block declaring void
+/// the plugin build regresses for bridge functions declaring void
 /// returns, this catches it before the round-trip test loads the bytes.
 #[test]
 fn build_state_round_trip_plugin_compiles() {
-    let source_path = "tests/cln/plugins/build_state_round_trip/main.cln";
-    let source = fs::read_to_string(source_path).expect("source readable");
-    let wasm = clean_language_compiler::compile_for_plugin(&source, source_path);
+    let wasm = support::build_plugin_wasm(SOURCE_PATH);
     assert!(
         wasm.is_ok(),
         "build_state_round_trip.cln must compile as a plugin: {:?}",

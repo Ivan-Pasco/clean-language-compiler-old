@@ -288,11 +288,6 @@ impl LanguageRegistry {
         self.blocks.get(name)
     }
 
-    /// Check if a block name is recognized
-    pub fn has_block(&self, name: &str) -> bool {
-        self.blocks.contains_key(name)
-    }
-
     /// Get information about a specific type
     pub fn get_type(&self, name: &str) -> Option<&TypeInfo> {
         self.types.get(name)
@@ -320,11 +315,6 @@ impl LanguageRegistry {
             .iter()
             .filter(|c| c.trigger.starts_with(prefix) || prefix.starts_with(&c.trigger))
             .collect()
-    }
-
-    /// Get all keyword names (for syntax highlighting)
-    pub fn all_keywords(&self) -> Vec<&str> {
-        self.all_keywords.keys().map(|s| s.as_str()).collect()
     }
 
     /// Get all block names
@@ -444,7 +434,7 @@ mod tests {
         let registry = LanguageRegistry::from_manifests(&manifests);
 
         assert!(!registry.is_empty());
-        assert!(registry.has_block("testblock"));
+        assert!(registry.get_block("testblock").is_some());
     }
 
     #[test]
@@ -511,8 +501,7 @@ mod tests {
 
         let registry = LanguageRegistry::from_manifests(&manifests);
 
-        let keywords = registry.all_keywords();
-        assert!(keywords.contains(&"find"));
-        assert!(keywords.contains(&"where"));
+        assert!(registry.get_keyword("find").is_some());
+        assert!(registry.get_keyword("where").is_some());
     }
 }

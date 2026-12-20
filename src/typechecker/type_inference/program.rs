@@ -213,7 +213,6 @@ impl<'a> TypeInference<'a> {
             state: tast_state,
             watch_blocks: tast_watch_blocks,
             type_env: self.type_env.clone(),
-            location: program.location.clone(),
             // NOTE: Pass symbol table through to MIR for dynamic SymbolId resolution
             symbol_table: std::sync::Arc::new(program.symbol_table.clone()),
             externals: tast_externals,
@@ -318,7 +317,6 @@ impl<'a> TypeInference<'a> {
                                     "Watch targets must reference declared state variables"
                                         .to_string(),
                                 ),
-                                crate::error::ErrorType::Validation,
                                 Some(watch.location.clone()),
                             )
                             .with_severity(crate::error::ErrorSeverity::Error)
@@ -339,7 +337,6 @@ impl<'a> TypeInference<'a> {
                                         "Only variables declared in a state: block can be watched"
                                             .to_string(),
                                     ),
-                                    crate::error::ErrorType::Validation,
                                     Some(watch.location.clone()),
                                 )
                                 .with_severity(crate::error::ErrorSeverity::Error)

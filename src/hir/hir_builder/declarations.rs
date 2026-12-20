@@ -34,7 +34,6 @@ impl HirBuilder {
             parameters,
             return_type,
             body,
-            is_start: func.name == "start",
             is_private: func.visibility == crate::ast::Visibility::Private,
             owner_screen: None, // Set to Some(screen_name) when building screen functions
             location: func.location.clone().unwrap_or_default(),
@@ -99,7 +98,7 @@ impl HirBuilder {
             // parent's to the parent's automatic constructor, which may
             // set private fields the child cannot reach.
             let mut constructor = self.build_constructor(&ctor, &class.fields)?;
-            let own = class.fields.iter().filter(|f| !f.is_static).count();
+            let own = class.fields.len();
             let inherited = ctor.parameters.len() - own;
             if class.base_class.is_some() && inherited > 0 {
                 let location = constructor.location.clone();
@@ -149,7 +148,6 @@ impl HirBuilder {
         Ok(HirClass {
             name: class.name.clone(),
             // Populate generic type parameters from the AST class definition
-            type_parameters: class.type_parameters.clone(),
             parent: class.base_class.clone(),
             fields,
             constructor,
@@ -427,7 +425,7 @@ impl HirBuilder {
             // The built-in `bytes` type named by a plugin
             // (`_type_class_ref(ctx, "bytes")`, decision TYP-02).
             Type::Object(name) if name == "bytes" => Ok(HirType::Bytes),
-            Type::Object(name) | Type::Class { name, .. } => Ok(HirType::Named {
+            Type::Object(name) => Ok(HirType::Named {
                 name: name.clone(),
                 location: SourceLocation::default(),
             }),
@@ -450,12 +448,6 @@ impl HirBuilder {
                     inner => Ok(HirType::Optional(Box::new(inner))),
                 }
             }
-            Type::None => {
-                // `none` is the type of the `null` literal. It shares
-                // representation with Any (both are pointer-shaped at
-                // WASM level; the compiler skips full checking).
-                Ok(HirType::Any)
-            }
             Type::Any => {
                 // 'any' is the top type — compatible with all other types.
                 // Map to HirType::Any so the type checker accepts it everywhere,
@@ -472,11 +464,6 @@ impl HirBuilder {
                 name: ast_type.to_string(),
                 location: SourceLocation::default(),
             }),
-            Type::TypeParameter(_) => Err(CompilerError::syntax_error(
-                format!("Type '{}' is not supported here", ast_type),
-                None,
-                self.statement_location.clone(),
-            )),
         }
     }
 }

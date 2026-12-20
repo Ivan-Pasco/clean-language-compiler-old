@@ -215,13 +215,8 @@ impl ValidationContext {
     pub fn error_with_code(&mut self, message: &str, location: SourceLocation, code: &str) {
         self.errors.push(CompilerError::Validation {
             context: Box::new(
-                crate::error::ErrorContext::new(
-                    message,
-                    None,
-                    crate::error::ErrorType::Validation,
-                    Some(location),
-                )
-                .with_error_code(code),
+                crate::error::ErrorContext::new(message, None, Some(location))
+                    .with_error_code(code),
             ),
         });
     }
@@ -589,11 +584,6 @@ impl HirValidator {
                 location,
                 ..
             }
-            | HirExpression::StaticMethodCall {
-                arguments,
-                location,
-                ..
-            }
             | HirExpression::MethodCall {
                 arguments,
                 location,
@@ -724,17 +714,7 @@ impl HirValidator {
                     Self::scan_expr_for_route_registrations(context, el);
                 }
             }
-            HirExpression::Constructor { arguments, .. } => {
-                for arg in arguments {
-                    Self::scan_expr_for_route_registrations(context, arg);
-                }
-            }
             HirExpression::NamespaceCall { arguments, .. } => {
-                for arg in arguments {
-                    Self::scan_expr_for_route_registrations(context, arg);
-                }
-            }
-            HirExpression::StaticMethodCall { arguments, .. } => {
                 for arg in arguments {
                     Self::scan_expr_for_route_registrations(context, arg);
                 }
@@ -865,7 +845,6 @@ impl HirValidator {
         let location = match expression {
             HirExpression::Call { location, .. }
             | HirExpression::NamespaceCall { location, .. }
-            | HirExpression::StaticMethodCall { location, .. }
             | HirExpression::MethodCall { location, .. } => location,
             _ => return,
         };
@@ -899,9 +878,6 @@ impl HirValidator {
                 function,
                 ..
             } => Some(format!("{namespace}.{function}")),
-            HirExpression::StaticMethodCall {
-                class_name, method, ..
-            } => Some(format!("{class_name}.{method}")),
             HirExpression::MethodCall {
                 receiver, method, ..
             } => match receiver.as_ref() {
@@ -1894,24 +1870,6 @@ impl HirValidator {
                 }
             }
 
-            HirExpression::Constructor {
-                class_name,
-                arguments,
-                location,
-            } => {
-                if !context.classes.contains_key(class_name) {
-                    context.error_with_code(
-                        &format!("Undefined class '{}'", class_name),
-                        location.clone(),
-                        "SEM002",
-                    );
-                }
-
-                for arg in arguments {
-                    Self::validate_expression(context, arg);
-                }
-            }
-
             HirExpression::NamespaceCall {
                 namespace,
                 function,
@@ -1939,12 +1897,6 @@ impl HirValidator {
                         "CONC002",
                     );
                 }
-                for arg in arguments {
-                    Self::validate_expression(context, arg);
-                }
-            }
-
-            HirExpression::StaticMethodCall { arguments, .. } => {
                 for arg in arguments {
                     Self::validate_expression(context, arg);
                 }
@@ -2269,7 +2221,6 @@ mod tests {
                     }],
                     location: test_location(),
                 },
-                is_start: false,
                 is_private: false,
                 owner_screen: None,
                 location: test_location(),
@@ -2308,7 +2259,6 @@ mod tests {
                     }],
                     location: test_location(),
                 },
-                is_start: false,
                 is_private: false,
                 owner_screen: None,
                 location: test_location(),
@@ -2351,7 +2301,6 @@ mod tests {
                         statements: vec![],
                         location: test_location(),
                     },
-                    is_start: false,
                     is_private: false,
                     owner_screen: None,
                     location: test_location(),
@@ -2364,7 +2313,6 @@ mod tests {
                         statements: vec![],
                         location: test_location(),
                     },
-                    is_start: false,
                     is_private: false,
                     owner_screen: None,
                     location: test_location(),
@@ -2407,7 +2355,6 @@ mod tests {
                     methods: vec![],
                     invariants: vec![],
                     capabilities: vec![],
-                    type_parameters: vec![],
                     location: test_location(),
                 },
                 HirClass {
@@ -2418,7 +2365,6 @@ mod tests {
                     methods: vec![],
                     invariants: vec![],
                     capabilities: vec![],
-                    type_parameters: vec![],
                     location: test_location(),
                 },
             ],
@@ -2451,7 +2397,6 @@ mod tests {
                     methods: vec![],
                     invariants: vec![],
                     capabilities: vec![],
-                    type_parameters: vec![],
                     location: test_location(),
                 },
                 HirClass {
@@ -2462,7 +2407,6 @@ mod tests {
                     methods: vec![],
                     invariants: vec![],
                     capabilities: vec![],
-                    type_parameters: vec![],
                     location: test_location(),
                 },
             ],
@@ -2665,7 +2609,6 @@ mod concurrency_tests {
                 statements: vec![],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2679,7 +2622,6 @@ mod concurrency_tests {
                 statements: vec![bg_stmt],
                 location: loc(),
             },
-            is_start: true,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2718,7 +2660,6 @@ mod concurrency_tests {
                 }],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2785,7 +2726,6 @@ mod concurrency_tests {
                 }],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2839,7 +2779,6 @@ mod concurrency_tests {
                 }],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2882,7 +2821,6 @@ mod concurrency_tests {
                 statements: vec![],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2906,7 +2844,6 @@ mod concurrency_tests {
                 statements: vec![],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2933,7 +2870,6 @@ mod concurrency_tests {
                 statements: vec![],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -2957,7 +2893,6 @@ mod concurrency_tests {
                 statements: vec![],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -3063,7 +2998,6 @@ mod concurrency_tests {
                 statements: vec![route_call],
                 location: loc(),
             },
-            is_start: true,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -3092,7 +3026,6 @@ mod concurrency_tests {
                 }],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -3209,7 +3142,6 @@ mod concurrency_tests {
                 statements: vec![route_call],
                 location: loc(),
             },
-            is_start: true,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -3304,7 +3236,6 @@ mod concurrency_tests {
                 }],
                 location: loc(),
             },
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -3392,7 +3323,6 @@ mod concurrency_tests {
                 statements: vec![route_call],
                 location: loc(),
             },
-            is_start: true,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -3481,7 +3411,7 @@ mod literal_rule_tests {
         }
     }
 
-    fn function(name: &str, statements: Vec<HirStatement>, is_start: bool) -> HirFunction {
+    fn function(name: &str, statements: Vec<HirStatement>) -> HirFunction {
         HirFunction {
             name: name.to_string(),
             parameters: vec![],
@@ -3490,7 +3420,6 @@ mod literal_rule_tests {
                 statements,
                 location: loc(),
             },
-            is_start,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -3500,9 +3429,9 @@ mod literal_rule_tests {
     fn program(statements: Vec<HirStatement>) -> HirProgram {
         HirProgram {
             strip_checks: false,
-            functions: vec![function("tick", vec![], false)],
+            functions: vec![function("tick", vec![])],
             classes: vec![],
-            start_function: Some(function("__start", statements, true)),
+            start_function: Some(function("__start", statements)),
             imports: vec![],
             tests: vec![],
             state: None,

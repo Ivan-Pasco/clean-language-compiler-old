@@ -252,27 +252,6 @@ impl HirBuilder {
                     }
                 }
             }
-            HirExpression::StaticMethodCall { arguments, .. } => {
-                for arg in arguments.iter_mut() {
-                    Self::rewrite_call_arg_concats_in_expression(arg);
-                    if Self::is_provably_string_concat_chain(arg) {
-                        let owned = std::mem::replace(arg, Self::placeholder_void_expression());
-                        *arg = Self::fold_concat_chain_to_transient_calls(owned);
-                    }
-                }
-            }
-            HirExpression::Constructor { arguments, .. } => {
-                // Constructor arguments become field values on the newly
-                // built instance and outlive the call. Do NOT route
-                // concat chains through the transient arena here — the
-                // failure mode is identical to list.push (see MethodCall
-                // arm): the instance holds a pointer that dangles at
-                // the next scope reset. Still recurse to catch nested
-                // consumers whose *arguments* are safe.
-                for arg in arguments.iter_mut() {
-                    Self::rewrite_call_arg_concats_in_expression(arg);
-                }
-            }
             HirExpression::Index { array, index, .. } => {
                 // `list[idx + "x"]` — the index value is consumed by the
                 // subscript operation; same lifetime guarantee as a
@@ -368,7 +347,7 @@ impl HirBuilder {
         matches!(
             expr,
             HirExpression::BinaryOp {
-                op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                op: HirBinaryOp::Add,
                 ..
             }
         )
@@ -412,7 +391,7 @@ impl HirBuilder {
         match expr {
             HirExpression::BinaryOp {
                 left,
-                op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                op: HirBinaryOp::Add,
                 right,
                 ..
             } => {
@@ -447,7 +426,7 @@ impl HirBuilder {
         match expr {
             HirExpression::BinaryOp {
                 left,
-                op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                op: HirBinaryOp::Add,
                 right,
                 location,
             } => {

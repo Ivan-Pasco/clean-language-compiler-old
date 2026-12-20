@@ -193,9 +193,7 @@ fn collect_bare_names(expr: &HirExpression, out: &mut Vec<(String, SourceLocatio
             collect_bare_names(right, out);
         }
         HirExpression::UnaryOp { operand, .. } => collect_bare_names(operand, out),
-        HirExpression::Constructor { arguments, .. }
-        | HirExpression::NamespaceCall { arguments, .. }
-        | HirExpression::StaticMethodCall { arguments, .. }
+        HirExpression::NamespaceCall { arguments, .. }
         | HirExpression::BaseCall { arguments, .. } => {
             for arg in arguments {
                 collect_bare_names(arg, out);

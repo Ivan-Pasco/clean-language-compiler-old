@@ -7,10 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use super::{
-    FrameworkBlock, FrameworkPlugin, PluginCompletionItem, PluginDiagnostic, PluginHoverInfo,
-    PluginLspContext,
-};
+use super::{FrameworkBlock, FrameworkPlugin};
 use crate::ast::SourceLocation;
 use crate::plugins::plugin_abi::{BridgeFunction, PluginManifest};
 
@@ -69,13 +66,6 @@ pub enum PluginError {
     /// `html:` block without `var=`): they would never run (SEM028).
     CodeAfterReturningBlock {
         block_name: String,
-        location: Option<SourceLocation>,
-    },
-    /// Parse error in DSL content
-    ParseError {
-        message: String,
-        line: usize,
-        column: usize,
         location: Option<SourceLocation>,
     },
 }
@@ -223,22 +213,6 @@ impl fmt::Display for PluginError {
                 }
                 Ok(())
             }
-            PluginError::ParseError {
-                message,
-                line,
-                column,
-                location,
-            } => {
-                write!(
-                    f,
-                    "Parse error in DSL content at {}:{}: {}",
-                    line, column, message
-                )?;
-                if let Some(loc) = location {
-                    write!(f, " (block at {})", loc)?;
-                }
-                Ok(())
-            }
         }
     }
 }
@@ -328,22 +302,6 @@ fn snake_to_camel(s: &str) -> String {
 }
 
 impl PluginRegistry {
-    /// Create a new empty plugin registry
-    #[deprecated(note = "Use PluginRegistry::builder() instead")]
-    pub fn new() -> Self {
-        #[allow(deprecated)]
-        Self {
-            handlers: HashMap::new(),
-            expression_handlers: HashMap::new(),
-            registered_plugins: Vec::new(),
-            plugins: Vec::new(),
-            bridge_functions: Vec::new(),
-            manifests: IndexMap::new(),
-            plugin_permissions: HashMap::new(),
-            build_state: super::new_build_state(),
-        }
-    }
-
     /// Create a builder for constructing an immutable plugin registry
     ///
     /// # Example
@@ -527,6 +485,7 @@ impl PluginRegistry {
     }
 
     /// Check if a function name is a bridge function
+    #[cfg(test)]
     pub fn is_bridge_function(&self, name: &str) -> bool {
         self.bridge_functions.iter().any(|f| f.name == name)
     }
@@ -1148,117 +1107,6 @@ impl PluginRegistry {
         }
         crate::parser::fragment::register_fragment_block_header_attributes(&attributes);
         attributes
-    }
-
-    /// Get completions for a specific block type
-    ///
-    /// Delegates to the plugin that handles the given block type.
-    ///
-    /// # Arguments
-    /// * `block_name` - The block type (e.g., "endpoints")
-    /// * `ctx` - Context about the current editing position
-    ///
-    /// # Returns
-    /// List of completion items, or empty if no plugin handles the block
-    pub fn get_completions(
-        &self,
-        block_name: &str,
-        ctx: &PluginLspContext,
-    ) -> Vec<PluginCompletionItem> {
-        if let Some(plugin) = self.handlers.get(block_name) {
-            plugin.get_completions(ctx)
-        } else {
-            Vec::new()
-        }
-    }
-
-    /// Get completions for all plugins (for top-level completion)
-    ///
-    /// Returns block-level completions (the block names themselves).
-    ///
-    /// # Returns
-    /// Completion items for all registered block types
-    pub fn get_block_completions(&self) -> Vec<PluginCompletionItem> {
-        let mut completions = Vec::new();
-        let mut seen_plugins = std::collections::HashSet::new();
-
-        for (block_name, plugin) in &self.handlers {
-            if seen_plugins.insert(plugin.name()) {
-                completions.push(PluginCompletionItem {
-                    label: format!("{}:", block_name),
-                    kind: super::PluginCompletionKind::Keyword,
-                    detail: Some(format!("Plugin: {}", plugin.name())),
-                    documentation: Some(plugin.description().to_string()),
-                    insert_text: Some(format!("{}:\n\t${{1:content}}", block_name)),
-                    is_snippet: true,
-                });
-            }
-        }
-
-        completions
-    }
-
-    /// Get hover information for a keyword
-    ///
-    /// First checks if the keyword is a block name, then delegates to plugins.
-    ///
-    /// # Arguments
-    /// * `keyword` - The word being hovered over
-    /// * `block_name` - Optional: the block type context
-    ///
-    /// # Returns
-    /// Hover information if found
-    pub fn get_hover_info(
-        &self,
-        keyword: &str,
-        block_name: Option<&str>,
-    ) -> Option<PluginHoverInfo> {
-        // Check if hovering over a block name
-        if let Some(plugin) = self.handlers.get(keyword) {
-            return Some(PluginHoverInfo {
-                content: format!(
-                    "**{}:** Block\n\n{}\n\n*Plugin: {} v{}*",
-                    keyword,
-                    plugin.description(),
-                    plugin.name(),
-                    plugin.version()
-                ),
-            });
-        }
-
-        // If we're inside a block, delegate to that plugin
-        if let Some(block) = block_name {
-            if let Some(plugin) = self.handlers.get(block) {
-                return plugin.get_hover_info(keyword);
-            }
-        }
-
-        // Try all plugins (for keywords that might appear outside their blocks)
-        for plugin in self.handlers.values() {
-            if let Some(info) = plugin.get_hover_info(keyword) {
-                return Some(info);
-            }
-        }
-
-        None
-    }
-
-    /// Get diagnostics for a block's content
-    ///
-    /// Delegates to the plugin that handles the given block type.
-    ///
-    /// # Arguments
-    /// * `block_name` - The block type (e.g., "endpoints")
-    /// * `content` - The content inside the block
-    ///
-    /// # Returns
-    /// List of diagnostics (errors, warnings, etc.)
-    pub fn get_diagnostics(&self, block_name: &str, content: &str) -> Vec<PluginDiagnostic> {
-        if let Some(plugin) = self.handlers.get(block_name) {
-            plugin.get_diagnostics(content)
-        } else {
-            Vec::new()
-        }
     }
 }
 

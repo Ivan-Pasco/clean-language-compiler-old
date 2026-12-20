@@ -179,7 +179,6 @@ impl MirBuilder {
             context.function.blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: Some(format!("{label}_{suffix}")),
                     instructions: Vec::new(),
                     terminator: MirTerminator::Unreachable,
@@ -344,7 +343,6 @@ impl MirBuilder {
             context.function.blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: Some(label.to_string()),
                     instructions: Vec::new(),
                     terminator: MirTerminator::Unreachable,
@@ -1541,7 +1539,6 @@ impl MirBuilder {
             context.function.blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: Some(label.to_string()),
                     instructions: Vec::new(),
                     terminator: MirTerminator::Unreachable,

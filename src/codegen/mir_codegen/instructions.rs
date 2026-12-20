@@ -644,7 +644,7 @@ impl MirCodeGenerator<'_> {
                 }
             }
 
-            MirOperation::Alloca { size, alignment: _ } => {
+            MirOperation::Alloca { size } => {
                 debug_mir!(size = ?size, "Processing Alloca - converting to __malloc call");
 
                 // Heap memory from the module's own allocator:
@@ -774,7 +774,6 @@ impl MirCodeGenerator<'_> {
                                 global_id
                             ),
                             None,
-                            crate::error::ErrorType::Codegen,
                             Some(instruction.location.clone()),
                         )),
                     });
@@ -817,7 +816,6 @@ impl MirCodeGenerator<'_> {
                                 global_id
                             ),
                             None,
-                            crate::error::ErrorType::Codegen,
                             Some(instruction.location.clone()),
                         )),
                     });
@@ -1064,7 +1062,6 @@ impl MirCodeGenerator<'_> {
                         context: Box::new(crate::error::ErrorContext::new(
                             format!("Print function '{}' not found in function map", print_func_name),
                             None,
-                            crate::error::ErrorType::Codegen,
                             Some(instruction.location.clone()),
                         )),
                     })?;
@@ -1586,7 +1583,6 @@ impl MirCodeGenerator<'_> {
                                         function_name, symbol_id.0
                                     ),
                                     help,
-                                    crate::error::ErrorType::Codegen,
                                     Some(instruction.location.clone()),
                                 )),
                             });
@@ -1601,7 +1597,6 @@ impl MirCodeGenerator<'_> {
                                     symbol_id.0
                                 ),
                                 None,
-                                crate::error::ErrorType::Codegen,
                                 Some(instruction.location.clone()),
                             )),
                         });
@@ -1704,7 +1699,6 @@ impl MirCodeGenerator<'_> {
                             context: Box::new(crate::error::ErrorContext::new(
                                 format!("Function '{}' not found in function map", name),
                                 help,
-                                crate::error::ErrorType::Codegen,
                                 Some(instruction.location.clone()),
                             )),
                         });
@@ -1715,7 +1709,6 @@ impl MirCodeGenerator<'_> {
                         context: Box::new(crate::error::ErrorContext::new(
                             "Indirect function calls not yet supported",
                             None,
-                            crate::error::ErrorType::Codegen,
                             Some(instruction.location.clone()),
                         )),
                     });
@@ -2472,7 +2465,6 @@ impl MirCodeGenerator<'_> {
             context: Box::new(crate::error::ErrorContext::new(
                 "CallVirtual without a receiver argument".to_string(),
                 None,
-                crate::error::ErrorType::Codegen,
                 Some(instruction.location.clone()),
             )),
         })?;
@@ -2649,7 +2641,6 @@ impl MirCodeGenerator<'_> {
                             method_sym.0
                         ),
                         None,
-                        crate::error::ErrorType::Codegen,
                         Some(instruction.location.clone()),
                     )),
                 });
@@ -3850,7 +3841,6 @@ impl MirCodeGenerator<'_> {
                 context: Box::new(crate::error::ErrorContext::new(
                     "__malloc function not found in function_map".to_string(),
                     None,
-                    crate::error::ErrorType::Codegen,
                     location.cloned(),
                 )),
             })

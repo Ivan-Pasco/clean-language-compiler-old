@@ -206,7 +206,6 @@ pub(crate) fn contract5_lint_json(source: &str, file_path: &str) -> Vec<serde_js
                 plugin_name,
                 diagnostics,
                 invalid_summary,
-                raw_json: _,
             } => {
                 for d in diagnostics {
                     entries.push(serde_json::json!({
@@ -275,7 +274,6 @@ pub(crate) fn run_contract5_lint(source: &str, file_path: &str) {
                         plugin_name,
                         diagnostics,
                         invalid_summary,
-                        raw_json: _,
                     } => {
                         for d in diagnostics {
                             render_lint_diagnostic(plugin_name, d);

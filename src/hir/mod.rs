@@ -8,7 +8,6 @@
 //! - Provides a clean interface for later stages
 
 use crate::ast::{SourceLocation, Value};
-use crate::error::CompilerError;
 // HashMap import removed - not needed in HIR definitions
 
 pub mod capability_defaults;
@@ -117,7 +116,6 @@ pub struct HirFunction {
     pub parameters: Vec<HirParameter>,
     pub return_type: Option<HirType>,
     pub body: HirBlock,
-    pub is_start: bool,
     /// True when declared outside a `public:` sub-section of a `functions:` block.
     /// Private functions may not be called from importing modules (SEM005).
     pub is_private: bool,
@@ -263,9 +261,6 @@ impl HirType {
 #[derive(Debug, Clone)]
 pub struct HirClass {
     pub name: String,
-    /// Generic type parameters declared on the class (e.g. `class Stack<T>`).
-    /// Matches the `type_parameters` field on the AST `Class` node.
-    pub type_parameters: Vec<String>,
     pub parent: Option<String>,
     pub fields: Vec<HirField>,
     pub constructor: Option<HirConstructor>,
@@ -359,7 +354,6 @@ pub struct HirImport {
 #[derive(Debug, Clone)]
 pub struct HirTest {
     pub name: String,
-    pub description: Option<String>,
     pub body: HirBlock,
     /// An endpoint test (`test "name"` + request + checks). The compiler checks
     /// its form but `cln test` does not run it (12-testing.md).
@@ -601,26 +595,10 @@ pub enum HirExpression {
         location: SourceLocation,
     },
 
-    /// Constructor call (explicit)
-    Constructor {
-        class_name: String,
-        arguments: Vec<HirExpression>,
-        location: SourceLocation,
-    },
-
     /// Namespace function call (e.g., math.sin, string.length)
     NamespaceCall {
         namespace: String,
         function: String,
-        arguments: Vec<HirExpression>,
-        location: SourceLocation,
-    },
-
-    /// Static method call (e.g., Math.abs, compare.integer.greaterThan)
-    StaticMethodCall {
-        namespace: Vec<String>, // Empty for two-level, ["compare"] for three-level
-        class_name: String,
-        method: String,
         arguments: Vec<HirExpression>,
         location: SourceLocation,
     },
@@ -711,9 +689,6 @@ pub enum HirBinaryOp {
     // BOOK: null-coalescing - Null coalescing operator
     // Usage: value default fallback (returns fallback if value is null)
     NullCoalesce,
-
-    // String operations (desugared)
-    StringConcat,
 }
 
 /// HIR Unary operators
@@ -738,9 +713,7 @@ impl HirExpression {
             HirExpression::FieldAccess { location, .. } => location,
             HirExpression::Index { location, .. } => location,
             HirExpression::Array { location, .. } => location,
-            HirExpression::Constructor { location, .. } => location,
             HirExpression::NamespaceCall { location, .. } => location,
-            HirExpression::StaticMethodCall { location, .. } => location,
             HirExpression::OnError { location, .. } => location,
             HirExpression::Conditional { location, .. } => location,
             HirExpression::BaseCall { location, .. } => location,
@@ -754,6 +727,4 @@ impl HirExpression {
 #[derive(Debug, Clone)]
 pub struct HirValidationResult {
     pub hir: HirProgram,
-    pub warnings: Vec<CompilerError>,
-    pub type_inference_count: usize,
 }

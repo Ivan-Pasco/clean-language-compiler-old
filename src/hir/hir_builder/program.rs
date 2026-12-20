@@ -40,8 +40,6 @@ impl HirBuilder {
         // `validator` blocks become classes (libraries/validator.md).
         self.validator_fields = super::validator_gen::expand(&mut program)?;
         super::later_cps::transform_program(&mut program)?;
-        // Enforce the spec-mandated section ordering before any other processing.
-        Self::validate_section_order(&program)?;
         let strip_checks = self.resolve_build_setting(&program)? || self.release_mode;
         self.collect_file_constants(&program)?;
         self.collect_automatic_constructors(&program)?;
@@ -87,17 +85,6 @@ impl HirBuilder {
         // Process top-level statements
         for statement in &program.statements {
             match statement {
-                Statement::Import {
-                    imports: import_list,
-                    location,
-                } => {
-                    let loc = location.clone().unwrap_or_default();
-                    imports.extend(
-                        import_list
-                            .iter()
-                            .filter_map(|item| Self::build_import(item, &loc)),
-                    );
-                }
                 // A `validator` block became its class before the build
                 // (`super::validator_gen`).
                 Statement::ValidatorDeclaration { .. } => {}
@@ -257,7 +244,6 @@ impl HirBuilder {
                     };
                     tests.push(HirTest {
                         name,
-                        description: test_case.description.clone(),
                         body,
                         is_endpoint: false,
                         location: test_loc,
@@ -271,7 +257,6 @@ impl HirBuilder {
                         .unwrap_or_else(|| format!("test_{idx}"));
                     tests.push(HirTest {
                         name,
-                        description: test_case.description.clone(),
                         body,
                         is_endpoint: false,
                         location: test_loc,
@@ -372,7 +357,6 @@ impl HirBuilder {
                     statements: Vec::new(),
                     location: SourceLocation::default(),
                 },
-                is_start: true,
                 is_private: false,
                 owner_screen: None,
                 location: SourceLocation::default(),
@@ -417,10 +401,6 @@ impl HirBuilder {
             location: program.location.unwrap_or_default(),
         };
 
-        Ok(HirValidationResult {
-            hir: hir_program,
-            warnings: self.warnings.clone(),
-            type_inference_count: self.type_inference_counter,
-        })
+        Ok(HirValidationResult { hir: hir_program })
     }
 }

@@ -24,8 +24,6 @@ pub struct EnforcementResult {
 pub struct EnforcementDiagnostic {
     pub message: String,
     pub suggestion: String,
-    pub file_path: String,
-    pub line: Option<usize>,
     pub plugin: String,
 }
 
@@ -41,7 +39,7 @@ pub fn enforce_rules(
     };
 
     for (plugin_name, rules) in enforcement_rules {
-        check_restricted_functions(program, file_path, plugin_name, rules, &mut result);
+        check_restricted_functions(program, plugin_name, rules, &mut result);
         check_required_blocks(program, file_path, plugin_name, rules, &mut result);
         check_block_folder_rules(program, file_path, plugin_name, rules, &mut result);
     }
@@ -52,7 +50,6 @@ pub fn enforce_rules(
 /// Check for calls to restricted functions in the AST
 fn check_restricted_functions(
     program: &Program,
-    file_path: &str,
     plugin_name: &str,
     rules: &PluginEnforcement,
     result: &mut EnforcementResult,
@@ -76,8 +73,6 @@ fn check_restricted_functions(
                     restricted.message.clone()
                 },
                 suggestion: format!("Use '{}' instead", restricted.use_instead),
-                file_path: file_path.to_string(),
-                line: None,
                 plugin: plugin_name.to_string(),
             };
             if rules.severity == "error" {
@@ -113,8 +108,6 @@ fn check_required_blocks(
                         required.message.clone()
                     },
                     suggestion: format!("Add a '{}:' block to this file", required.block),
-                    file_path: file_path.to_string(),
-                    line: None,
                     plugin: plugin_name.to_string(),
                 };
                 if rules.severity == "error" {
@@ -154,8 +147,6 @@ fn check_block_folder_rules(
                         rule.message.clone()
                     },
                     suggestion: format!("Move this file to one of: {}", rule.allowed_in.join(", ")),
-                    file_path: file_path.to_string(),
-                    line: None,
                     plugin: plugin_name.to_string(),
                 };
                 if rules.severity == "error" {
@@ -465,7 +456,7 @@ fn collect_call_names_from_statement(stmt: &Statement, names: &mut Vec<String>) 
             }
             collect_call_names_from_statements(body, names);
         }
-        Statement::Test { body, .. } | Statement::StandaloneErrorHandler { body, .. } => {
+        Statement::StandaloneErrorHandler { body, .. } => {
             collect_call_names_from_statements(body, names)
         }
         Statement::Expression { expr, .. } => collect_call_names_from_expr(expr, names),
@@ -497,7 +488,6 @@ fn collect_call_names_from_statement(stmt: &Statement, names: &mut Vec<String>) 
         // checked when its own plugin expands it.
         Statement::FrameworkBlock { .. }
         | Statement::ValidatorDeclaration { .. }
-        | Statement::Import { .. }
         | Statement::Break { .. }
         | Statement::BuildBlock { .. }
         | Statement::ErrorRegionStart { .. }
@@ -644,9 +634,7 @@ fn collect_call_names_from_expr(expr: &Expression, names: &mut Vec<String>) {
             collect_call_names_from_expr(object, names);
             collect_call_names_from_exprs(arguments, names);
         }
-        Expression::StaticMethodCall { arguments, .. }
-        | Expression::ObjectCreation { arguments, .. }
-        | Expression::BaseCall { arguments, .. } => collect_call_names_from_exprs(arguments, names),
+        Expression::BaseCall { arguments, .. } => collect_call_names_from_exprs(arguments, names),
         Expression::ListLiteral(elements) => collect_call_names_from_exprs(elements, names),
         Expression::Binary(left, _, right, ..) | Expression::ListAccess(left, right) => {
             collect_call_names_from_expr(left, names);

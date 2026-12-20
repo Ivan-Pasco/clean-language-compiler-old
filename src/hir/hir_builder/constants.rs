@@ -260,55 +260,6 @@ impl HirBuilder {
         Ok(strip_checks)
     }
 
-    /// Validate that the five core program sections appear in the required order:
-    /// import → start → state → class → functions.
-    ///
-    /// Auxiliary items (watch, screen, framework, apply, private) are exempt from
-    /// this ordering rule, as defined by foundation/spec/grammar.ebnf §6 "TOP-LEVEL DECLARATIONS".
-    ///
-    /// Returns `Err` with a descriptive `CompilerError` if a core section appears
-    /// before a section that is supposed to precede it.
-    pub(super) fn validate_section_order(program: &Program) -> Result<(), CompilerError> {
-        /// Numeric rank for the five ordered sections.  Auxiliary sections
-        /// return `None` and are skipped during the scan.
-        fn section_rank(stmt: &Statement) -> Option<(u8, &'static str, Option<SourceLocation>)> {
-            match stmt {
-                Statement::Import { location, .. } => Some((0, "import", location.clone())),
-                // Auxiliary — exempt from ordering.
-                Statement::ScreenBlockStmt { .. } | Statement::FrameworkBlock { .. } => None,
-                _ => None,
-            }
-        }
-
-        let mut highest_rank_seen: i8 = -1;
-        let mut highest_name_seen: &'static str = "";
-
-        for stmt in &program.statements {
-            if let Some((rank, name, loc)) = section_rank(stmt) {
-                if (rank as i8) < highest_rank_seen {
-                    // This section appears after a section with a higher rank — violation.
-                    let order_str = "import → start → state → class → functions";
-                    return Err(CompilerError::syntax_error(
-                        format!(
-                            "'{name}' section must appear before '{highest_name_seen}' section \
-                             (spec requires: {order_str})"
-                        ),
-                        Some(format!(
-                            "Move the '{name}:' block so it appears before '{highest_name_seen}:'"
-                        )),
-                        loc,
-                    ));
-                }
-                if (rank as i8) > highest_rank_seen {
-                    highest_rank_seen = rank as i8;
-                    highest_name_seen = name;
-                }
-            }
-        }
-
-        Ok(())
-    }
-
     /// A state initializer the WASM global section can hold directly: a
     /// numeric, boolean or string literal (strings point into the data section).
     pub(super) fn is_constant_state_initializer(init: &Expression) -> bool {

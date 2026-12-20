@@ -53,16 +53,6 @@ impl HirBuilder {
         while stmt_idx < statements.len() {
             let stmt = &statements[stmt_idx];
 
-            // Validate that imports do not appear inside nested scopes.
-            // Apply blocks (type, constant, function, method) are valid inside function bodies per the spec
-            // (grammar.ebnf line ~426: statement includes apply_block).
-            if let Statement::Import { location, .. } = stmt {
-                let loc = location.clone().unwrap_or_default();
-                return Err(CompilerError::validation_error_with_code(
-                    "import statements must appear at the top level of a program, not inside a function or block",
-                    loc, "SYN002"));
-            }
-
             // Special handling for TypeApplyBlock - expand into multiple statements
             if let Statement::TypeApplyBlock {
                 type_,
@@ -552,12 +542,6 @@ impl HirBuilder {
                 function,
                 ..
             } => namespace == "process" && function == "exit",
-            Expression::StaticMethodCall {
-                namespace,
-                class_name,
-                method,
-                ..
-            } => namespace.is_empty() && class_name == "process" && method == "exit",
             Expression::MethodCall { object, method, .. } => {
                 method == "exit"
                     && matches!(&**object, Expression::Variable(name) if name == "process")
@@ -1043,10 +1027,8 @@ impl HirBuilder {
             Statement::If { .. } => "'if'",
             Statement::Iterate { .. } | Statement::RangeIterate { .. } => "'iterate'",
             Statement::While { .. } => "'while'",
-            Statement::Test { .. } => "A 'test' block (tests belong in a 'tests:' block)",
             Statement::Expression { .. } => "An expression statement",
             Statement::Error { .. } => "'error(...)'",
-            Statement::Import { .. } => "An 'import:' block",
             Statement::LaterAssignment { .. } => "'later'",
             Statement::Background { .. } => "'background'",
             Statement::OnErrorBlock { .. }

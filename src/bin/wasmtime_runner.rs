@@ -1,5 +1,4 @@
 #![allow(clippy::uninlined_format_args)]
-#![allow(deprecated)]
 
 use std::env;
 use std::fs;

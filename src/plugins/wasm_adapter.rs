@@ -33,10 +33,6 @@ pub struct WasmPluginAdapter {
     expression_patterns_cache: Vec<String>,
     /// Cached name string
     name_cache: &'static str,
-    /// Cached version string
-    version_cache: &'static str,
-    /// Cached description string
-    description_cache: &'static str,
     /// v1 linker — set up once, reused across all v1 calls. The Linker is
     /// bound to the Engine (not the Store), so it can be shared across
     /// multiple Store/Instance pairs.
@@ -57,9 +53,6 @@ pub struct WasmPluginAdapter {
     /// plugin cannot accidentally re-use a handle from a prior call even if
     /// it stored the old ctx in its `_build_state_set` keystore.
     next_ctx_counter: AtomicI32,
-    /// Keywords from the plugin's `[exports].get_keywords` export, read on
-    /// first use.
-    keywords_cache: std::sync::OnceLock<&'static [&'static str]>,
 }
 
 /// Strings interned for the process lifetime; see `intern_str`.
@@ -237,8 +230,6 @@ impl WasmPluginAdapter {
         // so a long-running process (language server, MCP server) that
         // loads the same plugins again does not leak a fresh copy each time.
         let name_cache = intern_str(&name);
-        let version_cache = intern_str(&manifest.plugin.version);
-        let description_cache = intern_str(&manifest.plugin.description);
         let handles_cache = intern_str_list(&manifest.handles.blocks);
 
         // Expression patterns come exclusively from the plugin's
@@ -291,14 +282,11 @@ impl WasmPluginAdapter {
             handles_cache,
             expression_patterns_cache,
             name_cache,
-            version_cache,
-            description_cache,
             linker,
             typed_emission_linker: std::sync::OnceLock::new(),
             lint_linker: std::sync::OnceLock::new(),
             build_state: crate::plugins::new_build_state(),
             next_ctx_counter: AtomicI32::new(1),
-            keywords_cache: std::sync::OnceLock::new(),
         })
     }
 
@@ -622,56 +610,6 @@ impl WasmPluginAdapter {
                 .map_err(|e| anyhow!("{}", describe_plugin_trap_with_oom(&e, &what, None)))?;
         }
         Ok((!message.is_empty()).then_some(message))
-    }
-
-    /// Call the plugin's `[exports].get_keywords` export, `() -> string`,
-    /// which returns a JSON array of keyword strings
-    /// (plugin-contract.md §1.1). Empty when the plugin declares none.
-    fn call_get_keywords(&self) -> Result<Vec<String>> {
-        let Some(export_name) = self.manifest.exports.get_keywords.as_deref() else {
-            return Ok(Vec::new());
-        };
-        let what = "get_keywords";
-        let mut json = String::new();
-        let mut run = |store: &mut Store<PluginState>,
-                       instance: &wasmtime::Instance,
-                       memory: &Memory|
-         -> Result<wasmtime::Result<i32>> {
-            let get_keywords: TypedFunc<(), i32> = instance
-                .get_typed_func(&mut *store, export_name)
-                .map_err(|e| {
-                    anyhow!(
-                        "plugin `{}` declares [exports].get_keywords = \"{}\" but does not \
-                         export it as () -> string: {}",
-                        self.name,
-                        export_name,
-                        e
-                    )
-                })?;
-            let result = get_keywords.call(&mut *store, ());
-            if let Ok(ptr) = result {
-                let bytes = self.read_result(store, memory, ptr)?;
-                json = String::from_utf8_lossy(&bytes).into_owned();
-            }
-            Ok(result.map(|_| 0))
-        };
-        if self.manifest.opts_into_typed_emission() {
-            let arena = crate::plugins::typed_emission::EmitArena::new(self.next_ctx_handle());
-            self.run_typed_call(what, arena, run)?;
-        } else {
-            let mut store = self.create_store();
-            let (instance, memory) = self.instantiate(&mut store, &self.linker, what)?;
-            run(&mut store, &instance, &memory)?
-                .map_err(|e| anyhow!("{}", describe_plugin_trap(&e, what)))?;
-        }
-        serde_json::from_str(&json).map_err(|e| {
-            anyhow!(
-                "plugin `{}` get_keywords did not return a JSON array of strings: {} — raw: {}",
-                self.name,
-                e,
-                diagnostic_prefix(&json)
-            )
-        })
     }
 
     /// Plugin Contracts v3 typed expansion. Called when
@@ -3934,14 +3872,6 @@ impl FrameworkPlugin for WasmPluginAdapter {
             })
     }
 
-    fn version(&self) -> &'static str {
-        self.version_cache
-    }
-
-    fn description(&self) -> &'static str {
-        self.description_cache
-    }
-
     fn expression_patterns(&self) -> &[String] {
         &self.expression_patterns_cache
     }
@@ -3952,22 +3882,6 @@ impl FrameworkPlugin for WasmPluginAdapter {
             .get(block_name)
             .map(|config| config.attributes.as_slice())
             .unwrap_or(&[])
-    }
-
-    fn get_keywords(&self) -> &'static [&'static str] {
-        self.keywords_cache
-            .get_or_init(|| match self.call_get_keywords() {
-                Ok(keywords) => intern_str_list(&keywords),
-                Err(e) => {
-                    tracing::warn!(
-                        target: "compiler::plugins",
-                        plugin = %self.name,
-                        error = %e,
-                        "plugin get_keywords failed; the plugin contributes no keywords"
-                    );
-                    &[]
-                }
-            })
     }
 
     fn assemble(
@@ -5355,29 +5269,6 @@ mod tests {
         );
         let err = adapter.validate(&probe_block()).unwrap_err().to_string();
         assert!(err.contains("null string pointer"), "{}", err);
-    }
-
-    /// `[exports].get_keywords` reaches the plugin's export, which returns a
-    /// JSON array of keywords.
-    #[test]
-    fn get_keywords_reads_the_plugin_export() {
-        let wat = r#"
-            (module
-              (memory (export "memory") 1)
-              (data (i32.const 2048) "\0d\00\00\00[\22one\22,\22two\22]")
-              (func (export "expand") (param i32 i32 i32) (result i32)
-                i32.const 2048)
-              (func (export "get_keywords") (result i32)
-                i32.const 2048))
-        "#;
-        let adapter = v1_adapter(
-            "keywords.probe",
-            "expand = \"expand\"\nget_keywords = \"get_keywords\"",
-            wat,
-        );
-        assert_eq!(adapter.get_keywords(), &["one", "two"]);
-        let without = v1_adapter("keywords.none", "expand = \"expand\"", wat);
-        assert!(without.get_keywords().is_empty());
     }
 
     /// `string_repeat` builds its result in plugin memory; a result past the

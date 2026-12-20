@@ -10,10 +10,9 @@
 
 #[allow(unused_imports)]
 use clean_language_compiler::{
-    any_probe_flag_active, compile, compile_for_plugin, compile_multi_file_client_mode,
-    compile_multi_file_release, compile_multi_file_with_memory_tier,
-    compile_with_external_plugins_and_opt_level, compile_with_file, compile_with_plugins,
-    compile_with_plugins_and_opt_level, compile_with_target, diagnose_source,
+    any_probe_flag_active, compile, compile_multi_file_client_mode, compile_multi_file_release,
+    compile_multi_file_with_memory_tier, compile_with_external_plugins_and_opt_level,
+    compile_with_file, compile_with_plugins, compile_with_plugins_and_opt_level, diagnose_source,
     discover_callback_contracts, discover_plugin_dirs, discover_plugin_manifests,
     emit_bridge_probes_override, emit_heap_probes_override, extract_plugins, lint_source,
     parse_to_ast, plugin_abi_version_override, plugin_override_dir, render_warning,
@@ -21,8 +20,8 @@ use clean_language_compiler::{
     set_emit_heap_probes_override, set_heap_probe_callsites, set_plugin_abi_version_override,
     set_plugin_overrides, set_target_host_class_override, take_heap_probe_callsites,
     target_host_class_override, target_to_host_class, tests_included, type_check_project,
-    type_check_with_external_plugins, with_tests, CompilationTarget, MemoryTier, SourceDiagnostics,
-    TypeCheckResult, VERSION,
+    type_check_with_external_plugins, with_tests, MemoryTier, SourceDiagnostics, TypeCheckResult,
+    VERSION,
 };
 
 #[test]
@@ -41,10 +40,6 @@ fn parse_to_ast_from_the_crate_root_reads_the_start_block() {
 
 #[test]
 fn build_targets_and_memory_tiers_keep_their_names() {
-    assert_eq!(
-        CompilationTarget::from_str("plugin"),
-        Some(CompilationTarget::Plugin)
-    );
     assert_eq!(MemoryTier::from_str("canvas"), Some(MemoryTier::Canvas));
     assert_eq!(MemoryTier::default_for_target("native"), MemoryTier::Heavy);
     assert_eq!(target_to_host_class("browser"), Some("browser"));

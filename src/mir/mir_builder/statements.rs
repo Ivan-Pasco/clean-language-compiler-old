@@ -1115,7 +1115,6 @@ impl MirBuilder {
                 context.function.blocks.insert(
                     continue_block_id,
                     MirBasicBlock {
-                        id: continue_block_id,
                         label: Some("continue".to_string()),
                         instructions: Vec::new(),
                         terminator: MirTerminator::Unreachable, // Will be replaced
@@ -1149,7 +1148,6 @@ impl MirBuilder {
                 context.function.blocks.insert(
                     then_block_id,
                     MirBasicBlock {
-                        id: then_block_id,
                         label: Some("then".to_string()),
                         instructions: Vec::new(),
                         terminator: MirTerminator::Unreachable, // Will be replaced
@@ -1279,7 +1277,6 @@ impl MirBuilder {
                     context.function.blocks.insert(
                         else_id,
                         MirBasicBlock {
-                            id: else_id,
                             label: Some("else".to_string()),
                             instructions: Vec::new(),
                             terminator: MirTerminator::Unreachable, // Will be replaced
@@ -1503,7 +1500,6 @@ impl MirBuilder {
                     context.function.blocks.insert(
                         block_id,
                         MirBasicBlock {
-                            id: block_id,
                             label: Some(label.to_string()),
                             instructions: Vec::new(),
                             terminator: MirTerminator::Unreachable, // Will be replaced
@@ -1881,7 +1877,6 @@ impl MirBuilder {
                     context.function.blocks.insert(
                         block_id,
                         MirBasicBlock {
-                            id: block_id,
                             label: Some(label.to_string()),
                             instructions: Vec::new(),
                             terminator: MirTerminator::Unreachable, // Will be replaced
@@ -1912,7 +1907,6 @@ impl MirBuilder {
                 context.function.blocks.insert(
                     cond_block_id,
                     MirBasicBlock {
-                        id: cond_block_id,
                         label: Some("while_cond".to_string()),
                         instructions: Vec::new(),
                         terminator: MirTerminator::Unreachable,
@@ -2325,7 +2319,6 @@ impl MirBuilder {
             context.function.blocks.insert(
                 block_id,
                 MirBasicBlock {
-                    id: block_id,
                     label: Some(label.to_string()),
                     instructions: Vec::new(),
                     terminator: MirTerminator::Unreachable, // Will be replaced

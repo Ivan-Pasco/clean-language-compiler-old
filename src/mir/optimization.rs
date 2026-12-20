@@ -502,7 +502,7 @@ impl DeadCodeEliminationPass {
                     self.mark_operand_live(index, function);
                 }
             }
-            MirOperation::Alloca { size, .. } => {
+            MirOperation::Alloca { size } => {
                 self.mark_operand_live(size, function);
             }
             MirOperation::Phi { incoming } => {
@@ -822,9 +822,8 @@ mod tests {
         SourceLocation::new(1, 1, "test")
     }
 
-    fn make_block(id: BasicBlockId, terminator: MirTerminator) -> MirBasicBlock {
+    fn make_block(terminator: MirTerminator) -> MirBasicBlock {
         MirBasicBlock {
-            id,
             label: None,
             instructions: vec![],
             terminator,
@@ -869,19 +868,16 @@ mod tests {
         let mut blocks = HashMap::new();
         blocks.insert(
             b0,
-            make_block(
-                b0,
-                MirTerminator::Branch {
-                    condition: MirOperand::Constant(MirConstant::Boolean(true)),
-                    true_block: b1,
-                    false_block: b2,
-                },
-            ),
+            make_block(MirTerminator::Branch {
+                condition: MirOperand::Constant(MirConstant::Boolean(true)),
+                true_block: b1,
+                false_block: b2,
+            }),
         );
-        blocks.insert(b1, make_block(b1, MirTerminator::Jump { target: b3 }));
-        blocks.insert(b2, make_block(b2, MirTerminator::Return { value: None }));
-        blocks.insert(b3, make_block(b3, MirTerminator::Return { value: None }));
-        blocks.insert(b4, make_block(b4, MirTerminator::Return { value: None }));
+        blocks.insert(b1, make_block(MirTerminator::Jump { target: b3 }));
+        blocks.insert(b2, make_block(MirTerminator::Return { value: None }));
+        blocks.insert(b3, make_block(MirTerminator::Return { value: None }));
+        blocks.insert(b4, make_block(MirTerminator::Return { value: None }));
 
         let mut function = make_function(b0, blocks);
         let mut pass = ControlFlowSimplificationPass::new();
@@ -913,8 +909,8 @@ mod tests {
         let b1 = BasicBlockId(1);
 
         let mut blocks = HashMap::new();
-        blocks.insert(b0, make_block(b0, MirTerminator::Jump { target: b1 }));
-        blocks.insert(b1, make_block(b1, MirTerminator::Return { value: None }));
+        blocks.insert(b0, make_block(MirTerminator::Jump { target: b1 }));
+        blocks.insert(b1, make_block(MirTerminator::Return { value: None }));
 
         let mut function = make_function(b0, blocks);
         let mut pass = ControlFlowSimplificationPass::new();

@@ -1,15 +1,13 @@
 //! The library API for compiling one source text: `compile`,
-//! `compile_with_target`, `parse_to_ast`, `lint_source` and friends. Every
+//! `parse_to_ast`, `lint_source` and friends. Every
 //! entry point runs the same multi-file pipeline as `cln compile`.
 
 use crate::error::CompilerError;
 use crate::{ast, compilation, plugins};
 use crate::{
     compile_multi_file_impl, compile_multi_file_with_memory_tier, extract_plugins,
-    load_plugin_registry, plugin_abi_version_override, replace_compilation_target,
-    resolve_plugin_abi_version_for_path, set_plugin_abi_version_override,
-    set_target_host_class_override, target_host_class_override, type_check_project,
-    with_entry_file, CompilationTarget, MemoryTier,
+    load_plugin_registry, set_target_host_class_override, target_host_class_override,
+    type_check_project, with_entry_file, MemoryTier,
 };
 
 /// Compiles Clean Language source code to WebAssembly.
@@ -250,69 +248,6 @@ pub fn compile_with_external_plugins_and_opt_level(
         set_target_host_class_override(caller_host_class);
         result.map(|(wasm, _build_state)| wasm)
     })
-}
-
-/// Compiles Clean Language source code with a specific compilation target
-///
-/// This function allows specifying a compilation target to control which imports
-/// are included in the generated WASM:
-/// - `Server`: Full HTTP server imports (_req_*, _session_*, _auth_*)
-/// - `Plugin`: Minimal imports for WASM plugins (no server functions)
-/// - `Standalone`: Standard CLI/library compilation
-///
-/// Compilation runs through the `cln compile` pipeline. A `Plugin` build
-/// takes its `[bridge]` declarations and Clean Runtime ABI version from the
-/// sibling `plugin.toml`, as `cln compile --target plugin` does.
-///
-/// # Example
-/// ```ignore
-/// use clean_language_compiler::{compile_with_target, CompilationTarget};
-///
-/// // Compile plugin with minimal imports
-/// let wasm = compile_with_target(source, "plugin.cln", CompilationTarget::Plugin, 2)?;
-/// ```
-pub fn compile_with_target(
-    source: &str,
-    file_path: &str,
-    target: CompilationTarget,
-    opt_level: u8,
-) -> Result<Vec<u8>, Vec<CompilerError>> {
-    let previous_target = replace_compilation_target(Some(target));
-    let previous_abi = plugin_abi_version_override();
-    if matches!(target, CompilationTarget::Plugin) {
-        set_plugin_abi_version_override(Some(resolve_plugin_abi_version_for_path(
-            std::path::Path::new(file_path),
-        )));
-    }
-    let result = compile_with_external_plugins_and_opt_level(source, file_path, opt_level);
-    set_plugin_abi_version_override(previous_abi);
-    replace_compilation_target(previous_target);
-    result
-}
-
-/// Compiles Clean Language source code for use as a WASM plugin
-///
-/// This is a convenience function that compiles with `CompilationTarget::Plugin`,
-/// which excludes server-specific imports (_req_*, _session_*, _auth_*) to produce
-/// a minimal WASM module suitable for use as a plugin.
-///
-/// # Arguments
-/// * `source` - The Clean Language source code
-/// * `file_path` - Path for error reporting
-///
-/// # Returns
-/// * `Ok(Vec<u8>)` - Compiled WebAssembly bytes (with minimal imports)
-/// * `Err(Vec<CompilerError>)` - Compilation errors
-///
-/// # Example
-/// ```ignore
-/// use clean_language_compiler::compile_for_plugin;
-///
-/// let wasm = compile_for_plugin(source, "my_plugin.cln")?;
-/// // Result: ~67 imports instead of ~83
-/// ```
-pub fn compile_for_plugin(source: &str, file_path: &str) -> Result<Vec<u8>, Vec<CompilerError>> {
-    compile_with_target(source, file_path, CompilationTarget::Plugin, 2)
 }
 
 #[cfg(test)]

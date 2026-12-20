@@ -74,7 +74,7 @@ tests:
 
 - `[handles].blocks` lists every block name the plugin handles. If it is not empty, `[exports].expand` must name an export of `plugin.wasm`.
 - `[exports].validate` is optional. It takes the same three strings as `expand` and returns `""` when the block is fine, or an error message.
-- `[exports].get_keywords` is optional: a function with no parameters returning a JSON array of keywords for the editor.
+- The words the editor highlights and completes come from the `[language]` section of `plugin.toml`; no export provides them.
 - A plugin must have a `[lifecycle]` section; without one the loader refuses it with `PLUGIN010` ("has no [lifecycle] section").
 - **v1 and v3.** The v1 ABI above returns Clean source text. Every official `frame.*` plugin uses the v3 ABI instead: `[compatibility] expansion_version = "3.0.0"`, one export `expand_block_typed` named per block in `[blocks]`, and the program built through compiler-provided emission functions ([Typed emission](../../../spec/framework/contracts/typed-emission.md)). A plugin is all v1 or all v3. A plugin that declares a newer `expansion_version` than the compiler supports is `PLUGIN006`.
 - The plugin name is a dotted lower-case identifier. The `frame.` prefix is for the official plugins.

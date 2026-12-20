@@ -9,33 +9,26 @@ use crate::language::{
     builtin_description, builtins, expand_snippet, is_identifier_char, type_info, BuiltinFunction,
     TYPES,
 };
-use clean_language_compiler::plugins::{LanguageRegistry, PluginRegistry};
+use clean_language_compiler::plugins::LanguageRegistry;
 use ropey::Rope;
 use std::sync::Arc;
 use tower_lsp::lsp_types::*;
 
 pub struct HoverProvider {
-    /// Plugin registry for dynamic hover information (WASM plugins)
-    plugin_registry: Option<Arc<PluginRegistry>>,
-    /// Language registry for static hover information (plugin.toml definitions)
+    /// Language registry for library hover information (plugin.toml definitions)
     language_registry: Option<Arc<LanguageRegistry>>,
 }
 
 impl HoverProvider {
     pub fn new() -> Self {
         Self {
-            plugin_registry: None,
             language_registry: None,
         }
     }
 
-    /// Create a hover provider with both plugin and language registries
-    pub fn with_language_registry(
-        plugin_registry: Arc<PluginRegistry>,
-        language_registry: Arc<LanguageRegistry>,
-    ) -> Self {
+    /// Create a hover provider that knows the installed libraries
+    pub fn with_language_registry(language_registry: Arc<LanguageRegistry>) -> Self {
         Self {
-            plugin_registry: Some(plugin_registry),
             language_registry: Some(language_registry),
         }
     }
@@ -87,12 +80,7 @@ impl HoverProvider {
     fn get_hover_info(&self, word: &str, line: &str, text: &Rope) -> Option<Hover> {
         // Check different categories of language elements
 
-        // First check WASM plugins - they may provide hover for their keywords
-        if let Some(plugin_info) = self.get_plugin_hover_info(word, text) {
-            return Some(self.create_hover(plugin_info));
-        }
-
-        // Check static language registry definitions
+        // Library definitions (plugin.toml) first
         if let Some(registry_info) = self.get_registry_hover(word) {
             return Some(self.create_hover(registry_info));
         }
@@ -167,41 +155,6 @@ impl HoverProvider {
                 "**📦 {}** Function\n\n```clean\n{}\n```\n\n{}\n\n---\n📦 *Plugin: {}*",
                 word, func_info.signature, func_info.description, func_info.plugin_name
             ));
-        }
-
-        None
-    }
-
-    /// Get hover information from plugins
-    fn get_plugin_hover_info(&self, word: &str, text: &Rope) -> Option<String> {
-        let registry = self.plugin_registry.as_ref()?;
-
-        // Detect if we're inside a plugin block
-        let text_str = text.to_string();
-        let block_name = self.detect_plugin_block_context(&text_str);
-
-        // Get hover info from the registry
-        if let Some(info) = registry.get_hover_info(word, block_name.as_deref()) {
-            return Some(info.content);
-        }
-
-        None
-    }
-
-    /// Detect if we're inside a plugin block and return the block name
-    fn detect_plugin_block_context(&self, text: &str) -> Option<String> {
-        let registry = self.plugin_registry.as_ref()?;
-        let lines: Vec<&str> = text.lines().collect();
-
-        // Look for a plugin block in the document
-        for line in &lines {
-            let trimmed = line.trim();
-            if trimmed.ends_with(':') && !trimmed.starts_with('#') {
-                let block_name = trimmed.trim_end_matches(':');
-                if registry.handles(block_name) {
-                    return Some(block_name.to_string());
-                }
-            }
         }
 
         None

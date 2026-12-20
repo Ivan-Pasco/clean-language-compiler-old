@@ -1005,6 +1005,7 @@ mod tests {
             "any" => "1",
             "bytes" => "\"x\".toBytes()",
             "list<integer>" => "[1]",
+            "list<string>" => "[\"a\"]",
             other => panic!("no sample argument for a `{other}` parameter: add one to this test"),
         }
         .to_string()
@@ -1022,10 +1023,23 @@ mod tests {
     /// its parameter types and its return type.
     #[test]
     fn every_namespace_function_compiles() {
+        // `process.run` takes a command the package manifest lists
+        // (decision 06), so the probe's folder gets a manifest listing one.
+        let folder = std::env::temp_dir().join("clean-language-server-tests");
+        std::fs::create_dir_all(&folder).expect("probe folder");
+        std::fs::write(
+            folder.join("main.cln"),
+            "package: Probe\n\tentry: probe.cln\n\tcommands:\n\t\tprobe: \"probe\"\n",
+        )
+        .expect("probe manifest");
         let mut checked = 0;
         for namespace in &builtins().namespaces {
             for function in &namespace.functions {
-                let call = sample_call(function);
+                let mut call = sample_call(function);
+                if namespace.name == "process" {
+                    // The first text argument is the command's name.
+                    call = call.replacen("\"data/x\"", "\"probe\"", 1);
+                }
                 let statement = if function.return_type == "void" {
                     call
                 } else {

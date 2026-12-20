@@ -74,7 +74,7 @@ impl<'a> TypeInference<'a> {
             ResolvedHirExpression::StaticMethodCall {
                 namespace,
                 class_name,
-                class_symbol_id: _,
+
                 method,
                 method_symbol_id,
                 arguments,
@@ -910,7 +910,6 @@ impl<'a> TypeInference<'a> {
         let mut context = crate::error::ErrorContext::new(
             message,
             Some(help.to_string()),
-            crate::error::ErrorType::Validation,
             Some(self.located(location)),
         )
         .with_error_code(code);
@@ -1263,7 +1262,6 @@ impl<'a> TypeInference<'a> {
                                  to count down (`step -1`)"
                                     .to_string(),
                             ),
-                            crate::error::ErrorType::Validation,
                             Some(self.located(&Self::argument_location(step, location))),
                         )
                         .with_severity(crate::error::ErrorSeverity::Error)

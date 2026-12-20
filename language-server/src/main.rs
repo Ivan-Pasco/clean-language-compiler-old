@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use clean_language_compiler::diagnose_source;
-use clean_language_compiler::plugins::{LanguageRegistry, PluginDiscovery, PluginRegistry};
+use clean_language_compiler::plugins::{LanguageRegistry, PluginDiscovery};
 use dashmap::DashMap;
 use ropey::Rope;
 use tower_lsp::jsonrpc::Result;
@@ -336,23 +336,13 @@ impl Backend {
             );
         }
 
-        // Create the plugin registry (can be extended with plugins at runtime)
-        let plugin_registry = Arc::new(
-            PluginRegistry::builder()
-                .build()
-                .expect("Failed to build plugin registry"),
-        );
+        let completion_provider = Arc::new(CompletionProvider::with_language_registry(Arc::clone(
+            &language_registry,
+        )));
 
-        // Create providers with both plugin and language registry support
-        let completion_provider = Arc::new(CompletionProvider::with_language_registry(
-            Arc::clone(&plugin_registry),
-            Arc::clone(&language_registry),
-        ));
-
-        let hover_provider = Arc::new(HoverProvider::with_language_registry(
-            Arc::clone(&plugin_registry),
-            Arc::clone(&language_registry),
-        ));
+        let hover_provider = Arc::new(HoverProvider::with_language_registry(Arc::clone(
+            &language_registry,
+        )));
 
         let diagnostics_provider = Arc::new(DiagnosticsProvider::new());
 

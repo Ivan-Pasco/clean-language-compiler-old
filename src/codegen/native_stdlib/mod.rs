@@ -34,14 +34,6 @@ pub const ALIGNMENT: u32 = 8;
 pub const STRING_LENGTH_OFFSET: u32 = 0;
 pub const STRING_DATA_OFFSET: u32 = 4;
 
-pub const PAIRS_COUNT_OFFSET: u32 = 0;
-pub const PAIRS_CAPACITY_OFFSET: u32 = 4;
-pub const PAIRS_ENTRIES_PTR_OFFSET: u32 = 8;
-pub const PAIRS_HEADER_SIZE: u32 = 16; // a new map's entries follow the header
-pub const PAIRS_ENTRY_SIZE: u32 = 8;
-pub const PAIRS_KEY_OFFSET: u32 = 0;
-pub const PAIRS_VAL_OFFSET: u32 = 4;
-
 /// List/Array memory layout (matches list_ops.rs and MIR codegen):
 /// - Offset 0: size (i32, 4 bytes)
 /// - Offset 4: capacity (i32, 4-byte slots at `data`)
@@ -81,7 +73,9 @@ pub const LIST_ELEMENT_SIZE_I32: u32 = 4;
 pub const HEAP_PTR_GLOBAL: u32 = 0;
 pub const TRANSIENT_BASE_GLOBAL: u32 = 1;
 pub const TRANSIENT_PTR_GLOBAL: u32 = 2;
+#[cfg(test)]
 pub const CARRYOVER_A_BASE_GLOBAL: u32 = 3;
+#[cfg(test)]
 pub const CARRYOVER_B_BASE_GLOBAL: u32 = 4;
 /// 5-6: `onError` state (`codegen_registration.rs`,
 /// `register_error_handling_operations`). `ERROR_DEPTH_GLOBAL` counts the

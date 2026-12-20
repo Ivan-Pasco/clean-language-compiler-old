@@ -1199,18 +1199,6 @@ impl<'a> Walker<'_, 'a> {
                 Some(std::mem::take(arguments)),
                 location.clone(),
             ),
-            HirExpression::StaticMethodCall {
-                namespace,
-                class_name,
-                method,
-                arguments,
-                location,
-            } if namespace.is_empty() => (
-                class_name.clone(),
-                method.clone(),
-                Some(std::mem::take(arguments)),
-                location.clone(),
-            ),
             HirExpression::MethodCall {
                 receiver,
                 method,
@@ -1286,7 +1274,6 @@ impl<'a> Walker<'_, 'a> {
                 // and let the later stages resolve the call.
                 match expression {
                     HirExpression::NamespaceCall { arguments: a, .. }
-                    | HirExpression::StaticMethodCall { arguments: a, .. }
                     | HirExpression::MethodCall { arguments: a, .. } => *a = arguments,
                     _ => {}
                 }
@@ -1360,32 +1347,6 @@ impl<'a> Walker<'_, 'a> {
             HirExpression::Array { elements, .. } => {
                 for element in elements {
                     self.expression(element);
-                }
-            }
-            HirExpression::Constructor {
-                class_name,
-                arguments,
-                location,
-            } => {
-                let location = location.clone();
-                self.class_name(class_name, &location);
-                for arg in arguments {
-                    self.expression(arg);
-                }
-            }
-            HirExpression::StaticMethodCall {
-                namespace,
-                class_name,
-                arguments,
-                location,
-                ..
-            } => {
-                if namespace.is_empty() {
-                    let location = location.clone();
-                    self.class_name(class_name, &location);
-                }
-                for arg in arguments {
-                    self.expression(arg);
                 }
             }
             HirExpression::NamespaceCall {

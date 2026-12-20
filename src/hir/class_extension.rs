@@ -85,13 +85,8 @@ pub fn type_text(ty: &HirType) -> String {
 fn error(code: &str, message: String, help: String, location: SourceLocation) -> CompilerError {
     CompilerError::Syntax {
         context: Box::new(
-            crate::error::ErrorContext::new(
-                message,
-                Some(help),
-                crate::error::ErrorType::Semantic,
-                Some(location),
-            )
-            .with_error_code(code),
+            crate::error::ErrorContext::new(message, Some(help), Some(location))
+                .with_error_code(code),
         ),
     }
 }
@@ -256,7 +251,6 @@ mod tests {
     fn class(name: &str, fields: Vec<HirField>, methods: &[&str]) -> HirClass {
         HirClass {
             name: name.to_string(),
-            type_parameters: Vec::new(),
             parent: None,
             fields,
             constructor: None,

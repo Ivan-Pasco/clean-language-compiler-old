@@ -254,7 +254,7 @@ impl HirBuilder {
             match cur {
                 HirExpression::BinaryOp {
                     left,
-                    op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                    op: HirBinaryOp::Add,
                     right,
                     ..
                 } => {
@@ -887,7 +887,7 @@ impl HirBuilder {
             match cur {
                 HirExpression::BinaryOp {
                     left,
-                    op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                    op: HirBinaryOp::Add,
                     right,
                     ..
                 } => {

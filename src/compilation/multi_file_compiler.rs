@@ -8,7 +8,7 @@ use super::{
     NamedImportKind,
 };
 use crate::ast::SourceLocation;
-use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::error::{CompilerError, ErrorContext};
 use crate::hir::hir_builder::HirBuilder;
 use crate::hir::HirProgram;
 use crate::lexer::specification_lexer::{SourceCode, SpecificationLexer};
@@ -902,7 +902,7 @@ impl MultiFileCompiler {
         };
         Some(CompilerError::Validation {
             context: Box::new(
-                ErrorContext::new(message, None, ErrorType::Validation, Some(location))
+                ErrorContext::new(message, None, Some(location))
                     .with_error_code("BLD011")
                     .with_suggestion(
                         "Move the code into the module named by `entry:` (or another module \
@@ -1045,7 +1045,7 @@ impl MultiFileCompiler {
                     .to_string();
                 errors.push(CompilerError::Validation {
                     context: Box::new(
-                        ErrorContext::new(message, None, ErrorType::Validation, None)
+                        ErrorContext::new(message, None, None)
                             .with_error_code("BLD010")
                             .with_suggestion("Run `mv app/web app/ui/web` from the project root."),
                     ),
@@ -1303,7 +1303,6 @@ impl MultiFileCompiler {
                                                 import.alias.as_deref(),
                                                 &module_name,
                                             ),
-                                            location: import.location.clone(),
                                         });
                                     }
                                 }

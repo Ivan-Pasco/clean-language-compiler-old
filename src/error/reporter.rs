@@ -590,7 +590,7 @@ mod tests {
     use crate::ast::SourceLocation;
 
     fn context_at(message: &str, line: usize, column: usize) -> ErrorContext {
-        let mut ctx = ErrorContext::new(message, None, ErrorType::Syntax, None);
+        let mut ctx = ErrorContext::new(message, None, None);
         ctx.location = Some(SourceLocation {
             line,
             column,

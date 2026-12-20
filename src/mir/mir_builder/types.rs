@@ -1585,7 +1585,7 @@ impl MirBuilder {
     /// Convert TAST binary operator to MIR binary operator
     ///
     /// Note: Some operators cannot be directly represented in MIR and should be
-    /// handled specially in build_expression (Power, Concatenate).
+    /// handled specially in build_expression (Power, NullCoalesce).
     pub(super) fn convert_binary_op(&self, op: &BinaryOperator) -> MirBinaryOp {
         match op {
             // Arithmetic operators
@@ -1612,9 +1612,6 @@ impl MirBuilder {
             // CRITICAL: These operators should NEVER reach here - they must be handled in build_expression
             BinaryOperator::Power => {
                 panic!("BUG: Power operator should be handled in build_expression as runtime function call, not converted to MIR operator")
-            }
-            BinaryOperator::Concatenate => {
-                panic!("BUG: String concatenation should be handled in build_expression as string.concat call, not converted to MIR operator")
             }
             BinaryOperator::NullCoalesce => {
                 panic!("BUG: NullCoalesce operator should be handled in build_expression as a two-way branch, not converted to MIR operator")

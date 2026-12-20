@@ -117,10 +117,8 @@ fn declared_artifacts_appear_in_build_manifest_json() {
         ":root { --primary: #4a90e2; }".to_string(),
     );
 
-    let output_dir = PathBuf::from("/tmp/dist-artifacts-v2-test");
     let ctx = EmitContext {
         entry_path: Path::new("/tmp/whatever.cln"),
-        output_dir: &output_dir,
         opt_level: 2,
         in_nested_build: false,
         build_state: state,

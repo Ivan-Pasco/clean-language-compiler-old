@@ -18,7 +18,7 @@
 //! (BLD012, BLD013). Every entry is validated here (BLD014).
 
 use crate::ast::SourceLocation;
-use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::error::{CompilerError, ErrorContext};
 
 /// Name of the WASM custom section that carries the folder list.
 pub const FOLDERS_SECTION: &str = "clean:folders";
@@ -271,7 +271,6 @@ fn invalid_folder(name: &str, reason: &str, location: SourceLocation) -> Compile
             ErrorContext::new(
                 format!("Invalid folder `{name}` in `folders:`: {reason}"),
                 None,
-                ErrorType::Validation,
                 Some(location),
             )
             .with_error_code("BLD014")

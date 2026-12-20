@@ -61,7 +61,6 @@ pub(crate) fn orchestrate_artifacts(
         // for the manifest writer downstream.
         let ctx = clean_language_compiler::plugin_artifacts::EmitContext {
             entry_path: Path::new(input),
-            output_dir: &output_dir,
             opt_level,
             in_nested_build: false,
             build_state: build_state.clone(),

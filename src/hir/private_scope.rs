@@ -421,10 +421,8 @@ impl<'a> Walker<'a> {
                     self.expression(element);
                 }
             }
-            HirExpression::Constructor { arguments, .. }
-            | HirExpression::BaseCall { arguments, .. }
-            | HirExpression::NamespaceCall { arguments, .. }
-            | HirExpression::StaticMethodCall { arguments, .. } => {
+            HirExpression::BaseCall { arguments, .. }
+            | HirExpression::NamespaceCall { arguments, .. } => {
                 for arg in arguments {
                     self.expression(arg);
                 }

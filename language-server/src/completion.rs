@@ -7,42 +7,33 @@
  * - Methods of built-in types and type names
  * - Apply-block completions
  * - Language constructs
- * - Plugin-provided completions (dynamic)
+ * - Library blocks, keywords, types, functions and snippets (from `plugin.toml`)
  */
 
 use crate::language::{
     builtin_description, builtins, is_identifier_char, type_info, BuiltinFunction,
     BuiltinNamespace, Method, TypeInfo, TYPES,
 };
-use clean_language_compiler::plugins::{
-    LanguageRegistry, PluginCompletionItem, PluginCompletionKind, PluginLspContext, PluginRegistry,
-};
+use clean_language_compiler::plugins::LanguageRegistry;
 use ropey::Rope;
 use std::sync::Arc;
 use tower_lsp::lsp_types::*;
 
 pub struct CompletionProvider {
-    /// Plugin registry for dynamic completions (WASM plugins)
-    plugin_registry: Option<Arc<PluginRegistry>>,
-    /// Language registry for static completions (plugin.toml definitions)
+    /// Language registry for library completions (plugin.toml definitions)
     language_registry: Option<Arc<LanguageRegistry>>,
 }
 
 impl CompletionProvider {
     pub fn new() -> Self {
         Self {
-            plugin_registry: None,
             language_registry: None,
         }
     }
 
-    /// Create a completion provider with both plugin and language registries
-    pub fn with_language_registry(
-        plugin_registry: Arc<PluginRegistry>,
-        language_registry: Arc<LanguageRegistry>,
-    ) -> Self {
+    /// Create a completion provider that knows the installed libraries
+    pub fn with_language_registry(language_registry: Arc<LanguageRegistry>) -> Self {
         Self {
-            plugin_registry: Some(plugin_registry),
             language_registry: Some(language_registry),
         }
     }
@@ -70,19 +61,11 @@ impl CompletionProvider {
             &line_str
         };
 
-        // Check if we're inside a plugin block
+        // Inside a library block: that library's keywords, types, functions
+        // and snippets
         let text_str = text.to_string();
-        if let Some(block_name) = self.detect_plugin_block_context(&text_str, line_idx) {
-            // Get plugin-specific completions from WASM plugins
-            completions.extend(self.get_plugin_completions(
-                &block_name,
-                &text_str,
-                line_idx,
-                char_idx,
-                prefix,
-            ));
-            // Get completions from static language definitions
-            completions.extend(self.get_language_registry_completions(&block_name, prefix));
+        if self.is_inside_library_block(&text_str, line_idx) {
+            completions.extend(self.get_language_registry_completions(prefix));
         }
 
         // Get completions from language registry based on context
@@ -102,8 +85,6 @@ impl CompletionProvider {
         } else if self.is_apply_block_context(prefix) {
             // Apply-block completions (e.g., after "identifier:")
             completions.extend(self.get_apply_block_completions(prefix));
-            // Also add plugin block completions
-            completions.extend(self.get_plugin_block_completions());
         } else if self.is_type_context(prefix) {
             // Type completions (e.g., function parameters, variable declarations)
             completions.extend(self.get_type_completions());
@@ -114,119 +95,45 @@ impl CompletionProvider {
             }
             completions.extend(self.get_keyword_completions(prefix));
             completions.extend(self.get_builtin_function_completions());
-            // Add plugin block completions at top level too
-            completions.extend(self.get_plugin_block_completions());
         }
 
         completions
     }
 
-    /// Detect if we're inside a plugin block and return the block name
-    fn detect_plugin_block_context(&self, text: &str, current_line: usize) -> Option<String> {
-        let registry = self.plugin_registry.as_ref()?;
+    /// True when the cursor's line belongs to a block a library handles.
+    fn is_inside_library_block(&self, text: &str, current_line: usize) -> bool {
+        let Some(registry) = self.language_registry.as_ref() else {
+            return false;
+        };
         let lines: Vec<&str> = text.lines().collect();
 
-        // Search backwards from current line to find a block declaration
+        // Search backwards from the current line for the enclosing top-level line
         for i in (0..=current_line).rev() {
             if i >= lines.len() {
                 continue;
             }
             let line = lines[i].trim();
-
-            // Check if this line starts a block
-            if line.ends_with(':') && !line.starts_with('#') {
-                let block_name = line.trim_end_matches(':');
-                if registry.handles(block_name) {
-                    return Some(block_name.to_string());
-                }
+            if line.is_empty() || lines[i].starts_with('\t') || lines[i].starts_with("    ") {
+                continue;
             }
-
-            // If we hit an unindented non-empty line that isn't a block, we're not in a block
-            if !lines[i].starts_with('\t') && !lines[i].starts_with("    ") && !line.is_empty() {
-                // Unless this is the block declaration itself
-                if !line.ends_with(':') {
-                    return None;
-                }
-            }
+            // The first unindented line above the cursor opens the block
+            return i < current_line
+                && line
+                    .strip_suffix(':')
+                    .is_some_and(|block_name| registry.get_block(block_name).is_some());
         }
 
-        None
+        false
     }
 
-    /// Get completions from plugins for the current block context
-    fn get_plugin_completions(
-        &self,
-        block_name: &str,
-        text: &str,
-        line: usize,
-        column: usize,
-        prefix: &str,
-    ) -> Vec<CompletionItem> {
-        let registry = match &self.plugin_registry {
-            Some(r) => r,
-            None => return Vec::new(),
-        };
-
-        let ctx = PluginLspContext::new(block_name, text, prefix).at_position(line, column);
-
-        let plugin_completions = registry.get_completions(block_name, &ctx);
-        plugin_completions
-            .into_iter()
-            .map(|item| self.convert_plugin_completion(item))
-            .collect()
-    }
-
-    /// Get block-level completions from all plugins
-    fn get_plugin_block_completions(&self) -> Vec<CompletionItem> {
-        let registry = match &self.plugin_registry {
-            Some(r) => r,
-            None => return Vec::new(),
-        };
-
-        registry
-            .get_block_completions()
-            .into_iter()
-            .map(|item| self.convert_plugin_completion(item))
-            .collect()
-    }
-
-    /// Convert a plugin completion item to an LSP completion item
-    /// Plugin items use MODULE icon (purple) to differentiate from built-in FUNCTION (blue)
-    fn convert_plugin_completion(&self, item: PluginCompletionItem) -> CompletionItem {
-        CompletionItem {
-            label: item.label,
-            // Use MODULE for plugin functions (purple icon) vs FUNCTION for built-ins (blue icon)
-            kind: Some(match item.kind {
-                PluginCompletionKind::Keyword => CompletionItemKind::KEYWORD,
-                PluginCompletionKind::Function => CompletionItemKind::MODULE, // Purple icon for plugin functions
-                PluginCompletionKind::Snippet => CompletionItemKind::SNIPPET,
-                PluginCompletionKind::Type => CompletionItemKind::TYPE_PARAMETER,
-                PluginCompletionKind::Property => CompletionItemKind::PROPERTY,
-                PluginCompletionKind::Variable => CompletionItemKind::VARIABLE,
-                PluginCompletionKind::Operator => CompletionItemKind::OPERATOR,
-            }),
-            detail: item.detail,
-            documentation: item.documentation.map(Documentation::String),
-            insert_text: item.insert_text,
-            insert_text_format: if item.is_snippet {
-                Some(InsertTextFormat::SNIPPET)
-            } else {
-                Some(InsertTextFormat::PLAIN_TEXT)
-            },
-            ..Default::default()
-        }
-    }
-
-    /// Get completions from static language registry definitions for a specific block
-    fn get_language_registry_completions(
-        &self,
-        _block_name: &str,
-        prefix: &str,
-    ) -> Vec<CompletionItem> {
+    /// Completions from the libraries' `[language]` definitions for the word
+    /// being typed inside a library block
+    fn get_language_registry_completions(&self, prefix: &str) -> Vec<CompletionItem> {
         let registry = match &self.language_registry {
             Some(r) => r,
             None => return Vec::new(),
         };
+        let prefix = current_word(prefix);
 
         let mut completions = Vec::new();
 
@@ -877,6 +784,7 @@ impl Default for CompletionProvider {
 mod tests {
     use super::*;
     use crate::language::{compile_errors, expand_snippet};
+    use clean_language_compiler::plugins::PluginDiscovery;
 
     /// Sample text for the placeholders that are not valid code as written.
     fn fill(placeholder: &str) -> String {
@@ -1068,6 +976,91 @@ mod tests {
 
     fn labels(items: &[CompletionItem]) -> Vec<&str> {
         items.iter().map(|item| item.label.as_str()).collect()
+    }
+
+    /// A provider that knows one library, `test.shop`, with the block `shop:`.
+    fn provider_with_shop_library() -> CompletionProvider {
+        let dir = std::env::temp_dir().join(format!(
+            "clean-language-server-shop-library-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("scratch directory");
+        let manifest_path = dir.join("plugin.toml");
+        std::fs::write(
+            &manifest_path,
+            r#"
+[plugin]
+name = "test.shop"
+version = "1.0.0"
+description = "Test library"
+author = "Test"
+
+[handles]
+blocks = ["shop"]
+
+[exports]
+expand = "expand"
+
+[language]
+blocks = ["shop"]
+keywords = [
+  { name = "table", description = "Table name", context = "block" },
+]
+types = [{ name = "Money", description = "An amount of money" }]
+functions = [
+  { name = "shopTotal", signature = "shopTotal() -> number", description = "Total of the cart" },
+]
+completions = [{ trigger = "tablefull", insert = "table ${1:name}" }]
+"#,
+        )
+        .expect("manifest written");
+        let manifest = PluginDiscovery::new()
+            .load_manifest(&manifest_path)
+            .expect("manifest parses");
+        let _ = std::fs::remove_dir_all(&dir);
+        let manifests = std::collections::HashMap::from([("test.shop".to_string(), manifest)]);
+        CompletionProvider::with_language_registry(Arc::new(LanguageRegistry::from_manifests(
+            &manifests,
+        )))
+    }
+
+    /// plugin-contract.md §1.1 `[language]`: inside a library's block the
+    /// editor offers that library's block keywords, types, functions and
+    /// snippets (#231).
+    #[tokio::test]
+    async fn a_library_block_offers_the_librarys_words() {
+        let provider = provider_with_shop_library();
+
+        let text = Rope::from_str("shop:\n\tta\n");
+        let items = provider
+            .provide_completions(&text, Position::new(1, 3))
+            .await;
+        let offered = labels(&items);
+        assert!(offered.contains(&"table"), "{offered:?}");
+        assert!(offered.contains(&"tablefull"), "{offered:?}");
+
+        let text = Rope::from_str("shop:\n\tMo\n");
+        let items = provider
+            .provide_completions(&text, Position::new(1, 3))
+            .await;
+        assert!(labels(&items).contains(&"Money"), "{:?}", labels(&items));
+
+        let text = Rope::from_str("shop:\n\tsho\n");
+        let items = provider
+            .provide_completions(&text, Position::new(1, 4))
+            .await;
+        assert!(
+            labels(&items).contains(&"shopTotal"),
+            "{:?}",
+            labels(&items)
+        );
+
+        // Outside the block the library's block keywords are not offered.
+        let text = Rope::from_str("start:\n\tta\n");
+        let items = provider
+            .provide_completions(&text, Position::new(1, 3))
+            .await;
+        assert!(!labels(&items).contains(&"table"), "{:?}", labels(&items));
     }
 
     #[test]

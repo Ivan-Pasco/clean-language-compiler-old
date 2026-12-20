@@ -17,7 +17,8 @@
 //! lands. The companion `.cln` source lives at
 //! tests/cln/codegen/expand_component_truncation_regression.cln.
 
-use std::fs;
+mod support;
+
 use wasmparser::{Operator, Parser as WasmParser, Payload};
 
 const REGRESSION_SOURCE: &str = "tests/cln/codegen/expand_component_truncation_regression.cln";
@@ -128,20 +129,9 @@ fn analyze_exported_function(wasm: &[u8], name: &str) -> (bool, bool) {
 }
 
 fn compile_regression_source() -> Vec<u8> {
-    let source = fs::read_to_string(REGRESSION_SOURCE).unwrap_or_else(|e| {
-        panic!("regression source {REGRESSION_SOURCE} unreadable: {e}");
-    });
-    clean_language_compiler::compile_for_plugin(&source, REGRESSION_SOURCE).unwrap_or_else(
-        |errors| {
-            for e in &errors {
-                eprintln!("compile error: {e}");
-            }
-            panic!(
-                "regression source failed to compile — {} errors",
-                errors.len()
-            );
-        },
-    )
+    support::build_plugin_wasm(REGRESSION_SOURCE).unwrap_or_else(|output| {
+        panic!("regression source failed to compile:\n{output}");
+    })
 }
 
 /// Primary regression assertion: `expand_block`'s WASM body must contain at

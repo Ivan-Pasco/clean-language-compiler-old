@@ -1176,13 +1176,12 @@ impl TokenParser {
     /// SYN002 error at the current token for a construct grammar.ebnf does
     /// not define. `message` names the spec'd alternative; `help` shows it.
     pub(super) fn unsupported_syntax_error(&self, message: String, help: &str) -> CompilerError {
-        use crate::error::{ErrorContext, ErrorType};
+        use crate::error::ErrorContext;
         CompilerError::Syntax {
             context: Box::new(
                 ErrorContext::new(
                     message,
                     Some(help.to_string()),
-                    ErrorType::Syntax,
                     Some(self.current().location.clone()),
                 )
                 .with_error_code("SYN002"),

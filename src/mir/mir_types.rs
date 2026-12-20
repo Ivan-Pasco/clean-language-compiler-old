@@ -57,11 +57,6 @@ pub struct MirProgram {
     /// Consumed by the codegen phase to export each one as `_test:<n>:<name>`.
     pub test_functions: Vec<(crate::resolver::SymbolId, String)>,
 
-    /// Runtime class-id assigned to each user class. Written into every
-    /// instance's object header at construction and read by capability
-    /// dispatch at call sites. See helpers.rs::OBJECT_HEADER_SIZE.
-    pub class_ids: BTreeMap<crate::resolver::SymbolId, u32>,
-
     /// Per-capability-method dispatch table. Keyed by (capability SymbolId,
     /// slot_index), value is the sorted list of (class_id, method function
     /// SymbolId) pairs — one entry per class that conforms to the capability.
@@ -106,9 +101,6 @@ pub struct MirExternalFunction {
 
     /// WASM import module name (defaults to "env")
     pub module: String,
-
-    /// Source location for debugging
-    pub location: SourceLocation,
 }
 
 /// Separates the class name from the member name in the internal name of a
@@ -189,9 +181,6 @@ pub struct MirParameter {
 
     /// Parameter type
     pub param_type: MirType,
-
-    /// Source location
-    pub location: SourceLocation,
 }
 
 /// MIR local variable
@@ -210,9 +199,6 @@ pub struct MirLocal {
 /// MIR global variable or constant
 #[derive(Debug, Clone)]
 pub struct MirGlobal {
-    /// Global symbol ID
-    pub symbol_id: SymbolId,
-
     /// Global name
     pub name: String,
 
@@ -221,17 +207,11 @@ pub struct MirGlobal {
 
     /// Initial value (for constants)
     pub initializer: Option<MirConstant>,
-
-    /// Source location
-    pub location: SourceLocation,
 }
 
 /// MIR basic block
 #[derive(Debug, Clone)]
 pub struct MirBasicBlock {
-    /// Unique block identifier
-    pub id: BasicBlockId,
-
     /// Block label (for debugging)
     pub label: Option<String>,
 
@@ -333,7 +313,7 @@ pub enum MirOperation {
     },
 
     /// Allocate local memory
-    Alloca { size: MirOperand, alignment: u32 },
+    Alloca { size: MirOperand },
 
     /// Copy value
     Copy { source: MirOperand },

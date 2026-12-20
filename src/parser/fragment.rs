@@ -423,11 +423,7 @@ fn is_statement_shaped_expression(expr: &crate::ast::Expression) -> bool {
     use crate::ast::Expression as E;
     matches!(
         expr,
-        E::Call(_, _)
-            | E::MethodCall { .. }
-            | E::StaticMethodCall { .. }
-            | E::NamespaceCall { .. }
-            | E::PropertyAccess { .. }
+        E::Call(_, _) | E::MethodCall { .. } | E::NamespaceCall { .. } | E::PropertyAccess { .. }
     )
 }
 

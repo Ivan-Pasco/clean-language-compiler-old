@@ -233,6 +233,7 @@ impl ModuleGraph {
     }
 
     /// Get the number of modules in the graph
+    #[cfg(test)]
     pub fn module_count(&self) -> usize {
         self.nodes.len()
     }

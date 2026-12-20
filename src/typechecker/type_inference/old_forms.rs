@@ -6,7 +6,7 @@
 
 use super::TypeInference;
 use crate::ast::{ListBehavior, SourceLocation, Value};
-use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::error::{CompilerError, ErrorContext};
 use crate::hir::HirType;
 use crate::migrate::collector::{self, CallForm, SiteKind};
 use crate::parser::token_parser::old_forms::{MIGRATE_IF_FILE, MIGRATE_PLACEHOLDER_FILE};
@@ -83,7 +83,6 @@ impl<'a> TypeInference<'a> {
                          not a name goes in a variable first, or use value.toString())"
                             .to_string(),
                     ),
-                    ErrorType::Validation,
                     Some(location.clone()),
                 )
                 .with_error_code("SEM004"),
@@ -979,7 +978,6 @@ impl<'a> TypeInference<'a> {
                      by itself"
                         .to_string(),
                     Some("return total".to_string()),
-                    ErrorType::Validation,
                     Some(location.clone()),
                 )
                 .with_error_code("FUNC004"),

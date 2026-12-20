@@ -1,6 +1,6 @@
-//! `MirCodeGenerator::new()` (used by `Default` and tests) is the Server-target
-//! generator the compile pipeline builds with `with_target`: both produce the
-//! same module from the same MIR.
+//! `MirCodeGenerator::new()` and `Default` (which the compile pipeline uses)
+//! are the same generator: both produce the same valid module from the same
+//! MIR.
 
 use clean_language_compiler::codegen::mir_codegen::MirCodeGenerator;
 use clean_language_compiler::mir::mir_types::{
@@ -8,14 +8,12 @@ use clean_language_compiler::mir::mir_types::{
     MirType,
 };
 use clean_language_compiler::resolver::SymbolId;
-use clean_language_compiler::CompilationTarget;
 use std::collections::{BTreeMap, HashMap};
 
 fn empty_start_program() -> MirProgram {
     let start = SymbolId(5001);
     let block_id = BasicBlockId(0);
     let block = MirBasicBlock {
-        id: block_id,
         label: None,
         instructions: vec![],
         terminator: MirTerminator::Return { value: None },
@@ -46,7 +44,6 @@ fn empty_start_program() -> MirProgram {
         symbol_name_map: BTreeMap::from([(start, "start".to_string())]),
         externals: vec![],
         test_functions: vec![],
-        class_ids: BTreeMap::new(),
         capability_dispatch: BTreeMap::new(),
         class_json_trees: BTreeMap::new(),
         instance_conversions: BTreeMap::new(),
@@ -54,17 +51,13 @@ fn empty_start_program() -> MirProgram {
 }
 
 #[test]
-fn new_is_the_server_target_generator() {
+fn new_and_default_build_the_same_valid_module() {
     let from_new = MirCodeGenerator::new()
-        .generate(empty_start_program())
-        .expect("generates");
-    let from_target = MirCodeGenerator::with_target(CompilationTarget::Server)
         .generate(empty_start_program())
         .expect("generates");
     let from_default = MirCodeGenerator::default()
         .generate(empty_start_program())
         .expect("generates");
-    assert_eq!(from_new.wasm_bytes, from_target.wasm_bytes);
-    assert_eq!(from_default.wasm_bytes, from_target.wasm_bytes);
+    assert_eq!(from_new.wasm_bytes, from_default.wasm_bytes);
     wasmparser::validate(&from_new.wasm_bytes).expect("valid module");
 }

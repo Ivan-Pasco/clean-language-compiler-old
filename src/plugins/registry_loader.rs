@@ -49,8 +49,6 @@ struct RegistryMeta {
 pub struct RegistryFunction {
     pub name: String,
     #[serde(default)]
-    pub layer: u8,
-    #[serde(default)]
     pub category: String,
     #[serde(default)]
     pub module: String,

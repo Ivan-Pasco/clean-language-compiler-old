@@ -261,7 +261,7 @@ A `while` / `iterate` whose body always ends in `break` (or `return`) has no bac
 **What:** Every compile and type-check entry point in `src/compilation/` (`single_source.rs`, `project.rs`) runs one of two front ends, so checking and compiling cannot disagree:
 
 - `run_multi_file_frontend` (discovery, `package:` manifests, plugins, imports, HIR merge, validation, resolution, type checking) — used by `compile_multi_file_*` (`cln compile`, `cln build`, release and client builds), `type_check_project` (`cln check`, `cln watch`), and the source-string wrappers `compile_with_external_plugins_and_opt_level` / `type_check_with_external_plugins` (MCP `compile`/`check`/`run`, `cln test`), which write the source to a scratch entry file when needed.
-- `run_single_source_frontend` — used by the registry-driven library API (`compile`, `compile_with_plugins*`, `type_check*`) and `compile_with_target` (plugin builds).
+- `run_single_source_frontend` — used by the registry-driven library API (`compile`, `compile_with_plugins*`, `type_check*`).
 
 **Watch for:** Adding a stage to one entry point only — put it in the front end. A `package:` `target:` sets the thread-local host-class override for the build; the library wrappers and `type_check_project` restore the caller's value afterwards so it does not leak into later compiles on the same thread.
 

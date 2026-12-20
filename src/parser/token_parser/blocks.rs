@@ -16,7 +16,7 @@ use crate::ast::{
     HttpComparisonOp, HttpMethod, HttpTestAssertion, HttpTestRequest, Statement, TestCase,
     TestCaseKind, Type, VariableAssignment,
 };
-use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::error::{CompilerError, ErrorContext};
 use crate::lexer::specification_token::TokenKind;
 use tracing::{debug, trace};
 
@@ -63,7 +63,6 @@ impl TokenParser {
                             "Indent each item one level deeper than the block's header line"
                                 .to_string(),
                         ),
-                        ErrorType::Syntax,
                         Some(self.current().location.clone()),
                     )
                     .with_error_code("SYN005"),
@@ -404,7 +403,6 @@ impl TokenParser {
                              e.g. `print:` then an indented `total`"
                                 .to_string(),
                         ),
-                        ErrorType::Syntax,
                         Some(location),
                     )
                     .with_error_code("SYN008"),
@@ -501,7 +499,6 @@ impl TokenParser {
                     ErrorContext::new(
                         "print: block must contain at least one expression",
                         Some("Add at least one expression inside the print: block".to_string()),
-                        ErrorType::Syntax,
                         Some(location),
                     )
                     .with_error_code("SYN008"),

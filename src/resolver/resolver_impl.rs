@@ -334,7 +334,6 @@ impl NameResolver {
                     crate::error::ErrorContext::new(
                         msg,
                         Some("Reduce block nesting depth — maximum is 50 levels.".to_string()),
-                        crate::error::ErrorType::Validation,
                         None,
                     )
                     .with_error_code("SCOPE003"),
@@ -368,34 +367,6 @@ impl NameResolver {
             self.validate_and_build_capability_descriptors(&resolved_classes, &hir.capabilities);
         self.check_method_overrides(&resolved_classes);
 
-        // Preserve HIR capability declarations as resolved capabilities so
-        // codegen and IDE tooling can enumerate method-slot layouts.
-        let mut resolved_capabilities: Vec<ResolvedHirCapability> =
-            Vec::with_capacity(hir.capabilities.len());
-        for cap in &hir.capabilities {
-            let Some(cap_sym_id) = self.symbol_table.lookup_symbol(&cap.name) else {
-                // Capability symbol registration failed earlier (e.g. name conflict).
-                // Skip; the earlier error is already reported.
-                continue;
-            };
-            resolved_capabilities.push(ResolvedHirCapability {
-                name: cap.name.clone(),
-                symbol_id: cap_sym_id,
-                methods: cap
-                    .methods
-                    .iter()
-                    .map(|m| ResolvedHirCapabilityMethod {
-                        name: m.name.clone(),
-                        parameters: m.parameters.clone(),
-                        return_type: m.return_type.clone(),
-                        default_body: m.default_body.clone(),
-                        location: m.location.clone(),
-                    })
-                    .collect(),
-                location: cap.location.clone(),
-            });
-        }
-
         // Surface capability-conformance errors (SEM011/SEM012/SEM013) as
         // hard compile failures. Unlike the pre-existing SEM003 accumulation
         // pattern that silently swallows some resolver diagnostics, the
@@ -424,9 +395,7 @@ impl NameResolver {
             state: resolved_state,
             watch_blocks: resolved_watch_blocks,
             symbol_table: self.symbol_table.clone(),
-            location: hir.location,
             externals: resolved_externals,
-            capabilities: resolved_capabilities,
             vtable_descriptors,
         })
     }
@@ -700,7 +669,6 @@ impl NameResolver {
         let call_expr = ResolvedHirExpression::StaticMethodCall {
             namespace: Vec::new(),
             class_name: field_class_name,
-            class_symbol_id: field_class_id,
             method: cap_method.name.clone(),
             method_symbol_id: forwarder_sym_id,
             arguments: forwarder_args,
@@ -893,7 +861,6 @@ impl NameResolver {
                                             cap_method.name, class.name, cap_name
                                         ),
                                         None,
-                                        crate::error::ErrorType::Validation,
                                         Some(class.location.clone()),
                                     )
                                     .with_help("capability methods belong under `functions: public:`")
@@ -1477,7 +1444,6 @@ impl NameResolver {
             parameters: resolved_parameters,
             return_type: function.return_type,
             body: resolved_body,
-            is_start: function.is_start,
             location: function.location,
         })
     }
@@ -2065,7 +2031,6 @@ impl NameResolver {
 
             resolved_tests.push(ResolvedHirTest {
                 name: test.name.clone(),
-                description: test.description.clone(),
                 body: resolved_body,
                 is_endpoint: test.is_endpoint,
                 location: test.location.clone(),
@@ -2192,7 +2157,6 @@ impl NameResolver {
             declarations: resolved_declarations,
             computed: resolved_computed,
             rules: resolved_rules,
-            scope: state_block.scope,
             location: state_block.location.clone(),
         })
     }
@@ -2644,26 +2608,12 @@ impl NameResolver {
                 element_type,
                 location,
             } => self.resolve_array_expression(elements, element_type, location),
-            HirExpression::Constructor {
-                class_name,
-                arguments,
-                location,
-            } => self.resolve_constructor_expression(class_name, arguments, location),
             HirExpression::NamespaceCall {
                 namespace,
                 function,
                 arguments,
                 location,
             } => self.resolve_namespace_call_expression(namespace, function, arguments, location),
-            HirExpression::StaticMethodCall {
-                namespace,
-                class_name,
-                method,
-                arguments,
-                location,
-            } => self.resolve_static_method_call_expression(
-                namespace, class_name, method, arguments, location,
-            ),
             HirExpression::OnError {
                 expression,
                 fallback,
@@ -2827,7 +2777,6 @@ impl NameResolver {
                                          Access '{}' only from within screen '{}'.",
                                         name, owner_screen
                                     )),
-                                    crate::error::ErrorType::Validation,
                                     Some(location.clone()),
                                 )
                                 .with_error_code("SCOPE005"),
@@ -2905,7 +2854,6 @@ impl NameResolver {
                          Access '{}' only from within screen '{}'.",
                         name, owner
                     )),
-                    crate::error::ErrorType::Validation,
                     Some(location.clone()),
                 )
                 .with_error_code("SCOPE005"),
@@ -3629,7 +3577,6 @@ impl NameResolver {
                         return Ok(ResolvedHirExpression::StaticMethodCall {
                             namespace: vec![], // Two-level call
                             class_name: class_name.clone(),
-                            class_symbol_id,
                             method: method.to_string(),
                             method_symbol_id,
                             arguments: resolved_arguments,
@@ -3761,19 +3708,11 @@ impl NameResolver {
                                 }
                             }
 
-                            // Look up the full class name
-                            let full_class_name = format!("{}.{}", namespace_part, class_part);
-                            let class_symbol_id = self
-                                .symbol_table
-                                .lookup_symbol(&full_class_name)
-                                .unwrap_or(SymbolId(0)); // Placeholder for built-in classes
-
                             let method_symbol_id = SymbolId(0); // Placeholder for built-in methods
 
                             return Ok(ResolvedHirExpression::StaticMethodCall {
                                 namespace: vec![namespace_part.clone()],
                                 class_name: class_part.clone(),
-                                class_symbol_id,
                                 method: method.to_string(),
                                 method_symbol_id,
                                 arguments: resolved_arguments,
@@ -3876,7 +3815,6 @@ impl NameResolver {
                     _ => return None,
                 }
             }
-            HirExpression::Constructor { class_name, .. } => class_name.clone(),
             // `Page()` before constructor resolution is a call named after
             // the class.
             HirExpression::Call { function, .. } => function.clone(),
@@ -4208,48 +4146,6 @@ impl NameResolver {
         })
     }
 
-    /// Resolve an explicit `Constructor` expression (e.g., `new Foo(…)`).
-    fn resolve_constructor_expression(
-        &mut self,
-        class_name: &str,
-        arguments: &[HirExpression],
-        location: &SourceLocation,
-    ) -> Result<ResolvedHirExpression, ()> {
-        let class_symbol_id = self.symbol_table.lookup_symbol(class_name).ok_or_else(|| {
-            self.error_coded(
-                "SEM020",
-                &format!("Class '{}' not found", class_name),
-                location.clone(),
-            );
-        })?;
-
-        // Look up the constructor's SymbolId by name
-        let constructor_name = format!("{}.constructor", class_name);
-        let constructor_symbol_id = self
-            .symbol_table
-            .lookup_symbol(&constructor_name)
-            .ok_or_else(|| {
-                self.error_coded(
-                    "SEM020",
-                    &format!("Constructor for class '{}' not found", class_name),
-                    location.clone(),
-                );
-            })?;
-
-        let mut resolved_arguments = Vec::new();
-        for arg in arguments {
-            resolved_arguments.push(self.resolve_expression(arg)?);
-        }
-
-        Ok(ResolvedHirExpression::Constructor {
-            class_name: class_name.to_string(),
-            class_symbol_id,
-            constructor_symbol_id,
-            arguments: resolved_arguments,
-            location: location.clone(),
-        })
-    }
-
     /// Fill trailing arguments a caller omitted with the `param_defaults`
     /// declared for a plugin language function (`[language].functions`).
     /// Integer defaults become integer literals, quoted defaults string
@@ -4499,7 +4395,6 @@ impl NameResolver {
                         return Ok(ResolvedHirExpression::StaticMethodCall {
                             namespace: vec![], // Two-level call
                             class_name: namespace.to_string(),
-                            class_symbol_id: symbol_id,
                             method: function.to_string(),
                             method_symbol_id: method_id,
                             arguments: resolved_arguments,
@@ -4631,147 +4526,6 @@ impl NameResolver {
             arguments: resolved_arguments,
             location: location.clone(),
         }))
-    }
-
-    /// Resolve a `StaticMethodCall` expression (e.g., `compare.integer.greaterThan(…)`).
-    fn resolve_static_method_call_expression(
-        &mut self,
-        namespace: &[String],
-        class_name: &str,
-        method: &str,
-        arguments: &[HirExpression],
-        location: &SourceLocation,
-    ) -> Result<ResolvedHirExpression, ()> {
-        // A method on a plugin field (`req.method.toString()`,
-        // `req.params.id.toInteger()`), parsed as a namespace-class-method
-        // call.
-        let dotted = namespace
-            .iter()
-            .map(String::as_str)
-            .chain(std::iter::once(class_name))
-            .collect::<Vec<_>>()
-            .join(".");
-        if let Some(receiver) = self.plugin_field_receiver(&dotted, location) {
-            let mut resolved_arguments = Vec::new();
-            for arg in arguments {
-                resolved_arguments.push(self.resolve_expression(arg)?);
-            }
-            return Ok(ResolvedHirExpression::MethodCall {
-                argument_labels: Vec::new(),
-                receiver: Box::new(receiver),
-                method: method.to_string(),
-                method_symbol_id: None,
-                arguments: resolved_arguments,
-                location: location.clone(),
-            });
-        }
-        // Instance-method-on-field-access rescue path.
-        //
-        // The pest grammar's `three_level_method_call` rule
-        // (grammar.pest:314) eagerly matches `identifier.identifier.name(...)`
-        // as a namespace-class-method call — the shape intended for
-        // `compare.integer.greaterThan(a, b)`. But the same shape also
-        // matches `entity.id.toString()` where `entity` is a local variable
-        // and `id` is one of its fields. The parser has no scope information
-        // to distinguish these, so it always emits StaticMethodCall.
-        //
-        // When the first namespace segment resolves to a local variable
-        // (or function parameter), we rewrite the whole call as
-        //   MethodCall(FieldAccess(local, field), method, args)
-        // so the typechecker and codegen see the instance-method shape.
-        //
-        // Reported as CODEGEN-METHOD-CALL-ON-PLUGIN-EMITTED-BODY-CONCRETE-
-        // FIELD-ACCESS (fp ef89ed7c4daa, 0.33.108). Surfaced through the
-        // frame.data v3.0.12 typed-emission path where a plugin-generated
-        // method body `return "[" + entity.id.toString() + "]"` failed at
-        // codegen with `Function 'entity.id.toString' not found in function
-        // map`. Hand-written .cln with the same expression worked because
-        // the surrounding lines/context steered pest to `method_call` on
-        // `property_access` instead of `three_level_method_call`; the
-        // plugin-emit path's single-statement wrapper hit the ambiguous
-        // rule directly.
-        if namespace.len() == 1 {
-            if let Some(local_sym) = self.symbol_table.lookup_symbol(&namespace[0]) {
-                if let Some(sym) = self.symbol_table.get_symbol(local_sym) {
-                    let is_local_or_param = matches!(
-                        sym.kind,
-                        SymbolKind::Variable { .. } | SymbolKind::Parameter { .. }
-                    );
-                    if is_local_or_param {
-                        // Build FieldAccess(namespace[0], class_name_here_is_actually_field_name)
-                        // Then MethodCall(that, method, args).
-                        let field_access_hir = HirExpression::FieldAccess {
-                            object: Box::new(HirExpression::Variable {
-                                name: namespace[0].clone(),
-                                location: location.clone(),
-                            }),
-                            field: class_name.to_string(),
-                            location: location.clone(),
-                        };
-                        let method_call_hir = HirExpression::MethodCall {
-                            argument_labels: Vec::new(),
-                            receiver: Box::new(field_access_hir),
-                            method: method.to_string(),
-                            arguments: arguments.to_vec(),
-                            location: location.clone(),
-                        };
-                        return self.resolve_expression(&method_call_hir);
-                    }
-                }
-            }
-        }
-
-        // Handle namespace.class.method() calls (e.g., compare.integer.greaterThan)
-        let full_class_name = if !namespace.is_empty() {
-            format!("{}.{}", namespace.join("."), class_name)
-        } else {
-            class_name.to_string()
-        };
-
-        // Look up the class symbol
-        let class_symbol_id = self
-            .symbol_table
-            .lookup_symbol(&full_class_name)
-            .unwrap_or(SymbolId(0)); // Placeholder for built-in classes
-
-        // Resolve the method symbol against the class. For built-in namespaces
-        // (`math`, `string`, …) the class lookup misses, `class_symbol_id`
-        // stays `SymbolId(0)`, and we leave the method symbol as `SymbolId(0)`
-        // so the typechecker / MIR builder route the call as a NamedFunction.
-        // For user-defined classes we MUST resolve the real method symbol so
-        // codegen can find the function signature by symbol; otherwise every
-        // static call to a user-class method lowers as a NamedFunction with
-        // SymbolId(0), `function_signatures` lookup misses, and void detection
-        // falls through to a name-based WASM-level fallback that is incomplete
-        // for MIR-emitted user functions. Concretely: a void user-class method
-        // invoked as an expression-statement (e.g. `B.bar(s)` from inside
-        // `A.foo`) would emit `call B.bar` followed by `drop` even though the
-        // call pushes nothing — wasmparser reports "expected a type but
-        // nothing on stack". See CODEGEN_STACK_REMAINING (dashboard fp
-        // ab7f9b3f) for the full repro.
-        let method_symbol_id = if class_symbol_id.0 != 0 {
-            self.symbol_table
-                .lookup_class_method(class_symbol_id, method)
-                .unwrap_or(SymbolId(0))
-        } else {
-            SymbolId(0)
-        };
-
-        // Resolve arguments
-        let mut resolved_arguments = Vec::new();
-        for arg in arguments {
-            resolved_arguments.push(self.resolve_expression(arg)?);
-        }
-
-        Ok(ResolvedHirExpression::StaticMethodCall {
-            namespace: namespace.to_vec(),
-            class_name: class_name.to_string(),
-            class_symbol_id,
-            method: method.to_string(),
-            method_symbol_id,
-            arguments: resolved_arguments,
-            location: location.clone(),
-        })
     }
 
     /// Resolve an `OnError` expression.
@@ -5063,13 +4817,8 @@ impl NameResolver {
     fn error_with_code(&mut self, message: &str, code: &str, location: SourceLocation) {
         self.errors.push(CompilerError::Validation {
             context: Box::new(
-                crate::error::ErrorContext::new(
-                    message,
-                    None,
-                    crate::error::ErrorType::Validation,
-                    Some(location),
-                )
-                .with_error_code(code),
+                crate::error::ErrorContext::new(message, None, Some(location))
+                    .with_error_code(code),
             ),
         });
     }
@@ -5084,14 +4833,9 @@ impl NameResolver {
     ) {
         self.errors.push(CompilerError::Validation {
             context: Box::new(
-                crate::error::ErrorContext::new(
-                    message,
-                    None,
-                    crate::error::ErrorType::Validation,
-                    Some(location),
-                )
-                .with_error_code(code)
-                .with_help_option(help),
+                crate::error::ErrorContext::new(message, None, Some(location))
+                    .with_error_code(code)
+                    .with_help_option(help),
             ),
         });
     }
@@ -6020,7 +5764,6 @@ impl NameResolver {
                                             "Check all plugin.toml [bridge] sections that declare '{}'",
                                             func.name
                                         )),
-                                        crate::error::ErrorType::Validation,
                                         None,
                                     )
                                     .with_error_code("PLUGIN002"),
@@ -6298,7 +6041,6 @@ mod scope_tests {
                 parameters: vec![],
                 return_type: None,
                 body: start_body,
-                is_start: true,
                 is_private: false,
                 owner_screen: None,
                 location: loc(),
@@ -6359,7 +6101,6 @@ mod scope_tests {
             }],
             return_type: Some(HirType::String),
             body: empty_block(),
-            is_start: false,
             is_private: false,
             owner_screen: None,
             location: loc(),
@@ -6374,7 +6115,6 @@ mod scope_tests {
                 parameters: vec![],
                 return_type: None,
                 body: empty_block(),
-                is_start: true,
                 is_private: false,
                 owner_screen: None,
                 location: loc(),
@@ -6442,7 +6182,6 @@ mod scope_tests {
                 parameters: vec![],
                 return_type: None,
                 body: empty_block(),
-                is_start: true,
                 is_private: false,
                 owner_screen: None,
                 location: loc(),

@@ -342,7 +342,7 @@ impl<'a> TypeInference<'a> {
     /// The source text of a binary operator, for diagnostics.
     pub(super) fn operator_text(operator: &HirBinaryOp) -> &'static str {
         match operator {
-            HirBinaryOp::Add | HirBinaryOp::StringConcat => "+",
+            HirBinaryOp::Add => "+",
             HirBinaryOp::Subtract => "-",
             HirBinaryOp::Multiply => "*",
             HirBinaryOp::Divide => "/",

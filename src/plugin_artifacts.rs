@@ -93,20 +93,8 @@ impl std::fmt::Display for ArtifactError {
 ///   `EmitContext`; evaluates to `false` (safe-degrade) when the map is empty.
 ///   (ARTIFACT_PREDICATE_NO_BUILD_STATE)
 ///
-/// An unknown predicate is `false`, so a typo skips the artifact rather than
-/// producing it incorrectly; `orchestrate` reports it as a warning.
-pub fn evaluate_required_when(
-    predicate: &str,
-    loaded_manifests: &IndexMap<String, PluginManifest>,
-    artifacts_so_far: &[String],
-    build_state: &std::collections::BTreeMap<String, String>,
-) -> bool {
-    evaluate_known_predicate(predicate, loaded_manifests, artifacts_so_far, build_state)
-        .unwrap_or(false)
-}
-
-/// `evaluate_required_when`, with `None` for a predicate this compiler does
-/// not know.
+/// An unknown predicate is `None`: `orchestrate` skips the artifact and
+/// reports a warning, so a typo never produces it incorrectly.
 fn evaluate_known_predicate(
     predicate: &str,
     loaded_manifests: &IndexMap<String, PluginManifest>,
@@ -185,7 +173,6 @@ fn is_contained_relative_path(path: &str) -> bool {
 /// sources (cycle detection) and the data the source types need to operate.
 pub struct EmitContext<'a> {
     pub entry_path: &'a Path,
-    pub output_dir: &'a Path,
     pub opt_level: u8,
     /// True when this emission is happening from within a nested build
     /// (e.g. a `client_only_build` triggered by a parent build). Used to
@@ -497,6 +484,18 @@ fn infer_content_type(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The predicate's value, with an unknown predicate counted as `false`
+    /// (what `orchestrate` does with it: skip the artifact).
+    fn evaluate_required_when(
+        predicate: &str,
+        loaded_manifests: &IndexMap<String, PluginManifest>,
+        artifacts_so_far: &[String],
+        build_state: &std::collections::BTreeMap<String, String>,
+    ) -> bool {
+        evaluate_known_predicate(predicate, loaded_manifests, artifacts_so_far, build_state)
+            .unwrap_or(false)
+    }
     use crate::plugins::plugin_abi::{
         PluginCompatibility, PluginHandles, PluginInfo, PluginLifecycle,
     };
@@ -532,7 +531,7 @@ mod tests {
     /// Issue #2 from `compiler-frame-ui-v2-followup-trap-and-silent-orchestrator.md`:
     /// confirm that when a manifest declares `[[artifacts]] required_when = "has_client_init"`
     /// AND a separate plugin manifest declares `lifecycle.client_init`, the orchestrator
-    /// invokes `evaluate_required_when` for the artifact and the predicate returns true.
+    /// evaluates the predicate for the artifact and the predicate returns true.
     ///
     /// Guards the silent-no-emit codepath: prior to this test, an artifact could be
     /// declared with `required_when = "has_client_init"` and the orchestrator would
@@ -575,18 +574,18 @@ mod tests {
         // 1. The predicate ALONE returns true when one plugin's lifecycle.client_init
         //    is set, even though the declaring plugin's lifecycle is empty.
         assert!(
-            evaluate_required_when("has_client_init", &manifests, &[], &Default::default()),
+            evaluate_known_predicate("has_client_init", &manifests, &[], &Default::default())
+                == Some(true),
             "has_client_init must see lifecycle.client_init from any loaded plugin"
         );
 
-        // 2. The orchestrator MUST invoke evaluate_required_when for the artifact
+        // 2. The orchestrator MUST evaluate the predicate for the artifact
         //    (not silently skip the plugin's [[artifacts]] entries). The unsupported
         //    `from_module = "manifest"` source path produces a warning entry that we
         //    can detect — if the warning is present, the orchestrator at least
         //    REACHED the artifact and tried to emit it.
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/whatever.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: Default::default(),
@@ -628,13 +627,13 @@ mod tests {
         manifests.insert("plugin.declarer".to_string(), declarer);
 
         assert!(
-            !evaluate_required_when("has_client_init", &manifests, &[], &Default::default()),
+            evaluate_known_predicate("has_client_init", &manifests, &[], &Default::default())
+                == Some(false),
             "predicate must return false when no plugin declares client_init"
         );
 
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/whatever.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: Default::default(),
@@ -667,7 +666,6 @@ mod tests {
         manifests.insert("plugin.declarer".to_string(), declarer);
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/whatever.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: Default::default(),
@@ -872,7 +870,6 @@ mod tests {
         };
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/whatever.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: true,
             build_state: Default::default(),
@@ -900,7 +897,6 @@ mod tests {
         };
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/whatever.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: Default::default(),
@@ -937,7 +933,6 @@ mod tests {
         );
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/x.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: state,
@@ -972,7 +967,6 @@ mod tests {
         };
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/x.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: Default::default(),
@@ -1005,7 +999,6 @@ mod tests {
         );
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/x.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: state,
@@ -1043,7 +1036,6 @@ mod tests {
 
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/x.cln"),
-            output_dir: Path::new("/tmp/dist"),
             opt_level: 2,
             in_nested_build: false,
             build_state: Default::default(),
@@ -1101,10 +1093,8 @@ mod tests {
             "body{}".to_string(),
         );
 
-        let output_dir = PathBuf::from("/tmp/dist-test-orchestrate");
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/x.cln"),
-            output_dir: &output_dir,
             opt_level: 2,
             in_nested_build: false,
             build_state: state,
@@ -1162,10 +1152,8 @@ mod tests {
         let mut state = std::collections::BTreeMap::new();
         state.insert("test.base.base.css".to_string(), "a{}".to_string());
         state.insert("test.theme.theme.css".to_string(), "b{}".to_string());
-        let output_dir = PathBuf::from("/tmp/dist-test-orchestrate-order");
         let ctx = EmitContext {
             entry_path: Path::new("/tmp/x.cln"),
-            output_dir: &output_dir,
             opt_level: 2,
             in_nested_build: false,
             build_state: state,
@@ -1213,12 +1201,11 @@ mod tests {
         }
     }
 
-    fn ctx_with_plugin_dir<'a>(output_dir: &'a Path, plugin_dir: &Path) -> EmitContext<'a> {
+    fn ctx_with_plugin_dir(plugin_dir: &Path) -> EmitContext<'static> {
         let mut plugin_dirs = std::collections::HashMap::new();
         plugin_dirs.insert("p".to_string(), plugin_dir.to_path_buf());
         EmitContext {
             entry_path: Path::new("/tmp/x.cln"),
-            output_dir,
             opt_level: 2,
             in_nested_build: false,
             build_state: Default::default(),
@@ -1266,7 +1253,7 @@ mod tests {
             .push(static_artifact("a.css", "{output_dir}/../a.css", "a.css"));
         let mut manifests = IndexMap::new();
         manifests.insert("p".to_string(), manifest);
-        let ctx = ctx_with_plugin_dir(Path::new("/tmp/dist"), tmp.path());
+        let ctx = ctx_with_plugin_dir(tmp.path());
         let err = orchestrate(&manifests, &ctx).err().expect("must refuse");
         assert!(err.to_string().contains("output directory"), "{}", err);
     }
@@ -1276,7 +1263,7 @@ mod tests {
     #[test]
     fn static_path_missing_source_is_an_error() {
         let tmp = tempfile::TempDir::new().unwrap();
-        let ctx = ctx_with_plugin_dir(Path::new("/tmp/dist"), tmp.path());
+        let ctx = ctx_with_plugin_dir(tmp.path());
         let artifact = static_artifact("theme.css", "{output_dir}/theme.css", "missing.css");
         let err = emit_artifact_bytes(&artifact, "p", &ctx, &mut Vec::new()).unwrap_err();
         assert!(
@@ -1302,7 +1289,7 @@ mod tests {
         std::fs::write(outer.path().join("secret.txt"), b"secret").unwrap();
         let plugin_dir = outer.path().join("plugin");
         std::fs::create_dir_all(&plugin_dir).unwrap();
-        let ctx = ctx_with_plugin_dir(Path::new("/tmp/dist"), &plugin_dir);
+        let ctx = ctx_with_plugin_dir(&plugin_dir);
         let absolute = outer.path().join("secret.txt");
         for bad in ["../secret.txt", absolute.to_str().unwrap()] {
             let artifact = static_artifact("x.txt", "{output_dir}/x.txt", bad);
@@ -1329,7 +1316,7 @@ mod tests {
         let mut manifests = IndexMap::new();
         manifests.insert("p".to_string(), manifest);
         let tmp = tempfile::TempDir::new().unwrap();
-        let ctx = ctx_with_plugin_dir(Path::new("/tmp/dist"), tmp.path());
+        let ctx = ctx_with_plugin_dir(tmp.path());
         let (emitted, warnings) = orchestrate(&manifests, &ctx).unwrap();
         assert_eq!(emitted.len(), 1);
         assert!(emitted[0].bytes.is_empty());

@@ -994,19 +994,6 @@ impl<'a> PluginExpander<'a> {
                     });
                 }
 
-                Statement::Test {
-                    name,
-                    body,
-                    location,
-                } => {
-                    let expanded_body = self.expand_statements(body)?;
-                    result.push(Statement::Test {
-                        name,
-                        body: expanded_body,
-                        location,
-                    });
-                }
-
                 Statement::OnErrorBlock {
                     expression,
                     error_block,
@@ -1493,16 +1480,6 @@ impl<'a> PluginExpander<'a> {
         Ok(class)
     }
 
-    /// Get the number of blocks expanded
-    pub fn blocks_expanded(&self) -> usize {
-        self.blocks_expanded
-    }
-
-    /// Get the number of statements generated
-    pub fn statements_generated(&self) -> usize {
-        self.statements_generated
-    }
-
     /// Report the plugin permission violations collected during expansion
     /// (plugin-generated code calling a bridge function its manifest does not
     /// declare). Call after `expand_program` returns. Every violation is
@@ -1575,7 +1552,7 @@ mod tests {
 
     #[test]
     fn test_expand_empty_program() {
-        let registry = PluginRegistry::new();
+        let registry = PluginRegistry::default();
         let program = make_test_program(vec![]);
 
         let mut expander = PluginExpander::new(&registry);
@@ -1777,7 +1754,7 @@ mod tests {
         // vanished silently. Now the expander itself fails fast with
         // UnknownBlockType, forcing the author to either add the plugin to
         // `plugins:` or remove the block.
-        let registry = PluginRegistry::new();
+        let registry = PluginRegistry::default();
 
         let program = make_test_program(vec![Statement::FrameworkBlock {
             name: "unknown".to_string(),
@@ -2019,7 +1996,6 @@ mod tests {
         let mut user_program = make_test_program(Vec::new());
         user_program.start_function = Some(Function {
             name: "start".to_string(),
-            type_parameters: Vec::new(),
             parameters: Vec::new(),
             return_type: crate::ast::Type::Void,
             body: vec![Statement::Print {

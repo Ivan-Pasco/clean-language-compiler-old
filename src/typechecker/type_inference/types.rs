@@ -275,7 +275,6 @@ impl<'a> TypeInference<'a> {
             HirBinaryOp::Or => BinaryOperator::Or,
             // BOOK: null-coalescing - Map NullCoalesce operator
             HirBinaryOp::NullCoalesce => BinaryOperator::NullCoalesce,
-            HirBinaryOp::StringConcat => BinaryOperator::Concatenate,
         }
     }
 

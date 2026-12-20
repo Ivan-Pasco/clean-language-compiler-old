@@ -226,7 +226,6 @@ impl MirCodeGenerator<'_> {
                 context: Box::new(crate::error::ErrorContext::new(
                     format!("Cannot convert MIR type to WASM: {:?}", mir_type),
                     None,
-                    crate::error::ErrorType::Codegen,
                     Some(crate::ast::SourceLocation::default()),
                 )),
             }),
@@ -810,7 +809,6 @@ impl MirCodeGenerator<'_> {
                 "__json_get_field function not found. Ensure JSON module is properly initialized."
                     .to_string(),
                 None,
-                crate::error::ErrorType::Codegen,
                 None,
             )),
         })
@@ -826,7 +824,6 @@ impl MirCodeGenerator<'_> {
                 "__json_get_index function not found. Ensure JSON module is properly initialized."
                     .to_string(),
                 None,
-                crate::error::ErrorType::Codegen,
                 None,
             )),
         })
@@ -914,7 +911,6 @@ impl MirCodeGenerator<'_> {
                         max_pages
                     ),
                     None,
-                    crate::error::ErrorType::Codegen,
                     None,
                 )),
             });
@@ -1209,7 +1205,7 @@ impl MirCodeGenerator<'_> {
         &self,
         reachable_calls: &HashSet<String>,
     ) -> Vec<crate::error::CompilerError> {
-        use crate::error::{CompilerError, ErrorContext, ErrorType};
+        use crate::error::{CompilerError, ErrorContext};
 
         let host_class = match self.host_class.as_deref() {
             Some(h) => h,
@@ -1248,8 +1244,7 @@ impl MirCodeGenerator<'_> {
             );
             diagnostics.push(CompilerError::Validation {
                 context: Box::new(
-                    ErrorContext::new(message, None, ErrorType::Validation, None)
-                        .with_error_code("PLUGIN026"),
+                    ErrorContext::new(message, None, None).with_error_code("PLUGIN026"),
                 ),
             });
         }

@@ -153,7 +153,6 @@ impl Checker<'_> {
                 crate::error::ErrorContext::new(
                     format!("`{shown}` is `any`; it cannot be used with {used_with}"),
                     Some(help),
-                    crate::error::ErrorType::Validation,
                     Some(value.location.clone()),
                 )
                 .with_severity(crate::error::ErrorSeverity::Error)
@@ -188,7 +187,6 @@ impl Checker<'_> {
                 crate::error::ErrorContext::new(
                     format!("`{shown}` is `any`; convert it before using it as `{expected}`"),
                     Some(help),
-                    crate::error::ErrorType::Validation,
                     Some(value.location.clone()),
                 )
                 .with_severity(crate::error::ErrorSeverity::Error)
@@ -554,7 +552,6 @@ impl Checker<'_> {
                          `value.asString().length()` (decision TYP-13)"
                             .to_string(),
                     ),
-                    crate::error::ErrorType::Validation,
                     Some(receiver.location.clone()),
                 )
                 .with_severity(crate::error::ErrorSeverity::Error)
@@ -581,7 +578,6 @@ fn is_placeholder(expression: &TastExpression, receiver: &TastExpression, method
 fn operator_operand(operator: &BinaryOperator) -> &'static str {
     match operator {
         BinaryOperator::And | BinaryOperator::Or => "boolean",
-        BinaryOperator::Concatenate => "string",
         BinaryOperator::Equal
         | BinaryOperator::NotEqual
         | BinaryOperator::Is

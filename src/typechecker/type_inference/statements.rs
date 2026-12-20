@@ -272,7 +272,6 @@ impl<'a> TypeInference<'a> {
                                 "Change the return expression to match the declared type {}",
                                 expected_ty
                             )),
-                            crate::error::ErrorType::Validation,
                             Some(Self::computed_result_location(&tast_block, declaration)),
                         )
                         .with_severity(crate::error::ErrorSeverity::Error)
@@ -567,7 +566,6 @@ impl<'a> TypeInference<'a> {
                                     "Change the type annotation to '{}' or change the initializer to produce a '{}'",
                                     init_name, declared_name
                                 )),
-                                crate::error::ErrorType::Validation,
                                 Some(location.clone()),
                             )
                             .with_error_code("SEM001"),
@@ -1004,7 +1002,6 @@ impl<'a> TypeInference<'a> {
                             Some(
                                 "Computed state variables are derived values; they cannot be assigned directly".to_string(),
                             ),
-                            crate::error::ErrorType::Validation,
                             Some(var_location.clone()),
                         )
                         .with_severity(crate::error::ErrorSeverity::Error)
@@ -1069,7 +1066,6 @@ impl<'a> TypeInference<'a> {
                             "List behavior is part of the type: declare the list as `list<{}>.unique name = []` (or `.line`, `.pile`)",
                             element_type
                         )),
-                        crate::error::ErrorType::Type,
                         Some(field_location.clone()),
                     )
                     .with_error_code("SEM004"),

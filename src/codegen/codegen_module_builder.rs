@@ -354,13 +354,11 @@ impl super::CodeGenerator {
     /// `skip_functions` contains function names that should NOT be registered as imports
     /// because they will be handled by plugin bridge functions with expand_strings wrappers.
     ///
-    /// `include_server_imports` controls whether HTTP server imports (_http_route, _http_listen,
-    /// _req_param, etc.) are registered. These should only be true when compiling web server
-    /// applications that use plugins like Frame. Default should be false for CLI/library code.
+    /// The HTTP server imports (_http_route, _http_listen, _req_param, etc.) are
+    /// registered too; a build keeps only the ones the program reaches.
     pub fn register_http_imports(
         &mut self,
         skip_functions: &HashSet<String>,
-        include_server_imports: bool,
     ) -> Result<(), CompilerError> {
         // Basic HTTP methods
 
@@ -720,456 +718,453 @@ impl super::CodeGenerator {
 
         // =========================================
         // HTTP Server functions (for Frame runtime)
-        // Only include if explicitly requested (e.g., when using web framework plugins)
         // =========================================
-        if include_server_imports {
-            // _http_route(methodPtr: i32, methodLen: i32, pathPtr: i32, pathLen: i32, handlerIdx: i32) -> i32
-            // Skip if plugin bridge will handle this function with expand_strings wrapper
-            if !skip_functions.contains("_http_route") {
-                let route_type = self.add_function_type(
-                    &[
-                        WasmType::I32,
-                        WasmType::I32,
-                        WasmType::I32,
-                        WasmType::I32,
-                        WasmType::I32,
-                    ],
-                    Some(WasmType::I32),
-                )?;
-                if self.emit_import(
-                    "env",
-                    "_http_route",
-                    wasm_encoder::EntityType::Function(route_type),
-                ) {
-                    let route_index = self.function_count;
-                    self.http_import_indices
-                        .insert("_http_route".to_string(), route_index);
-                    // Also add to function_map for MIR codegen lookup
-                    self.function_map
-                        .insert("_http_route".to_string(), route_index);
-                    self.function_count += 1;
-                }
-            }
-
-            // _http_listen(port: integer) -> i32
-            let listen_type = self.add_function_type(&[WasmType::I64], Some(WasmType::I32))?;
+        // _http_route(methodPtr: i32, methodLen: i32, pathPtr: i32, pathLen: i32, handlerIdx: i32) -> i32
+        // Skip if plugin bridge will handle this function with expand_strings wrapper
+        if !skip_functions.contains("_http_route") {
+            let route_type = self.add_function_type(
+                &[
+                    WasmType::I32,
+                    WasmType::I32,
+                    WasmType::I32,
+                    WasmType::I32,
+                    WasmType::I32,
+                ],
+                Some(WasmType::I32),
+            )?;
             if self.emit_import(
                 "env",
-                "_http_listen",
-                wasm_encoder::EntityType::Function(listen_type),
+                "_http_route",
+                wasm_encoder::EntityType::Function(route_type),
             ) {
-                let listen_index = self.function_count;
+                let route_index = self.function_count;
                 self.http_import_indices
-                    .insert("_http_listen".to_string(), listen_index);
+                    .insert("_http_route".to_string(), route_index);
                 // Also add to function_map for MIR codegen lookup
                 self.function_map
-                    .insert("_http_listen".to_string(), listen_index);
+                    .insert("_http_route".to_string(), route_index);
                 self.function_count += 1;
             }
+        }
 
-            // =========================================
-            // Request context access functions
-            // =========================================
+        // _http_listen(port: integer) -> i32
+        let listen_type = self.add_function_type(&[WasmType::I64], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_http_listen",
+            wasm_encoder::EntityType::Function(listen_type),
+        ) {
+            let listen_index = self.function_count;
+            self.http_import_indices
+                .insert("_http_listen".to_string(), listen_index);
+            // Also add to function_map for MIR codegen lookup
+            self.function_map
+                .insert("_http_listen".to_string(), listen_index);
+            self.function_count += 1;
+        }
 
-            // _req_param(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
-            let req_param_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_param",
-                wasm_encoder::EntityType::Function(req_param_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_param".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_param".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // =========================================
+        // Request context access functions
+        // =========================================
 
-            // _req_query(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
-            let req_query_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_query",
-                wasm_encoder::EntityType::Function(req_query_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_query".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_query".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _req_param(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
+        let req_param_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_param",
+            wasm_encoder::EntityType::Function(req_param_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_param".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_param".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _req_body() -> i32 (returns string pointer)
-            let req_body_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_body",
-                wasm_encoder::EntityType::Function(req_body_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_body".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_body".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _req_query(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
+        let req_query_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_query",
+            wasm_encoder::EntityType::Function(req_query_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_query".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_query".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _req_body_bytes() -> i32 (returns opaque byte-handle: pointer to
-            // a length-prefixed [4-byte LE length][bytes] buffer).
-            // Opaque handle convention — see spec/type-system.md §9b.
-            let req_body_bytes_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_body_bytes",
-                wasm_encoder::EntityType::Function(req_body_bytes_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_body_bytes".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_body_bytes".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _req_body() -> i32 (returns string pointer)
+        let req_body_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_body",
+            wasm_encoder::EntityType::Function(req_body_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_body".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_body".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _req_header(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
-            let req_header_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_header",
-                wasm_encoder::EntityType::Function(req_header_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_header".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_header".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _req_body_bytes() -> i32 (returns opaque byte-handle: pointer to
+        // a length-prefixed [4-byte LE length][bytes] buffer).
+        // Opaque handle convention — see spec/type-system.md §9b.
+        let req_body_bytes_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_body_bytes",
+            wasm_encoder::EntityType::Function(req_body_bytes_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_body_bytes".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_body_bytes".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _req_method() -> i32 (returns string pointer)
-            let req_method_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_method",
-                wasm_encoder::EntityType::Function(req_method_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_method".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_method".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _req_header(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
+        let req_header_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_header",
+            wasm_encoder::EntityType::Function(req_header_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_header".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_header".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _req_path() -> i32 (returns string pointer)
-            let req_path_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_path",
-                wasm_encoder::EntityType::Function(req_path_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_path".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_path".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _req_method() -> i32 (returns string pointer)
+        let req_method_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_method",
+            wasm_encoder::EntityType::Function(req_method_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_method".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_method".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _req_cookie(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
-            let req_cookie_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_req_cookie",
-                wasm_encoder::EntityType::Function(req_cookie_type),
-            ) {
-                self.http_import_indices
-                    .insert("_req_cookie".to_string(), self.function_count);
-                self.function_map
-                    .insert("_req_cookie".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _req_path() -> i32 (returns string pointer)
+        let req_path_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_path",
+            wasm_encoder::EntityType::Function(req_path_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_path".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_path".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // =========================================
-            // Protected route registration
-            // =========================================
+        // _req_cookie(namePtr: i32, nameLen: i32) -> i32 (returns string pointer)
+        let req_cookie_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_req_cookie",
+            wasm_encoder::EntityType::Function(req_cookie_type),
+        ) {
+            self.http_import_indices
+                .insert("_req_cookie".to_string(), self.function_count);
+            self.function_map
+                .insert("_req_cookie".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _http_route_protected(methodPtr: i32, methodLen: i32, pathPtr: i32, pathLen: i32, handlerIdx: i32, rolePtr: i32, roleLen: i32) -> i32
-            if !skip_functions.contains("_http_route_protected") {
-                let route_protected_type = self.add_function_type(
-                    &[
-                        WasmType::I32,
-                        WasmType::I32, // method
-                        WasmType::I32,
-                        WasmType::I32, // path
-                        WasmType::I32, // handler_idx
-                        WasmType::I32,
-                        WasmType::I32, // role
-                    ],
-                    Some(WasmType::I32),
-                )?;
-                if self.emit_import(
-                    "env",
-                    "_http_route_protected",
-                    wasm_encoder::EntityType::Function(route_protected_type),
-                ) {
-                    self.http_import_indices
-                        .insert("_http_route_protected".to_string(), self.function_count);
-                    self.function_map
-                        .insert("_http_route_protected".to_string(), self.function_count);
-                    self.function_count += 1;
-                }
-            }
+        // =========================================
+        // Protected route registration
+        // =========================================
 
-            // =========================================
-            // Session management functions
-            // =========================================
-
-            // _session_store(sid_lp: i32, key_lp: i32, value_lp: i32, ttl: integer, flags: i32) -> i32
-            let session_create_type = self.add_function_type(
+        // _http_route_protected(methodPtr: i32, methodLen: i32, pathPtr: i32, pathLen: i32, handlerIdx: i32, rolePtr: i32, roleLen: i32) -> i32
+        if !skip_functions.contains("_http_route_protected") {
+            let route_protected_type = self.add_function_type(
                 &[
-                    WasmType::I32, // session id (length-prefixed)
-                    WasmType::I32, // key
-                    WasmType::I32, // value
-                    WasmType::I64, // ttl seconds (integer, decision 2.9)
-                    WasmType::I32, // flags
+                    WasmType::I32,
+                    WasmType::I32, // method
+                    WasmType::I32,
+                    WasmType::I32, // path
+                    WasmType::I32, // handler_idx
+                    WasmType::I32,
+                    WasmType::I32, // role
                 ],
                 Some(WasmType::I32),
             )?;
             if self.emit_import(
                 "env",
-                "_session_store",
-                wasm_encoder::EntityType::Function(session_create_type),
+                "_http_route_protected",
+                wasm_encoder::EntityType::Function(route_protected_type),
             ) {
                 self.http_import_indices
-                    .insert("_session_store".to_string(), self.function_count);
+                    .insert("_http_route_protected".to_string(), self.function_count);
                 self.function_map
-                    .insert("_session_store".to_string(), self.function_count);
+                    .insert("_http_route_protected".to_string(), self.function_count);
                 self.function_count += 1;
             }
+        }
 
-            // _session_get() -> i32 (returns session JSON string pointer)
-            let session_get_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_session_get",
-                wasm_encoder::EntityType::Function(session_get_type),
-            ) {
-                self.http_import_indices
-                    .insert("_session_get".to_string(), self.function_count);
-                self.function_map
-                    .insert("_session_get".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // =========================================
+        // Session management functions
+        // =========================================
 
-            // _session_delete() -> i32 (returns 1 if deleted, 0 if not)
-            let session_destroy_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_session_delete",
-                wasm_encoder::EntityType::Function(session_destroy_type),
-            ) {
-                self.http_import_indices
-                    .insert("_session_delete".to_string(), self.function_count);
-                self.function_map
-                    .insert("_session_delete".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _session_store(sid_lp: i32, key_lp: i32, value_lp: i32, ttl: integer, flags: i32) -> i32
+        let session_create_type = self.add_function_type(
+            &[
+                WasmType::I32, // session id (length-prefixed)
+                WasmType::I32, // key
+                WasmType::I32, // value
+                WasmType::I64, // ttl seconds (integer, decision 2.9)
+                WasmType::I32, // flags
+            ],
+            Some(WasmType::I32),
+        )?;
+        if self.emit_import(
+            "env",
+            "_session_store",
+            wasm_encoder::EntityType::Function(session_create_type),
+        ) {
+            self.http_import_indices
+                .insert("_session_store".to_string(), self.function_count);
+            self.function_map
+                .insert("_session_store".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _http_set_cookie(cookiePtr: i32, cookieLen: i32) -> i32
-            let session_set_cookie_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_http_set_cookie",
-                wasm_encoder::EntityType::Function(session_set_cookie_type),
-            ) {
-                self.http_import_indices
-                    .insert("_http_set_cookie".to_string(), self.function_count);
-                self.function_map
-                    .insert("_http_set_cookie".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _session_get() -> i32 (returns session JSON string pointer)
+        let session_get_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_session_get",
+            wasm_encoder::EntityType::Function(session_get_type),
+        ) {
+            self.http_import_indices
+                .insert("_session_get".to_string(), self.function_count);
+            self.function_map
+                .insert("_session_get".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // =========================================
-            // Authentication context functions
-            // =========================================
+        // _session_delete() -> i32 (returns 1 if deleted, 0 if not)
+        let session_destroy_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_session_delete",
+            wasm_encoder::EntityType::Function(session_destroy_type),
+        ) {
+            self.http_import_indices
+                .insert("_session_delete".to_string(), self.function_count);
+            self.function_map
+                .insert("_session_delete".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _auth_get_session() -> i32 (returns session JSON string pointer)
-            let auth_get_session_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_auth_get_session",
-                wasm_encoder::EntityType::Function(auth_get_session_type),
-            ) {
-                let idx = self.function_count;
-                self.http_import_indices
-                    .insert("_auth_get_session".to_string(), idx);
-                self.function_map
-                    .insert("_auth_get_session".to_string(), idx);
-                self.function_map.insert("auth.getSession".to_string(), idx);
-                self.function_count += 1;
-            }
+        // _http_set_cookie(cookiePtr: i32, cookieLen: i32) -> i32
+        let session_set_cookie_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_http_set_cookie",
+            wasm_encoder::EntityType::Function(session_set_cookie_type),
+        ) {
+            self.http_import_indices
+                .insert("_http_set_cookie".to_string(), self.function_count);
+            self.function_map
+                .insert("_http_set_cookie".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _auth_require_auth() -> i32 (returns 1 if authenticated, 0 if not)
-            let auth_require_auth_type = self.add_function_type(&[], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_auth_require_auth",
-                wasm_encoder::EntityType::Function(auth_require_auth_type),
-            ) {
-                let idx = self.function_count;
-                self.http_import_indices
-                    .insert("_auth_require_auth".to_string(), idx);
-                self.function_map
-                    .insert("_auth_require_auth".to_string(), idx);
-                self.function_map
-                    .insert("auth.requireAuth".to_string(), idx);
-                self.function_count += 1;
-            }
+        // =========================================
+        // Authentication context functions
+        // =========================================
 
-            // _auth_require_role(rolePtr: i32, roleLen: i32) -> i32 (returns 1 if has role, 0 if not)
-            let auth_require_role_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_auth_require_role",
-                wasm_encoder::EntityType::Function(auth_require_role_type),
-            ) {
-                let idx = self.function_count;
-                self.http_import_indices
-                    .insert("_auth_require_role".to_string(), idx);
-                self.function_map
-                    .insert("_auth_require_role".to_string(), idx);
-                self.function_map
-                    .insert("auth.requireRole".to_string(), idx);
-                self.function_count += 1;
-            }
+        // _auth_get_session() -> i32 (returns session JSON string pointer)
+        let auth_get_session_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_auth_get_session",
+            wasm_encoder::EntityType::Function(auth_get_session_type),
+        ) {
+            let idx = self.function_count;
+            self.http_import_indices
+                .insert("_auth_get_session".to_string(), idx);
+            self.function_map
+                .insert("_auth_get_session".to_string(), idx);
+            self.function_map.insert("auth.getSession".to_string(), idx);
+            self.function_count += 1;
+        }
 
-            // _auth_can(permissionPtr: i32, permissionLen: i32) -> i32
-            let auth_can_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_auth_can",
-                wasm_encoder::EntityType::Function(auth_can_type),
-            ) {
-                let idx = self.function_count;
-                self.http_import_indices
-                    .insert("_auth_can".to_string(), idx);
-                self.function_map.insert("_auth_can".to_string(), idx);
-                self.function_map.insert("auth.can".to_string(), idx);
-                self.function_count += 1;
-            }
+        // _auth_require_auth() -> i32 (returns 1 if authenticated, 0 if not)
+        let auth_require_auth_type = self.add_function_type(&[], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_auth_require_auth",
+            wasm_encoder::EntityType::Function(auth_require_auth_type),
+        ) {
+            let idx = self.function_count;
+            self.http_import_indices
+                .insert("_auth_require_auth".to_string(), idx);
+            self.function_map
+                .insert("_auth_require_auth".to_string(), idx);
+            self.function_map
+                .insert("auth.requireAuth".to_string(), idx);
+            self.function_count += 1;
+        }
 
-            // _auth_has_any_role(rolesJsonPtr: i32, rolesJsonLen: i32) -> i32
-            let auth_has_any_role_type =
-                self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
-            if self.emit_import(
-                "env",
-                "_auth_has_any_role",
-                wasm_encoder::EntityType::Function(auth_has_any_role_type),
-            ) {
-                let idx = self.function_count;
-                self.http_import_indices
-                    .insert("_auth_has_any_role".to_string(), idx);
-                self.function_map
-                    .insert("_auth_has_any_role".to_string(), idx);
-                self.function_map.insert("auth.hasAnyRole".to_string(), idx);
-                self.function_count += 1;
-            }
+        // _auth_require_role(rolePtr: i32, roleLen: i32) -> i32 (returns 1 if has role, 0 if not)
+        let auth_require_role_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_auth_require_role",
+            wasm_encoder::EntityType::Function(auth_require_role_type),
+        ) {
+            let idx = self.function_count;
+            self.http_import_indices
+                .insert("_auth_require_role".to_string(), idx);
+            self.function_map
+                .insert("_auth_require_role".to_string(), idx);
+            self.function_map
+                .insert("auth.requireRole".to_string(), idx);
+            self.function_count += 1;
+        }
 
-            // =========================================
-            // Response functions
-            // =========================================
+        // _auth_can(permissionPtr: i32, permissionLen: i32) -> i32
+        let auth_can_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_auth_can",
+            wasm_encoder::EntityType::Function(auth_can_type),
+        ) {
+            let idx = self.function_count;
+            self.http_import_indices
+                .insert("_auth_can".to_string(), idx);
+            self.function_map.insert("_auth_can".to_string(), idx);
+            self.function_map.insert("auth.can".to_string(), idx);
+            self.function_count += 1;
+        }
 
-            // _res_redirect(urlPtr: i32, urlLen: i32, status_code: integer) -> i32
-            let res_redirect_type = self.add_function_type(
-                &[WasmType::I32, WasmType::I32, WasmType::I64],
-                Some(WasmType::I32),
-            )?;
-            if self.emit_import(
-                "env",
-                "_res_redirect",
-                wasm_encoder::EntityType::Function(res_redirect_type),
-            ) {
-                self.http_import_indices
-                    .insert("_res_redirect".to_string(), self.function_count);
-                self.function_map
-                    .insert("_res_redirect".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _auth_has_any_role(rolesJsonPtr: i32, rolesJsonLen: i32) -> i32
+        let auth_has_any_role_type =
+            self.add_function_type(&[WasmType::I32, WasmType::I32], Some(WasmType::I32))?;
+        if self.emit_import(
+            "env",
+            "_auth_has_any_role",
+            wasm_encoder::EntityType::Function(auth_has_any_role_type),
+        ) {
+            let idx = self.function_count;
+            self.http_import_indices
+                .insert("_auth_has_any_role".to_string(), idx);
+            self.function_map
+                .insert("_auth_has_any_role".to_string(), idx);
+            self.function_map.insert("auth.hasAnyRole".to_string(), idx);
+            self.function_count += 1;
+        }
 
-            // _res_set_header(namePtr: i32, nameLen: i32, valuePtr: i32, valueLen: i32) -> i32
-            let res_set_header_type = self.add_function_type(
-                &[WasmType::I32, WasmType::I32, WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
-            )?;
-            if self.emit_import(
-                "env",
-                "_res_set_header",
-                wasm_encoder::EntityType::Function(res_set_header_type),
-            ) {
-                self.http_import_indices
-                    .insert("_res_set_header".to_string(), self.function_count);
-                self.function_map
-                    .insert("_res_set_header".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // =========================================
+        // Response functions
+        // =========================================
 
-            // _res_status(code: integer) -> void
-            let res_status_type = self.add_function_type(&[WasmType::I64], None)?;
-            if self.emit_import(
-                "env",
-                "_res_status",
-                wasm_encoder::EntityType::Function(res_status_type),
-            ) {
-                self.http_import_indices
-                    .insert("_res_status".to_string(), self.function_count);
-                self.function_map
-                    .insert("_res_status".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _res_redirect(urlPtr: i32, urlLen: i32, status_code: integer) -> i32
+        let res_redirect_type = self.add_function_type(
+            &[WasmType::I32, WasmType::I32, WasmType::I64],
+            Some(WasmType::I32),
+        )?;
+        if self.emit_import(
+            "env",
+            "_res_redirect",
+            wasm_encoder::EntityType::Function(res_redirect_type),
+        ) {
+            self.http_import_indices
+                .insert("_res_redirect".to_string(), self.function_count);
+            self.function_map
+                .insert("_res_redirect".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _http_respond(status: integer, content_typePtr: i32, content_typeLen: i32, bodyPtr: i32, bodyLen: i32) -> i32
-            let http_respond_type = self.add_function_type(
-                &[
-                    WasmType::I64,
-                    WasmType::I32,
-                    WasmType::I32,
-                    WasmType::I32,
-                    WasmType::I32,
-                ],
-                Some(WasmType::I32),
-            )?;
-            if self.emit_import(
-                "env",
-                "_http_respond",
-                wasm_encoder::EntityType::Function(http_respond_type),
-            ) {
-                self.http_import_indices
-                    .insert("_http_respond".to_string(), self.function_count);
-                self.function_map
-                    .insert("_http_respond".to_string(), self.function_count);
-                self.function_count += 1;
-            }
+        // _res_set_header(namePtr: i32, nameLen: i32, valuePtr: i32, valueLen: i32) -> i32
+        let res_set_header_type = self.add_function_type(
+            &[WasmType::I32, WasmType::I32, WasmType::I32, WasmType::I32],
+            Some(WasmType::I32),
+        )?;
+        if self.emit_import(
+            "env",
+            "_res_set_header",
+            wasm_encoder::EntityType::Function(res_set_header_type),
+        ) {
+            self.http_import_indices
+                .insert("_res_set_header".to_string(), self.function_count);
+            self.function_map
+                .insert("_res_set_header".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
-            // _http_redirect(status: integer, urlPtr: i32, urlLen: i32) -> i32
-            let http_redirect_type = self.add_function_type(
-                &[WasmType::I64, WasmType::I32, WasmType::I32],
-                Some(WasmType::I32),
-            )?;
-            if self.emit_import(
-                "env",
-                "_http_redirect",
-                wasm_encoder::EntityType::Function(http_redirect_type),
-            ) {
-                self.http_import_indices
-                    .insert("_http_redirect".to_string(), self.function_count);
-                self.function_map
-                    .insert("_http_redirect".to_string(), self.function_count);
-                self.function_count += 1;
-            }
-        } // end if include_server_imports
+        // _res_status(code: integer) -> void
+        let res_status_type = self.add_function_type(&[WasmType::I64], None)?;
+        if self.emit_import(
+            "env",
+            "_res_status",
+            wasm_encoder::EntityType::Function(res_status_type),
+        ) {
+            self.http_import_indices
+                .insert("_res_status".to_string(), self.function_count);
+            self.function_map
+                .insert("_res_status".to_string(), self.function_count);
+            self.function_count += 1;
+        }
+
+        // _http_respond(status: integer, content_typePtr: i32, content_typeLen: i32, bodyPtr: i32, bodyLen: i32) -> i32
+        let http_respond_type = self.add_function_type(
+            &[
+                WasmType::I64,
+                WasmType::I32,
+                WasmType::I32,
+                WasmType::I32,
+                WasmType::I32,
+            ],
+            Some(WasmType::I32),
+        )?;
+        if self.emit_import(
+            "env",
+            "_http_respond",
+            wasm_encoder::EntityType::Function(http_respond_type),
+        ) {
+            self.http_import_indices
+                .insert("_http_respond".to_string(), self.function_count);
+            self.function_map
+                .insert("_http_respond".to_string(), self.function_count);
+            self.function_count += 1;
+        }
+
+        // _http_redirect(status: integer, urlPtr: i32, urlLen: i32) -> i32
+        let http_redirect_type = self.add_function_type(
+            &[WasmType::I64, WasmType::I32, WasmType::I32],
+            Some(WasmType::I32),
+        )?;
+        if self.emit_import(
+            "env",
+            "_http_redirect",
+            wasm_encoder::EntityType::Function(http_redirect_type),
+        ) {
+            self.http_import_indices
+                .insert("_http_redirect".to_string(), self.function_count);
+            self.function_map
+                .insert("_http_redirect".to_string(), self.function_count);
+            self.function_count += 1;
+        }
 
         Ok(())
     }

@@ -37,7 +37,6 @@ fn build_program_with_function(func_name: &str) -> MirProgram {
     // Build the handler function: void __redirect_0() { return; }
     let handler_block_id = BasicBlockId(0);
     let handler_block = MirBasicBlock {
-        id: handler_block_id,
         label: None,
         instructions: vec![],
         terminator: MirTerminator::Return { value: None },
@@ -78,7 +77,6 @@ fn build_program_with_function(func_name: &str) -> MirProgram {
         location: Default::default(),
     };
     let start_block = MirBasicBlock {
-        id: start_block_id,
         label: None,
         instructions: vec![call_instr],
         terminator: MirTerminator::Return { value: None },
@@ -122,7 +120,6 @@ fn build_program_with_function(func_name: &str) -> MirProgram {
         symbol_name_map,
         externals: vec![],
         test_functions: vec![],
-        class_ids: BTreeMap::new(),
         capability_dispatch: BTreeMap::new(),
         class_json_trees: BTreeMap::new(),
         instance_conversions: BTreeMap::new(),
@@ -235,7 +232,6 @@ fn gen002_duplicate_symbol_ids_same_name_exports_exactly_once() {
     let make_void_fn = |sym: SymbolId, name: &str| -> MirFunction {
         let block_id = BasicBlockId(0);
         let block = MirBasicBlock {
-            id: block_id,
             label: None,
             instructions: vec![],
             terminator: MirTerminator::Return { value: None },
@@ -280,7 +276,6 @@ fn gen002_duplicate_symbol_ids_same_name_exports_exactly_once() {
         location: Default::default(),
     };
     let start_block = MirBasicBlock {
-        id: start_block_id,
         label: None,
         instructions: vec![call_instr],
         terminator: MirTerminator::Return { value: None },
@@ -326,7 +321,6 @@ fn gen002_duplicate_symbol_ids_same_name_exports_exactly_once() {
         symbol_name_map,
         externals: vec![],
         test_functions: vec![],
-        class_ids: BTreeMap::new(),
         capability_dispatch: BTreeMap::new(),
         class_json_trees: BTreeMap::new(),
         instance_conversions: BTreeMap::new(),

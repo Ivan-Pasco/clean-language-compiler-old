@@ -241,7 +241,6 @@ fn check_plain_api_calls(stmts: &mut [Statement]) -> Result<(), CompilerError> {
                 check_plain_api_calls(body)?;
             }
             Statement::RangeIterate { body, .. }
-            | Statement::Test { body, .. }
             | Statement::StandaloneErrorHandler { body, .. } => check_plain_api_calls(body)?,
             Statement::OnErrorBlock {
                 expression,
@@ -265,9 +264,9 @@ fn plain_api_call_error(expression: &mut Expression) -> Result<(), CompilerError
         return Ok(());
     }
     let location = match expression {
-        Expression::NamespaceCall { location, .. }
-        | Expression::MethodCall { location, .. }
-        | Expression::StaticMethodCall { location, .. } => Some(location.clone()),
+        Expression::NamespaceCall { location, .. } | Expression::MethodCall { location, .. } => {
+            Some(location.clone())
+        }
         _ => None,
     };
     Err(CompilerError::semantic_error_with_code(
@@ -834,10 +833,7 @@ fn store_and_request(
         ));
     }
     for (store, type_, value) in stored {
-        if matches!(
-            type_,
-            Type::Handler | Type::TypeParameter(_) | Type::Generic(..)
-        ) {
+        if matches!(type_, Type::Handler | Type::Generic(..)) {
             return Err(CompilerError::semantic_error_with_code(
                 format!(
                     "`later` keeps the variables in scope, but a value of type {type_} cannot be kept"
@@ -987,7 +983,7 @@ fn check_api_later_type(
             }
             Ok(())
         }
-        Some(Type::Object(name)) | Some(Type::Class { name, .. }) if name == "ApiResponse" => Ok(()),
+        Some(Type::Object(name)) if name == "ApiResponse" => Ok(()),
         Some(other) => Err(CompilerError::semantic_error_with_code(
             format!(
                 "An `api` call's result is an `ApiResponse`, not `{other}`: write `later ApiResponse {variable} = start api.get(url)`"
@@ -1016,20 +1012,6 @@ fn api_call(expression: &Expression) -> Option<(String, Vec<Expression>)> {
             ..
         } if matches!(object.as_ref(), Expression::Variable(ns) if ns == "api") => {
             Some((method.clone(), arguments.clone()))
-        }
-        Expression::StaticMethodCall {
-            namespace,
-            class_name,
-            method,
-            arguments,
-            ..
-        } => {
-            let ns = if namespace.is_empty() {
-                class_name.as_str()
-            } else {
-                namespace[0].as_str()
-            };
-            (ns == "api").then(|| (method.clone(), arguments.clone()))
         }
         _ => None,
     }
@@ -1092,7 +1074,6 @@ pub fn contains_api_later(stmts: &[Statement]) -> bool {
                 Statement::While { body, .. }
                 | Statement::Iterate { body, .. }
                 | Statement::RangeIterate { body, .. }
-                | Statement::Test { body, .. }
                 | Statement::StandaloneErrorHandler { body, .. } => contains_api_later(body),
                 Statement::OnErrorBlock { error_block, .. } => contains_api_later(error_block),
                 _ => false,
@@ -1150,7 +1131,6 @@ fn statement_location(statement: &Statement) -> Option<SourceLocation> {
         | Statement::RangeIterate { location, .. }
         | Statement::While { location, .. }
         | Statement::If { location, .. }
-        | Statement::Test { location, .. }
         | Statement::OnErrorBlock { location, .. }
         | Statement::StandaloneErrorHandler { location, .. } => location.clone(),
         _ => None,
@@ -1164,7 +1144,6 @@ fn statement_kind(statement: &Statement) -> &'static str {
         Statement::OnErrorBlock { .. } | Statement::StandaloneErrorHandler { .. } => {
             "an onError block"
         }
-        Statement::Test { .. } => "a test",
         _ => "this statement",
     }
 }
@@ -1442,9 +1421,7 @@ fn walk_statement(statement: &mut Statement, f: &mut Visit) -> Result<(), Compil
             walk_expression(condition, f)?;
             walk_block(body, f)
         }
-        Statement::Test { body, .. } | Statement::StandaloneErrorHandler { body, .. } => {
-            walk_block(body, f)
-        }
+        Statement::StandaloneErrorHandler { body, .. } => walk_block(body, f),
         Statement::OnErrorBlock {
             expression,
             error_block,
@@ -1472,8 +1449,6 @@ fn walk_expression(expression: &mut Expression, f: &mut Visit) -> Result<(), Com
         Expression::Unary(_, operand) => walk_expression(operand, f)?,
         Expression::Call(_, arguments)
         | Expression::NamespaceCall { arguments, .. }
-        | Expression::StaticMethodCall { arguments, .. }
-        | Expression::ObjectCreation { arguments, .. }
         | Expression::BaseCall { arguments, .. } => {
             for argument in arguments {
                 walk_expression(argument, f)?;

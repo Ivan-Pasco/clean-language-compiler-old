@@ -65,7 +65,6 @@
 // Targeted lint suppressions
 // Allow some unknown lints for cross-compiler compatibility
 #![allow(unknown_lints)]
-#![allow(deprecated)]
 
 /// Abstract Syntax Tree definitions — output of Stage 2 (parsing)
 pub mod ast;

@@ -12,27 +12,12 @@ pub use reporter::*;
 pub struct ErrorContext {
     pub message: String,
     pub help: Option<String>,
-    pub error_type: ErrorType,
     pub location: Option<SourceLocation>,
     pub suggestions: Vec<String>,
     pub source_snippet: Option<String>,
     pub severity: ErrorSeverity,
     pub error_code: Option<String>,
     pub related_errors: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ErrorType {
-    Syntax,
-    Type,
-    Memory,
-    Codegen,
-    IO,
-    Runtime,
-    Validation,
-    Module,
-    Import,
-    Semantic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -45,13 +30,11 @@ impl ErrorContext {
     pub fn new<T: Into<String>>(
         message: T,
         help: Option<String>,
-        error_type: ErrorType,
         location: Option<SourceLocation>,
     ) -> Self {
         Self {
             message: message.into(),
             help,
-            error_type,
             location,
             suggestions: Vec::new(),
             source_snippet: None,
@@ -91,26 +74,6 @@ impl ErrorContext {
     pub fn with_error_code<T: Into<String>>(mut self, code: T) -> Self {
         self.error_code = Some(code.into());
         self
-    }
-
-    /// Create an enhanced syntax error with context and suggestions
-    pub fn enhanced_syntax_error<T: Into<String>>(
-        message: T,
-        location: Option<SourceLocation>,
-        source_snippet: Option<String>,
-        suggestions: Vec<String>,
-    ) -> Self {
-        Self {
-            message: message.into(),
-            help: None,
-            error_type: ErrorType::Syntax,
-            location,
-            suggestions,
-            source_snippet,
-            severity: ErrorSeverity::Error,
-            error_code: Some("SYN002".to_string()),
-            related_errors: Vec::new(),
-        }
     }
 }
 
@@ -174,13 +137,13 @@ impl From<ErrorContext> for String {
 
 impl From<String> for ErrorContext {
     fn from(message: String) -> Self {
-        Self::new(message, None, ErrorType::Syntax, None)
+        Self::new(message, None, None)
     }
 }
 
 impl From<&str> for ErrorContext {
     fn from(message: &str) -> Self {
-        Self::new(message.to_string(), None, ErrorType::Syntax, None)
+        Self::new(message.to_string(), None, None)
     }
 }
 
@@ -196,7 +159,6 @@ impl Default for ErrorContext {
         Self {
             message: String::new(),
             help: None,
-            error_type: ErrorType::Syntax,
             location: None,
             suggestions: Vec::new(),
             source_snippet: None,
@@ -247,10 +209,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::Syntax {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Syntax, location)
-                    .with_error_code("SYN002"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("SYN002")),
         }
     }
 
@@ -266,9 +225,7 @@ impl CompilerError {
         code: &'static str,
     ) -> Self {
         CompilerError::Syntax {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Syntax, location).with_error_code(code),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code(code)),
         }
     }
 
@@ -281,10 +238,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::Syntax {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Semantic, location)
-                    .with_error_code("SEM002"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("SEM002")),
         }
     }
 
@@ -298,10 +252,7 @@ impl CompilerError {
         code: &'static str,
     ) -> Self {
         CompilerError::Syntax {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Semantic, location)
-                    .with_error_code(code),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code(code)),
         }
     }
 
@@ -311,10 +262,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::Type {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Type, location)
-                    .with_error_code("SEM001"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("SEM001")),
         }
     }
 
@@ -327,9 +275,7 @@ impl CompilerError {
         code: &'static str,
     ) -> Self {
         CompilerError::Type {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Type, location).with_error_code(code),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code(code)),
         }
     }
 
@@ -339,10 +285,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::Memory {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Memory, location)
-                    .with_error_code("COM003"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("COM003")),
         }
     }
 
@@ -352,10 +295,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::Codegen {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Codegen, location)
-                    .with_error_code("COM001"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("COM001")),
         }
     }
 
@@ -365,9 +305,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::IO {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::IO, location).with_error_code("COM015"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("COM015")),
         }
     }
 
@@ -377,10 +315,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::Runtime {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Runtime, location)
-                    .with_error_code("RUN001"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("RUN001")),
         }
     }
 
@@ -392,8 +327,7 @@ impl CompilerError {
     ) -> Self {
         CompilerError::Validation {
             context: Box::new(
-                ErrorContext::new(message, None, ErrorType::Validation, Some(location))
-                    .with_error_code(code),
+                ErrorContext::new(message, None, Some(location)).with_error_code(code),
             ),
         }
     }
@@ -404,8 +338,7 @@ impl CompilerError {
     pub fn validation_error<T: Into<String>>(message: T, location: SourceLocation) -> Self {
         CompilerError::Validation {
             context: Box::new(
-                ErrorContext::new(message, None, ErrorType::Validation, Some(location))
-                    .with_error_code("COM009"),
+                ErrorContext::new(message, None, Some(location)).with_error_code("COM009"),
             ),
         }
     }
@@ -435,8 +368,7 @@ impl CompilerError {
         );
         CompilerError::Validation {
             context: Box::new(
-                ErrorContext::new(message, Some(help), ErrorType::Semantic, Some(location))
-                    .with_error_code("FUNC012"),
+                ErrorContext::new(message, Some(help), Some(location)).with_error_code("FUNC012"),
             ),
         }
     }
@@ -444,7 +376,7 @@ impl CompilerError {
     pub fn validation_warning<T: Into<String>>(message: T, location: SourceLocation) -> Self {
         CompilerError::Validation {
             context: Box::new(
-                ErrorContext::new(message, None, ErrorType::Validation, Some(location))
+                ErrorContext::new(message, None, Some(location))
                     .with_severity(ErrorSeverity::Warning)
                     .with_error_code("FUNC004"),
             ),
@@ -457,26 +389,7 @@ impl CompilerError {
         help: Option<String>,
     ) -> Self {
         CompilerError::Syntax {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Syntax, location)
-                    .with_error_code("SYN002"),
-            ),
-        }
-    }
-
-    /// Enhanced syntax error with source snippet and suggestions
-    pub fn enhanced_syntax_error<T: Into<String>>(
-        message: T,
-        location: Option<SourceLocation>,
-        source_snippet: Option<String>,
-        suggestions: Vec<String>,
-        help: Option<String>,
-    ) -> Self {
-        CompilerError::Syntax {
-            context: Box::new(
-                ErrorContext::enhanced_syntax_error(message, location, source_snippet, suggestions)
-                    .with_help_option(help),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("SYN002")),
         }
     }
 
@@ -487,10 +400,7 @@ impl CompilerError {
         location: Option<SourceLocation>,
     ) -> Self {
         CompilerError::Module {
-            context: Box::new(
-                ErrorContext::new(message, help, ErrorType::Module, location)
-                    .with_error_code("COM004"),
-            ),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("COM004")),
         }
     }
 
@@ -505,7 +415,6 @@ impl CompilerError {
                          share into a third module that both import"
                             .to_string(),
                     ),
-                    ErrorType::Import,
                     location,
                 )
                 .with_error_code("IMPORT001"),
@@ -527,7 +436,6 @@ impl CompilerError {
                         "Searched in: {searched}. import: is for Clean source modules; \
                          libraries are named in the file's `libraries:` line"
                     )),
-                    ErrorType::Import,
                     location,
                 )
                 .with_error_code("IMPORT002"),
@@ -544,8 +452,7 @@ impl CompilerError {
     ) -> Self {
         CompilerError::Module {
             context: Box::new(
-                ErrorContext::new(message, Some(help), ErrorType::Import, location)
-                    .with_error_code(code),
+                ErrorContext::new(message, Some(help), location).with_error_code(code),
             ),
         }
     }
@@ -557,7 +464,6 @@ impl CompilerError {
                 ErrorContext::new(
                     format!("Duplicate import item '{item}'"),
                     Some("Remove the repeated line from the import: block".to_string()),
-                    ErrorType::Import,
                     location,
                 )
                 .with_error_code("IMPORT004"),
@@ -578,7 +484,6 @@ impl CompilerError {
                     Some(format!(
                         "Only public functions, public state variables and classes of '{module}' can be imported"
                     )),
-                    ErrorType::Import,
                     location,
                 )
                 .with_error_code("IMPORT003"),
@@ -858,40 +763,6 @@ impl ErrorUtils {
             .map(|(_, name)| format!("Did you mean '{name}'?"))
             .collect()
     }
-
-    /// Create suggestions for common syntax mistakes
-    pub fn suggest_syntax_fixes(error_context: &str) -> Vec<String> {
-        let mut suggestions = Vec::new();
-
-        if error_context.contains("expected identifier") {
-            suggestions
-                .push("Check if you're using a reserved keyword as an identifier".to_string());
-            suggestions
-                .push("Ensure the identifier starts with a letter or underscore".to_string());
-        }
-
-        if error_context.contains("expected \")\"") {
-            suggestions.push("Check for missing closing parenthesis".to_string());
-            suggestions.push("Verify parentheses are properly balanced".to_string());
-        }
-
-        if error_context.contains("expected \"}\"") {
-            suggestions.push("Check for missing closing brace".to_string());
-            suggestions.push("Verify braces are properly balanced".to_string());
-        }
-
-        if error_context.contains("expected \"]\"") {
-            suggestions.push("Check for missing closing bracket".to_string());
-            suggestions.push("Verify brackets are properly balanced".to_string());
-        }
-
-        if error_context.contains("unexpected token") {
-            suggestions.push("Check the syntax documentation for valid tokens".to_string());
-            suggestions.push("Verify you're using the correct Clean Language syntax".to_string());
-        }
-
-        suggestions
-    }
 }
 
 #[cfg(test)]
@@ -912,7 +783,7 @@ mod tests {
 
     #[test]
     fn test_error_conversion() {
-        let context = ErrorContext::new("test error", None, ErrorType::Syntax, None);
+        let context = ErrorContext::new("test error", None, None);
         let error = CompilerError::syntax_error("test error", None, None);
         assert!(error.to_string().contains("test error"));
 

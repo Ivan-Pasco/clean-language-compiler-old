@@ -5,9 +5,9 @@
 use crate::error::CompilerError;
 use crate::{ast, compilation, plugins, typechecker};
 use crate::{
-    collect_package_plugins, compilation_target_override, extend_with_registry_bridges,
-    extend_with_source_plugin_bridges, extract_package_target, handler_bridges_from_slice,
-    plugin_abi_version_override, plugin_load_failure, remap_entry_paths, report_compile_warnings,
+    collect_package_plugins, extend_with_registry_bridges, extend_with_source_plugin_bridges,
+    extract_package_target, handler_bridges_from_slice, plugin_abi_version_override,
+    plugin_load_failure, remap_entry_paths, report_compile_warnings,
     set_target_host_class_override, target_host_class_override, target_to_host_class,
     user_facing_warnings, MemoryTier, TypeCheckResult,
 };
@@ -241,10 +241,7 @@ pub(crate) fn compile_multi_file_impl(
 
     // Stage 7: WASM generation with memory tier
     use crate::codegen::mir_codegen::MirCodeGenerator;
-    let mut mir_codegen = match compilation_target_override() {
-        Some(target) => MirCodeGenerator::with_target(target),
-        None => MirCodeGenerator::default(),
-    };
+    let mut mir_codegen = MirCodeGenerator::default();
     mir_codegen.set_memory_tier(memory_tier);
 
     if !bridge_functions.is_empty() {
@@ -744,7 +741,6 @@ fn add_plugin_types(
                 .collect::<Result<_, Vec<CompilerError>>>()?;
             program.classes.push(HirClass {
                 name: type_def.name.clone(),
-                type_parameters: Vec::new(),
                 parent: None,
                 fields,
                 constructor: None,
@@ -835,7 +831,6 @@ fn add_process_result_type(
     };
     program.classes.push(HirClass {
         name: NAME.to_string(),
-        type_parameters: Vec::new(),
         parent: None,
         fields: vec![
             field("output", HirType::String),

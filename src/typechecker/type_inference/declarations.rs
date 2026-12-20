@@ -357,7 +357,6 @@ impl<'a> TypeInference<'a> {
                         "End every path with a return statement (or a final expression), or raise an error with error(...)"
                             .to_string(),
                     ),
-                    crate::error::ErrorType::Validation,
                     Some(location.clone()),
                 )
                 .with_error_code("FUNC004"),
@@ -465,7 +464,6 @@ impl<'a> TypeInference<'a> {
                                         tast_expr.expr_type
                                     ),
                                     None,
-                                    crate::error::ErrorType::Type,
                                     Some(class.location.clone()),
                                 )
                                 .with_error_code("CLASS006"),
@@ -817,7 +815,6 @@ impl<'a> TypeInference<'a> {
                                 "the chain is {}; computed state variables cannot form dependency cycles",
                                 path_str
                             )),
-                            crate::error::ErrorType::Validation,
                             location,
                         )
                         .with_severity(crate::error::ErrorSeverity::Error)
@@ -880,7 +877,6 @@ impl<'a> TypeInference<'a> {
                             Some(
                                 "Each line of the state's always: block is a condition".to_string(),
                             ),
-                            crate::error::ErrorType::Validation,
                             Some(rule.location.clone()),
                         )
                         .with_severity(crate::error::ErrorSeverity::Error)

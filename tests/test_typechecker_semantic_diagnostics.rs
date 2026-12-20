@@ -101,8 +101,7 @@ fn type_check_errors(source: &str) -> Vec<CompilerError> {
 fn pipeline_warnings(source: &str) -> Vec<CompilerError> {
     let ast = parse_to_ast(source, "warn_test.cln").expect("parse");
     let hir_result = HirBuilder::new().build_hir(ast).expect("hir");
-    let mut warnings = hir_result.warnings.clone();
-    warnings.extend(HirValidator::validate(&hir_result.hir).expect("validation"));
+    let mut warnings = HirValidator::validate(&hir_result.hir).expect("validation");
     let resolved = NameResolver::resolve(hir_result.hir).expect("resolve");
     let typed = TypeChecker::check(resolved.resolved_hir).expect("type check");
     warnings.extend(typed.warnings);

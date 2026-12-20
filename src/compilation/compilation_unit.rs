@@ -7,7 +7,6 @@ use crate::ast::SourceLocation;
 use crate::compilation::commands::ProjectCommand;
 use crate::compilation::folders::ProjectFolder;
 use crate::hir::HirProgram;
-use crate::resolver::SymbolId;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
@@ -44,7 +43,6 @@ pub enum NamedImportKind {
 pub struct NamedImport {
     pub target: CompilationModuleId,
     pub kind: NamedImportKind,
-    pub location: SourceLocation,
 }
 
 /// Represents a single module (source file) in the compilation unit
@@ -67,9 +65,6 @@ pub struct CompiledModule {
 
     /// List of module names this module imports
     pub imports: Vec<String>,
-
-    /// Exported symbols from this module (populated during resolution)
-    pub exports: HashMap<String, SymbolId>,
 
     /// Whether this is the entry module
     pub is_entry: bool,
@@ -105,9 +100,6 @@ pub struct CompiledModule {
     /// flag (`_emit_function` flag 16): they run while a request is handled,
     /// so request-context reads in them are not CONC002.
     pub plugin_request_handlers: std::collections::HashSet<String>,
-
-    /// Source location for error reporting
-    pub location: SourceLocation,
 }
 
 impl CompiledModule {
@@ -126,7 +118,6 @@ impl CompiledModule {
             source,
             hir: None,
             imports: Vec::new(),
-            exports: HashMap::new(),
             is_entry,
             named_imports: Vec::new(),
             file_imports: std::collections::HashSet::new(),
@@ -135,13 +126,6 @@ impl CompiledModule {
             plugin_generated: false,
             plugin_function_blocks: std::collections::HashMap::new(),
             plugin_request_handlers: std::collections::HashSet::new(),
-            location: SourceLocation {
-                file: file_path.to_string_lossy().to_string(),
-                line: 1,
-                column: 1,
-                byte_start: None,
-                byte_end: None,
-            },
         }
     }
 
@@ -325,6 +309,7 @@ impl CompilationUnit {
     }
 
     /// Validate that all modules have been parsed to HIR
+    #[cfg(test)]
     pub fn all_modules_have_hir(&self) -> bool {
         self.modules.values().all(|m| m.hir.is_some())
     }

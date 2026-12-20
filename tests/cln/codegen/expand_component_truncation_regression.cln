@@ -25,9 +25,9 @@
 // Function ends as `... end end unreachable )` and traps when called.
 //
 // Bridge calls are NOT required to trigger the bug — pure-Clean variants
-// truncate too. The `external:` block is kept so the test can run through
-// `compile_for_plugin`, matching how frame.ui itself was compiled when the
-// bug was first observed. Expected output of `expand_block("X", "foo", "B")`
+// truncate too. The `external:` block is kept so the test builds it as a
+// plugin (`--target=plugin`), matching how frame.ui itself was compiled when
+// the bug was first observed. Expected output of `expand_block("X", "foo", "B")`
 // when the fix lands: `// hello\nclass X\n\tstring x = "y"\n`.
 //
 // Expected after fix: WASM body for `expand_block` contains a `Return`

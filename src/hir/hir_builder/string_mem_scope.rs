@@ -296,7 +296,7 @@ impl HirBuilder {
     /// zero-allocation region, at the cost of a few extra WASM locals.
     pub(super) fn is_hoistable_allocating_initializer(init: &HirExpression) -> bool {
         match init {
-            HirExpression::Constructor { .. } | HirExpression::MethodCall { .. } => true,
+            HirExpression::MethodCall { .. } => true,
             HirExpression::Call { function, .. } => {
                 !Self::is_non_allocating_or_managed_builtin(function)
             }
@@ -813,19 +813,6 @@ impl HirBuilder {
                         Self::record_variable_leaf(arg, out);
                     }
                 }
-                for arg in arguments {
-                    Self::collect_escapes_in_expression(arg, out);
-                }
-            }
-            HirExpression::Constructor { arguments, .. } => {
-                // Constructor arguments become field values on the newly
-                // built instance and outlive the call.
-                for arg in arguments {
-                    Self::record_variable_leaf(arg, out);
-                    Self::collect_escapes_in_expression(arg, out);
-                }
-            }
-            HirExpression::StaticMethodCall { arguments, .. } => {
                 for arg in arguments {
                     Self::collect_escapes_in_expression(arg, out);
                 }

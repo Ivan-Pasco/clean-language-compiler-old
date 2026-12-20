@@ -337,13 +337,12 @@ impl TokenParser {
                 // 06-expressions.md §Operator Precedence: there is no unary
                 // plus (grammar.ebnf unary_op is `not` and `-`); spec
                 // decision C4.
-                use crate::error::{ErrorContext, ErrorType};
+                use crate::error::ErrorContext;
                 Err(CompilerError::Syntax {
                     context: Box::new(
                         ErrorContext::new(
                             "There is no unary plus: `+x` is not an expression".to_string(),
                             Some("Write `x` instead of `+x`".to_string()),
-                            ErrorType::Syntax,
                             Some(self.current().location.clone()),
                         )
                         .with_error_code("SYN002"),
@@ -700,7 +699,6 @@ impl TokenParser {
                     expression.as_ref(),
                     Expression::Call(..)
                         | Expression::MethodCall { .. }
-                        | Expression::StaticMethodCall { .. }
                         | Expression::NamespaceCall { .. }
                 ) {
                     self.check_start_outside_later(&location);

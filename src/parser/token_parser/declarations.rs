@@ -60,7 +60,6 @@ impl TokenParser {
 
         Ok(Function {
             name: "start".to_string(),
-            type_parameters: Vec::new(),
             parameters: Vec::new(), // start: has no parameters
             return_type: Type::Void,
             body,
@@ -216,13 +215,12 @@ impl TokenParser {
         if *count < 2 {
             return Ok(());
         }
-        use crate::error::{ErrorContext, ErrorType};
+        use crate::error::ErrorContext;
         Err(CompilerError::Syntax {
             context: Box::new(
                 ErrorContext::new(
                     format!("{place} has one `public:` section: this is a second one"),
                     Some("Move these members into the first `public:` section".to_string()),
-                    ErrorType::Syntax,
                     Some(self.current().location.clone()),
                 )
                 .with_error_code("SYN002"),
@@ -495,7 +493,6 @@ impl TokenParser {
 
         Ok(Function {
             name: func_name,
-            type_parameters: Vec::new(),
             parameters,
             return_type,
             body,
@@ -1001,7 +998,6 @@ impl TokenParser {
 
         Ok(Class {
             name,
-            type_parameters: Vec::new(),
             description: None,
             base_class,
             fields,
@@ -1049,7 +1045,7 @@ impl TokenParser {
                     // One constructor per class; optional arguments come from
                     // default parameter values (decision CLS-14).
                     if constructor.is_some() {
-                        use crate::error::{ErrorContext, ErrorType};
+                        use crate::error::ErrorContext;
                         return Err(CompilerError::Validation {
                             context: Box::new(
                                 ErrorContext::new(
@@ -1060,7 +1056,6 @@ impl TokenParser {
                                          default values for the optional arguments"
                                             .to_string(),
                                     ),
-                                    ErrorType::Validation,
                                     Some(self.current().location.clone()),
                                 )
                                 .with_error_code("CLASS003"),
@@ -1256,7 +1251,7 @@ impl TokenParser {
                     if matches!(self.current_kind(), TokenKind::Identifier(name) if name == "private")
                         && matches!(self.look_ahead(1).kind, TokenKind::Colon)
                     {
-                        use crate::error::{ErrorContext, ErrorType};
+                        use crate::error::ErrorContext;
                         return Err(CompilerError::Syntax {
                             context: Box::new(
                                 ErrorContext::new(
@@ -1266,7 +1261,6 @@ impl TokenParser {
                                          remove the `private:` line and un-indent its members"
                                             .to_string(),
                                     ),
-                                    ErrorType::Syntax,
                                     Some(self.current().location.clone()),
                                 )
                                 .with_error_code("SYN002"),
@@ -1279,7 +1273,7 @@ impl TokenParser {
                     if matches!(self.current_kind(), TokenKind::Identifier(name) if name == "events")
                         && matches!(self.look_ahead(1).kind, TokenKind::Colon)
                     {
-                        use crate::error::{ErrorContext, ErrorType};
+                        use crate::error::ErrorContext;
                         return Err(CompilerError::Syntax {
                             context: Box::new(
                                 ErrorContext::new(
@@ -1292,7 +1286,6 @@ impl TokenParser {
                                          class's `functions:` section"
                                             .to_string(),
                                     ),
-                                    ErrorType::Syntax,
                                     Some(self.current().location.clone()),
                                 )
                                 .with_error_code("SYN002"),
@@ -1410,7 +1403,6 @@ impl TokenParser {
                                 }
                                 self.pending_synthetic_classes.push(Class {
                                     name: synthetic_name,
-                                    type_parameters: Vec::new(),
                                     description: None,
                                     base_class: None,
                                     fields: sub_fields,
@@ -1807,7 +1799,6 @@ impl TokenParser {
             // a field becomes Public only when it appears inside the
             // class's `public:` sub-section (parse_class_body handler).
             visibility: Visibility::Private,
-            is_static: false,
             default_value,
         })
     }
@@ -1852,7 +1843,6 @@ impl TokenParser {
             // a field becomes Public only when it appears inside the
             // class's `public:` sub-section (parse_class_body handler).
             visibility: Visibility::Private,
-            is_static: false,
             default_value,
         })
     }
@@ -2111,7 +2101,7 @@ impl TokenParser {
         if !matches!(return_type, Type::Handler) {
             return Ok(());
         }
-        use crate::error::{ErrorContext, ErrorType};
+        use crate::error::ErrorContext;
         Err(CompilerError::Syntax {
             context: Box::new(
                 ErrorContext::new(
@@ -2123,7 +2113,6 @@ impl TokenParser {
                          itself as a `handler` parameter"
                             .to_string(),
                     ),
-                    ErrorType::Syntax,
                     Some(location.clone()),
                 )
                 .with_error_code("SYN002"),

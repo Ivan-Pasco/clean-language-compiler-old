@@ -356,7 +356,6 @@ impl<'a> TypeInference<'a> {
                     (TastLiteral::Null, ConcreteType::Array(Box::new(first_type)))
                 }
             }
-            _ => (TastLiteral::Null, ConcreteType::Unknown), // Handle other value types
         }
     }
 }

@@ -18,7 +18,7 @@
 
 use super::folders::without_comment;
 use crate::ast::SourceLocation;
-use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::error::{CompilerError, ErrorContext};
 
 /// Name of the WASM custom section that carries the command list.
 pub const COMMANDS_SECTION: &str = "clean:commands";
@@ -178,7 +178,6 @@ fn invalid_command(name: &str, reason: &str, location: SourceLocation) -> Compil
             ErrorContext::new(
                 format!("Invalid command `{name}` in `commands:`: {reason}"),
                 None,
-                ErrorType::Validation,
                 Some(location),
             )
             .with_error_code("BLD015")

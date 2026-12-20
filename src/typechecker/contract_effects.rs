@@ -90,7 +90,6 @@ fn class010(effect: &str, location: &crate::ast::SourceLocation) -> CompilerErro
                      function, or check it with `if` and `error(...)` in the code."
                         .to_string(),
                 ),
-                crate::error::ErrorType::Validation,
                 Some(location.clone()),
             )
             .with_severity(crate::error::ErrorSeverity::Error)

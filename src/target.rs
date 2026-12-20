@@ -1,43 +1,5 @@
-//! What a build targets: the kind of module (`CompilationTarget`), its
-//! memory budget (`MemoryTier`) and the bridge host class a CLI `--target`
-//! value implies.
-
-/// Compilation target determines what imports and features are included
-///
-/// Different targets optimize the generated WASM for specific use cases:
-/// - `Server`: Full HTTP server imports (_req_*, _session_*, _auth_*)
-/// - `Plugin`: Minimal imports for WASM plugins (no server functions)
-/// - `Standalone`: Standard CLI/library compilation
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum CompilationTarget {
-    /// Server target - includes all HTTP server, session, and auth imports
-    /// Use this when compiling Clean Language web applications
-    #[default]
-    Server,
-    /// Plugin target - excludes server-specific imports
-    /// Use this when compiling WASM plugins that don't need server functions
-    Plugin,
-    /// Standalone target - standard compilation for CLI/library code
-    /// Includes basic HTTP client but no server functions
-    Standalone,
-}
-
-impl CompilationTarget {
-    /// Returns true if server imports (_req_*, _session_*, _auth_*) should be included
-    pub fn include_server_imports(&self) -> bool {
-        matches!(self, CompilationTarget::Server)
-    }
-
-    /// Parse a target from string
-    pub fn from_str(s: &str) -> Option<Self> {
-        match s.to_lowercase().as_str() {
-            "server" => Some(CompilationTarget::Server),
-            "plugin" => Some(CompilationTarget::Plugin),
-            "standalone" => Some(CompilationTarget::Standalone),
-            _ => None,
-        }
-    }
-}
+//! What a build targets: its memory budget (`MemoryTier`) and the bridge
+//! host class a CLI `--target` value implies.
 
 /// Memory budget tier for WASM modules.
 ///

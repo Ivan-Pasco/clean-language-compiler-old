@@ -249,14 +249,6 @@ pub struct PluginExports {
     pub expand: String,
     #[serde(default)]
     pub validate: Option<String>,
-    #[serde(default)]
-    pub get_keywords: Option<String>,
-    #[serde(default)]
-    pub get_completions: Option<String>,
-    #[serde(default)]
-    pub get_hover_info: Option<String>,
-    #[serde(default)]
-    pub get_diagnostics: Option<String>,
     /// WASM export name for the assemble hook.
     /// Called once before parsing with the full list of source files.
     /// Signature: `(input_ptr: i32, input_len: i32) -> i32` where the returned
@@ -293,10 +285,6 @@ impl Default for PluginExports {
         Self {
             expand: default_expand(),
             validate: None,
-            get_keywords: None,
-            get_completions: None,
-            get_hover_info: None,
-            get_diagnostics: None,
             assemble: None,
             process_html: None,
             lint: None,
@@ -994,9 +982,6 @@ impl BridgeFunction {
         )
     }
 }
-
-/// Plugin ABI version
-pub const PLUGIN_ABI_VERSION: u32 = 1;
 
 // ============================================================================
 // Plugin Contracts v2

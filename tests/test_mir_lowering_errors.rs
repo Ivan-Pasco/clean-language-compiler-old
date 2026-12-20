@@ -87,7 +87,6 @@ fn a_codegen_error_while_lowering_a_function_fails_the_build() {
         state: None,
         watch_blocks: Vec::new(),
         type_env: HashMap::new(),
-        location: location(1),
         symbol_table: Arc::new(GlobalSymbolTable::new()),
         externals: Vec::new(),
         vtable_descriptors: HashMap::new(),

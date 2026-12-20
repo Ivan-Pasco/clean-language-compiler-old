@@ -154,7 +154,6 @@ impl MirBuilder {
                 dest: Some(env),
                 operation: MirOperation::Alloca {
                     size: MirOperand::Constant(MirConstant::Integer(size)),
-                    alignment: 8,
                 },
                 location: location.clone(),
             },
@@ -802,7 +801,6 @@ impl MirBuilder {
             value_id: env,
             name: "env".to_string(),
             param_type: MirType::I32,
-            location: location.clone(),
         });
 
         let [entry, done, run] = [0, 1, 2].map(BasicBlockId);
@@ -814,7 +812,6 @@ impl MirBuilder {
             context.function.blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: Some(label.to_string()),
                     instructions: Vec::new(),
                     terminator: MirTerminator::Unreachable,
@@ -916,7 +913,6 @@ impl MirBuilder {
             context.function.blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: Some(label.to_string()),
                     instructions: Vec::new(),
                     terminator: MirTerminator::Unreachable,

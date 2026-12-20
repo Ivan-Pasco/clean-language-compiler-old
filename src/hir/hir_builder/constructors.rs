@@ -173,10 +173,7 @@ impl HirBuilder {
             }
         }
         for field in &class.fields {
-            if field.is_static
-                || field.default_value.is_some()
-                || params.iter().any(|p| p.name == field.name)
-            {
+            if field.default_value.is_some() || params.iter().any(|p| p.name == field.name) {
                 continue;
             }
             let zero = match &field.type_ {
@@ -222,7 +219,7 @@ impl HirBuilder {
             chain
                 .iter()
                 .rev()
-                .flat_map(|c| c.fields.iter().filter(|f| !f.is_static).cloned())
+                .flat_map(|c| c.fields.iter().cloned())
                 .collect(),
         )
     }
@@ -239,9 +236,7 @@ impl HirBuilder {
             .fields
             .iter()
             .filter(|f| {
-                !f.is_static
-                    && f.default_value.is_none()
-                    && list_behavior_of(&f.type_) == ListBehavior::Default
+                f.default_value.is_none() && list_behavior_of(&f.type_) == ListBehavior::Default
             })
             .map(|f| f.name.as_str())
             .collect();

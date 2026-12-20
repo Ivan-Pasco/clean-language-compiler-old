@@ -489,26 +489,18 @@ impl HirBuilder {
             matches!(
                 e,
                 HirExpression::BinaryOp {
-                    op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                    op: HirBinaryOp::Add,
                     ..
                 }
             )
         };
-        let provably_string = |e: &HirExpression| {
-            matches!(
-                e,
-                HirExpression::BinaryOp {
-                    op: HirBinaryOp::StringConcat,
-                    ..
-                }
-            ) || Self::chain_contains_string_literal_leaf(e)
-        };
+        let provably_string = |e: &HirExpression| Self::chain_contains_string_literal_leaf(e);
         let mut cur = expr;
         while let HirExpression::BinaryOp {
             left, op, right, ..
         } = cur
         {
-            if !matches!(op, HirBinaryOp::Add | HirBinaryOp::StringConcat) {
+            if !matches!(op, HirBinaryOp::Add) {
                 break;
             }
             if !provably_string(cur) {
@@ -528,7 +520,7 @@ impl HirBuilder {
         match expr {
             HirExpression::BinaryOp {
                 left,
-                op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                op: HirBinaryOp::Add,
                 right,
                 ..
             } => {
@@ -559,7 +551,7 @@ impl HirBuilder {
             match cur {
                 HirExpression::BinaryOp {
                     left,
-                    op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                    op: HirBinaryOp::Add,
                     right,
                     ..
                 } => {

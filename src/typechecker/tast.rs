@@ -144,7 +144,6 @@ pub struct TastProgram {
     /// Top-level watch blocks (reactive state observers)
     pub watch_blocks: Vec<TastWatchBlock>,
     pub type_env: HashMap<SymbolId, ConcreteType>,
-    pub location: SourceLocation,
     /// Symbol table with all symbols (builtins + user-defined)
     /// Used by MIR builder for dynamic SymbolId resolution
     pub symbol_table: Arc<GlobalSymbolTable>,
@@ -662,9 +661,6 @@ pub enum BinaryOperator {
     // BOOK: null-coalescing - Null coalescing operator
     // Usage: value default fallback (returns fallback if value is null)
     NullCoalesce,
-
-    // String
-    Concatenate,
 }
 
 /// Unary operators with type information

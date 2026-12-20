@@ -6,7 +6,7 @@
 
 use super::TokenParser;
 use crate::ast::{Expression, SourceLocation, Value};
-use crate::error::{CompilerError, ErrorContext, ErrorType};
+use crate::error::{CompilerError, ErrorContext};
 use crate::lexer::specification_token::TokenKind;
 use crate::migrate::collector::{self, NameRole, SiteKind};
 
@@ -187,13 +187,8 @@ pub(crate) fn old_form_error(
 ) -> CompilerError {
     CompilerError::Syntax {
         context: Box::new(
-            ErrorContext::new(
-                message,
-                Some(help.to_string()),
-                ErrorType::Syntax,
-                Some(location),
-            )
-            .with_error_code(code),
+            ErrorContext::new(message, Some(help.to_string()), Some(location))
+                .with_error_code(code),
         ),
     }
 }
@@ -1069,14 +1064,10 @@ impl TokenParser {
     ) {
         let call = matches!(
             expression,
-            Expression::Call(..)
-                | Expression::MethodCall { .. }
-                | Expression::StaticMethodCall { .. }
-                | Expression::NamespaceCall { .. }
+            Expression::Call(..) | Expression::MethodCall { .. } | Expression::NamespaceCall { .. }
         ) || matches!(expression, Expression::OnErrorBlock { expression, .. } | Expression::OnError { expression, .. }
             if matches!(expression.as_ref(), Expression::Call(..)
                 | Expression::MethodCall { .. }
-                | Expression::StaticMethodCall { .. }
                 | Expression::NamespaceCall { .. }));
         if call {
             return;

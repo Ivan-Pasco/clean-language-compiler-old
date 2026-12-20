@@ -146,7 +146,6 @@ pub enum Value {
     Number(f64), // Default number (platform optimal)
     Boolean(bool),
     String(String),
-    Matrix(Vec<Vec<Value>>),
     None,
 
     // List (replaces Array)
@@ -188,8 +187,6 @@ pub enum Type {
     /// Binary data (decision TYP-02): a fixed sequence of octets.
     Bytes,
     Void,
-    // null-support - None type for representing absence of value
-    None,
 
     // Nullable wrapper: `T?` per root spec 04-type-system.md §"Nullable Types".
     // Distinct from `None` (which is the type of the `null` literal itself).
@@ -221,14 +218,9 @@ pub enum Type {
 
     // Generic types
     Generic(Box<Type>, Vec<Type>),
-    TypeParameter(String),
 
     // Object types
     Object(String),
-    Class {
-        name: String,
-        type_args: Vec<Type>,
-    },
 
     // Handler — a first-class function reference passed to bridge functions
     // At the WASM level this is an i32 function-table index.
@@ -387,27 +379,11 @@ pub enum Expression {
         location: SourceLocation,
     },
 
-    // Static method call (ClassName.method() or namespace.ClassName.method())
-    StaticMethodCall {
-        namespace: Vec<String>, // Empty for two-level calls, ["compare"] for three-level
-        class_name: String,
-        method: String,
-        arguments: Vec<Expression>,
-        location: SourceLocation,
-    },
-
     // List access
     ListAccess(Box<Expression>, Box<Expression>),
 
     // String interpolation
     StringInterpolation(Vec<StringPart>),
-
-    // Object creation
-    ObjectCreation {
-        class_name: String,
-        arguments: Vec<Expression>,
-        location: SourceLocation,
-    },
 
     // Error handling
     OnError {
@@ -636,13 +612,6 @@ pub enum Statement {
         location: Option<SourceLocation>,
     },
 
-    // Test
-    Test {
-        name: String,
-        body: Vec<Statement>,
-        location: Option<SourceLocation>,
-    },
-
     // Expression statement
     Expression {
         expr: Expression,
@@ -652,12 +621,6 @@ pub enum Statement {
     // Error statement (throw error)
     Error {
         message: Expression,
-        location: Option<SourceLocation>,
-    },
-
-    // Module imports
-    Import {
-        imports: Vec<ImportItem>,
         location: Option<SourceLocation>,
     },
 
@@ -797,10 +760,8 @@ impl Statement {
             Statement::Iterate { location, .. } => location,
             Statement::RangeIterate { location, .. } => location,
             Statement::While { location, .. } => location,
-            Statement::Test { location, .. } => location,
             Statement::Expression { location, .. } => location,
             Statement::Error { location, .. } => location,
-            Statement::Import { location, .. } => location,
             Statement::LaterAssignment { location, .. } => location,
             Statement::Background { location, .. } => location,
             Statement::OnErrorBlock { location, .. } => location,
@@ -838,10 +799,8 @@ impl Statement {
             Statement::Iterate { location, .. } => location.as_ref(),
             Statement::RangeIterate { location, .. } => location.as_ref(),
             Statement::While { location, .. } => location.as_ref(),
-            Statement::Test { location, .. } => location.as_ref(),
             Statement::Expression { location, .. } => location.as_ref(),
             Statement::Error { location, .. } => location.as_ref(),
-            Statement::Import { location, .. } => location.as_ref(),
             Statement::LaterAssignment { location, .. } => location.as_ref(),
             Statement::Background { location, .. } => location.as_ref(),
             Statement::OnErrorBlock { location, .. } => location.as_ref(),
@@ -952,9 +911,7 @@ impl Statement {
                 condition.for_each_location_mut(f);
                 block(body, f);
             }
-            Statement::Test { body, .. } | Statement::StandaloneErrorHandler { body, .. } => {
-                block(body, f)
-            }
+            Statement::StandaloneErrorHandler { body, .. } => block(body, f),
             Statement::Expression { expr, .. } => expr.for_each_location_mut(f),
             Statement::Error { message, .. } => message.for_each_location_mut(f),
             Statement::OnErrorBlock {
@@ -982,7 +939,6 @@ impl Statement {
             }
             Statement::Break { .. }
             | Statement::Continue { .. }
-            | Statement::Import { .. }
             | Statement::Description { .. }
             | Statement::Spec { .. }
             | Statement::Intent { .. }
@@ -1015,7 +971,6 @@ pub fn walk_statements(statements: &[Statement], f: &mut dyn FnMut(&Statement)) 
             Statement::Iterate { body, .. }
             | Statement::RangeIterate { body, .. }
             | Statement::While { body, .. }
-            | Statement::Test { body, .. }
             | Statement::StandaloneErrorHandler { body, .. } => walk_statements(body, f),
             Statement::OnErrorBlock { error_block, .. } => walk_statements(error_block, f),
             _ => {}
@@ -1049,16 +1004,6 @@ impl Expression {
             Expression::Unary(_, operand) => operand.for_each_location_mut(f),
             Expression::Call(_, arguments) => all(arguments, f),
             Expression::NamespaceCall {
-                arguments,
-                location,
-                ..
-            }
-            | Expression::StaticMethodCall {
-                arguments,
-                location,
-                ..
-            }
-            | Expression::ObjectCreation {
                 arguments,
                 location,
                 ..
@@ -1163,40 +1108,6 @@ impl Function {
         }
         for stmt in &mut self.body {
             stmt.for_each_location_mut(f);
-        }
-    }
-}
-
-impl Class {
-    /// Call `f` on every source location in this class: its own, field
-    /// defaults, invariants, the constructor and every method.
-    pub fn for_each_location_mut(&mut self, f: &mut dyn FnMut(&mut SourceLocation)) {
-        if let Some(location) = &mut self.location {
-            f(location);
-        }
-        for field in &mut self.fields {
-            if let Some(default) = &mut field.default_value {
-                default.for_each_location_mut(f);
-            }
-        }
-        for invariant in &mut self.invariants {
-            invariant.condition.for_each_location_mut(f);
-        }
-        if let Some(constructor) = &mut self.constructor {
-            if let Some(location) = &mut constructor.location {
-                f(location);
-            }
-            for parameter in &mut constructor.parameters {
-                if let Some(default) = &mut parameter.default_value {
-                    default.for_each_location_mut(f);
-                }
-            }
-            for stmt in &mut constructor.body {
-                stmt.for_each_location_mut(f);
-            }
-        }
-        for method in &mut self.methods {
-            method.for_each_location_mut(f);
         }
     }
 }
@@ -1575,7 +1486,6 @@ pub enum FunctionModifier {
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Function {
     pub name: String,
-    pub type_parameters: Vec<String>,
     pub parameters: Vec<Parameter>,
     pub return_type: Type,
     pub body: Vec<Statement>,
@@ -1595,7 +1505,6 @@ impl Function {
     ) -> Self {
         Self {
             name,
-            type_parameters: Vec::new(),
             parameters,
             return_type,
             body,
@@ -1618,7 +1527,6 @@ pub struct Field {
     pub name: String,
     pub type_: Type,
     pub visibility: Visibility,
-    pub is_static: bool,
     pub default_value: Option<Expression>,
 }
 
@@ -1633,7 +1541,6 @@ impl Field {
             name,
             type_,
             visibility: Visibility::Private,
-            is_static: false,
             default_value: None,
         }
     }
@@ -1645,7 +1552,6 @@ impl Field {
             name,
             type_,
             visibility: Visibility::Private,
-            is_static: false,
             default_value: Some(default_value),
         }
     }
@@ -1675,7 +1581,6 @@ impl Constructor {
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Class {
     pub name: String,
-    pub type_parameters: Vec<String>,
     pub description: Option<String>,
     pub base_class: Option<String>, // Using "is" inheritance
     pub fields: Vec<Field>,
@@ -1697,7 +1602,6 @@ impl Class {
     pub fn new(name: String, location: Option<SourceLocation>) -> Self {
         Self {
             name,
-            type_parameters: Vec::new(),
             description: None,
             base_class: None,
             fields: Vec::new(),
@@ -1833,8 +1737,6 @@ impl fmt::Display for Type {
             Type::String => f.write_str("string"),
             Type::Bytes => f.write_str("bytes"),
             Type::Void => f.write_str("void"),
-            // null-support - Display none type
-            Type::None => f.write_str("none"),
             Type::Nullable(inner) => write!(f, "{}?", inner),
             Type::IntegerSized { bits, unsigned } => {
                 if *unsigned {
@@ -1860,20 +1762,6 @@ impl fmt::Display for Type {
             Type::Matrix(inner) => write!(f, "matrix<{inner}>"),
             Type::Pairs(key, value) => write!(f, "pairs<{key}, {value}>"),
             Type::Object(name) => write!(f, "{name}"),
-            Type::Class { name, type_args } => {
-                if type_args.is_empty() {
-                    write!(f, "{name}")
-                } else {
-                    write!(f, "{name}<")?;
-                    for (i, arg) in type_args.iter().enumerate() {
-                        if i > 0 {
-                            write!(f, ", ")?;
-                        }
-                        write!(f, "{arg}")?;
-                    }
-                    write!(f, ">")
-                }
-            }
             Type::Generic(base, args) => {
                 write!(f, "{base}<")?;
                 for (i, arg) in args.iter().enumerate() {
@@ -1884,7 +1772,6 @@ impl fmt::Display for Type {
                 }
                 write!(f, ">")
             }
-            Type::TypeParameter(name) => write!(f, "{name}"),
             Type::Handler => f.write_str("handler"),
             Type::Any => f.write_str("any"),
         }
@@ -1906,23 +1793,6 @@ impl fmt::Display for Value {
                         write!(f, ", ")?;
                     }
                     write!(f, "{item}")?;
-                }
-                write!(f, "]")
-            }
-            Value::Matrix(rows) => {
-                write!(f, "[")?;
-                for (i, row) in rows.iter().enumerate() {
-                    if i > 0 {
-                        write!(f, ", ")?;
-                    }
-                    write!(f, "[")?;
-                    for (j, value) in row.iter().enumerate() {
-                        if j > 0 {
-                            write!(f, ", ")?;
-                        }
-                        write!(f, "{value}")?;
-                    }
-                    write!(f, "]")?;
                 }
                 write!(f, "]")
             }

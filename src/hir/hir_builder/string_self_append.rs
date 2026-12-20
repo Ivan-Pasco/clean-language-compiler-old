@@ -142,7 +142,7 @@ impl HirBuilder {
             match cur {
                 HirExpression::BinaryOp {
                     left,
-                    op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                    op: HirBinaryOp::Add,
                     ..
                 } => {
                     cur = left.as_ref();
@@ -167,7 +167,7 @@ impl HirBuilder {
             match cur {
                 HirExpression::BinaryOp {
                     left,
-                    op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                    op: HirBinaryOp::Add,
                     right,
                     ..
                 } => {
@@ -247,17 +247,7 @@ impl HirBuilder {
                     Self::analyze_expr_for_accumulator(e, acc_name, out);
                 }
             }
-            HirExpression::Constructor { arguments, .. } => {
-                for arg in arguments {
-                    Self::analyze_expr_for_accumulator(arg, acc_name, out);
-                }
-            }
             HirExpression::NamespaceCall { arguments, .. } => {
-                for arg in arguments {
-                    Self::analyze_expr_for_accumulator(arg, acc_name, out);
-                }
-            }
-            HirExpression::StaticMethodCall { arguments, .. } => {
                 for arg in arguments {
                     Self::analyze_expr_for_accumulator(arg, acc_name, out);
                 }
@@ -367,7 +357,7 @@ impl HirBuilder {
                 let mut cur = value;
                 while let HirExpression::BinaryOp {
                     left,
-                    op: HirBinaryOp::Add | HirBinaryOp::StringConcat,
+                    op: HirBinaryOp::Add,
                     right,
                     ..
                 } = cur

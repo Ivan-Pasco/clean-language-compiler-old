@@ -56,7 +56,6 @@
 
 use crate::ast::SourceLocation;
 use crate::ast::{Constructor, Expression, ListBehavior, Parameter, Program, Type, Value};
-use crate::error::CompilerError;
 use crate::hir::*;
 use std::collections::{HashMap, HashSet};
 
@@ -187,8 +186,6 @@ struct AccumulatorRewrite {
 
 /// HIR Builder - constructs HIR from AST
 pub struct HirBuilder {
-    type_inference_counter: usize,
-    warnings: Vec<CompilerError>,
     constant_bindings: std::collections::HashSet<String>,
     /// The file's top-level `constant:` values by name (decision 3.1).
     file_constants: HashMap<String, Value>,
@@ -303,8 +300,6 @@ impl HirBuilder {
         // named_arg_registry is populated lazily via prescan_signatures()
 
         Self {
-            type_inference_counter: 0,
-            warnings: Vec::new(),
             constant_bindings: std::collections::HashSet::new(),
             file_constants: std::collections::HashMap::new(),
             automatic_constructors: std::collections::HashMap::new(),
@@ -599,15 +594,6 @@ mod tests {
         }
     }
 
-    fn concat(left: HirExpression, right: HirExpression) -> HirExpression {
-        HirExpression::BinaryOp {
-            left: Box::new(left),
-            op: HirBinaryOp::StringConcat,
-            right: Box::new(right),
-            location: loc(),
-        }
-    }
-
     fn string_decl(name: &str, init: &str) -> HirStatement {
         HirStatement::VariableDeclaration {
             name: name.to_string(),
@@ -684,12 +670,8 @@ mod tests {
     // ---- is_string_concat_chain --------------------------------------------
 
     #[test]
-    fn is_string_concat_chain_accepts_plus_and_string_concat_variants() {
+    fn is_string_concat_chain_accepts_plus() {
         assert!(HirBuilder::is_string_concat_chain(&add(
-            lit_str("a"),
-            lit_str("b")
-        )));
-        assert!(HirBuilder::is_string_concat_chain(&concat(
             lit_str("a"),
             lit_str("b")
         )));

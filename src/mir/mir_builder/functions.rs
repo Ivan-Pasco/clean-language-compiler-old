@@ -92,7 +92,6 @@ impl MirBuilder {
                     value_id: this_value_id,
                     name: "this".to_string(),
                     param_type: MirType::I32, // Instance pointer is i32 in WASM
-                    location: tast_function.location.clone(),
                 };
 
                 context.function.parameters.push(this_param);
@@ -113,7 +112,6 @@ impl MirBuilder {
                 value_id,
                 name: param.name.clone(),
                 param_type: self.convert_concrete_type(&param.param_type),
-                location: param.location.clone(),
             };
 
             context.function.parameters.push(mir_param);
@@ -140,7 +138,6 @@ impl MirBuilder {
 
         // Create entry basic block
         let entry_block = MirBasicBlock {
-            id: BasicBlockId(0),
             label: Some("entry".to_string()),
             instructions: Vec::new(),
             terminator: MirTerminator::Unreachable, // Will be replaced
@@ -813,7 +810,6 @@ impl MirBuilder {
         blocks.insert(
             entry_block_id,
             MirBasicBlock {
-                id: entry_block_id,
                 label: None,
                 instructions,
                 terminator: MirTerminator::Return {
@@ -830,7 +826,6 @@ impl MirBuilder {
                 value_id: this_id,
                 name: "this".to_string(),
                 param_type: MirType::I32,
-                location: loc.clone(),
             }],
             return_type: MirType::Any,
             blocks,
@@ -1040,7 +1035,6 @@ impl MirBuilder {
             blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: label.map(str::to_string),
                     instructions,
                     terminator,
@@ -1056,7 +1050,6 @@ impl MirBuilder {
                 value_id: list,
                 name: "list".to_string(),
                 param_type: MirType::I32,
-                location: loc.clone(),
             }],
             return_type: MirType::I32,
             blocks,
@@ -1160,7 +1153,6 @@ impl MirBuilder {
             blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: None,
                     instructions,
                     terminator,
@@ -1175,7 +1167,6 @@ impl MirBuilder {
                 value_id: this,
                 name: "this".to_string(),
                 param_type: MirType::I32,
-                location: loc.clone(),
             }],
             return_type: text_type,
             blocks,

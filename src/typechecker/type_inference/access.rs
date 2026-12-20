@@ -177,7 +177,6 @@ impl<'a> TypeInference<'a> {
                         member_name, scope
                     ),
                     Some(help),
-                    crate::error::ErrorType::Validation,
                     Some(location.clone()),
                 )
                 .with_error_code("SEM005"),

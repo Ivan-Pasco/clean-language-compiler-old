@@ -173,7 +173,6 @@ pub const MODULE_OWNER: &str = "<module>";
 /// Symbol information stored in the symbol table
 #[derive(Debug, Clone)]
 pub struct Symbol {
-    pub id: SymbolId,
     pub name: String,
     pub kind: SymbolKind,
     pub scope_id: ScopeId,
@@ -193,7 +192,6 @@ pub struct Symbol {
 /// Scope information for nested scoping
 #[derive(Debug, Clone)]
 pub struct Scope {
-    pub id: ScopeId,
     pub parent: Option<ScopeId>,
     pub symbols: HashMap<String, SymbolId>,
 }
@@ -604,7 +602,6 @@ impl GlobalSymbolTable {
         };
 
         let scope = Scope {
-            id: scope_id,
             parent: parent_scope,
             symbols: HashMap::new(),
         };
@@ -637,7 +634,6 @@ impl GlobalSymbolTable {
     ) -> SymbolId {
         let symbol_id = self.next_symbol_id();
         let symbol = Symbol {
-            id: symbol_id,
             name: name.clone(),
             kind,
             scope_id,

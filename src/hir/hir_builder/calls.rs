@@ -34,18 +34,6 @@ impl HirBuilder {
                 arguments,
                 ..
             } => Some((format!("{}.{}", chain(object)?, method), arguments)),
-            Expression::StaticMethodCall {
-                namespace,
-                class_name,
-                method,
-                arguments,
-                ..
-            } => {
-                let mut parts = namespace.clone();
-                parts.push(class_name.clone());
-                parts.push(method.clone());
-                Some((parts.join("."), arguments))
-            }
             _ => None,
         }
     }
@@ -55,8 +43,7 @@ impl HirBuilder {
         let mut out = expr.clone();
         match &mut out {
             Expression::NamespaceCall { arguments: a, .. }
-            | Expression::MethodCall { arguments: a, .. }
-            | Expression::StaticMethodCall { arguments: a, .. } => *a = arguments,
+            | Expression::MethodCall { arguments: a, .. } => *a = arguments,
             _ => {}
         }
         out
@@ -128,8 +115,7 @@ impl HirBuilder {
         };
         let location = match expr {
             Expression::NamespaceCall { location, .. }
-            | Expression::MethodCall { location, .. }
-            | Expression::StaticMethodCall { location, .. } => location.clone(),
+            | Expression::MethodCall { location, .. } => location.clone(),
             _ => self.enclosing_statement_location(),
         };
         let mut arguments: Vec<Expression> = arguments.to_vec();
@@ -221,7 +207,7 @@ impl HirBuilder {
             return None;
         };
         let arg_name = match arg {
-            Type::Object(name) | Type::Class { name, .. } => name.clone(),
+            Type::Object(name) => name.clone(),
             Type::Integer => "integer".to_string(),
             Type::Number => "number".to_string(),
             Type::String => "string".to_string(),

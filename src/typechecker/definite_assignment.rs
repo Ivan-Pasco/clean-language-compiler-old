@@ -237,7 +237,6 @@ impl Checker {
                             "`{name}` is declared without a value: give the declaration a \
                              value, or set `{name}` on every path before this read"
                         )),
-                        crate::error::ErrorType::Validation,
                         Some(location),
                     )
                     .with_severity(crate::error::ErrorSeverity::Error)

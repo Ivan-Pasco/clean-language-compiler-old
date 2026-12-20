@@ -92,7 +92,6 @@ pub enum PluginLintReport {
     /// per §5). `raw_json` is the untouched string the plugin wrote.
     Ok {
         plugin_name: String,
-        raw_json: String,
         diagnostics: Vec<LintDiagnostic>,
         invalid_summary: Vec<String>,
     },
@@ -375,7 +374,6 @@ fn assemble_reports(per_plugin: Vec<(String, Result<String, String>)>) -> Vec<Pl
                     }
                     reports.push(PluginLintReport::Ok {
                         plugin_name: name.clone(),
-                        raw_json,
                         diagnostics: entries,
                         invalid_summary,
                     });

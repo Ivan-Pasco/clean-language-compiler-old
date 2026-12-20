@@ -652,11 +652,6 @@ impl MirBuilder {
             symbol_name_map: BTreeMap::new(),
             externals: Vec::new(),
             test_functions: Vec::new(),
-            class_ids: self
-                .class_ids
-                .iter()
-                .map(|(k, v)| (*k, *v))
-                .collect::<BTreeMap<_, _>>(),
             // Built from tast.vtable_descriptors below.
             capability_dispatch: BTreeMap::new(),
             // Filled once the class JSON builders exist (below).
@@ -1197,11 +1192,9 @@ impl MirBuilder {
                 let is_const = const_val.is_const() && !matches!(const_val, ConstValue::NotConst);
 
                 let global = MirGlobal {
-                    symbol_id: decl.symbol_id,
                     name: decl.name.clone(),
                     global_type: mir_type.clone(),
                     initializer,
-                    location: decl.location.clone(),
                 };
                 mir_program.globals.insert(decl.symbol_id, global);
 
@@ -1217,7 +1210,6 @@ impl MirBuilder {
             // Fallback: use pre-registered state variables (legacy path)
             for (name, (symbol_id, mir_type)) in &self.state_variables {
                 let global = MirGlobal {
-                    symbol_id: *symbol_id,
                     name: name.clone(),
                     global_type: mir_type.clone(),
                     initializer: match mir_type {
@@ -1225,7 +1217,6 @@ impl MirBuilder {
                         MirType::F64 => Some(MirConstant::Float(0.0)),
                         _ => Some(MirConstant::Integer(0)),
                     },
-                    location: SourceLocation::new(0, 0, ""),
                 };
                 mir_program.globals.insert(*symbol_id, global);
                 trace!(
@@ -1294,12 +1285,10 @@ impl MirBuilder {
                             value_id: ValueId(10000 + ext_idx * 100 + param_idx),
                             name: p.name.clone(),
                             param_type: MirType::from_concrete_type(&p.param_type),
-                            location: p.location.clone(),
                         })
                         .collect(),
                     return_type: MirType::from_concrete_type(&ext.return_type),
                     module: ext.module.clone(),
-                    location: ext.location.clone(),
                 },
             )
             .collect();

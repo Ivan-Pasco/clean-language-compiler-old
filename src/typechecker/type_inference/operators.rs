@@ -213,7 +213,6 @@ impl<'a> TypeInference<'a> {
                             "A matrix can be added to, subtracted from or multiplied by another matrix of the same element type (integer or number)"
                                 .to_string(),
                         ),
-                        crate::error::ErrorType::Validation,
                         Some(location.clone()),
                     )
                     .with_error_code("SEM004"),
@@ -294,7 +293,6 @@ impl<'a> TypeInference<'a> {
                                     left_type, right_type
                                 ),
                                 Some("Arithmetic operators require numeric operands (integer or number)".to_string()),
-                                crate::error::ErrorType::Validation,
                                 Some(location.clone()),
                             )
                             .with_error_code("SEM004"),
@@ -409,23 +407,6 @@ impl<'a> TypeInference<'a> {
                         common => Ok(common),
                     }
                 }
-            }
-
-            HirBinaryOp::StringConcat => {
-                // String concatenation
-                self.add_constraint(TypeConstraint::Equality {
-                    left: left_type.clone(),
-                    right: ConcreteType::String,
-                    location: location.clone(),
-                });
-
-                self.add_constraint(TypeConstraint::Equality {
-                    left: right_type.clone(),
-                    right: ConcreteType::String,
-                    location: location.clone(),
-                });
-
-                Ok(ConcreteType::String)
             }
         }
     }

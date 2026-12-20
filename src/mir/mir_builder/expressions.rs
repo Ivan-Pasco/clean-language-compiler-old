@@ -1120,7 +1120,6 @@ impl MirBuilder {
                                     size: MirOperand::Constant(MirConstant::Integer(
                                         instance_size as i64,
                                     )),
-                                    alignment: 4,
                                 },
                                 location: expression.location.clone(),
                             },
@@ -1535,7 +1534,6 @@ impl MirBuilder {
                         dest: Some(alloc_result),
                         operation: MirOperation::Alloca {
                             size: MirOperand::Constant(MirConstant::Integer(instance_size as i64)),
-                            alignment: 4,
                         },
                         location: expression.location.clone(),
                     };
@@ -4690,7 +4688,6 @@ impl MirBuilder {
                     context.function.blocks.insert(
                         id,
                         MirBasicBlock {
-                            id,
                             label: Some(label.to_string()),
                             instructions: Vec::new(),
                             terminator: MirTerminator::Unreachable,
@@ -5462,7 +5459,6 @@ impl MirBuilder {
                 context.function.blocks.insert(
                     loop_header,
                     MirBasicBlock {
-                        id: loop_header,
                         label: Some("range_header".to_string()),
                         instructions: Vec::new(),
                         terminator: MirTerminator::Unreachable,
@@ -5510,7 +5506,6 @@ impl MirBuilder {
                 context.function.blocks.insert(
                     loop_body,
                     MirBasicBlock {
-                        id: loop_body,
                         label: Some("range_body".to_string()),
                         instructions: Vec::new(),
                         terminator: MirTerminator::Unreachable,
@@ -5563,7 +5558,6 @@ impl MirBuilder {
                 context.function.blocks.insert(
                     loop_increment,
                     MirBasicBlock {
-                        id: loop_increment,
                         label: Some("range_increment".to_string()),
                         instructions: Vec::new(),
                         terminator: MirTerminator::Unreachable,
@@ -5613,7 +5607,6 @@ impl MirBuilder {
                 context.function.blocks.insert(
                     loop_exit,
                     MirBasicBlock {
-                        id: loop_exit,
                         label: Some("range_exit".to_string()),
                         instructions: Vec::new(),
                         terminator: MirTerminator::Unreachable,
@@ -5695,7 +5688,6 @@ impl MirBuilder {
         context.function.blocks.insert(
             scratch_block_id,
             MirBasicBlock {
-                id: scratch_block_id,
                 label: Some("logical_rhs_scratch".to_string()),
                 instructions: Vec::new(),
                 terminator: MirTerminator::Unreachable,
@@ -5779,7 +5771,6 @@ impl MirBuilder {
             context.function.blocks.insert(
                 id,
                 MirBasicBlock {
-                    id,
                     label: Some(label.to_string()),
                     instructions: Vec::new(),
                     terminator: MirTerminator::Unreachable,

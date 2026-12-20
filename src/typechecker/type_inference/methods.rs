@@ -66,7 +66,6 @@ impl<'a> TypeInference<'a> {
                     Some(format!(
                         "Declare `{method}` in the `functions:` block of `{class_name}` or one of its parent classes"
                     )),
-                    crate::error::ErrorType::Type,
                     Some(location.clone()),
                 )
                 .with_suggestions(suggestions)
@@ -135,13 +134,8 @@ impl<'a> TypeInference<'a> {
             if let Some(message) = message {
                 self.errors.push(CompilerError::Validation {
                     context: Box::new(
-                        crate::error::ErrorContext::new(
-                            message,
-                            None,
-                            crate::error::ErrorType::Validation,
-                            Some(location.clone()),
-                        )
-                        .with_error_code("SEM010"),
+                        crate::error::ErrorContext::new(message, None, Some(location.clone()))
+                            .with_error_code("SEM010"),
                     ),
                 });
             }

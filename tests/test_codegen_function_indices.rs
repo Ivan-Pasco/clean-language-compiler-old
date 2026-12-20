@@ -22,7 +22,6 @@ fn program_referencing(missing: MirOperand) -> MirProgram {
     let block_id = BasicBlockId(0);
     let handle = ValueId(0);
     let block = MirBasicBlock {
-        id: block_id,
         label: None,
         instructions: vec![MirInstruction {
             dest: Some(handle),
@@ -66,7 +65,6 @@ fn program_referencing(missing: MirOperand) -> MirProgram {
         symbol_name_map: BTreeMap::from([(start_symbol, "start".to_string())]),
         externals: vec![],
         test_functions: vec![],
-        class_ids: BTreeMap::new(),
         capability_dispatch: BTreeMap::new(),
         class_json_trees: BTreeMap::new(),
         instance_conversions: BTreeMap::new(),

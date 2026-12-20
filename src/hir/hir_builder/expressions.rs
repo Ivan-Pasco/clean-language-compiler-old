@@ -90,21 +90,6 @@ impl HirBuilder {
                 })
             }
 
-            Expression::ObjectCreation {
-                class_name,
-                arguments,
-                location,
-            } => {
-                // The constructor signature is registered under the class name.
-                let hir_args = self.build_call_args(class_name, arguments, location)?;
-
-                Ok(HirExpression::Constructor {
-                    class_name: class_name.clone(),
-                    arguments: hir_args,
-                    location: location.clone(),
-                })
-            }
-
             Expression::NamespaceCall {
                 namespace,
                 function,
@@ -113,19 +98,6 @@ impl HirBuilder {
             } => Ok(HirExpression::NamespaceCall {
                 namespace: namespace.clone(),
                 function: function.clone(),
-                arguments: self.build_expressions(arguments)?,
-                location: location.clone(),
-            }),
-            Expression::StaticMethodCall {
-                namespace,
-                class_name,
-                method,
-                arguments,
-                location,
-            } => Ok(HirExpression::StaticMethodCall {
-                namespace: namespace.clone(),
-                class_name: class_name.clone(),
-                method: method.clone(),
                 arguments: self.build_expressions(arguments)?,
                 location: location.clone(),
             }),
@@ -559,10 +531,6 @@ impl HirBuilder {
                     Box::new(HirType::Void)
                 };
                 HirType::List(element_type)
-            }
-            Value::Matrix(_) => {
-                // Matrix type will be inferred properly in type checker
-                HirType::Matrix(Box::new(HirType::Number))
             }
             Value::None => HirType::Void,
         }

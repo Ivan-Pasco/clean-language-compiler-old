@@ -82,7 +82,6 @@ fn test_program_with_classes(classes: Vec<Class>) -> Program {
 fn simple_add_function() -> Function {
     Function {
         name: "add".to_string(),
-        type_parameters: vec![],
         parameters: vec![
             Parameter {
                 name: "a".to_string(),
@@ -141,7 +140,6 @@ mod hir_builder_tests {
     fn test_start_function_to_hir() {
         let start_fn = Function {
             name: "start".to_string(),
-            type_parameters: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![
@@ -186,14 +184,12 @@ mod hir_builder_tests {
     fn test_class_to_hir() {
         let person_class = Class {
             name: "Person".to_string(),
-            type_parameters: vec![],
             description: None,
             base_class: None,
             fields: vec![Field {
                 name: "name".to_string(),
                 type_: Type::String,
                 visibility: Visibility::Public,
-                is_static: false,
                 default_value: None,
             }],
             methods: vec![],
@@ -238,7 +234,6 @@ mod hir_builder_tests {
     fn test_expression_desugaring() {
         let start_fn = Function {
             name: "start".to_string(),
-            type_parameters: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![Statement::VariableDecl {
@@ -293,7 +288,6 @@ mod hir_builder_tests {
     fn test_method_call_desugaring() {
         let start_fn = Function {
             name: "start".to_string(),
-            type_parameters: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![
@@ -361,7 +355,6 @@ mod integration_tests {
 
         let start_fn = Function {
             name: "start".to_string(),
-            type_parameters: vec![],
             parameters: vec![],
             return_type: Type::Void,
             body: vec![Statement::VariableDecl {
@@ -430,19 +423,16 @@ mod integration_tests {
     fn test_end_to_end_class_with_inheritance() {
         let animal_class = Class {
             name: "Animal".to_string(),
-            type_parameters: vec![],
             description: None,
             base_class: None,
             fields: vec![Field {
                 name: "name".to_string(),
                 type_: Type::String,
                 visibility: Visibility::Public,
-                is_static: false,
                 default_value: None,
             }],
             methods: vec![Function {
                 name: "getName".to_string(),
-                type_parameters: vec![],
                 parameters: vec![],
                 return_type: Type::String,
                 body: vec![Statement::Return {
@@ -466,14 +456,12 @@ mod integration_tests {
 
         let dog_class = Class {
             name: "Dog".to_string(),
-            type_parameters: vec![],
             description: None,
             base_class: Some("Animal".to_string()),
             fields: vec![Field {
                 name: "breed".to_string(),
                 type_: Type::String,
                 visibility: Visibility::Public,
-                is_static: false,
                 default_value: None,
             }],
             methods: vec![],

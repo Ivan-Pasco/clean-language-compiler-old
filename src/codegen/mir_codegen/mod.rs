@@ -58,14 +58,6 @@ pub(super) use debug_mir;
 pub struct MirCodegenResult {
     /// Generated WASM bytecode.
     pub wasm_bytes: Vec<u8>,
-
-    /// Heap-probe callsites collected during generation.
-    ///
-    /// Populated only when `--emit-heap-probes` is set. The CLI writes this
-    /// to a `<output>.probes.json` sidecar so node-server's probe dump can
-    /// map `callsite_id` back to caller + source location. Empty when the
-    /// flag is off. Ack'd in prompt 410a2312-836c-11f1-9d55-da25a95a496b.
-    pub probe_callsites: Vec<ProbeCallsite>,
 }
 
 /// One entry in the heap-probe sidecar. See [`MirCodegenResult::probe_callsites`].
@@ -294,9 +286,6 @@ pub struct MirCodeGenerator<'a> {
     /// State variable globals for the global section (populated before `finalize_module`).
     pub(super) state_globals: Vec<(SymbolId, String, MirType, Option<MirConstant>)>,
 
-    /// Compilation target — determines which imports to include.
-    pub(super) target: crate::CompilationTarget,
-
     /// WASM function indices for `external:` block functions.
     pub(super) external_function_indices: HashMap<String, u32>,
 
@@ -405,28 +394,19 @@ pub struct MirCodeGenerator<'a> {
 // ---------------------------------------------------------------------------
 
 impl MirCodeGenerator<'_> {
-    /// Create a MIR code generator for the Server target (used by tests and
-    /// `Default`; the compile pipeline picks its target with `with_target`).
+    /// Create a MIR code generator with the runtime imports and helpers.
     pub fn new() -> Self {
-        Self::with_target(crate::CompilationTarget::Server)
+        Self::with_generator(CodeGenerator::new())
     }
 
     /// Create a MIR code generator without runtime imports or helpers, for
     /// unit tests of individual code generation steps.
     #[cfg(test)]
     pub fn new_minimal() -> Self {
-        Self::with_generator(
-            CodeGenerator::new_minimal(),
-            crate::CompilationTarget::Standalone,
-        )
+        Self::with_generator(CodeGenerator::new_minimal())
     }
 
-    /// Create a new MIR code generator with a specific compilation target.
-    pub fn with_target(target: crate::CompilationTarget) -> Self {
-        Self::with_generator(CodeGenerator::new(), target)
-    }
-
-    fn with_generator(wasm_generator: CodeGenerator, target: crate::CompilationTarget) -> Self {
+    fn with_generator(wasm_generator: CodeGenerator) -> Self {
         Self {
             wasm_generator,
             mir_function_wasm_types: HashMap::new(),
@@ -456,7 +436,6 @@ impl MirCodeGenerator<'_> {
             outer_if_continuations: Vec::new(),
             state_global_indices: HashMap::new(),
             state_globals: Vec::new(),
-            target,
             external_function_indices: HashMap::new(),
             language_to_bridge_map: HashMap::new(),
             language_to_helper_map: HashMap::new(),
@@ -700,14 +679,12 @@ impl MirCodeGenerator<'_> {
                 .filter(|f| f.expand_strings && f.params.iter().any(|p| p == "string"))
                 .map(|f| f.name.clone())
                 .collect();
-            let include_server_imports = self.target.include_server_imports();
             debug_mir!(
-                "DEBUG MIR: Registering HTTP imports (skipping {} for plugin expand_strings, server_imports={})",
-                skip_http_functions.len(),
-                include_server_imports
+                "DEBUG MIR: Registering HTTP imports (skipping {} for plugin expand_strings)",
+                skip_http_functions.len()
             );
             self.wasm_generator
-                .register_http_imports(&skip_http_functions, include_server_imports)
+                .register_http_imports(&skip_http_functions)
                 .map_err(|e| vec![e])?;
 
             debug_mir!("DEBUG MIR: Registering file imports");
@@ -1373,10 +1350,7 @@ impl MirCodeGenerator<'_> {
         // stale vec from a previous compile on this thread.
         crate::set_heap_probe_callsites(probe_callsites.clone());
 
-        Ok(MirCodegenResult {
-            wasm_bytes,
-            probe_callsites,
-        })
+        Ok(MirCodegenResult { wasm_bytes })
     }
 }
 

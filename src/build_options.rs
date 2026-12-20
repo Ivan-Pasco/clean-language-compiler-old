@@ -9,12 +9,7 @@
 //!
 //! See foundation/spec/framework/contracts/bridge-host-classes.md §6.
 
-use crate::CompilationTarget;
-
 thread_local! {
-    /// `CompilationTarget` requested by `compile_with_target`; `None` builds
-    /// with the code generator's default (server) target.
-    static COMPILATION_TARGET: std::cell::Cell<Option<CompilationTarget>> = const { std::cell::Cell::new(None) };
     static TARGET_HOST_CLASS: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
     /// Plugin Contracts v2 Phase B — when set, `compile_multi_file_with_memory_tier`
     /// stamps the produced WASM with this Clean Runtime ABI version as a
@@ -53,20 +48,6 @@ thread_local! {
     /// Enables local plugin verification without a comita round-trip.
     static PLUGIN_OVERRIDES: std::cell::RefCell<std::collections::HashMap<String, std::path::PathBuf>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-/// Set the `CompilationTarget` for compiles on the current thread and return
-/// the previous one. `None` builds with the code generator's default
-/// (server) target. Used by [`compile_with_target`](crate::compile_with_target).
-pub(crate) fn replace_compilation_target(
-    target: Option<CompilationTarget>,
-) -> Option<CompilationTarget> {
-    COMPILATION_TARGET.with(|cell| cell.replace(target))
-}
-
-/// Read the `CompilationTarget` set for the current thread, if any.
-pub(crate) fn compilation_target_override() -> Option<CompilationTarget> {
-    COMPILATION_TARGET.with(std::cell::Cell::get)
 }
 
 /// Plugin Contracts v2 Phase B — set the Clean Runtime ABI version to stamp
