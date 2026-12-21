@@ -1,0 +1,22 @@
+// Test: bugfixes/any_default_keeps_any_for_field_read
+// Grammar: default_expression (grammar.ebnf)
+// Semantic: types/type-system.md (any): `default` replaces `none` and is `any` again
+// Fixed in: compiler 0.33.268
+// Expected output:
+//   4
+//   {"count":4}
+//   4
+//   fallback
+//   end
+
+start:
+	any result = json.textToData("\{\"count\":4\}")
+	any a = result.count
+	print(a)
+	any safe = result default ""
+	print(safe)
+	any b = safe.count
+	print(b)
+	any missing = result.other default "fallback"
+	print(missing)
+	print("end")

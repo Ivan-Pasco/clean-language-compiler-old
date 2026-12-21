@@ -1,6 +1,12 @@
 // Spec Section: 7 - Standard Library
 // Tests: file.exists() - check if file exists
 
+// Expected output:
+//   Correctly detected non-existent file
+//   Correctly detected existing file
+//   Correctly detected deleted file
+//   file.exists test completed
+
 start:
 	// Test 1: Check non-existent file
 	// Fixed: decision 05 named folders, was "nonexistent_file.txt"

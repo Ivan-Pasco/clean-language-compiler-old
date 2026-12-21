@@ -150,6 +150,16 @@ fn exported_tests(
         .collect()
 }
 
+/// A writable folder is created on the first write (stdlib/core.md, "Where
+/// the folders are on disk"): like the server, create the missing parent
+/// folders of a file before writing or appending to it.
+fn create_parent_folders(path: &str) -> std::io::Result<()> {
+    match std::path::Path::new(path).parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => fs::create_dir_all(parent),
+        _ => Ok(()),
+    }
+}
+
 /// A one-line reason for a test that stopped with a trap.
 fn trap_reason(error: &wasmtime::Error) -> String {
     match error.downcast_ref::<wasmtime::Trap>() {
@@ -505,7 +515,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          -> Result<i32> {
             let path = read_utf8(&mut caller, path_ptr, path_len)?;
             let content = read_utf8(&mut caller, ptr, len)?;
-            let written = fs::write(path, content);
+            let written = create_parent_folders(&path).and_then(|()| fs::write(path, content));
             note_file_result(&written);
             Ok(i32::from(written.is_ok()))
         },
@@ -546,11 +556,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             use std::io::Write as _;
             let path = read_utf8(&mut caller, path_ptr, path_len)?;
             let content = read_utf8(&mut caller, ptr, len)?;
-            let appended = fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path)
-                .and_then(|mut f| f.write_all(content.as_bytes()));
+            let appended = create_parent_folders(&path).and_then(|()| {
+                fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .and_then(|mut f| f.write_all(content.as_bytes()))
+            });
             Ok(i32::from(appended.is_ok()))
         },
     )?;

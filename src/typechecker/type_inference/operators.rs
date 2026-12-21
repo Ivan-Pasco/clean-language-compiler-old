@@ -392,6 +392,15 @@ impl<'a> TypeInference<'a> {
                 if *right_type == ConcreteType::Null {
                     return Ok(left_type.clone());
                 }
+                // `data default fallback` on an `any` value replaces `none`
+                // and is `any` again (types/type-system.md, any): the value
+                // keeps its shape, so `(data default "").count` still reads
+                // the field. The common type of `any` and the fallback's type
+                // would be the fallback's type and turn the value into text
+                // (issue #233).
+                if value_type == ConcreteType::Any {
+                    return Ok(ConcreteType::Any);
+                }
                 self.add_constraint(TypeConstraint::Equality {
                     left: value_type.clone(),
                     right: right_type.clone(),

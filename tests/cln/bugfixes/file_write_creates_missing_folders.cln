@@ -1,0 +1,21 @@
+// Test: bugfixes/file_write_creates_missing_folders
+// Grammar: call_expression (grammar.ebnf)
+// Semantic: stdlib/core.md "Where the folders are on disk": a writable folder is created on the first write
+// Fixed in: compiler 0.33.268
+// Expected output:
+//   written
+//   true
+//   appended
+//   true
+
+start:
+	file.write("data/reports/2026/summary.txt", "hi") onError:
+		print("not written: " + error.message)
+		return
+	print("written")
+	print(file.exists("data/reports/2026/summary.txt"))
+	file.append("data/logs/today.txt", "line") onError:
+		print("not appended: " + error.message)
+		return
+	print("appended")
+	print(file.exists("data/logs/today.txt"))

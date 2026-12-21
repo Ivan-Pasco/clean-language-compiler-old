@@ -284,9 +284,13 @@ def run_program(cln_path: Path, source: str, expected: list[str], opt: str) -> R
             return Result("FAIL", crash, "run")
         if proc.returncode != 0 or not wasm.exists():
             return Result("FAIL", f"COMPILE FAIL at -O{opt}:\n{(proc.stderr or proc.stdout)[-2000:]}", "run")
+        # Each program runs in an empty folder of its own, so file.* calls
+        # never see files from another test or from the checkout.
+        work = Path(tmp) / "work"
+        work.mkdir()
         run_proc = subprocess.run(
-            [str(RUNNER_BIN), str(wasm)],
-            capture_output=True, text=True, timeout=15,
+            [str(RUNNER_BIN.resolve()), str(wasm.resolve())],
+            capture_output=True, text=True, timeout=15, cwd=work,
         )
         runner_out = run_proc.stdout + run_proc.stderr
         if "UnknownImportError" in runner_out or "is not available in wasmtime_runner" in runner_out:

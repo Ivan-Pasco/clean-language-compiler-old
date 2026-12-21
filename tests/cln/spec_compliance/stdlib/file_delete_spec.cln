@@ -2,6 +2,13 @@
 // Tests: file.delete() function to delete files
 // Requirement: Delete a file from the filesystem
 
+// Expected output:
+//   File not found: data/temp_file.txt
+//   Created temporary file
+//   Temporary file deleted
+//   File successfully deleted
+//   File delete tests completed
+
 start:
 	// Test case 1: Delete file if exists
 	// Fixed: decision 05 named folders, was "temp_file.txt"

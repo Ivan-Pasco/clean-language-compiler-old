@@ -2,6 +2,12 @@
 // Tests: file.append() function to append content to file
 // Requirement: Append text to end of existing file
 
+// Expected output:
+//   Content appended to data/log.txt
+//   Multiple entries appended
+//   Timestamped entry appended
+//   File append tests completed
+
 start:
 	// Test case 1: Basic append
 	// Fixed: decision 05 named folders, was "log.txt"

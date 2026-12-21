@@ -1,6 +1,11 @@
 // Minimal test case for JSON object parsing
 // Test parsing {"count":4} and accessing the count field
 
+// Expected output:
+//   SUCCESS: Object parsed
+//   count field value:
+//   4
+
 start:
 	// Test 1: Parse simple object
 	string jsonText = "{\"count\":4}"
