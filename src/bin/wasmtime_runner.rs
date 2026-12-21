@@ -153,11 +153,21 @@ fn exported_tests(
 /// A writable folder is created on the first write (stdlib/core.md, "Where
 /// the folders are on disk"): like the server, create the missing parent
 /// folders of a file before writing or appending to it.
+/// A parent that is a file is the `not a folder` failure.
 fn create_parent_folders(path: &str) -> std::io::Result<()> {
-    match std::path::Path::new(path).parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => fs::create_dir_all(parent),
-        _ => Ok(()),
+    let Some(parent) = std::path::Path::new(path).parent() else {
+        return Ok(());
+    };
+    if parent.as_os_str().is_empty() {
+        return Ok(());
     }
+    if parent.ancestors().any(|folder| folder.is_file()) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotADirectory,
+            format!("a parent of {path} is a file, not a folder"),
+        ));
+    }
+    fs::create_dir_all(parent)
 }
 
 /// A one-line reason for a test that stopped with a trap.
@@ -243,6 +253,7 @@ fn note_file_result<T>(result: &std::io::Result<T>) {
         Err(e) => match e.kind() {
             std::io::ErrorKind::NotFound => "no file".to_string(),
             std::io::ErrorKind::PermissionDenied => "permission denied".to_string(),
+            std::io::ErrorKind::NotADirectory => "not a folder".to_string(),
             _ => format!("io: {e}"),
         },
     };
@@ -563,6 +574,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .open(path)
                     .and_then(|mut f| f.write_all(content.as_bytes()))
             });
+            note_file_result(&appended);
             Ok(i32::from(appended.is_ok()))
         },
     )?;

@@ -1,7 +1,7 @@
 // Test: bugfixes/file_write_creates_missing_folders
 // Grammar: call_expression (grammar.ebnf)
 // Semantic: stdlib/core.md "Where the folders are on disk": a writable folder is created on the first write
-// Fixed in: compiler 0.33.268
+// Fixed in: compiler 0.33.269
 // Expected output:
 //   written
 //   true

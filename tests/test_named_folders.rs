@@ -296,12 +296,21 @@ fn run(source: &str) -> String {
 
 #[test]
 fn a_failed_write_names_the_path_and_the_reason() {
-    let out =
-        run("start:\n\tfile.write(\"data/nodir/x.txt\", \"a\") onError print(error.message)\n");
+    // Fixed: was a write into the missing folder `data/nodir/`, expected to
+    // fail with `no file`; stdlib/core.md says a writable folder is created
+    // on the first write (issue #234), so that write succeeds. A parent that
+    // is a file still fails, with the reason `not a folder`.
+    let out = run("start:\n\tfile.write(\"data/f.txt\", \"a\")\n\tfile.write(\"data/f.txt/x.txt\", \"a\") onError print(error.message)\n");
     assert_eq!(
         out.trim(),
-        "cannot write the file data/nodir/x.txt: no file"
+        "cannot write the file data/f.txt/x.txt: not a folder"
     );
+}
+
+#[test]
+fn a_write_creates_the_missing_folders() {
+    let out = run("start:\n\tfile.write(\"data/nodir/x.txt\", \"a\")\n\tprint(file.exists(\"data/nodir/x.txt\"))\n");
+    assert_eq!(out.trim(), "true");
 }
 
 #[test]

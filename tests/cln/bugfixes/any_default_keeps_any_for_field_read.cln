@@ -1,7 +1,7 @@
 // Test: bugfixes/any_default_keeps_any_for_field_read
 // Grammar: default_expression (grammar.ebnf)
 // Semantic: types/type-system.md (any): `default` replaces `none` and is `any` again
-// Fixed in: compiler 0.33.268
+// Fixed in: compiler 0.33.269
 // Expected output:
 //   4
 //   {"count":4}
