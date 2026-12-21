@@ -1,0 +1,13 @@
+// Test: validation/idx002_matrix_index_not_integer
+// Grammar: index_expression
+// Semantic: IDX002 (matrix bracket access needs an integer index)
+// Rejected: example (fails — IDX002) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[IDX002]
+//   Matrix index must be integer, found number
+
+start:
+	matrix<number> grid = [[1.0, 2.0], [3.0, 4.0]]
+	number x = grid[0.5][1]
+	print(x)

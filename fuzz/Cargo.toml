@@ -9,6 +9,8 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+# Same version as the compiler's: validates modules with the engine hosts use.
+wasmtime = "46.0"
 
 [dependencies.clean-language-compiler]
 path = ".."
@@ -26,5 +28,11 @@ doc = false
 [[bin]]
 name = "json_textToData"
 path = "fuzz_targets/json_textToData.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "compile_pipeline"
+path = "fuzz_targets/compile_pipeline.rs"
 test = false
 doc = false

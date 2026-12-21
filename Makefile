@@ -10,11 +10,12 @@ test:
 	cargo clippy --all-targets --all-features -- -D warnings
 	cargo test
 
-# Every tests/cln file with an expected output or expected error
-# (.github/workflows/regressions.yml)
+# Every tests/cln file, run at -O0 and -O2, and the error-code coverage
+# check (.github/workflows/regressions.yml)
 regressions:
 	cargo build --release --bin cln --bin wasmtime_runner
-	python3 scripts/check_regressions.py --all
+	python3 scripts/check_regressions.py --all --opt-levels 0,2 --quiet
+	python3 scripts/check_error_codes.py
 
 # Compile a Clean Language program:
 # make run INPUT=examples/hello.cln OUTPUT=examples/hello.wasm

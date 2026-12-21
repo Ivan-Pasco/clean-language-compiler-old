@@ -110,53 +110,27 @@ cargo run --bin cln -- test tests/cln/testing/
 
 ### **Batch Testing**
 ```bash
-# Every file under tests/cln/ with an expected output or expected error
-python3 scripts/check_regressions.py --all
+cargo build --release --bin cln --bin wasmtime_runner
+
+# Every file under tests/cln/, programs run at -O0 and -O2 (what CI runs)
+python3 scripts/check_regressions.py --all --opt-levels 0,2 --quiet
 
 # Regression pins only (tests/cln/bugfixes/)
 python3 scripts/check_regressions.py
+
+# Every reportable error code is asserted by a test
+python3 scripts/check_error_codes.py
 
 # Rust tests
 cargo test
 ```
 
-### **🎯 Comprehensive QA Testing Methodology**
-
-**Complete Test Directive**: For comprehensive quality assurance, ALL `.cln` files in the `tests/cln/` folder structure must be tested systematically:
-
-#### **Testing Process**
-1. **Iterate Through All Files**: Test every `.cln` file in `tests/cln/` directory structure
-2. **Compile Each File**: Compile to `tests/output/` directory with proper naming
-3. **Execute Each WASM**: Run the compiled WASM file with `wasmtime_runner` to verify functionality
-4. **Fix on Error**: When encountering errors:
-   - Stop and analyze the error thoroughly
-   - Fix the underlying issue in the compiler
-   - Resume testing from where the error occurred
-
-#### **Problem Resolution Strategy**
-- **Quick Issues**: Fix immediately and continue
-- **Complex Problems**: Think hard about the solution, research documentation
-- **Very Complex Problems**: Think harder, use Context7 MCP and internet search for solutions
-- **Specification Issues**: Consult Clean Language Specification for compliance requirements
-
-#### **Quality Standards**
-- **Zero Tolerance**: Every test file must compile and execute successfully
-- **Complete Coverage**: No skipping of files or partial implementations
-- **Production Ready**: All fixes must be production-quality, no placeholders
-- **Documentation**: Update specification when new language features are discovered
-
-#### **Execution Command Pattern**
-```bash
-# Standard compilation pattern for QA
-cargo run --bin cln -- compile tests/cln/[category]/[file].cln -o tests/output/[file].wasm
-
-# Execution verification (provides the host bridge functions)
-./target/release/wasmtime_runner tests/output/[file].wasm
-```
+What each header means, the gates that run each check and how to write a
+test are in [`UNIFIED_TESTING_STRATEGY.md`](./UNIFIED_TESTING_STRATEGY.md).
 
 ### **CI/CD Integration**
 
-GitHub workflows in `.github/workflows/`: `ci.yml` (build and tests), `architecture-guards.yml` (test-quality and boundary guards), `regressions.yml` (`check_regressions.py --all`: every `tests/cln/` file with an `Expected output` or `Expected error` header, outside `future/` and `canaries/`), `framework-gate.yml` (framework plugins build with this compiler), `json-property.yml`, `release.yml` (tag `v*`). `fuzz.yml` and `nightly.yml` run every night. Git hooks in `.githooks/` run `check_test_quality.py`, `check_regressions.py` and `cargo test --lib` (install with `scripts/install-hooks.sh`).
+GitHub workflows in `.github/workflows/`: `ci.yml` (fmt, clippy, `cargo test`, builds), `architecture-guards.yml` (test-quality and boundary guards), `regressions.yml` (the whole `tests/cln/` corpus at `-O0` and `-O2`, error-code coverage, spec-rule citation coverage), `framework-gate.yml` (framework plugins built with this compiler), `json-property.yml`, `release.yml` (tag `v*`). `fuzz.yml` (three targets, including the whole-compiler `compile_pipeline`) and `nightly.yml` (full tests, determinism, coverage report) run every night. Git hooks in `.githooks/` run `check_test_quality.py`, `cargo test --lib`, the corpus and the error-code check (install with `scripts/install-hooks.sh`).
 
 ---
 

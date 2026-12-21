@@ -1,475 +1,245 @@
-# 🧪 UNIFIED TESTING STRATEGY
-**Clean Language Compiler - Production Grade Testing & QA Framework**
+# Testing Strategy — Clean Language Compiler (old toolchain)
 
-## 📋 **OVERVIEW**
+This is the one strategy document for the compiler's tests: what each kind of
+test proves, which gate runs it, and how to add a test. Folder layout and
+counts are in [`README.md`](./README.md); scripts in
+[`../scripts/README.md`](../scripts/README.md).
 
-This unified strategy combines proven QA methodology with modern intelligent agent integration to achieve 100% specification compliance and production-grade quality. This methodology has been **proven effective in achieving 100% success rates** across comprehensive test suites.
+## 1. What "production ready" means here
 
-## 🎯 **CORE PRINCIPLES**
+A release is production ready when all of these hold, and each one is checked
+by a machine, not by a person:
 
-### **1. Existing Test Priority Rule** ⭐
-- **ALWAYS search for existing tests FIRST** before creating new ones
-- Use existing tests in `tests/cln/` to validate functionality (1054 `.cln` files in 31 category folders as of 0.33.189; see `tests/README.md`)
-- Only create new tests when gaps are identified in coverage
-- Leverage proven test infrastructure with intelligent enhancement
+| Property | Checked by |
+|---|---|
+| Every program in `tests/cln/` compiles to a **valid** WebAssembly module, or is rejected with the right error code | `.cln` corpus (§3.3) |
+| Every program with an expected output prints exactly that, and **ends the way it should** (normally, or stopped by its run-time error) | `.cln` corpus |
+| The output is the **same at `-O0` and `-O2`**: the optimiser never changes behaviour | `.cln` corpus, `--opt-levels 0,2` |
+| The compiler **never crashes** (panic, signal) on any input, good or bad | `.cln` corpus, fuzzing (§3.6) |
+| Every error code the compiler can report is **asserted by a test** | `check_error_codes.py` (§3.4) |
+| Every rule of `semantics.md` is cited by a test | `spec_coverage.py` |
+| Building the same file twice gives the **same bytes** | `wasm_determinism.py` |
+| The framework plugins, built by this compiler, pass their own suites | framework gate (§3.7) |
+| No previously fixed bug comes back | bugfix pins in `tests/cln/bugfixes/` |
 
-### **2. Specification-First Approach**
-- **ALL testing MUST align with Clean Language Specification**
-- Test files are the specification compliance benchmark
-- **NEVER modify specification-compliant test files** - fix the compiler instead
-- Implementation follows specification, not incorrect tests
+## 2. Principles
 
-### **3. Zero Tolerance Quality Standards**
-- **100% Compilation Rate REQUIRED** - all .cln files must compile
-- **100% Execution Rate REQUIRED** - all compiled programs must execute without errors
-- **NO placeholders or todo!() implementations** - production-grade code only
-- **NO regressions** - previously passing tests must continue to pass
+1. **The spec is the oracle.** Expected outputs and errors come from
+   `foundation/docs/language/` and `grammar.ebnf`, never from what the
+   compiler happens to print today.
+2. **Never change a test to make it pass.** Fix the compiler. The only
+   exception is a test that contradicts the spec: fix the test and leave a
+   `// Fixed: was X, spec requires Y` comment naming the spec page.
+3. **A bug fix starts with a failing test** in `tests/cln/bugfixes/`, seen to
+   fail on the released compiler, committed with the fix.
+4. **Every check states its oracle.** A test that only "compiles without
+   error" proves little; it is counted and that count may only go down.
+5. **Ratchets, not wishes.** Known debt sits in a committed list or number
+   (§6). CI fails when the debt grows and says so when it shrinks.
+6. **Fast where it runs often.** Commit hooks take seconds, push hooks under
+   two minutes warm; expensive checks run nightly.
 
-### **4. Test Header Citation Convention**
+## 3. The test layers
 
-Every `.cln` test should declare which spec rules it exercises in its header comment.
-This is how `scripts/spec_coverage.py` measures spec-implementation citation coverage. The required
-forms:
+### 3.1 Unit tests (`src/**`, `cargo test --lib`)
 
-```
-// Test: <category>/<name>
-// Grammar: <production-name>[, <production-name>...]
-// Semantic: <rule-code>[, <rule-code>...]
-// Expected output:
-//   <line 1>
-//   <line 2>
-```
+About 900 tests next to the code. They check one stage in isolation: lexer
+tokens, parser trees, resolver scopes, type rules, MIR passes, codegen
+helpers. Use them for logic that a `.cln` program cannot reach directly
+(internal invariants, error paths of the code generator).
 
-**Citation rules:**
-- `Grammar:` MUST cite production names from `foundation/spec/grammar/grammar.ebnf`
-- `Semantic:` MUST cite rule codes from `foundation/docs/language/semantics.md` /
-  `foundation/docs/platform/error-codes.md` (prefixes SYN, SEM, SCOPE, FUNC, CLASS, IDX,
-  STATE, IMPORT, PLUGIN, COM, BLD, RUN). The registry grows, so do not copy
-  ranges here: `cln explain <CODE>` checks one code, and `cln explain XYZ` or the
-  MCP `list_error_codes` tool lists them all. Never invent new codes
-  without developer approval (Principle 25).
-- For regression markers that don't fit any existing code, cite the closest
-  existing code and append the tracking marker in parens:
+### 3.2 Rust integration tests (`tests/*.rs`)
 
-  ```
-  // Semantic: SEM001 (tracking: SEM-COMPARE-01 — `is`/`is not` operator typing)
-  // Semantic: FUNC001 (tracking: FUNC-BUILTIN) — builtin call-site arg boxing
-  // Semantic: COM001 (tracking: CODEGEN001) — codegen regression marker
-  // Semantic: RUN002 (tracking: RUNTIME002) — runtime trap marker
-  ```
+About 680 tests in 185 files. They drive the public API or the `cln` binary
+and inspect what a `.cln` file cannot show: emitted WASM imports and exports,
+CLI exit codes and JSON output, MCP protocol messages, LSP behaviour, plugin
+contracts, memory layout. Use them when the oracle is the *shape* of the
+output, not the program's behaviour.
 
-  The parenthesized tracking ID preserves the historical fingerprint while the
-  canonical code keeps the citation valid for `scripts/spec_coverage.py`. Tracking IDs that recur
-  enough to warrant a formalized spec code should be raised as a GitHub issue
-  (label `compiler-old`) for developer approval rather than added unilaterally.
+### 3.3 The `.cln` corpus (`tests/cln/`, `scripts/check_regressions.py`)
 
-### **5. Every App Bug Becomes a Bugfix Test**
+The main end-to-end suite: about 1,500 Clean programs. Every file is compiled
+(a crash of the compiler fails it, whatever the file expects), and its header
+says what else must hold:
 
-When a Studio-built app or any real app hits a compiler bug, the fix lands
-together with a minimal test in `tests/cln/bugfixes/` that reproduces it. No
-fix ships without one.
+| Header | Kind | What must hold |
+|---|---|---|
+| `// Expected output:` + lines | run | Compiled at every level of `--opt-levels`, run in `wasmtime_runner`: stdout equals the lines, and the program ends normally (exit 0) |
+| same, with an `error[RUNxxx]: ...` line, or `// Expected exit: error` | run (stops) | Same output, and the program **stops** there (non-zero exit). `Expected exit: error` is for stops the spec prints without a code (`range step is 0`) |
+| same, file has a `tests:` block | tests | The output of `cln test` equals the lines |
+| `// Expected error:` + lines | error | The compile fails with a diagnostic (exit 1, not a crash) and prints every line (`error[CODE]`, `file.cln:LINE:`, message text) |
+| `// Expected compile: success` | compile | Compiles and the module is valid WebAssembly; for server code the plain runner has no host for |
+| none | smoke | Compiles to a valid module. Counted, see §6 |
 
-- Cut the app code down to the smallest `.cln` that still shows the bug. No
-  plugins unless the bug needs them (the CI pin job has no plugins installed).
-- Use the bugfix headers (`Test:`, `Grammar:`/`Semantic:`, `Fixed in: compiler
-  X.Y.Z`, `Expected output:`). The `Fixed in: compiler` line opts the file into
-  `scripts/check_regressions.py`.
-- Wrong output or a crash: list the correct output under `// Expected output:`.
-- The compiler accepted bad code, or reported an error badly: leave
-  `// Expected output:` empty and add `// Expected error:` with the lines the
-  failing compile must print (error code, `file.cln:LINE:`, hint text).
-- Write the test first and see it fail on the released compiler.
+A file whose `libraries:` names a plugin that is not installed is skipped,
+so the corpus also runs on a machine with no plugins. `future/` (features not
+built yet) and `canaries/` (programs that need a real host) are left out.
 
-`scripts/check_regressions.py` runs every opted-in file in the framework gate
-(`.github/workflows/framework-gate.yml`) on each push to main and before every
-release, and in the local pre-push hook.
+`--opt-levels 0,2` is a differential test: the same program at two
+optimisation levels must print the same thing. It catches optimiser bugs
+(dead-code elimination removing a trap, constant folding that disagrees with
+the run-time result) without anyone writing an expected output for them.
 
-## 🔍 **PROVEN ERROR CLASSIFICATION SYSTEM**
+### 3.4 Error-code coverage (`scripts/check_error_codes.py`)
 
-### **CRITICAL (🔴) - Blocks All Tests**
-- Compiler compilation failures (non-exhaustive patterns)
-- Core AST handling issues
-- Missing fundamental language constructs
+Every code in the registry (`docs/platform/error-codes.md`, section 5) that
+the compiler can report must be **asserted**: printed in a `.cln` file's
+`// Expected error:` / `// Expected output:` block, or named in a string in a
+Rust test. Mentioning it in a comment does not count. A new code without a
+test fails CI. Codes not tested yet are listed in
+`tests/.error_codes_unasserted.txt`.
 
-**Impact**: Prevents any tests from running
-**Priority**: Fix immediately before other work
-**Agent**: Debug Agent + Context7 MCP for Rust compiler expertise
+`scripts/spec_coverage.py` is the weaker, complementary check: every rule of
+`semantics.md` is *cited* by some test header.
 
-### **HIGH (🟡) - Affects Many Tests**
-- Missing language features (list literals, method calls)
-- Undefined variables/functions in semantic analysis
-- Code generation gaps for common patterns
+### 3.5 Determinism (`scripts/wasm_determinism.py`, nightly)
 
-**Impact**: 20-50 test failures per issue
-**Priority**: Fix in order of test count impact
-**Agent**: Debug Agent for implementation + QA Agent for systematic analysis
+Compiles the corpus in `wasm_determinism_corpus.txt` twice at every
+optimisation level and compares the bytes. Known drift is listed in
+`wasm_determinism_allowlist.txt`; new drift fails.
 
-### **MEDIUM (🟢) - Affects Few Tests**
-- Specific syntax edge cases
-- Advanced feature implementations
-- Performance optimizations
+### 3.6 Fuzzing and property tests (nightly)
 
-**Impact**: 1-10 test failures per issue
-**Priority**: Fix after HIGH priority issues
-**Agent**: Debug Agent for targeted fixes
+| Target | What it proves |
+|---|---|
+| `fuzz/parser_random_input` | The parser never panics or hangs on any UTF-8 |
+| `fuzz/json_textToData` | The front end survives adversarial JSON literals |
+| `fuzz/compile_pipeline` | The **whole compiler** never panics, and every module it emits is valid. Seeded with the corpus (`fuzz/seed_corpus.sh`) so the mutations reach the type checker and code generator |
+| `tests/test_json_property.rs` | Generated `json.*` programs round-trip (runs on JSON/codegen changes and nightly) |
 
-## 🤖 **INTELLIGENT PROBLEM-SOLVING FRAMEWORK**
+A crash found by fuzzing becomes a bugfix pin: reduce it with
+`cargo fuzz tmin`, write it as a `.cln` file with the expected error or
+output, then fix.
 
-### **Level 1: Automated Agent Integration**
+### 3.7 Framework gate (`scripts/framework_gate.sh`)
 
-#### **QA Agent Usage**
-- **Trigger**: Multiple test failures, systematic issues, regression detection
-- **Capabilities**: Comprehensive quality assurance analysis, error categorization, progress tracking
-- **Best For**: When 5+ tests fail with similar patterns, overall success rate analysis
+The framework plugins are Clean programs built by this compiler. The gate
+rebuilds them with the compiler under test, runs the framework's suites and
+smoke examples, and runs the corpus again with the plugins installed. A
+codegen bug that only shows inside a plugin fails here, before a release.
 
-#### **Debug Agent Usage**
-- **Trigger**: Specific compilation errors, parser issues, semantic analysis problems
-- **Capabilities**: Targeted debugging, step-by-step problem resolution, AST analysis
-- **Best For**: Individual test failures, specific error messages, focused debugging
+### 3.8 Coverage (nightly report)
 
-### **Level 2: Expert Knowledge Integration**
+`nightly.yml → coverage` measures line coverage of `src/` by the unit tests
+**plus** the whole `.cln` corpus (the corpus runs the instrumented `cln`).
+It is a report, not a gate: use it to find code no test reaches. Baseline
+(compiler 0.33.263): 79 % of lines with the corpus, 57 % with unit tests
+alone. `src/mir/` is 83 % with the corpus but 11 % with unit tests alone:
+the optimiser is tested almost only end to end.
 
-#### **Context7 MCP Usage**
-For structural, Rust compiler, WebAssembly, and best practices issues:
-- Rust compiler internals and architecture patterns
-- WebAssembly generation and optimization techniques
-- Advanced Rust programming patterns and best practices
-- Compiler design patterns and implementations
+## 4. Which gate runs what
 
-#### **Internet Search Strategy**
-When problems are complex or novel:
-- Search for similar compiler issues and solutions
-- Research Rust compiler patterns and WebAssembly generation
-- Find best practices for parser/semantic analysis implementations
-- Investigate performance optimization techniques
+| Gate | When | Runs | Time |
+|---|---|---|---|
+| `.githooks/pre-commit` | each commit touching tests | test-quality guard on staged files (`check_test_quality.py --strict`) | seconds |
+| `.githooks/pre-push` | each push | quality guard (baseline), `cargo test --lib`, rebuild release `cln`, corpus at `-O0,2`, error-code coverage | ~1–2 min warm |
+| `ci.yml` → test suite | push / PR | fmt, clippy `-D warnings`, `cargo test` (unit + integration), build on 4 targets, plugin registry contract, dashboard canary | ~20 min |
+| `regressions.yml` | push / PR | corpus at `-O0,2`, error-code coverage, spec-rule citation coverage | ~5 min |
+| `architecture-guards.yml` | push / PR | boundary test, test-quality guard | ~5 min |
+| `framework-gate.yml` | push to main, release | bugfix pins, plugins rebuilt, framework suites, corpus with plugins | ~30 min |
+| `nightly.yml` | 03:47 UTC | full `cargo test`, determinism at all levels, coverage report | ~1 h |
+| `fuzz.yml` | 03:17 UTC | three fuzz targets, 5 min each | ~25 min |
+| `release.yml` | tag | test suite, regressions, architecture guards and framework gate must pass first | |
 
-### **Level 3: Deep Thinking Protocol**
-When problems are particularly challenging:
-- **Think Hard**: Break down complex problems into smaller components
-- Analyze root causes systematically using proven debugging procedures
-- Consider multiple solution approaches with architectural implications
-- Design robust, production-grade solutions with complete implementations
+Install the hooks once per clone: `bash scripts/install-hooks.sh`.
 
-## 🔄 **COMPREHENSIVE TESTING WORKFLOW**
+## 5. Writing a test
 
-### **Phase 1: Initial Assessment**
+1. **Search first.** `grep -rl "<feature>" tests/cln` — extend or reuse a
+   file before adding one.
+2. **Pick the layer.** Behaviour of a program → `.cln` run file. A rejected
+   program → `.cln` error file. The shape of the WASM, the CLI, the LSP or a
+   plugin contract → Rust integration test. An internal invariant → unit test.
+3. **Pick the folder.** Bug fixes go in `tests/cln/bugfixes/`; spec coverage
+   in `tests/cln/spec_compliance/<area>/`; library functions in
+   `tests/cln/stdlib/<module>/`; rejected programs by code in
+   `tests/cln/validation/`.
+4. **Write the header** (bugfix files need all of it; `check_test_quality.py`
+   enforces it):
 
-```bash
-# Run every checked file to establish a baseline
-python3 scripts/check_regressions.py --all
-```
-
-**Expected Output Analysis**:
-- Success rate percentage (e.g., "Success Rate: 53% (145/274)")
-- Error pattern frequency identification
-- Most common failure types categorization
-
-### **Phase 2: Intelligent Error Analysis**
-
-#### **2.1 Existing Test Analysis (PRIORITY)**
-```bash
-# Search for existing tests related to failing features
-find tests/cln/ -name "*.cln" -exec grep -l "failing_feature" {} \;
-
-# Analyze test coverage by category
-ls tests/cln/core/          # Core language features (CRITICAL)
-ls tests/cln/functions/ tests/cln/language/functions/   # Function-related tests (HIGH)
-ls tests/cln/language/classes/ tests/cln/core/capabilities/   # Object-oriented features (HIGH)
-ls tests/cln/core/collections/ tests/cln/stdlib/list/   # Lists, matrices, pairs (MEDIUM)
-ls tests/cln/integration/   # Integration tests (VALIDATION)
-ls tests/cln/bugfixes/      # Regression pins — check before writing a new one
-```
-
-#### **2.2 Error Classification & Agent Assignment**
-
-For each unique error pattern:
-1. **Count Frequency**: How many tests affected?
-2. **Classify Impact**: CRITICAL/HIGH/MEDIUM priority
-3. **Identify Root Cause**: Parser/semantic/codegen issue?
-4. **Assign Appropriate Agent**: Based on error type and complexity
-5. **File a GitHub issue**: `cln report` prints the `gh issue create` command (label `compiler-old`); do not add to TASKS.md, which is historical
-
-**Error Pattern Examples with Agent Assignment**:
-```
-CRITICAL: "non-exhaustive patterns" (blocks compilation)
-→ Debug Agent + Context7 MCP for Rust pattern matching
-
-HIGH: "Undefined variable: math" (affects 25+ tests)
-→ Debug Agent for semantic analysis + existing test search
-
-HIGH: "List literals not yet implemented" (affects 20+ tests)
-→ Debug Agent for implementation + find existing list tests
-
-MEDIUM: "String interpolation not supported" (affects 5+ tests)
-→ Debug Agent for targeted feature implementation
-```
-
-### **Phase 3: Systematic Test Execution with Intelligent Resolution**
-
-#### **3.1 Progressive Test Execution**
-```bash
-# Execute tests in order of criticality with automatic failure handling:
-
-# 1. Core functionality tests (CRITICAL)
-for file in tests/cln/core/**/*.cln; do
-    echo "Testing core: $file"
-    if ! cargo run --bin cln -- compile "$file" -o "tests/output/$(basename "$file" .cln).wasm"; then
-        echo "❌ CRITICAL FAILURE: $file"
-        # Trigger Debug Agent for immediate analysis
-        echo "→ Using Debug Agent for critical core failure analysis"
-        break
-    fi
-done
-
-# 2. Function tests (HIGH PRIORITY)
-# 3. OOP tests (HIGH PRIORITY)
-# 4. Integration tests (VALIDATION)
-```
-
-#### **3.2 Intelligent Problem Resolution Protocol**
-
-**When Tests Fail**:
-1. **Immediate Error Capture**:
-   ```bash
-   RUST_LOG=debug cargo run --bin cln -- compile failed_test.cln -o tests/output/debug.wasm 2>&1 | tee error_log.txt
+   ```
+   // Test: <folder>/<name>
+   // Grammar: <production from grammar.ebnf>
+   // Semantic: <error code or rule from semantics.md>
+   // Fixed in: compiler X.Y.Z            (bugfixes/ only)
+   // Expected output:
+   //   <exact line 1>
+   //   <exact line 2>
    ```
 
-2. **Automatic Agent Selection**:
-   - **Parser Errors**: Debug Agent
-   - **Semantic Errors**: Debug Agent + Context7 MCP
-   - **Codegen Errors**: Debug Agent + Context7 MCP
-   - **Systematic Failures (5+ similar)**: QA Agent
+   For a rejected program, leave `// Expected output:` empty and add
+   `// Expected error:` with the lines the compile must print. For a program
+   that is meant to stop at run time, end the expected output with the
+   `error[RUNxxx]: ...` line it prints (add `// Expected exit: error` if the
+   spec gives that stop no code).
+5. **Keep it small and deterministic.** No plugins unless the bug needs them;
+   no time, random numbers or host I/O in an expected output.
+6. **See it fail** on the released compiler (for a bug), then see it pass.
+7. Run `make regressions` before pushing.
 
-3. **Escalation Protocol**:
-   - **Level 1**: Use assigned agent for initial analysis
-   - **Level 2**: Add Context7 MCP for technical expertise
-   - **Level 3**: Internet search for similar problems
-   - **Level 4**: Deep thinking with architectural consideration
+## 6. Ratchets (debt that may only shrink)
 
-### **Phase 4: Implementation with Proven Fix Patterns**
+| File | Holds | Today |
+|---|---|---|
+| `tests/.regression_unchecked_max` | corpus files with no expected output (smoke only) | 455 |
+| `tests/.error_codes_unasserted.txt` | error codes no test asserts | 11 |
+| `tests/.test_quality_baseline.txt` | legacy test files that break the header/quality rules | 16 |
+| `scripts/wasm_determinism_allowlist.txt` | files with known byte drift | |
 
-#### **4.1 Production-Grade Implementation Standards**
-```rust
-// ❌ NEVER acceptable:
-fn placeholder_function() -> Result<(), Error> {
-    todo!("implement this")  // NO PLACEHOLDERS
-}
+When a check reports that a number went down, lower the number (or delete
+the line) in the same commit, so the gain is kept. Never raise a number or
+add a line to make CI pass.
 
-// ✅ ALWAYS required:
-fn production_function() -> Result<(), Error> {
-    // Complete, tested, production-grade implementation
-    match validate_input() {
-        Ok(data) => process_data(data),
-        Err(e) => Err(Error::ValidationFailed(e)),
-    }
-}
-```
+## 7. Known gaps and the plan for them
 
-#### **4.2 Proven Fix Pattern Templates**
+In order of value:
 
-**AST Pattern Match Fixes**:
-```rust
-// Add all missing patterns with proper implementations
-Type::IntegerSized(size) => self.generate_sized_integer_type(size),
-Type::NumberSized(size) => self.generate_sized_number_type(size),
-Type::Pairs(inner) => self.generate_pairs_type(inner),
-Type::TypeParameter(param) => self.generate_type_parameter(param),
-Type::Object(obj) => self.generate_object_type(obj),
-Type::Function(func) => self.generate_function_type(func),
-Type::Future(fut) => self.generate_future_type(fut),
-Type::Any => self.generate_any_type(),
-```
+1. **Smoke-only files (455).** They prove the file compiles, not that it is
+   right. Give each an `// Expected output:` from the spec, folder by folder,
+   starting with `spec_compliance/` (154) and `core/` (46). Lower the
+   ratchet as you go.
+2. **185 Rust test binaries.** Each `tests/*.rs` file links the whole
+   compiler and wasmtime: CI needs disk tricks and most of `cargo test` time
+   is linking. Merge them into one test crate (`tests/it/main.rs` with one
+   module per file) so it links once.
+3. **MIR unit tests.** Unit tests alone reach about 11 % of `src/mir/` (the
+   corpus reaches 83 %), so an optimiser bug shows up far from its cause. Add pass-level
+   unit tests (input MIR → output MIR) for each optimisation, starting with
+   the passes that have had bugs (dead-code elimination, constant folding).
+4. **Untested error codes (11).** Plugin-loader codes need a fixture plugin
+   (`tests/plugin_fixture/`); internal codegen codes need unit tests that
+   drive the code generator into the failure.
+5. **Performance.** `benches/compiler_benchmarks.rs` exists but no gate runs
+   it. Add a nightly run that records compile time and module size of a fixed
+   corpus and flags a jump.
+6. **Mutation testing.** Run `cargo mutants` on `src/typechecker/` and
+   `src/mir/` once a quarter; a surviving mutant is a missing test.
 
-**Semantic Analysis Enhancements**:
-```rust
-// Add namespace support with complete implementation
-if symbol_name == "math" {
-    return Some(SymbolInfo {
-        name: "math".to_string(),
-        symbol_type: SymbolType::Namespace,
-        namespace: Some(self.get_math_namespace()),
-        // Complete implementation, not placeholder
-    });
-}
-```
+## 8. Commands
 
-**Code Generation Patterns**:
-```rust
-Expression::Literal(Value::List(values)) => {
-    self.generate_list_literal_expression(values, instructions)?;
-    Ok(WasmType::I32)
-}
-
-Statement::Expression { expr, .. } => {
-    self.generate_expression_statement(expr, instructions)
-},
-```
-
-### **Phase 5: Quality Assurance Validation**
-
-#### **5.1 Quality Gates (Proven Standards)**
-Before moving to next phase:
-- [ ] All CRITICAL errors resolved
-- [ ] Success rate improved by minimum 10%
-- [ ] No regressions in previously passing tests
-- [ ] All fixes tracked as GitHub issues and pinned by a `tests/cln/bugfixes/` test
-- [ ] All implementations production-grade (no placeholders)
-
-#### **5.2 Success Metrics & KPIs**
-- **Overall Success Rate**: Target 100% for production readiness
-- **Error Reduction Rate**: Minimum 10% improvement per phase
-- **Test Stability**: No regressions in previously passing tests
-- **Implementation Quality**: Zero placeholder functions in production code
-
-## 📊 **ADVANCED TROUBLESHOOTING PROCEDURES**
-
-### **Complex Implementation Issues**
-
-When encountering difficult implementations, use proven escalation:
-
-1. **Debug Agent Analysis**: Initial problem breakdown and targeted debugging
-2. **Context7 MCP Integration**:
-   ```bash
-   # Get WASM generation patterns
-   context7 resolve-library-id "wasm-encoder"
-   # Find implementation patterns
-   context7 get-library-docs "/rust/compiler-internals"
-   ```
-3. **Internet Research**: Search for similar compiler implementations and patterns
-4. **Deep Thinking**: Architectural analysis with proven debugging procedures
-
-### **Test Failure Analysis Protocol**
-
-**Proven Analysis Process**:
-1. **Syntax Validation**: Check against the language docs (`foundation/docs/language/`) and `grammar.ebnf`
-2. **Existing Test Search**: Find similar working tests in tests/cln/
-3. **Compiler Debug Mode**: `RUST_LOG=debug` analysis
-4. **AST Inspection**: `--show-ast` verification
-5. **Agent Assignment**: Based on error classification
-
-## 🚀 **AUTOMATION & EXECUTION**
-
-### **Single Command Trigger** ⚡
 ```bash
-# USER TYPES: "test"
-# Automatically executes this unified strategy with:
-# 1. Existing test prioritization (1054 .cln files)
-# 2. Intelligent agent integration
-# 3. Proven QA methodology
-# 4. Production-grade quality standards
-```
-
-### **Manual Execution Options**
-```bash
-# Every tests/cln file with an expected output or expected error
-python3 scripts/check_regressions.py --all
-
-# Regression pins only
-python3 scripts/check_regressions.py
-```
-
-### **Automated Quality Assurance**
-```bash
-# Spec-rule citation coverage (manual; no workflow runs it)
+# Everything the push hook runs (build first)
+cargo build --release --bin cln --bin wasmtime_runner
+python3 scripts/check_regressions.py --all --opt-levels 0,2 --quiet
+python3 scripts/check_error_codes.py
 python3 scripts/spec_coverage.py
 
-# Test-quality guards (R1–R4, C1–C3)
-python3 scripts/check_test_quality.py
+# Only the bugfix pins
+python3 scripts/check_regressions.py
+
+# Files that are smoke-only, and codes that have no test
+python3 scripts/check_regressions.py --all --list-unchecked --quiet
+python3 scripts/check_error_codes.py --report --list
+
+# Unit and integration tests
+cargo test --lib
+cargo test --test <file-stem>
+
+# Fuzz one target (nightly Rust)
+bash fuzz/seed_corpus.sh
+cd fuzz && cargo +nightly fuzz run compile_pipeline
 ```
 
-## 📈 **INTEGRATION WITH EXISTING INFRASTRUCTURE**
-
-### **Leveraging Proven Test Suite**
-- **1054 `.cln` test files** organized in `tests/cln/` directory, plus 155 Rust test files in `tests/*.rs`
-- **Proven QA methodology** with 100% success rate achievement
-- **Production-grade quality standards** already established
-
-### **Enhanced with Modern Intelligence**
-- **QA Agent**: Systematic quality assurance and failure analysis
-- **Debug Agent**: Targeted debugging and problem resolution
-- **Context7 MCP**: Expert knowledge for Rust/WebAssembly issues
-- **Internet Search**: Access to latest solutions and patterns
-- **Deep Thinking**: Architectural analysis with proven procedures
-
-## 🛡️ **AUTOMATED STRATEGY-MAINTENANCE GUARDS**
-
-The strategy above is enforced by three automated layers. Every new test
-file passes through them; legacy debt is tracked in explicit baseline files
-so contributors can see and drain it over time.
-
-### Layer 1: `.githooks/pre-commit` (fast, ~30 s)
-Runs `scripts/check_test_quality.py --strict --paths <staged files>` on
-every commit that touches a test file. **Strict on staged files** because
-whatever you're editing right now must comply, no grandfathering.
-
-Bypass: `git commit --no-verify` or `CLN_SKIP_PRE_COMMIT=1`.
-
-### Layer 2: `.githooks/pre-push` (medium, ~2–5 min warm)
-Runs the full-tree quality guard (with baseline), `cargo test --lib`, and
-`scripts/check_regressions.py`. Catches bad work before it hits CI.
-
-Bypass: `git push --no-verify` or `CLN_SKIP_PRE_PUSH=1`.
-
-### Layer 3: CI (blocking)
-- **`architecture-guards.yml → test-quality-guard`** — baseline mode. New
-  violations block the PR; legacy debt tracked in
-  `tests/.test_quality_baseline.txt`.
-- **`regressions.yml`** — runs `check_regressions.py` on every PR + push
-  to main. A previously-fixed bug re-opening blocks the merge.
-- **`nightly.yml → wasm-determinism`** — allowlisted drift only; new
-  non-determinism, or a corpus file that does not compile, fails the
-  nightly run.
-
-### Rules the guard enforces (from `scripts/check_test_quality.py`)
-
-| Rule | Applies to                | What it catches                                                            |
-|------|---------------------------|----------------------------------------------------------------------------|
-| R1   | Rust `#[test]` bodies     | `todo!()`, `unimplemented!()`, `panic!("not implemented"/"TODO"/"stub")`   |
-| R2   | Rust `#[test]` bodies     | Vacuous asserts: `assert!(true)`, `assert_eq!(N, N)`, `assert!(1==1)`      |
-| R3   | Any `#[ignore]`           | Ignored tests without a justification (`#[ignore = "reason"]` OR nearby `// reason:` / `// obsolete:` / `// TODO:` / `// blocked on` / `// see #NNNN` comment) |
-| R4   | Rust `#[test]` bodies     | Empty bodies or only `Ok(())` with no assertions                           |
-| C1   | `tests/cln/bugfixes/*.cln`| Missing any of the mandatory headers: `// Test:`, `// Grammar:` OR `// Semantic:`, `// Fixed in:`, `// Expected output:` |
-| C2   | Any `tests/cln/**/*.cln`  | Placeholder-only bodies (`print("todo")`, etc.)                            |
-| C3   | `tests/cln/future/`       | (Exempt: incomplete features are allowed to break C1/C2.)                  |
-
-### Baseline drain policy
-
-Legacy files listed in `tests/.test_quality_baseline.txt` are ignored by
-CI. **This baseline exists to shrink, not to grow.** Two rules:
-
-1. **Never add a new file** to the baseline. New test files must comply
-   from day one.
-2. **Fix + remove**: when you touch a legacy file, bring it into
-   compliance and delete its line from the baseline. Run the guard
-   locally with `--strict` to verify.
-
-The number of remaining baseline files is reported at the end of every
-`test-quality-guard` CI run.
-
----
-
-## 🎯 **EXPECTED OUTCOMES**
-
-### **Immediate Results**
-- **100% compilation success** for all specification-compliant tests
-- **Immediate error detection** with intelligent agent assignment
-- **No regressions** in previously working functionality
-- **Production-grade code quality** with proven fix patterns
-
-### **Long-term Benefits**
-- **Bulletproof compiler** with elite quality standards
-- **Automated quality assurance** with intelligent problem resolution
-- **Continuous improvement** through systematic testing and proven methodology
-- **Industry-leading reliability** and specification compliance
-
----
-
-**📋 USAGE**: When user types "test", execute this unified strategy automatically using proven QA methodology enhanced with intelligent agent integration for systematic problem resolution.**
-
-**🔗 REPLACES** (both removed; this file is the only strategy document):
-- the former `tests/COMPREHENSIVE_TESTING_STRATEGY.md` (automation + agent integration)
-- the former `tests/COMPREHENSIVE_QA_PROCEDURE.md` (proven methodology + detailed procedures)
-
-**📚 INTEGRATION**:
-- Uses `tests/cln/` organized test structure (1054 files)
-- Connects to `scripts/` directory for execution automation
+When asked to "test": build, run the commands in the first block above and
+`cargo test`, and report each failure as a GitHub issue (label
+`compiler-old`) unless it is fixed in the same session.

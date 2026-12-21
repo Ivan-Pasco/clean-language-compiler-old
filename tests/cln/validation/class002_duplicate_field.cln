@@ -1,0 +1,15 @@
+// Test: validation/class002_duplicate_field
+// Grammar: class_declaration
+// Semantic: CLASS002 (two fields of one class share a name)
+// Rejected: example (fails — CLASS002) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[CLASS002]
+//   Duplicate field 'x' in class 'Point'
+
+start:
+	print(1)
+
+class Point
+	integer x = 0
+	integer x = 1

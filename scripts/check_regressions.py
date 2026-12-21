@@ -1,34 +1,41 @@
 #!/usr/bin/env python3
-"""Regression enforcement for tests/cln/bugfixes/.
+"""The .cln corpus check: every program in tests/cln/ is compiled, and checked
+against what its header says it must do.
 
-For every *.cln file under tests/cln/bugfixes/ that carries an `// Expected output:`
-header block, this script:
-  1. Compiles the file with cln (release build).
-  2. Runs the WASM through wasmtime_runner.
-  3. Extracts stdout between the runner's `--- Output ---` markers.
-  4. Diffs against the expected block from the header.
+Default mode checks the tests/cln/bugfixes/ pins (files with a
+`// Fixed in: compiler` line). With --all, every file under tests/cln/
+except future/ and canaries/ is checked. Each file is one of:
 
-A file may instead carry an `// Expected error:` block: the compile must then
-fail, and every listed line must appear in the compiler's output (stderr +
-stdout). Use it for bugs where the compiler accepted bad code or reported an
-error badly. Keep `// Expected output:` (empty) above it for the header rules.
+  run        `// Expected output:` lines. The program is compiled, run in
+             wasmtime_runner, and its stdout must equal the lines. It must
+             end normally (exit 0, `--- End Output ---` printed), unless it
+             is expected to stop: an expected line is a trap report
+             (`error[RUNxxx]: ...`), or the header says
+             `// Expected exit: error` (for the stops the spec prints without
+             a code, such as `range step is 0`). Then it must stop (non-zero
+             exit, no end marker).
+  tests      a run file with a `tests:` block: the output of `cln test`.
+  error      `// Expected error:` lines. The compile must fail with a
+             diagnostic (exit 1, not a crash) and print every line.
+  compile    `// Expected compile: success`: the compile must succeed and the
+             module must be valid WebAssembly. For server code the plain
+             runner has no host for.
+  smoke      (--all only) no header. The file must compile to a valid module.
+             A file without `start:` that does not compile alone is a module
+             of a multi-file test and is skipped. Smoke files are counted:
+             their number may only go down (tests/.regression_unchecked_max),
+             because a smoke check proves much less than an expected output.
 
-Server-side code cannot run in wasmtime_runner (no host for the server
-bridges). For those, `// Expected compile: success` (with an empty
-`// Expected output:`) only checks that the compile succeeds.
+Every compile, in every kind, fails the check when the compiler crashes
+(a Rust panic or any exit code other than 0 and 1): an internal compiler
+error is never an acceptable answer, even to bad code.
+
+--opt-levels 0,2 compiles and runs every run file at each level: the output
+must be the same at every optimisation level (CI checks 0 and 2).
 
 A file whose `libraries:` line names a plugin that is not installed under
 ~/.cleen/plugins is skipped, so the pins also run where no plugins exist.
-
-Exits non-zero on any mismatch. Intended to be wired into CI to catch silent
-regressions on bugs that have already been fixed.
-
-With --all, every file under tests/cln/ except future/ is checked, and the
-`// Fixed in: compiler` marker is not required: any file with an
-`// Expected output:` (or `// Expected error:`) header is checked. Files with
-no header are counted as unchecked and listed with --list-unchecked. Their
-number may only go down: --all fails when it is above the number committed in
-tests/.regression_unchecked_max.
+Exits non-zero on any failure.
 """
 
 from __future__ import annotations
@@ -39,6 +46,8 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -128,6 +137,97 @@ def parse_expected_error(source: str) -> list[str] | None:
 
 
 COMPILE_ONLY_MARKER = "// Expected compile: success"
+EXPECTED_EXIT_ERROR = re.compile(r"^//\s*Expected exit:\s*error\s*$", re.MULTILINE)
+RUNTIME_ERROR_LINE = re.compile(r"^error\[RUN\d{3}\]")
+START_RE = re.compile(r"^start:", re.MULTILINE)
+
+# Exit codes of `cln compile`: 0 compiled, 1 reported a diagnostic. Anything
+# else (101 is a Rust panic, negative is a signal) is a compiler crash.
+COMPILE_OK_CODES = (0, 1)
+
+OPT_LEVELS = ["2"]
+
+
+class Result:
+    """The outcome of one file: status is PASS, FAIL or SKIP."""
+
+    def __init__(self, status: str, msg: str, kind: str = ""):
+        self.status = status
+        self.msg = msg
+        self.kind = kind
+
+
+def compile_file(cln_path: Path, wasm: Path, opt: str = "2", timeout: int = 60):
+    """Compile; return (proc, crash message or None)."""
+    proc = subprocess.run(
+        [str(CLN_BIN), "compile", str(cln_path), "--output", str(wasm), "--opt-level", opt],
+        capture_output=True, text=True, timeout=timeout,
+    )
+    out = (proc.stderr or "") + (proc.stdout or "")
+    if proc.returncode not in COMPILE_OK_CODES or "panicked at" in out:
+        return proc, (
+            f"COMPILER CRASH (exit {proc.returncode}) at -O{opt}:\n" + out[-2000:]
+        )
+    return proc, None
+
+
+def validate(wasm: Path) -> str | None:
+    """None when the module is valid WebAssembly, else the reason."""
+    proc = subprocess.run(
+        [str(RUNNER_BIN), "--validate", str(wasm)],
+        capture_output=True, text=True, timeout=30,
+    )
+    if proc.returncode != 0:
+        return "INVALID WASM:\n" + (proc.stderr or proc.stdout)[-2000:]
+    return None
+
+
+def run_compile_only(cln_path: Path) -> Result:
+    with tempfile.TemporaryDirectory() as tmp:
+        wasm = Path(tmp) / (cln_path.stem + ".wasm")
+        proc, crash = compile_file(cln_path, wasm)
+        if crash:
+            return Result("FAIL", crash, "compile")
+        if proc.returncode != 0 or not wasm.exists():
+            return Result("FAIL", f"COMPILE FAIL:\n{(proc.stderr or proc.stdout)[-2000:]}", "compile")
+        bad = validate(wasm)
+        if bad:
+            return Result("FAIL", bad, "compile")
+    return Result("PASS", "OK (compiled, valid)", "compile")
+
+
+def run_smoke(cln_path: Path, source: str) -> Result:
+    with tempfile.TemporaryDirectory() as tmp:
+        wasm = Path(tmp) / (cln_path.stem + ".wasm")
+        proc, crash = compile_file(cln_path, wasm)
+        if crash:
+            return Result("FAIL", crash, "smoke")
+        if proc.returncode != 0 or not wasm.exists():
+            if not START_RE.search(source):
+                return Result("SKIP", "SKIP (module of a multi-file test)", "module")
+            return Result("FAIL", f"COMPILE FAIL (no header, must compile):\n{(proc.stderr or proc.stdout)[-2000:]}", "smoke")
+        bad = validate(wasm)
+        if bad:
+            return Result("FAIL", bad, "smoke")
+    return Result("PASS", "OK (smoke: compiled, valid)", "smoke")
+
+
+def run_error_case(cln_path: Path, needles: list[str]) -> Result:
+    with tempfile.TemporaryDirectory() as tmp:
+        wasm = Path(tmp) / (cln_path.stem + ".wasm")
+        proc, crash = compile_file(cln_path, wasm, timeout=20)
+    if crash:
+        return Result("FAIL", crash, "error")
+    output = (proc.stderr or "") + (proc.stdout or "")
+    if proc.returncode == 0:
+        return Result("FAIL", "COMPILED, but the compile must fail", "error")
+    missing = [n for n in needles if n not in output]
+    if missing:
+        return Result("FAIL", (
+            "ERROR TEXT MISMATCH\n  missing:\n    " + "\n    ".join(missing)
+            + "\n  compiler output:\n    " + output[-2000:].replace("\n", "\n    ")
+        ), "error")
+    return Result("PASS", f"OK (rejected, {len(needles)} lines matched)", "error")
 
 
 def missing_plugins(source: str) -> list[str]:
@@ -146,37 +246,6 @@ def missing_plugins(source: str) -> list[str]:
     if m:
         names += [l.strip() for l in m.group(1).splitlines() if l.strip()]
     return [n for n in names if not (root / n / "plugin.toml").exists()]
-
-
-def run_compile_only(cln_path: Path) -> tuple[bool, str]:
-    with tempfile.TemporaryDirectory() as tmp:
-        wasm = Path(tmp) / (cln_path.stem + ".wasm")
-        proc = subprocess.run(
-            [str(CLN_BIN), "compile", str(cln_path), "--output", str(wasm)],
-            capture_output=True, text=True, timeout=60,
-        )
-        if proc.returncode != 0 or not wasm.exists():
-            return False, f"COMPILE FAIL:\n{(proc.stderr or proc.stdout)[-2000:]}"
-    return True, "OK (compiled)"
-
-
-def run_error_case(cln_path: Path, needles: list[str]) -> tuple[bool, str]:
-    with tempfile.TemporaryDirectory() as tmp:
-        wasm = Path(tmp) / (cln_path.stem + ".wasm")
-        proc = subprocess.run(
-            [str(CLN_BIN), "compile", str(cln_path), "--output", str(wasm)],
-            capture_output=True, text=True, timeout=20,
-        )
-    output = (proc.stderr or "") + (proc.stdout or "")
-    if proc.returncode == 0:
-        return False, "COMPILED, but the compile must fail"
-    missing = [n for n in needles if n not in output]
-    if missing:
-        return False, (
-            "ERROR TEXT MISMATCH\n  missing:\n    " + "\n    ".join(missing)
-            + "\n  compiler output:\n    " + output[-2000:].replace("\n", "\n    ")
-        )
-    return True, f"OK (rejected, {len(needles)} lines matched)"
 
 
 def extract_runner_stdout(raw: str) -> list[str]:
@@ -198,55 +267,37 @@ def extract_runner_stdout(raw: str) -> list[str]:
 TESTS_BLOCK_RE = re.compile(r"^tests:", re.MULTILINE)
 
 
-def run_tests_block(cln_path: Path) -> list[str]:
-    """The output of `cln test <file>` for a file with a `tests:` block: only
-    a test build contains the tests (decision TST-03). The `Running tests
-    for ...` header and blank lines are left out (an Expected-output header
-    cannot hold a blank line); a compile error is the compiler's output."""
-    proc = subprocess.run(
-        [str(CLN_BIN), "test", str(cln_path)],
-        capture_output=True, text=True, timeout=30,
-    )
-    lines = [l.rstrip() for l in proc.stdout.splitlines()]
-    return [l for l in lines if l and not l.startswith("Running tests for ")]
+def expects_stop(source: str, expected: list[str]) -> bool:
+    """The program is meant to stop with a run-time error."""
+    if EXPECTED_EXIT_ERROR.search(source):
+        return True
+    # A trap prints `error[RUNxxx]: ...` (a contract report adds indented
+    # lines under it) and stops: nothing the program prints comes after it.
+    return any(RUNTIME_ERROR_LINE.match(line) for line in expected)
 
 
-def run_one(cln_path: Path) -> tuple[bool, str]:
-    source = cln_path.read_text()
-    if opted_in(source):
-        absent = missing_plugins(source)
-        if absent:
-            return True, f"SKIP (plugin not installed: {', '.join(absent)})"
-    if opted_in(source) and COMPILE_ONLY_MARKER in source:
-        return run_compile_only(cln_path)
-    needles = parse_expected_error(source)
-    if needles:
-        return run_error_case(cln_path, needles)
-    expected = parse_expected(source)
-    if expected is None:
-        return True, "SKIP (no Expected output header)"
-
-    if TESTS_BLOCK_RE.search(source):
-        actual = run_tests_block(cln_path)
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            wasm = Path(tmp) / (cln_path.stem + ".wasm")
-            compile_proc = subprocess.run(
-                [str(CLN_BIN), "compile", str(cln_path), "--output", str(wasm)],
-                capture_output=True, text=True, timeout=20,
-            )
-            if compile_proc.returncode != 0 or not wasm.exists():
-                return False, f"COMPILE FAIL:\n{(compile_proc.stderr or compile_proc.stdout)[-2000:]}"
-            run_proc = subprocess.run(
-                [str(RUNNER_BIN), str(wasm)],
-                capture_output=True, text=True, timeout=15,
-            )
-            runner_out = run_proc.stdout + run_proc.stderr
-            if "UnknownImportError" in runner_out or "is not available in wasmtime_runner" in runner_out:
-                # The plain runner has no host for this bridge (server, db,
-                # file, time, ...): the program needs a real host to run.
-                return True, "SKIP (needs a host bridge the plain runner lacks)"
-            actual = extract_runner_stdout(run_proc.stdout)
+def run_program(cln_path: Path, source: str, expected: list[str], opt: str) -> Result:
+    with tempfile.TemporaryDirectory() as tmp:
+        wasm = Path(tmp) / (cln_path.stem + ".wasm")
+        proc, crash = compile_file(cln_path, wasm, opt, timeout=20)
+        if crash:
+            return Result("FAIL", crash, "run")
+        if proc.returncode != 0 or not wasm.exists():
+            return Result("FAIL", f"COMPILE FAIL at -O{opt}:\n{(proc.stderr or proc.stdout)[-2000:]}", "run")
+        run_proc = subprocess.run(
+            [str(RUNNER_BIN), str(wasm)],
+            capture_output=True, text=True, timeout=15,
+        )
+        runner_out = run_proc.stdout + run_proc.stderr
+        if "UnknownImportError" in runner_out or "is not available in wasmtime_runner" in runner_out:
+            # The plain runner has no host for this bridge (server, db,
+            # file, time, ...): the program needs a real host to run, so
+            # only the module itself is checked.
+            bad = validate(wasm)
+            if bad:
+                return Result("FAIL", bad, "run")
+            return Result("SKIP", "SKIP (needs a host bridge the plain runner lacks; module valid)", "host")
+        actual = extract_runner_stdout(run_proc.stdout)
 
     # The Expected-output header cannot express trailing blank lines (a blank
     # comment line ends the block, and parse_expected drops trailing blanks),
@@ -254,13 +305,73 @@ def run_one(cln_path: Path) -> tuple[bool, str]:
     while actual and actual[-1] == "":
         actual.pop()
 
-    if actual == expected:
-        return True, f"OK ({len(expected)} lines)"
-    return False, (
-        f"OUTPUT MISMATCH\n"
-        f"  expected ({len(expected)}):\n    " + "\n    ".join(expected) + "\n"
-        f"  actual   ({len(actual)}):\n    " + "\n    ".join(actual)
-    )
+    if actual != expected:
+        return Result("FAIL", (
+            f"OUTPUT MISMATCH at -O{opt}\n"
+            f"  expected ({len(expected)}):\n    " + "\n    ".join(expected) + "\n"
+            f"  actual   ({len(actual)}):\n    " + "\n    ".join(actual)
+            + ("\n  runner stderr:\n    " + run_proc.stderr[-800:].replace("\n", "\n    ")
+               if run_proc.returncode != 0 else "")
+        ), "run")
+
+    finished = run_proc.returncode == 0 and OUTPUT_MARKER_END in run_proc.stdout
+    if expects_stop(source, expected):
+        if finished:
+            return Result("FAIL", (
+                f"EXIT MISMATCH at -O{opt}: the program must stop with its run-time "
+                "error, but it ended normally"
+            ), "run")
+    elif not finished:
+        return Result("FAIL", (
+            f"EXIT MISMATCH at -O{opt}: the output matched, but the program did not end "
+            f"normally (exit {run_proc.returncode}). If stopping is intended, end the "
+            "expected output with its `error[RUNxxx]` line or add `// Expected exit: error`.\n"
+            "  runner stderr:\n    " + run_proc.stderr[-1200:].replace("\n", "\n    ")
+        ), "run")
+    return Result("PASS", f"OK ({len(expected)} lines)", "run")
+
+
+def run_one(cln_path: Path) -> Result:
+    source = cln_path.read_text()
+    if opted_in(source):
+        absent = missing_plugins(source)
+        if absent:
+            return Result("SKIP", f"SKIP (plugin not installed: {', '.join(absent)})", "plugin")
+    if opted_in(source) and COMPILE_ONLY_MARKER in source:
+        return run_compile_only(cln_path)
+    needles = parse_expected_error(source)
+    if needles:
+        return run_error_case(cln_path, needles)
+    expected = parse_expected(source)
+    if expected is None:
+        if ALL_MODE:
+            return run_smoke(cln_path, source)
+        return Result("SKIP", "SKIP (no Expected output header)", "none")
+
+    if TESTS_BLOCK_RE.search(source):
+        proc = subprocess.run(
+            [str(CLN_BIN), "test", str(cln_path)],
+            capture_output=True, text=True, timeout=30,
+        )
+        out = (proc.stderr or "") + (proc.stdout or "")
+        if proc.returncode not in COMPILE_OK_CODES or "panicked at" in out:
+            return Result("FAIL", f"COMPILER CRASH (exit {proc.returncode}) in cln test:\n" + out[-2000:], "tests")
+        actual = [l.rstrip() for l in proc.stdout.splitlines()]
+        actual = [l for l in actual if l and not l.startswith("Running tests for ")]
+        if actual == expected:
+            return Result("PASS", f"OK ({len(expected)} lines)", "tests")
+        return Result("FAIL", (
+            "OUTPUT MISMATCH (cln test)\n"
+            f"  expected ({len(expected)}):\n    " + "\n    ".join(expected) + "\n"
+            f"  actual   ({len(actual)}):\n    " + "\n    ".join(actual)
+        ), "tests")
+
+    for opt in OPT_LEVELS:
+        r = run_program(cln_path, source, expected, opt)
+        if r.status != "PASS":
+            return r
+    levels = ",".join(OPT_LEVELS)
+    return Result("PASS", f"OK ({len(expected)} lines, -O{levels})", "run")
 
 
 def collect_files() -> list[Path]:
@@ -274,7 +385,7 @@ def collect_files() -> list[Path]:
     )
 
 
-def check(list_unchecked: bool = False) -> int:
+def check(list_unchecked: bool = False, jobs: int = 1, quiet: bool = False) -> int:
     if not CLN_BIN.exists() or not RUNNER_BIN.exists():
         print(f"error: build cln + wasmtime_runner first (missing {CLN_BIN} or {RUNNER_BIN})", file=sys.stderr)
         return 2
@@ -284,35 +395,46 @@ def check(list_unchecked: bool = False) -> int:
         print("no .cln files found", file=sys.stderr)
         return 2
 
-    total = len(files)
-    checked = 0
-    failed: list[tuple[Path, str]] = []
+    def safe_run(f: Path) -> Result:
+        try:
+            return run_one(f)
+        except subprocess.TimeoutExpired as e:
+            return Result("FAIL", f"TIMEOUT after {e.timeout}s: {' '.join(map(str, e.cmd))}", "timeout")
+
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        results = list(pool.map(safe_run, files))
+
+    kinds: Counter[str] = Counter()
+    failed: list[tuple[Path, Result]] = []
     skipped = 0
     unchecked: list[Path] = []
-
-    for f in files:
-        ok, msg = run_one(f)
-        if msg.startswith("SKIP"):
-            skipped += 1
-            if "no Expected output header" in msg:
-                unchecked.append(f)
-            continue
-        checked += 1
-        prefix = "PASS" if ok else "FAIL"
+    for f, r in zip(files, results):
         name = str(f.relative_to(CLN_ROOT)) if ALL_MODE else f.name
-        print(f"[{prefix}] {name}: {msg}")
-        if not ok:
-            failed.append((f, msg))
+        if r.status == "SKIP":
+            skipped += 1
+            continue
+        kinds[r.kind] += 1
+        if r.kind == "smoke":
+            unchecked.append(f)
+        if r.status == "FAIL":
+            failed.append((f, r))
+            print(f"[FAIL] {name}: {r.msg}")
+        elif not quiet:
+            print(f"[PASS] {name}: {r.msg}")
 
     print()
     if list_unchecked and unchecked:
-        print("Unchecked (no Expected output / Expected error header):")
+        print("Smoke only (no Expected output / Expected error header):")
         for f in unchecked:
             print(f"  {f.relative_to(CLN_ROOT)}")
         print()
-    print(f"Regression summary: {total} total, {checked} checked, {skipped} skipped "
-          f"({len(unchecked)} without a header), {len(failed)} failed")
+    by_kind = ", ".join(f"{k} {v}" for k, v in sorted(kinds.items()))
+    print(f"Regression summary: {len(files)} total, {len(files) - skipped} checked ({by_kind}), "
+          f"{skipped} skipped, {len(failed)} failed; run files at -O{','.join(OPT_LEVELS)}")
     if failed:
+        print("\nFailed:")
+        for f, r in failed:
+            print(f"  {f.relative_to(CLN_ROOT)}: {r.msg.splitlines()[0]}")
         return 1
     if ALL_MODE:
         try:
@@ -322,7 +444,7 @@ def check(list_unchecked: bool = False) -> int:
             return 2
         if len(unchecked) > allowed:
             print(f"error: {len(unchecked)} files have no Expected output / Expected error "
-                  f"header, more than the {allowed} allowed by {UNCHECKED_MAX_FILE.name}. "
+                  f"header (smoke only), more than the {allowed} allowed by {UNCHECKED_MAX_FILE.name}. "
                   f"Add a header to the new files (--list-unchecked shows them).",
                   file=sys.stderr)
             return 1
@@ -333,15 +455,23 @@ def check(list_unchecked: bool = False) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--all", action="store_true",
-                    help="check every annotated file under tests/cln/ (except future/), not only bugfix pins")
+                    help="check every file under tests/cln/ (except future/ and canaries/), not only bugfix pins")
     ap.add_argument("--list-unchecked", action="store_true",
                     help="list files that have no Expected output / Expected error header")
+    ap.add_argument("--opt-levels", default="2",
+                    help="comma-separated optimisation levels every run file is compiled and run at (default: 2)")
+    ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 1,
+                    help="files checked in parallel (default: number of CPUs)")
+    ap.add_argument("-q", "--quiet", action="store_true", help="print only failures and the summary")
     args = ap.parse_args()
-    global ALL_MODE
+    global ALL_MODE, OPT_LEVELS
     ALL_MODE = args.all
-    return check(list_unchecked=args.list_unchecked)
+    OPT_LEVELS = [l.strip() for l in args.opt_levels.split(",") if l.strip()]
+    if not OPT_LEVELS or any(l not in {"0", "1", "2", "3"} for l in OPT_LEVELS):
+        ap.error("--opt-levels takes levels 0-3, e.g. 0,2")
+    return check(list_unchecked=args.list_unchecked, jobs=args.jobs, quiet=args.quiet)
 
 
 if __name__ == "__main__":

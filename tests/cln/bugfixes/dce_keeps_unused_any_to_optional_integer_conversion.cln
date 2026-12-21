@@ -3,6 +3,7 @@
 //   that can raise keeps running at every optimization level, even when its
 //   result is never used
 // Fixed in: compiler 0.33.195
+// Expected exit: error
 // Expected output:
 //   begin
 //   'x' is not a valid integer

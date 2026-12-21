@@ -337,12 +337,13 @@ fn split_bytes<'a>(text: &'a [u8], delimiter: &[u8]) -> Vec<&'a [u8]> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
     let usage = format!(
-        "Usage: {} [--tests] [--filter <text>] <wasm_file>\n\nRuns a compiled Clean Language module's start function.\n\
+        "Usage: {} [--tests] [--filter <text>] [--validate] <wasm_file>\n\nRuns a compiled Clean Language module's start function.\n\
          Program output goes to stdout between the `--- Output ---` and `--- End Output ---` lines; \
          runner messages go to stderr.\n\nA test build (`cln test`) runs its tests instead, one line per \
          test and a `Test Results:` line; its start function does not run.\nExits 1 when the module \
          traps or a test fails.\n\nOptions:\n  --tests          Run the module's tests, without runner messages\n  \
-         --filter <text>  Run only the tests whose name contains <text>\n  -h, --help       Print this help\n  \
+         --filter <text>  Run only the tests whose name contains <text>\n  \
+         --validate       Only check that the module is valid WebAssembly the engine accepts; exits 1 if not\n  -h, --help       Print this help\n  \
          -V, --version    Print the version",
         args.first().map(String::as_str).unwrap_or("wasmtime_runner")
     );
@@ -358,12 +359,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {}
     }
     let mut test_mode = false;
+    let mut validate_only = false;
     let mut filter: Option<String> = None;
     let mut wasm_files: Vec<&String> = Vec::new();
     let mut rest = args.iter().skip(1);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--tests" => test_mode = true,
+            "--validate" => validate_only = true,
             "--filter" => match rest.next() {
                 Some(text) => filter = Some(text.clone()),
                 None => {
@@ -397,6 +400,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Create engine and store using minimal (sync) configuration for wasmtime_runner
     let engine = clean_language_compiler::runtime::wasmtime_config::CleanWasmtimeConfig::create_minimal_engine()
         .map_err(|e| anyhow::anyhow!("Failed to create wasmtime engine: {e}"))?;
+
+    // --validate: the module must be valid WebAssembly that the engine
+    // compiles. Imports are not linked, so modules that need a real host
+    // (server, database, file bridges) are checked too.
+    if validate_only {
+        if let Err(e) = Module::validate(&engine, &wasm_bytes) {
+            eprintln!("invalid module '{wasm_file}': {e:#}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     let mut store = Store::new(&engine, ());
 
     // Create module

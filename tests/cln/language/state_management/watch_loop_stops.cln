@@ -4,6 +4,7 @@
 //   watches is a watch loop: after 10000 runs the program stops with the
 //   run-time error "watch loop: the watches keep changing state (more than
 //   10000 watch runs after one change)". "never" is not printed.
+// Expected exit: error
 // Expected output:
 //   watch loop: the watches keep changing state (more than 10000 watch runs after one change)
 

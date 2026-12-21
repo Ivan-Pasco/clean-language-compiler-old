@@ -1,0 +1,18 @@
+// Test: validation/scope004_watch_target_not_state
+// Grammar: watch_block
+// Semantic: SCOPE004 (a watch target must be a state variable)
+// Rejected: example (fails — SCOPE004) of docs/language/semantics.md
+// Expected output:
+// Expected error:
+//   error[SCOPE004]
+//   Watch target 'local' is not a state variable
+
+start:
+	print(1)
+
+functions:
+	void run()
+		integer local = 0
+
+watch local:
+	print("changed")

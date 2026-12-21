@@ -17,6 +17,7 @@ rustup install nightly      # libfuzzer requires nightly
 |---|---|---|
 | `parser_random_input` | `parse_to_ast`, `FragmentParser` | Parser panics, infinite loops, stack overflows on arbitrary UTF-8 |
 | `json_textToData` | Parser fed `json.textToData("...")` source | Front-end crashes triggered by adversarial JSON-shaped string literals |
+| `compile_pipeline` | `compile_with_external_plugins_and_opt_level` | Panics anywhere in the compiler (type checker, MIR, codegen) and emitted modules that are not valid WebAssembly. Seed it first: `bash seed_corpus.sh` copies the plugin-free programs of `tests/cln` into `corpus/compile_pipeline/` |
 
 ## Run
 
@@ -25,6 +26,7 @@ rustup install nightly      # libfuzzer requires nightly
 cd fuzz
 cargo +nightly fuzz run parser_random_input
 cargo +nightly fuzz run json_textToData
+bash seed_corpus.sh && cargo +nightly fuzz run compile_pipeline
 ```
 
 Stop with Ctrl-C. Crashing inputs land in `fuzz/artifacts/<target>/` —

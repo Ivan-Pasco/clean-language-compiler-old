@@ -14,7 +14,7 @@ env:
 
 jobs:
   regression-pins:
-    name: Verify every tests/cln/ file with an Expected output or Expected error header
+    name: Every tests/cln/ program at -O0 and -O2, and error-code coverage
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -42,5 +42,16 @@ jobs:
           cargo build --release --bin cln
           cargo build --release --bin wasmtime_runner
 
-      - name: Run regression pins
-        run: python3 scripts/check_regressions.py --all
+      # Every file is compiled; run files must print their expected output
+      # and end the way the header says at both optimisation levels; a
+      # compiler crash or an invalid module fails (scripts/check_regressions.py).
+      - name: .cln corpus
+        run: python3 scripts/check_regressions.py --all --opt-levels 0,2 --quiet
+
+      - name: Error-code coverage
+        run: python3 scripts/check_error_codes.py
+
+      # Every rule of semantics.md is cited by at least one test header
+      # (the copy build.rs vendors, so the foundation folder is not needed).
+      - name: Spec-rule citation coverage
+        run: python3 scripts/spec_coverage.py --spec src/error/spec/semantics.md

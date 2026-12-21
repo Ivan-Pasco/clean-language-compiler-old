@@ -8,7 +8,7 @@
 # Stages:
 #   1. Test-quality guard on the WHOLE tree with baseline mode (mirrors CI).
 #   2. cargo test --lib          — the same 620+ unit tests CI runs.
-#   3. Bugfix regression pins    — python3 scripts/check_regressions.py.
+#   3. .cln corpus + error codes — check_regressions.py --all, check_error_codes.py.
 #      Requires release binaries; we build them if absent.
 #
 # ADVISORY: bypass with `git push --no-verify` when you know the change is
@@ -73,23 +73,27 @@ fi
 # -----------------------------------------------------------------------------
 # 3. Bugfix regression pins
 # -----------------------------------------------------------------------------
-printf "${BLUE}[3/3]${NC} bugfix regression pins (scripts/check_regressions.py)...\n"
+printf "${BLUE}[3/3]${NC} .cln corpus + error-code coverage (scripts/check_regressions.py --all)...\n"
 
-# Ensure release binaries exist. Build them if not.
-if [ ! -x target/release/cln ] || [ ! -x target/release/wasmtime_runner ]; then
-    printf "  ${DIM}→ building release binaries (first-time or after clean)...${NC}\n"
-    if ! cargo build --release --bin cln --bin wasmtime_runner --quiet 2>&1 | tail -5; then
-        printf "${RED}[pre-push] failed to build release binaries${NC}\n"
-        printf "${DIM}  bypass: git push --no-verify${NC}\n"
-        exit 1
-    fi
+# Always rebuild: an existing binary may be older than the source being
+# pushed, and the corpus must check this commit's compiler. Incremental, so
+# it costs nothing when nothing changed.
+if ! cargo build --release --bin cln --bin wasmtime_runner --quiet 2>&1 | tail -5; then
+    printf "${RED}[pre-push] failed to build release binaries${NC}\n"
+    printf "${DIM}  bypass: git push --no-verify${NC}\n"
+    exit 1
 fi
 
-if ! python3 scripts/check_regressions.py 2>&1 | tail -15; then
-    printf "${RED}[pre-push] bugfix regression pins failed${NC}\n"
-    printf "${YELLOW}  → a previously-fixed bug has re-opened, or a bugfix test's expected \n"
-    printf "    output has drifted. See the mismatch details above.${NC}\n"
+if ! python3 scripts/check_regressions.py --all --opt-levels 0,2 --quiet 2>&1 | tail -25; then
+    printf "${RED}[pre-push] .cln corpus failed${NC}\n"
+    printf "${YELLOW}  → a previously-fixed bug has re-opened, a program crashes or ends\n"
+    printf "    differently, or an expected output has drifted. See the details above.${NC}\n"
     printf "${DIM}  bypass: git push --no-verify (if you're absolutely sure)${NC}\n"
+    exit 1
+fi
+
+if ! python3 scripts/check_error_codes.py; then
+    printf "${RED}[pre-push] an error code has no test${NC}\n"
     exit 1
 fi
 

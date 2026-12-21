@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [parser_random_input, json_textToData]
+        target: [parser_random_input, json_textToData, compile_pipeline]
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +41,12 @@ jobs:
 
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --locked
+
+      # compile_pipeline starts from the real programs in tests/cln, so the
+      # mutations reach the type checker and the code generator.
+      - name: Seed corpus
+        if: matrix.target == 'compile_pipeline'
+        run: bash fuzz/seed_corpus.sh
 
       - name: Run target
         working-directory: fuzz

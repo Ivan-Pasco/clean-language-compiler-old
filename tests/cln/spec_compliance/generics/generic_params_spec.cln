@@ -3,6 +3,16 @@
 // NOTE: Full any type polymorphism with mixed types requires runtime boxing (future work)
 // This test covers same-type generic function usage
 //
+// Expected output:
+//   identityInt(42): 42
+//   identityStr(hello): hello
+//   First of [10, 20, 30]: 10
+//   Last of [10, 20, 30]: 30
+//   Value: 100
+//   Value: 200
+//   Value: 300
+//   Generic function parameters tests completed
+//
 // Updated: convergence decision 02 TYP-13 — an `any` result is taken out with
 // `asInteger()` / `asString()` (assigning it to a typed variable is SEM023),
 // and an `any` is shown with a `{placeholder}` instead of `.toString()`.
@@ -17,7 +27,9 @@ start:
 	print("identityStr(hello): " + strResult)
 
 	// Test 3: getFirst with integer list
-	list<integer> intList = [10, 20, 30]
+	// Fixed: was `list<integer> intList`, spec requires the item type to match
+	// exactly (types/type-system.md: a `list<integer>` is not a `list<any>`, SEM001)
+	list<any> intList = [10, 20, 30]
 	integer firstInt = getFirstInt(intList).asInteger() onError 0
 	print("First of [10, 20, 30]: " + firstInt.toString())
 
