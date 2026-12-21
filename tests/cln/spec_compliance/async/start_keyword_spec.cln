@@ -1,3 +1,6 @@
+// Expected output:
+//   Async start test completed
+
 start:
 	integer result = getValue()
 	print("Async start test completed")

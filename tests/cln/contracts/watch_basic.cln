@@ -1,4 +1,7 @@
 // Test: Watch blocks — reactive observer executed after state mutations
+// Expected output:
+//   Counter changed to: 1
+//   Counter changed to: 2
 
 start:
 	counter = 1

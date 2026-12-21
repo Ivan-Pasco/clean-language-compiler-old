@@ -1,3 +1,15 @@
+// Expected output:
+//   Initial value: 42
+//   Initial name: Test
+//   Initial active: true
+//   Updated value: 100
+//   Updated name: Updated
+//   Updated active: false
+//   Initial count: 0
+//   After 3 increments: 3
+//   After decrement: 2
+//   Class fields test completed
+
 start:
 	// Test 1: Create class with multiple fields
 	SimpleClass obj = SimpleClass(42, "Test", true)

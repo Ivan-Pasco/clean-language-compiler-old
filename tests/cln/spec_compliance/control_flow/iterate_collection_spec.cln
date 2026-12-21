@@ -1,6 +1,26 @@
 // Spec Section: 9.2 - Loops (iterate)
 // Spec Section: 9.2.2 - Collection Iteration
 // Tests: iterate over lists and other collections
+// Expected output:
+//   Iterating integer list:
+//   10
+//   20
+//   30
+//   40
+//   50
+//   Iterating string list:
+//   Hello, Alice
+//   Hello, Bob
+//   Hello, Charlie
+//   Iterating boolean list:
+//   true
+//   false
+//   true
+//   true
+//   Total: 15
+//   Max score: 96
+//   Adults: 4
+//   Collection iteration tests completed
 
 start:
 	// Test 1: Iterate over integer list

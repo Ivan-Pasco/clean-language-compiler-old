@@ -1,3 +1,16 @@
+// Expected output:
+//   Integer return: 42
+//   Number return: 3.14159
+//   String return: Hello, World!
+//   Boolean return: true
+//   This function returns void
+//   Conditional true: 100
+//   Conditional false: 0
+//   Early return -5: negative
+//   Early return 0: zero
+//   Early return 10: positive
+//   Return types test completed
+
 start:
 	// Test 1: Integer return
 	integer intVal = returnInteger()

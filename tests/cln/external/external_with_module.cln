@@ -1,5 +1,7 @@
 // Test: External functions with custom WASM module name
 // The module name becomes the WASM import module (e.g., "http")
+// Expected output:
+// Expected compile: success
 
 external "http":
 	string get(string url)

@@ -1,3 +1,8 @@
+// Expected output:
+//   5
+//   5.5
+//   5
+
 start:
 	integer maxResult = math.max(5, 3)
 	print(maxResult.toString())

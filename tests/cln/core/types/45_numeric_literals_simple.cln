@@ -1,3 +1,6 @@
+// Expected output:
+//
+
 start:
 	test()// Test extended numeric literals - simple version
 

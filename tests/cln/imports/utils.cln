@@ -1,4 +1,6 @@
 // utils.cln - Utility module for import testing
+// Expected output:
+// Expected compile: success
 
 functions:
 	// Changed in 0.33.184: an imported module function outside public: (add, multiply, double_value) is private, SEM005 per developer decision

@@ -2,6 +2,10 @@
 // Feature: class inheriting from parent; all parent methods accessible via inherited instance
 // Grammar: class_declaration = "class" identifier [ "is" type ] [ class_body ]
 // Tests: subclass calls base() constructor, inherits methods, adds own methods
+// Expected output:
+//   clicks
+//   Count: 2
+//   Inheritance chain test passed
 
 start:
 	// NamedCounter inherits from Counter, uses base() for parent construction

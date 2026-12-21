@@ -1,7 +1,14 @@
 // Test: spec_compliance/types/type_conversions_boolean_spec
 // Grammar: method_call, type_
 // Semantic: SEM001 — toBoolean: 0 → false, non-zero → true
-// Expected output: (see inline comments per test)
+// Expected output:
+//   0.toBoolean: false
+//   42.toBoolean: true
+//   -5.toBoolean: true
+//   1.toBoolean: true
+//   Non-zero value is truthy
+//   Zero is falsy
+//   Boolean conversion tests completed
 
 start:
 	// Test 1: Zero converts to false

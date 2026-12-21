@@ -1,3 +1,6 @@
+// Expected output:
+//   120
+
 start:
 	integer fact5 = factorial(5)
 	print(fact5)// Spec Section: 6.3 - Function Declaration

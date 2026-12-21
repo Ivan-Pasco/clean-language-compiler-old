@@ -1,5 +1,12 @@
 // Spec Section: 10 - Error Handling
 // Tests: Error propagation through function calls
+// Expected output:
+//   Outer function result: 0
+//   Safe outer result: 100
+//   Level 1 result: 999
+//   Early handler result: 50
+//   String propagation: error caught
+//   Error propagation test completed
 
 start:
 	// Test 1: Error propagates from nested function

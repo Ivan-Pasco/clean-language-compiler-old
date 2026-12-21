@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_nested_if
 // Grammar: nested if/else blocks
 // Purpose: Verify deeply nested conditionals evaluate correctly
+// Expected output:
+//   large positive
 
 start:
 	integer x = 8

@@ -1,3 +1,12 @@
+// Expected output:
+//   Polymorphism Test - Vehicle System
+//   Tesla: Tesla Model 3 starting silently
+//   Honda: Honda Civic engine starting
+//   Harley: Harley-Davidson Street 750 motorcycle starting
+//   Tesla max speed: 120
+//   Honda max speed: 100
+//   Harley max speed: 140
+
 start:
 	print("Polymorphism Test - Vehicle System")
 

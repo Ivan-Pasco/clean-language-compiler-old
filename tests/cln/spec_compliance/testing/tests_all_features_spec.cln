@@ -1,3 +1,20 @@
+// Expected output:
+//   ✅ addition: add(5, 3) == 8 (PASS)
+//   ✅ factorial 5: factorial(5) == 120 (PASS)
+//   ✅ positive check: isPositive(10) == true (PASS)
+//   ✅ negative check: isPositive(-5) == false (PASS)
+//   ✅ absolute value: math.abs(-42) == 42 (PASS)
+//   ✅ maximum: math.max(10, 20) == 20 (PASS)
+//   ✅ minimum: math.min(10, 20) == 10 (PASS)
+//   ✅ and operation: (true and true) == true (PASS)
+//   ✅ or operation: (false or true) == true (PASS)
+//   ✅ not operation: (not false) == true (PASS)
+//   ✅ equality: (5 == 5) == true (PASS)
+//   ✅ inequality: (5 != 3) == true (PASS)
+//   ✅ greater than: (10 > 5) == true (PASS)
+//   ✅ less than: (3 < 7) == true (PASS)
+//   Test Results: 14 passed, 0 failed, 14 total
+
 start:
 	print("Comprehensive Feature Integration Test")
 	print("======================================")

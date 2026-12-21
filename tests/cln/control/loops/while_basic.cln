@@ -2,6 +2,13 @@
 // Grammar: while_statement
 // Semantic: SEM001 — while-condition must be boolean
 // Tests simple while loop with counter
+// Expected output:
+//   0
+//   1
+//   2
+//   3
+//   4
+//   Done
 
 start:
 	integer count = 0

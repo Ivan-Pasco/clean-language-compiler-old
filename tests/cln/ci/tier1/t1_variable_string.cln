@@ -1,6 +1,8 @@
 // CI Tier 1 | t1_variable_string
 // Grammar: variable declaration (string type), assignment, print
 // Purpose: Verify string variable declaration and use
+// Expected output:
+//   clean
 
 start:
 	string s = "clean"

@@ -7,6 +7,14 @@
 //   data.section.item instead of data["section"]["item"]
 //
 // Dot notation on any type is automatically converted to bracket access internally
+// Expected output:
+//   Test 1: Basic dot notation - retrieved name field
+//   Test 2: Nested dot notation - accessed user.profile.name
+//   Test 3: Numeric values - retrieved count and price
+//   Test 4: Boolean values - retrieved active and deleted flags
+//   Test 5: Null value - retrieved optional field
+//   Test 6: Missing field - accessed non-existent field
+//   All dot notation tests completed!
 
 start:
 	// Test 1: Basic dot notation on JSON object

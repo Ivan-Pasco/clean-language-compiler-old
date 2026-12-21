@@ -1,3 +1,21 @@
+// Expected output:
+//   Polymorphism Test - Vehicle System
+//   === Vehicle Demonstration ===
+//   Info: 2023 Tesla Model 3
+//   Starting: Tesla Model 3 starting silently (electric)
+//   Max Speed: 120 km/h
+//   Stopping: Tesla Model 3 parking
+//   === Vehicle Demonstration ===
+//   Info: 2022 Honda Civic
+//   Starting: Honda Civic engine starting
+//   Max Speed: 100 km/h
+//   Stopping: Honda Civic parking
+//   === Vehicle Demonstration ===
+//   Info: 2021 Harley-Davidson Street 750
+//   Starting: Harley-Davidson Street 750 motorcycle roaring to life
+//   Max Speed: 140 km/h
+//   Stopping: Harley-Davidson Street 750 motorcycle stopping
+
 start:
 	print("Polymorphism Test - Vehicle System")
 

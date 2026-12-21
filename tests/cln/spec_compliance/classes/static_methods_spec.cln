@@ -1,3 +1,17 @@
+// Expected output:
+//   Square of 5: 25
+//   Cube of 3: 27
+//   10 + 20 = 30
+//   6 * 7 = 42
+//   Is 4 even: true
+//   Is 5 even: false
+//   Is 10 positive: true
+//   Is -5 positive: false
+//   Absolute of -42: 42
+//   Absolute of 42: 42
+//   Square of (2+3): 25
+//   Static methods test completed
+
 start:
 	// Test 1: Static method call - square
 	integer sq = Calculator.square(5)

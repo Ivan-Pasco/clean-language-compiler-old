@@ -1,3 +1,6 @@
+// Expected output:
+//
+
 start:
 	testTypePrecision()// Test type precision modifiers
 

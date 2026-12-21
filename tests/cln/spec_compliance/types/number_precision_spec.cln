@@ -1,7 +1,19 @@
 // Test: spec_compliance/types/number_precision_spec
 // Grammar: sized_type, size_specifier, core_type
 // Semantic: SEM001 — sized float literals use declared precision (number:32 = f32, number:64 = f64)
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Standard number: 3.141592653589793
+//   32-bit single: 3.140000104904175
+//   64-bit double: 3.141592653589793
+//   Scientific: 602000000000000000000000
+//   Small 32-bit: 0.0010000000474974513
+//   32-bit sum: 30.799999237060547
+//   64-bit sum: 301.11111111
+//   Negative 32-bit: -2.5
+//   Negative 64-bit: -3.141592653589793
+//   Very large: 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+//   Very small: 0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001
+//   Number precision test completed
 
 start:
 	// Test 1: Standard 64-bit number

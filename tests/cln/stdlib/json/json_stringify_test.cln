@@ -1,3 +1,9 @@
+// Expected output:
+//   [1,2,3]
+//   {"name":"test","value":42}
+//   {"array":[1,2,3],"object":{"x":10}}
+//   All tests completed
+
 start:
 	testStringifyArray()
 	testStringifyObject()

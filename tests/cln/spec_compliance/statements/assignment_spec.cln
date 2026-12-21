@@ -1,5 +1,15 @@
 // Spec Section: 6.2 - Assignment
 // Tests: Assignment statements
+// Expected output:
+//   After assignment x = 42
+//   After reassignments count = 30
+//   result = a + b = 8
+//   target = origin = 100
+//   After multiplications val = 16
+//   message = World
+//   active = false
+//   price = 19.99
+//   Assignment test completed
 
 start:
 	// Test 1: Simple assignment

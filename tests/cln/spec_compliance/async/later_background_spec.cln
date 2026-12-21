@@ -1,3 +1,9 @@
+// Expected output:
+//   Async later/background test
+//   42
+//   data fetched
+//   Async keywords test completed
+
 start:
 	print("Async later/background test")
 

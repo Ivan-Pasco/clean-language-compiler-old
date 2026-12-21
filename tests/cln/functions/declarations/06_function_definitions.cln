@@ -2,6 +2,11 @@
 // Grammar: functions_block, function_call, parameter_list, parameter_type
 // Semantic: FUNC001 — function must be defined before use; FUNC002 — argument count must match
 // Tests: basic function declaration and invocation
+// Expected output:
+//   Function definitions test successful!
+//   Sum: 15
+//   Product: 6.28000020980835
+//   Text: Hello, World!
 
 start:
 	integer sum = add(5, 10)

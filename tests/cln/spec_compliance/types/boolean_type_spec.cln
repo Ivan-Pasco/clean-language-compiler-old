@@ -1,7 +1,23 @@
 // Test: spec_compliance/types/boolean_type_spec
 // Grammar: core_type, boolean_literal
 // Semantic: SEM001 — boolean expressions must be assignable to boolean variables
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Flag: true
+//   Active: false
+//   10 > 5: true
+//   10 < 5: false
+//   10 == 5: false
+//   true and true: true
+//   true and false: false
+//   false and false: false
+//   true or true: true
+//   true or false: true
+//   false or false: false
+//   Condition is true
+//   Condition is false
+//   Original: true
+//   Copy: true
+//   Boolean type test completed
 
 start:
 	// Test 1: Boolean declaration and initialization

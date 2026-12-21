@@ -1,3 +1,11 @@
+// Expected output:
+//   ✅ arithmetic expression: (10 + 5) * 2 == 30 (PASS)
+//   ✅ subtraction chain: 100 - 50 - 25 == 25 (PASS)
+//   ✅ multiplication: 3 * 4 * 5 == 60 (PASS)
+//   ✅ division: 100 / 5 == 20 (PASS)
+//   ✅ mixed operations: 10 + 5 * 2 == 20 (PASS)
+//   Test Results: 5 passed, 0 failed, 5 total
+
 start:
 	// Test factorial at runtime
 	integer fact5 = factorial(5)

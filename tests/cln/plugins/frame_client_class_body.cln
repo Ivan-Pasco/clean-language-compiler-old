@@ -11,7 +11,9 @@
 //   api.post helper passes on as written.
 // Note: this file requires frame.client plugin — it is a compilation-only test.
 // The expected WASM should contain a call to __serialize_Person before the _api_post bridge call.
-// Expected output: (compilation succeeds — runtime execution requires a running server)
+// Runtime execution requires a running server: only the compile is checked.
+// Expected output:
+// Expected compile: success
 
 libraries: client
 

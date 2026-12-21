@@ -1,6 +1,11 @@
 // CI Tier 3 | t3_list_basic
 // Grammar: list<T> type declaration, list literal, index access, .length()
 // Purpose: Verify list creation, element access by index, and length
+// Expected output:
+//   10
+//   20
+//   30
+//   3
 
 start:
 	list<integer> nums = [10, 20, 30]

@@ -2,6 +2,14 @@
 // Tests: list.reduce() functional operation
 // STATUS: Requires lambda/closure support for full implementation
 // This file documents expected API and tests basic list operations
+// Expected output:
+//   Numbers: [1, 2, 3, 4, 5]
+//   Sum: 15
+//   Factors: [2, 3, 4]
+//   Product: 24
+//   Values: [3, 7, 2, 9, 1, 5]
+//   Max: 9
+//   List reduce tests completed (manual implementation)
 
 start:
 	// Test case 1: Manual reduce - sum

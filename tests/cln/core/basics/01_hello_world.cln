@@ -4,6 +4,8 @@
 // Category: core
 // Dependencies: none
 // Expected: PASS
+// Expected output:
+//   Hello, World!
 
 start:
 	print("Hello, World!")

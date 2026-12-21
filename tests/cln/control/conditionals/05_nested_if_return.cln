@@ -1,3 +1,11 @@
+// Expected output:
+//   Test 1 PASSED: nested return (both positive) +
+//   Test 2 PASSED: outer only positive
+//   Test 3 PASSED: neither condition met
+//   Test 4 PASSED: deep nested return
+//   Test 5 PASSED: nested no else
+//   Test 6 PASSED: outer only, inner not met
+
 start:
 	// Test basic nested return
 	integer result1 = get_nested_return_value(1, 1)

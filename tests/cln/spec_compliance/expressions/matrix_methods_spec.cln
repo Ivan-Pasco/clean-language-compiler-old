@@ -1,5 +1,17 @@
 // Spec Section: 4.4 - Matrix Operations
 // Tests: Matrix methods (transpose, inverse, determinant)
+// Expected output:
+//   Created 2x2 matrix
+//   Transposed matrix created
+//   Created identity matrix
+//   Determinant of [[1,2],[3,4]]: -2
+//   Created 3x3 matrix
+//   Transposed 3x3 matrix created
+//   Matrix multiplication completed
+//   Matrix addition completed
+//   Matrix subtraction completed
+//   Scalar multiplication setup completed
+//   Matrix methods tests completed
 
 start:
 	// Test 1: Create a 2x2 matrix

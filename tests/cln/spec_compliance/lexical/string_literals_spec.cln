@@ -1,5 +1,18 @@
 // Spec Section: 2.2 - Literals (String Literals)
 // Tests: Basic strings and string interpolation
+// Expected output:
+//   Hello, World!
+//   Empty string length check
+//      spaces
+//   She said Hello
+//   Test123
+//   abc123XYZ
+//   Hello, World!
+//   Hello! How are you?
+//   What is your name?
+//   The quick brown fox jumps over the lazy dog
+//   Value: 42
+//   String literals test completed
 
 start:
 	// Test 1: Basic string literals

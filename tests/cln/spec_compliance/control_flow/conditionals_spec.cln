@@ -1,5 +1,11 @@
 // Spec Section: 8.1 - Conditionals
 // Tests if, if-else, and if-else if-else chains
+// Expected output:
+//   x is greater than 5
+//   x is not greater than 20
+//   Grade: B
+//   Active and high level
+//   Conditionals test complete
 
 start:
 	integer x = 10

@@ -1,6 +1,26 @@
 // Spec Section: 4.3 - Control Flow
 // Tests: Iterate with descending range
 // Requirement: iterate from high to low
+// Expected output:
+//   Countdown simulation:
+//   5
+//   4
+//   3
+//   2
+//   1
+//   Countdown via list:
+//   5
+//   4
+//   3
+//   2
+//   1
+//   Count reverse:
+//   4
+//   3
+//   2
+//   1
+//   0
+//   Iterate reverse tests completed
 
 start:
 	// Test case 1: Simple countdown using while

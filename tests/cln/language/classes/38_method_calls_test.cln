@@ -1,3 +1,6 @@
+// Expected output:
+//   math.max result: 5
+
 start:
 	testMethodCalls()// Test method-style calls
 

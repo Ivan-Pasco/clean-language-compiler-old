@@ -1,3 +1,22 @@
+// Expected output:
+//   Identity results:
+//   42
+//   Hello
+//   Function results:
+//   42
+//   Hello World
+//   true
+//   false
+//   Lists:
+//   1
+//   2
+//   3
+//   4
+//   5
+//   Alice
+//   Bob
+//   Charlie
+
 start:
 	// Test identity functions with different types
 	integer num = identityInteger(42)

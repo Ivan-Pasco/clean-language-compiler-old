@@ -1,6 +1,9 @@
 // CI Tier 3 | t3_onError
 // Grammar: onError expression fallback, error() built-in
 // Purpose: Verify onError catches a triggered error and returns the fallback value
+// Expected output:
+//   5
+//   -1
 
 start:
 	integer r1 = safeDiv(10, 2) onError -1

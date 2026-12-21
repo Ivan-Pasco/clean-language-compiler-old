@@ -2,6 +2,8 @@
 // Spec Section: 5.1 - Variable Declaration
 // Spec Section: 6.1 - Start Function
 // Tests: Minimal program with integer variable declaration
+// Expected output:
+//
 
 start:
 	integer x = 42

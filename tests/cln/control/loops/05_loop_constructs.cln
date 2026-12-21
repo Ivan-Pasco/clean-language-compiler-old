@@ -2,6 +2,16 @@
 // Category: control
 // Dependencies: none
 // Expected: PASS
+// Expected output:
+//   Counter: 0
+//   Counter: 1
+//   Counter: 2
+//   Iteration: 1
+//   Iteration: 2
+//   Iteration: 3
+//   Iteration: 4
+//   Iteration: 5
+//   Loop constructs test successful!
 
 start:
 	// Iterate loop with range (0-2)

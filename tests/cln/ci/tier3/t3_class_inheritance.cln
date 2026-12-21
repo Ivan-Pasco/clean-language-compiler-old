@@ -2,6 +2,8 @@
 // Grammar: class is parent-class, base() constructor call, method override
 // Purpose: Verify inheritance chain and base() constructor delegation
 // Note: start: must appear before class definitions per compiler section ordering rules
+// Expected output:
+//   circle r=5 color=red
 
 start:
 	Circle ci = Circle("red", 5)

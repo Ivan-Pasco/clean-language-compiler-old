@@ -1,5 +1,17 @@
 // While loop with if statement test
 // Tests conditional logic inside while loop
+// Expected output:
+//   Even: 0
+//   Odd: 1
+//   Even: 2
+//   Odd: 3
+//   Even: 4
+//   Odd: 5
+//   Even: 6
+//   Odd: 7
+//   Even: 8
+//   Odd: 9
+//   Finished
 
 start:
 	integer count = 0

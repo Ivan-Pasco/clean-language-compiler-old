@@ -4,6 +4,17 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+// Expected output:
+//   First index of 20: 1
+//   Index of 99: -1
+//   First Bob index: 1
+//   Index of first element: 0
+//   Index of last element: 3
+//   Has apple: true
+//   Has grape: false
+//   Has 92: true
+//   Has 100: false
+//   List advanced search test completed
 
 start:
 	// Test 1: indexOf - find first occurrence

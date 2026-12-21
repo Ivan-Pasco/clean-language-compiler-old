@@ -1,3 +1,6 @@
+// Expected output:
+//   80
+
 source:
 	spec: "pricing/discount-rules"
 	version: "v2.1.0-abc123"

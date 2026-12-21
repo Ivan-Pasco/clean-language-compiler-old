@@ -4,6 +4,8 @@
 // Fixed: was using an `async` function modifier and a `later f()` expression;
 //   grammar.ebnf has neither. It requires `later name = start f()` and a
 //   plain function in the `functions:` block.
+// Expected output:
+//   hello async
 
 start:
 	later string result = start fetchGreeting()

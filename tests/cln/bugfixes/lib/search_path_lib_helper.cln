@@ -2,6 +2,7 @@
 // Semantic: module found through the lib/ search path (spec 18 Module Resolution)
 // Fixed in: compiler 0.33.190
 // Expected output:
+// Expected compile: success
 
 functions:
 	public:

@@ -1,3 +1,6 @@
+// Expected output:
+//   3
+
 start:
 	testSimple()// Simple property assignment test
 

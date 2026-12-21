@@ -1,5 +1,17 @@
 // Spec Section: 5.3 - Unary Operators
 // Tests: Unary minus and logical not operators
+// Expected output:
+//   Unary minus integer: -42
+//   Negated positive: -100
+//   Double negation: 50
+//   Unary minus number: -3.14
+//   Negated number: -2.5
+//   not true: false
+//   not false: true
+//   not flag: false
+//   not (not true): true
+//   Active is false (not active is true)
+//   Unary operators test completed
 
 start:
 	// Test 1: Unary minus on integer literal

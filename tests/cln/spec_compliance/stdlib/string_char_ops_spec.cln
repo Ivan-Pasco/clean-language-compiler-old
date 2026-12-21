@@ -1,6 +1,11 @@
 // Spec Section: 6.1 - String Operations
 // Tests: Character-level string operations
 // Requirement: charAt and charCodeAt functions
+// Expected output:
+//   First character: H
+//   W-O-R: W-o-r
+//   Last character: !
+//   String char ops tests completed
 
 start:
 	// Test case 1: Get character at index

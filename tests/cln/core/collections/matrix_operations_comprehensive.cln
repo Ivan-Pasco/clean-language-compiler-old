@@ -1,3 +1,8 @@
+// Expected output:
+//   Matrix operations test completed
+//   Element access: 2
+//   Matrix dimensions: 2x2
+
 start:
 	// Matrix literal creation
 	matrix<integer> mat1 = [[1, 2], [3, 4]]

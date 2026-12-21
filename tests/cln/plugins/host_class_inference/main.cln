@@ -2,6 +2,8 @@
 // failed with BRIDGE-HOST-MISMATCH when the only reachable bridge is
 // browser-restricted. With --target=auto (the new default) the compiler
 // infers host_class from the reachable bridge calls.
+// Expected output:
+// Expected compile: success
 
 external:
 	integer _ui_observe_visible(string selector, string css_class)

@@ -1,3 +1,13 @@
+// Expected output:
+//   Started async fetch for data1
+//   Scheduled async fetch for data2
+//   Background tasks initiated
+//   Data2 result:
+//   Data from https://api.example.com/data2
+//   Async keywords test completed successfully!
+//   LOG:
+//   System started
+
 start:
 
 	// Test start keyword for async execution

@@ -1,4 +1,6 @@
 // Fixed: was an endpoints: block with no plugins: declaration, spec requires the owning plugin declared in the program file (foundation/docs/specification 1.0/22-plugin-system.md, "Example: HTTP Endpoints Plugin")
+// Expected output:
+// Expected compile: success
 libraries: server
 
 start:

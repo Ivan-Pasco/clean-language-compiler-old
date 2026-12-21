@@ -2,6 +2,8 @@
 // Grammar: pairs<K,V> type, key-value insertion and lookup
 // Status: KNOWN INCOMPLETE — pairs type operations not fully implemented
 // Purpose: Verify pairs type declaration and usage syntax
+// Expected output:
+//   95
 
 start:
 	pairs<string, integer> scores = {}

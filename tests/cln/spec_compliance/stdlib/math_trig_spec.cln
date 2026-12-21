@@ -1,5 +1,15 @@
 // Spec Section: 14.1.2 - Math Trigonometric Functions
 // Tests: Trigonometric functions from math module
+// Expected output:
+//   math.sin(0.0) = 0
+//   math.cos(0.0) = 1
+//   math.tan(0.0) = 0
+//   math.sin(pi/2) = 1
+//   math.cos(pi/2) = 0.00000000000000006123233995736766
+//   math.sin(pi) = 0.00000000000000012246467991473532
+//   math.cos(pi) = -1
+//   sin^2(1) + cos^2(1) = 1
+//   Math trig functions test completed
 
 start:
 	// Test 1: math.sin

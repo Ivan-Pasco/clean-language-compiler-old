@@ -1,3 +1,16 @@
+// Expected output:
+//   Generic is 5 years old
+//   Buddy is a Golden Retriever, 3 years old
+//   Dog name: Buddy
+//   Dog age: 3
+//   Dog breed: Golden Retriever
+//   Dog basic description: Buddy is 3 years old
+//   Whiskers is an indoor cat
+//   Shadow is an outdoor cat
+//   Cat name: Whiskers
+//   Cat age: 2
+//   Base constructor tests completed
+
 start:
 	// Test 1: Create parent class instance
 	Animal animal = Animal("Generic", 5)

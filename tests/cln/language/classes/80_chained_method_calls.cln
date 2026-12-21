@@ -1,6 +1,12 @@
 // Fixed: a `functions:` / `class` declaration was glued to the end of the
 // previous statement line; grammar.ebnf requires each top-level item on its
 // own line (rejected since compiler 0.33.160, #19).
+// Expected output:
+//   === Testing Chained Method Calls ===
+//   math.sqrt(16.0) +.toString() = 4
+//   math.abs(-16.0) +.toString() = 16
+//   math.max(16.0, 10.0) +.toString() = 16
+//   math.min(math.sqrt(25.0) +, 16.0).toString() = 5
 start:
 	testChainedMethodCalls()
 

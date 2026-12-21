@@ -1,3 +1,10 @@
+// Expected output:
+//   Hello, World
+//   Hello, Alice
+//   Power result 1: 10
+//   Power result 2: 7
+//   Default parameters test completed successfully
+
 start:
 	testDefaultParameters()
 	print("Default parameters test completed successfully")// Default parameters working test - simplified version

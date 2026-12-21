@@ -1,5 +1,16 @@
 // Spec Section: 14.2.2 - String Concatenation
 // Tests: String concatenation using + operator
+// Expected output:
+//   Basic concat: HelloWorld
+//   With space: Hello World
+//   Multiple: ABCD
+//   Hello, Alice!
+//   Clean Language is great
+//   The number is: 42
+//   Flag value: true
+//   With empty: Text
+//   Path: /home/alice/document.txt
+//   String concatenation test completed
 
 start:
 	// Test 1: Basic string concatenation

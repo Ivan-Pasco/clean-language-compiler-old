@@ -1,3 +1,12 @@
+// Expected output:
+//   Method Style QA Test
+//   Age as text:
+//   25
+//   Text length:
+//   5
+//   Simple method-style test completed
+//   Test completed
+
 start:
 
 	print("Method Style QA Test")

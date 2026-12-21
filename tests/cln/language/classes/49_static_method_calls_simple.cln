@@ -1,3 +1,12 @@
+// Expected output:
+//   Static Method Calls QA Test
+//   math.max(5.0, 3.0):
+//   5
+//   math.abs(-42.5):
+//   42.5
+//   Static method calls test completed successfully!
+//   Test completed
+
 start:
 
 	print("Static Method Calls QA Test")

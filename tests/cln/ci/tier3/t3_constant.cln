@@ -1,6 +1,8 @@
 // CI Tier 3 | t3_constant
 // Grammar: constant declaration (integer type with fixed value)
 // Purpose: Verify a compile-time constant can be declared and used
+// Expected output:
+//   100
 
 start:
 	integer MAX = 100

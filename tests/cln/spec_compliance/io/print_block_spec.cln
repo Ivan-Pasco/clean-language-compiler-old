@@ -1,6 +1,17 @@
 // Spec Section: 6.1 - Standard Library (Input/Output)
 // Tests: print with apply block
 // Requirement: print: block outputs multiple lines
+// Expected output:
+//   First line
+//   Second line
+//   Third line
+//   Header
+//   Count: 5
+//   Footer
+//   Circle calculations:
+//   Radius: 10
+//   Area: 314.159
+//   Print block tests completed
 
 start:
 	// Test case 1: Basic print block

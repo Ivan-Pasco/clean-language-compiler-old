@@ -1,5 +1,13 @@
 // Updated: convergence decision 02-types-functions-modules 2.5 (automatic return
 // was removed; each function writes `return`).
+// Expected output:
+//   Add one result: 6
+//   Hello, Clean Language
+//   Circle area: 78.53975
+//   Is positive: false
+//   Number: 42
+//   Product: 42
+//   Automatic return test completed successfully
 start:
 	testAutomaticReturn()
 	print("Automatic return test completed successfully")// Spec Section: 6.5 - Return Types

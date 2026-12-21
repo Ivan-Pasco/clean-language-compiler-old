@@ -1,4 +1,6 @@
 // Test type precision modifiers
+// Expected output:
+//   Type precision test completed
 
 start:
 	print("Type precision test completed")

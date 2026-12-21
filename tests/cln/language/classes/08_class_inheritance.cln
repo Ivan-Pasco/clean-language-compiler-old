@@ -1,3 +1,9 @@
+// Expected output:
+//   Class inheritance test successful!
+//   Animal: Fluffy, Age: 5
+//   Dog: Rex, Breed: Labrador
+//   Dog says: Woof!
+
 start:
 	Animal animal = Animal("Fluffy", 5)
 	Dog dog = Dog("Rex", 3, "Labrador")

@@ -1,5 +1,29 @@
 // Test 77: Comprehensive String Module Operations
 // Tests all string functions: length, concat, contains, split, case operations, trim, replace, etc.
+// Expected output:
+//   Original: '  Hello, World!  '
+//   Length: 17
+//   Trimmed: 'Hello, World!'
+//   Uppercase: HELLO, WORLD!
+//   Lowercase: hello, world!
+//   Concatenated: Hello, World!
+//   Substring(0, 5): Hello
+//   Contains 'World': true
+//   Index of 'World': 7
+//   Last index of 'l': 10
+//   Starts with 'Hello': true
+//   Ends with '!': true
+//   Replace first: Hi Hi World
+//   Replace all: Hi Hi World
+//   Split result: 4 items
+//   Joined: apple | banana | orange | grape
+//   First character: C
+//   Character code: 67
+//   Is empty '': true
+//   Is blank '   ': true
+//   Is empty 'text': false
+//   Padded number: '00042'
+//   Right padded name: 'Alice     '
 
 start:
 	// Basic string operations

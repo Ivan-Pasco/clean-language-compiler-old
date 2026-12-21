@@ -1,6 +1,13 @@
 // Spec Section: 6.1 - String Operations
 // Tests: String validation operations
 // Requirement: isEmpty and isBlank functions
+// Expected output:
+//   Empty string isEmpty: true
+//   Non-empty isEmpty: false
+//   Whitespace isBlank: true
+//   Content isBlank: false
+//   Empty isBlank: true
+//   String validation tests completed
 
 start:
 	// Test case 1: Check empty string

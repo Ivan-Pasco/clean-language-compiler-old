@@ -1,7 +1,9 @@
 // Test: spec_compliance/types/pairs_basic_spec
 // Grammar: pairs_type, pairs_literal, pair_element
 // Semantic: SEM001 — pairs key must be string, value must match declared type
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Pairs created
+//   Pairs basic test completed
 
 start:
 	pairs<string, integer> ages = {alice: 25, bob: 30}

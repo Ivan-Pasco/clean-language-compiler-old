@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_function_string_return
 // Grammar: function returning string, string concatenation in return
 // Purpose: Verify a function can build and return a string
+// Expected output:
+//   hello world
 
 start:
 	print(greet("world"))

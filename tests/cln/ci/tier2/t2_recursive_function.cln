@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_recursive_function
 // Grammar: recursive function call, base case with if
 // Purpose: Verify recursion works correctly (factorial of 5)
+// Expected output:
+//   120
 
 start:
 	print(factorial(5).toString())

@@ -1,3 +1,6 @@
+// Expected output:
+//
+
 start:
 	test()// Test matrix literals - simple version
 

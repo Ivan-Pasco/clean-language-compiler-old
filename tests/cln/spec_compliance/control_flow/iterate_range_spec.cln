@@ -1,6 +1,42 @@
 // Spec Section: 9.2 - Loops (iterate)
 // Spec Section: 9.2.1 - Range-based Loops
 // Tests: iterate with ranges using 'to' keyword
+// Expected output:
+//   Range 1 to 5:
+//   1
+//   2
+//   3
+//   4
+//   5
+//   Range 0 to 3:
+//   0
+//   1
+//   2
+//   3
+//   Accumulating values:
+//   1
+//   3
+//   6
+//   10
+//   15
+//   Even numbers in range 1 to 10:
+//   2
+//   4
+//   6
+//   8
+//   10
+//   Sum of 1 to 5: 15
+//   Multiplication table (1-3):
+//   1 x 1 = 1
+//   1 x 2 = 2
+//   1 x 3 = 3
+//   2 x 1 = 2
+//   2 x 2 = 4
+//   2 x 3 = 6
+//   3 x 1 = 3
+//   3 x 2 = 6
+//   3 x 3 = 9
+//   Range iteration tests completed
 
 start:
 	// Test 1: Basic range iteration (ascending)

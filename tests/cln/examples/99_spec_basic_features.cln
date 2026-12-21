@@ -1,3 +1,28 @@
+// Expected output:
+//   === Clean Language Basic Specification Test ===
+//   1. Basic Types:
+//   Integer: 42
+//   String: Clean Language
+//   Boolean: true
+//   Number: 3.14
+//   2. Function Calls:
+//   Message: Hello World
+//   Prefixed: PREFIX: Test
+//   [MSG] Void function call
+//   3. Built-in Methods:
+//   Upper: CLEAN LANGUAGE
+//   Lower: clean language
+//   Length: 14
+//   4. Math Operations:
+//   10 + 5 = 15
+//   10 - 5 = 5
+//   10 * 5 = 50
+//   5. String Operations:
+//   Combined: Clean Language
+//   6. Namespace Functions:
+//   math.abs(-15) = 15
+//   === Basic Specification Test Completed ===
+
 start:
 	print("=== Clean Language Basic Specification Test ===")
 

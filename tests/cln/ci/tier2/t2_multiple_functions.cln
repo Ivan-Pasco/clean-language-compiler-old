@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_multiple_functions
 // Grammar: multiple function declarations, cross-function calls
 // Purpose: Verify multiple functions can be declared and call each other
+// Expected output:
+//   25
 
 start:
 	print(sumOfSquares(3, 4).toString())

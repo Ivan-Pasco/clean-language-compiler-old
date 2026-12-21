@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_function_params
 // Grammar: function with multiple parameters of different types
 // Purpose: Verify functions receive and use parameters correctly
+// Expected output:
+//   x=42
 
 start:
 	print(label("x", 42))

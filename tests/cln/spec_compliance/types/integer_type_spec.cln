@@ -1,7 +1,26 @@
 // Test: spec_compliance/types/integer_type_spec
 // Grammar: core_type, integer_literal, decimal_integer
 // Semantic: SEM001 — integer variables only accept integer-compatible values
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Zero: 0
+//   Positive: 42
+//   Negative: -17
+//   10 + 5 = 15
+//   10 - 5 = 5
+//   5 - 10 = -5
+//   10 * 5 = 50
+//   10 / 5 = 2
+//   17 % 5 = 2
+//   10 == 5: false
+//   10 != 5: true
+//   10 < 5: false
+//   10 > 5: true
+//   10 <= 5: false
+//   10 >= 5: true
+//   Max int: 2147483647
+//   Max - 1: 2147483646
+//   3 * 4 + 5 = 17
+//   Integer type test completed
 
 start:
 	// Test 1: Integer declaration and initialization

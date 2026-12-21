@@ -1,5 +1,18 @@
 // Spec Section: 5.1 - Operator Precedence
 // Tests: Operator precedence from highest to lowest
+// Expected output:
+//   2 + 3 * 4 = 14
+//   20 - 12 / 4 = 17
+//   (2 + 3) * 4 = 20
+//   20 / 4 * 2 = 10
+//   10 - 5 + 3 = 8
+//   5 + 3 > 6: true
+//   10 - 2 == 8: true
+//   5 > 3 and 10 > 8: true
+//   5 < 3 or 10 > 8: true
+//   (10 + 5) * 2 - 8 / 4 = 28
+//   ((2 + 3) * (4 - 1)) + 5 = 20
+//   Operator precedence test completed
 
 start:
 	// Test 1: Multiplication before addition

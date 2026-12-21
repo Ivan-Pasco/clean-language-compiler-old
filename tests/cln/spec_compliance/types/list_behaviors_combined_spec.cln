@@ -1,7 +1,15 @@
 // Test: spec_compliance/types/list_behaviors_combined_spec
 // Grammar: list_behavior, list_type
 // Semantic: SEM001 — combined list behavior modes (line-unique, pile-unique) accepted
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Line-unique size (should be 3): 3
+//   First item removed (FIFO, should be 1): 1
+//   Pile-unique size (should be 3): 3
+//   Top item removed (LIFO, should be cherry): cherry
+//   After switch to pile, top (should be 30): 30
+//   Contains 100: true
+//   Contains 300: false
+//   Combined list behaviors tests completed
 
 start:
 	// Test 1: Line-unique behavior (FIFO queue with no duplicates)

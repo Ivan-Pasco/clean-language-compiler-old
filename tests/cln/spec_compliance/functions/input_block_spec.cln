@@ -1,3 +1,10 @@
+// Expected output:
+//   Calculate result: 30
+//   Multiply result: 30
+//   Formatted message: Hello Alice, you are 25 years old
+//   Input block syntax is planned for future implementation
+//   Input block tests completed (using regular parameters)
+
 start:
 	// Test with regular parameters (working)
 	integer sum = calculate(10, 20)

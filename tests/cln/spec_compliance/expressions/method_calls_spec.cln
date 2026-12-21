@@ -1,5 +1,15 @@
 // Spec Section: 5.1 - Method Calls
 // Tests: Method call syntax with parentheses
+// Expected output:
+//   Integer toString: 42
+//   Number toString: 3.14159
+//   Boolean true toString: true
+//   Boolean false toString: false
+//   (5 + 3).toString(): 8
+//   Value is: 100
+//   x=10 y=20
+//   Negative toString: -25
+//   Method calls test completed
 
 start:
 	// Test 1: toString() on integer

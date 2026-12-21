@@ -1,7 +1,21 @@
 // Test: spec_compliance/types/number_type_spec
 // Grammar: core_type, float_literal, number_literal
 // Semantic: SEM001 — number variables accept float-compatible values
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Zero: 0
+//   Pi: 3.14159
+//   Negative: -2.5
+//   10.5 + 5.25 = 15.75
+//   10.5 - 5.25 = 5.25
+//   10.5 * 5.25 = 55.125
+//   10.5 / 5.25 = 2
+//   3.14 < 2.71: false
+//   3.14 > 2.71: true
+//   3.14 == 2.71: false
+//   10 + 2.5 = 12.5
+//   0.001 + 0.0001 = 0.0011
+//   Circle area (r=5): 78.53975
+//   Number type test completed
 
 start:
 	// Test 1: Number declaration and initialization

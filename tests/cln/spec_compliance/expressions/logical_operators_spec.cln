@@ -1,5 +1,21 @@
 // Spec Section: 5.5 - Logical Operators
 // Tests: and, or operators
+// Expected output:
+//   true and true: true
+//   true and false: false
+//   false and true: false
+//   false and false: false
+//   true or true: true
+//   true or false: true
+//   false or true: true
+//   false or false: false
+//   true and true or false: true
+//   false or true and true: true
+//   (10 > 5) and (5 > 0): true
+//   (10 < 5) or (5 > 0): true
+//   Score 85 is passing (60-100): true
+//   Age 25 is eligible (18-65): true
+//   Logical operators test completed
 
 start:
 	boolean t = true

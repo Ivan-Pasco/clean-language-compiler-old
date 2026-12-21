@@ -1,3 +1,17 @@
+// Expected output:
+//   Working while data loads...
+//   Fetching data from: https://api.example.com/data
+//   Received: Data from https://api.example.com/data
+//   Processing other tasks...
+//   Fetching data from: https://api.example.com/user
+//   User data: Data from https://api.example.com/user
+//   Fetching data from: https://api.example.com/posts
+//   Posts data: Data from https://api.example.com/posts
+//   Syncing cache...
+//   Cache sync complete
+//   Async operations complete
+//   Logged: user_login
+
 start:
 	// Test basic async with start/later pattern
 	later string data = start fetchData("https://api.example.com/data")

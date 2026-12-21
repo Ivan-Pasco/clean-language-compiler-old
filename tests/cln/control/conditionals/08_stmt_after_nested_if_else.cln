@@ -19,6 +19,9 @@
 // Expected output (one line per printl):
 //   inner-a
 //   AFTER
+// Expected output:
+//   inner-a
+//   AFTER
 
 start:
 	if true

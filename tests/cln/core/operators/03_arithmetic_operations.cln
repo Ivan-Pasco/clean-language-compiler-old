@@ -2,6 +2,13 @@
 // Grammar: additive_op, power_op, expression
 // Semantic: SEM001 — arithmetic operator result type matches operand types
 // Tests: Addition, subtraction, multiplication, division, modulo, exponentiation
+// Expected output:
+//   13
+//   7
+//   30
+//   3
+//   1
+//   1000
 
 start:
 	integer a = 10

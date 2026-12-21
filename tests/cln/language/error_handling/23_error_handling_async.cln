@@ -1,3 +1,7 @@
+// Expected output:
+//   Processed: test
+//   Processing error
+
 start:
 	string result1 = processDataAsync("test")
 	print(result1)

@@ -1,6 +1,8 @@
 // Spec Section: 6.1 - Standard Library (Input/Output)
 // Tests: input.yesNo() function for boolean input
 // Requirement: Yes/No input with boolean result
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic yes/no input

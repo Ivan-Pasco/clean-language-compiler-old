@@ -1,6 +1,12 @@
 // CI Tier 2 | t2_while_loop
 // Grammar: while loop, counter increment
 // Purpose: Verify while loop executes body exactly N times
+// Expected output:
+//   0
+//   1
+//   2
+//   3
+//   4
 
 start:
 	integer i = 0

@@ -2,6 +2,8 @@
 // Grammar: class methods in functions: block, method call via dot notation
 // Purpose: Verify class methods can be called on an instance
 // Note: start: must appear before class definitions per compiler section ordering rules
+// Expected output:
+//   3
 
 start:
 	Counter c = Counter()

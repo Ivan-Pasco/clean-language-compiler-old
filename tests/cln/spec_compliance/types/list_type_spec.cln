@@ -1,7 +1,19 @@
 // Test: spec_compliance/types/list_type_spec
 // Grammar: list_type, list_element, list_literal
 // Semantic: SEM001 — list element type must match declared type parameter
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Empty list created
+//   Integer list length: 5
+//   String list length: 3
+//   Boolean list length: 4
+//   Number list length: 3
+//   Single element length: 1
+//   Elements: 10, 20, 30
+//   Iterating:
+//     Item: 5
+//     Item: 10
+//     Item: 15
+//   List type test completed
 //
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,

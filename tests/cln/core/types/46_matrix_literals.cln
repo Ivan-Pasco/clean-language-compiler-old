@@ -1,3 +1,6 @@
+// Expected output:
+//
+
 start:
 	testMatrixLiterals()// Test matrix literals
 

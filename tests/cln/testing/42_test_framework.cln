@@ -1,3 +1,9 @@
+// Expected output:
+//   ✅ add function works correctly: add(2, 3) == 5 (PASS)
+//   ✅ positive number test: isPositive(10) == true (PASS)
+//   ✅ isPositive(0) == false (PASS)
+//   Test Results: 3 passed, 0 failed, 3 total
+
 start:
 	// Nothing needed here for tests// Test framework functionality
 

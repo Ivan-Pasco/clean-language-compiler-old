@@ -4,6 +4,26 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+// Expected output:
+//   Text length:
+//   11
+//   Age:
+//   25
+//    as number:
+//   25
+//    as boolean:
+//   true
+//   Safe volume:
+//   100
+//   Username exists:
+//   true
+//   Numbers empty:
+//   false
+//   Numbers not empty:
+//   true
+//   Cleaned input:
+//     Hello
+//   Method-style syntax test completed successfully!
 
 start:
 	// Test utility methods on values

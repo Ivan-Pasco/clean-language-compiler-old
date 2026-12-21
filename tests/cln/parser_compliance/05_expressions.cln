@@ -1,5 +1,7 @@
 // Parser Compliance Test - Expressions
 // This test verifies all expression types and operator precedence
+// Expected output:
+//   All expression types parsed successfully
 
 start:
 	// Arithmetic expressions

@@ -3,6 +3,11 @@
 // Grammar: always_block = "always" ":" NEWLINE INDENT expression+
 // Updated: convergence decision 02-types-functions-modules CON-09 (`always:` comes first)
 // Tests: class with always: invariant block; methods operate within the constraint
+// Expected output:
+//   Initial: 5
+//   After increment: 6
+//   After add 3: 9
+//   Always block test passed
 
 start:
 	// Test 1: Create a Counter — always: block declares value >= 0

@@ -1,3 +1,23 @@
+// Expected output:
+//   === Default Parameters Specification Test ===
+//   1. Basic Default Parameters:
+//   Hello, World!
+//   Hello, Alice!
+//   2. Multiple Default Parameters:
+//   >> Default
+//   >> Custom
+//   *** CUSTOM
+//   3. Power Function with Default Exponent:
+//   5^2 = 25
+//   5^3 = 125
+//   4. Input Block with Defaults:
+//   Default area: 50
+//   5. Complex Default Processing:
+//   Processed: test, done
+//   Processed: test | done
+//   Processed: test | done
+//   Default parameters specification compliance test completed
+
 start:
 	print("=== Default Parameters Specification Test ===")
 

@@ -1,5 +1,10 @@
 // Spec Section: 2 - Lexical Structure
 // Tests: Matrix literals syntax
+// Expected output:
+//   2x2 matrix created
+//   3x3 matrix created
+//   Single row matrix created
+//   Matrix literals test completed
 
 start:
 	// Test 1: 2x2 matrix

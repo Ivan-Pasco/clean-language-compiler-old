@@ -1,5 +1,7 @@
 // Test: docs/banking
 // Purpose: fixture for doc-code sync tests — provides real symbols to validate against
+// Expected output:
+//   1250
 
 start:
 	BankAccount acc = BankAccount("Alice", 1000.0)

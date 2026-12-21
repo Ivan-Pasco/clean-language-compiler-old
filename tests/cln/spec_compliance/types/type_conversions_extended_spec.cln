@@ -1,7 +1,21 @@
 // Test: spec_compliance/types/type_conversions_extended_spec
 // Grammar: method_call, type_
 // Semantic: SEM001 — toInteger/toNumber/toString conversions must match declared return type
-// Expected output: (see inline comments per test)
+// Expected output:
+//   String to integer: 42
+//   String to number: 3.14
+//   Integer to number: 100
+//   Number to integer (truncated): 9
+//   True as string: true
+//   False as string: false
+//   Positive: 123
+//   Negative: -456
+//   Zero: 0
+//   Pi: 3.14159
+//   Whole number: 5
+//   Original: 42
+//   After chain: 42
+//   Type conversions test completed
 
 start:
 	// Test 1: string.toInteger - string to integer conversion

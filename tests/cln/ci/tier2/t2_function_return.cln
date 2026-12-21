@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_function_return
 // Grammar: function returning integer, return statement
 // Purpose: Verify a function can return an integer value
+// Expected output:
+//   10
 
 start:
 	print(double(5).toString())

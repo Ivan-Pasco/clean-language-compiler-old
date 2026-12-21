@@ -3,6 +3,16 @@
 //
 // Updated: convergence decision 02 TYP-13 — `.toString()` and `+` on an `any`
 // are SEM023; the values (read into `any` variables first) are shown with `{placeholder}`s.
+// Expected output:
+//   Integer container: 42
+//   String container: hello
+//   Number container: 3.14
+//   Updated container: 100
+//   Age: 42
+//   Name: Alice
+//   Initial: 10
+//   After change: now a string
+//   Generic fields tests completed
 
 start:
 	// Test 1: Container with integer

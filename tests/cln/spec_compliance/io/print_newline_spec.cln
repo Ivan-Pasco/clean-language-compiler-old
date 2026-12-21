@@ -1,6 +1,16 @@
 // Spec Section: 6.1 - Standard Library (Input/Output)
 // Tests: print with newline (parentheses syntax)
 // Requirement: print() outputs with newline
+// Expected output:
+//   Line 1
+//   Line 2
+//   Line 3
+//   Sum: 30
+//   Integer: 42
+//   Number: 3.14
+//   Boolean: true
+//   String: test
+//   Print newline tests completed
 
 start:
 	// Test case 1: Basic print with newline

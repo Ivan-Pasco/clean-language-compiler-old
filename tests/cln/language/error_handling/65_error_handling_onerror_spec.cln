@@ -1,3 +1,20 @@
+// Expected output:
+//   === Error Handling onError Specification Test ===
+//   1. Basic onError with Default Value:
+//   10 / 2 = 5
+//   10 / 0 with onError = 0
+//   2. onError with Expression:
+//   Error result with expression = 0
+//   3. onError with String Operations:
+//   Valid file: File content for valid.txt
+//   Invalid file: File not available
+//   4. onError with Function Calls:
+//   Parse '123': 42
+//   Parse 'invalid' with fallback: 0
+//   5. Nested onError Handling:
+//   Nested onError result: 0
+//   Error handling onError specification compliance test completed
+
 start:
 	print("=== Error Handling onError Specification Test ===")
 

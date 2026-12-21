@@ -1,5 +1,8 @@
 // Spec Section: 2.1 - Lexical Structure (Comments)
 // Tests: Single-line and multi-line comments
+// Expected output:
+//   Result: 8
+//   Comments test completed
 
 // This is a single-line comment
 

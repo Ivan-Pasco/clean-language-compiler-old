@@ -1,3 +1,6 @@
+// Expected output:
+//   Animal
+
 start:
 	Animal a = Animal()
 	string name = a.getName()

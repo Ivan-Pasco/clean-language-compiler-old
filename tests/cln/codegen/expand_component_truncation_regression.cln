@@ -32,6 +32,8 @@
 //
 // Expected after fix: WASM body for `expand_block` contains a `Return`
 // instruction. The Rust counterpart is tests/test_expand_component_truncation.rs.
+// Expected output:
+// Expected compile: success
 
 external:
 	void _build_state_set(string key, string value)

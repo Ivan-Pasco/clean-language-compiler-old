@@ -1,5 +1,13 @@
 // Parser Compliance Test - Statements
 // This test verifies all statement types are properly parsed
+// Expected output:
+//   10
+//   Direct message
+//   10updatedtrue
+//   10
+//   With newline
+//   Print line
+//   Statement test completed
 
 start:
 	// Variable declarations (type-first)

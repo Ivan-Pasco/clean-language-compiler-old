@@ -1,3 +1,11 @@
+// Expected output:
+//   Total: 210
+//   Complex calculation: 108.89
+//   Multi-line product: 44
+//   Nested calculation: 710
+//   Combined string: Hello World from Clean Language
+//   Multi-line expressions test completed successfully
+
 start:
 	testMultilineExpressions()
 	print("Multi-line expressions test completed successfully")// Multi-line expressions comprehensive test

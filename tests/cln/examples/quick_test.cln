@@ -1,3 +1,6 @@
+// Expected output:
+//   Test complete
+
 start:
 	Point p = Point(5)
 	print("Test complete")// Quick test - minimal OOP features

@@ -4,6 +4,14 @@
 // a `public:` sub-section inside `functions:` exposes the listed functions
 // to importing modules (SEM005).
 // Note: Builtin namespaces (math, string, list) are always available.
+// Expected output:
+//   Sum result:
+//   30
+//   Formatted text:
+//   test
+//   This is a helper function
+//   Processed: test
+//   Import/export block syntax test completed successfully!
 
 start:
 

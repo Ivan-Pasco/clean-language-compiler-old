@@ -1,3 +1,6 @@
+// Expected output:
+//
+
 start:
 	simpleIfElse()
 	nestedIfElse()

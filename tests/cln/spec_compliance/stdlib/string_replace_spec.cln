@@ -1,6 +1,13 @@
 // Spec Section: 6.1 - String Operations
 // Tests: String replace method (instance method)
 // Requirement: .replace() string method
+// Expected output:
+//   hello clean
+//   xxbxx
+//   hello world
+//   hello
+//   &lt;div&gt;&amp;
+//   String replace tests completed
 
 start:
 	// Test case 1: Basic replace

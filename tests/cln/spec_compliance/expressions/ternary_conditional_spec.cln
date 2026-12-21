@@ -2,6 +2,16 @@
 // Tests: Inline conditional expressions (if-then-else expression)
 // Updated: convergence decision 01-core-syntax 1.7 — `if c then a else b` is
 // not an expression any more; each case is an `if` statement setting a variable.
+// Expected output:
+//   Max of 10, 20: 20
+//   Min of 10, 20: 10
+//   Is 10 positive: true
+//   Status: low
+//   Grade for 50: F
+//   Match result: found
+//   Bigger number: 3.14
+//   Result with ternary: 110
+//   Ternary conditional test completed
 
 start:
 	// Test 1: Basic ternary with integers

@@ -4,6 +4,20 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+// Expected output:
+//   After add length: 4
+//   Word count: 2
+//   First: 10
+//   Middle: 30
+//   Last: 50
+//   Modified element: 99
+//   First name: Alice
+//   Last name: Charlie
+//   Has 92: true
+//   Has 100: false
+//   Empty list isEmpty: true
+//   Non-empty isEmpty: false
+//   List operations test completed
 
 start:
 	// Test 1: list.add - adding elements

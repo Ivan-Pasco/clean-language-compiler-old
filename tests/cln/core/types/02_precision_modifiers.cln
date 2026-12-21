@@ -2,6 +2,12 @@
 // Category: core
 // Dependencies: none
 // Expected: PASS
+// Expected output:
+//   Precision modifiers test successful!
+//   Small: 42
+//   Medium: 1000
+//   Large: 100000
+//   Float: 3.140000104904175
 
 start:
 	// Test precision modifiers for integers

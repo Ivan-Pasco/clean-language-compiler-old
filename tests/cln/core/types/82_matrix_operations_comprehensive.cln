@@ -1,5 +1,17 @@
 // Test 82: Comprehensive Matrix Operations
 // Tests matrix creation, arithmetic, and advanced operations
+// Expected output:
+//   Matrix 1: [[1, 2], [3, 4]]
+//   Matrix 2: [[5, 6], [7, 8]]
+//   Matrix addition complete
+//   Matrix subtraction complete
+//   Matrix multiplication complete
+//   Scalar multiplication complete
+//   Matrix transpose complete
+//   Float matrix operations complete
+//   3x3 matrix operations complete
+//   Precision matrix created
+//   Empty matrix created
 
 start:
 	// Basic matrix creation

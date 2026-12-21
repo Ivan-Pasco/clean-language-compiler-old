@@ -3,6 +3,16 @@
 //
 // Updated: convergence decision 02 TYP-13 — `.toString()` and `+` on an `any`
 // are SEM023; the values are shown with `{placeholder}`s.
+// Expected output:
+//   Wrapped integer: 42
+//   Wrapped string: hello world
+//   Wrapped integer (was number): 314159
+//   Selected (true condition): 100
+//   Selected (false condition): no
+//   Element 0: 10
+//   Element 1: twenty
+//   Element 2: 30
+//   Generic return type tests completed
 
 start:
 	// Test 1: Generic return with integer

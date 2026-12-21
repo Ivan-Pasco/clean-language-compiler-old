@@ -1,6 +1,12 @@
 // BOOK: required-operator - Test cases for postfix ! assertion operator
 // The ! operator asserts that a value is not null and returns it
 // If the value is null, it will trap at runtime
+// Expected output:
+//   42
+//   Hello
+//   100
+//   15
+//   All required assertion tests completed
 
 start:
 	// Test 1: Required on non-null value (should pass)

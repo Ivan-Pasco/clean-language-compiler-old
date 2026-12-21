@@ -11,6 +11,8 @@
 // (tests/test_plugin_large_output.rs) reads the result bytes back and asserts
 // byte-for-byte equality with the expected pattern. Any null-byte corruption
 // at a page boundary causes that assertion to fail.
+// Expected output:
+// Expected compile: success
 
 functions:
 	string expand_block(string name, string attrs, string body)

@@ -1,3 +1,17 @@
+// Expected output:
+//   Default greet: Hello, World
+//   Custom greet: Hello, Alice
+//   5^2 (default exponent): 25
+//   5^3 (custom exponent): 125
+//   [INFO] System started
+//   [ERROR] Error occurred
+//   Price with 10% tax: 110
+//   Price with 20% tax: 120
+//   No prefix/suffix: 42
+//   With prefix: $42
+//   With prefix and suffix: $42 USD
+//   Default parameters tests completed
+
 start:
 	// Test 1: Using default value
 	string greeting1 = greet()

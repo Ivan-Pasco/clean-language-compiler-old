@@ -1,5 +1,29 @@
 // Test 76: Comprehensive Math Module Operations
 // Tests all math functions: sqrt, abs, max, min, trig functions, log functions, constants
+// Expected output:
+//   sqrt(16) = 4
+//   abs(-5.7) = 5.7
+//   abs(-42) = 42
+//   max(10.5, 7.2) = 10.5
+//   min(10.5, 7.2) = 7.2
+//   round(19.99567) = 20
+//   floor(19.99567) = 19
+//   ceil(19.99567) = 20
+//   trunc(19.99567) = 19
+//   sin(π/4) = 0.7071067811865475
+//   cos(π/4) = 0.7071067811865476
+//   tan(π/4) = 0.9999999999999999
+//   asin(0.5) = 0.5235987755982988
+//   acos(0.5) = 1.0471975511965976
+//   atan(1.0) = 0.7853981633974483
+//   ln(e) = 1
+//   log10(100) = 2
+//   log2(8) = 3
+//   exp(1) = 2.718281828459045
+//   exp2(3) = 8
+//   π = 3.141592653589793
+//   e = 2.718281828459045
+//   τ = 6.283185307179586
 
 start:
 	// Basic math operations

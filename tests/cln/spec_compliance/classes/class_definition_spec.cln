@@ -1,3 +1,15 @@
+// Expected output:
+//   Point created
+//   X: 10
+//   Y: 20
+//   Rectangle created
+//   Width: 5
+//   Height: 10
+//   Area: 50
+//   P1: (0, 0)
+//   P2: (100, 200)
+//   Class definition test completed
+
 start:
 	// Test 1: Create Point instance
 	Point p = Point(10, 20)

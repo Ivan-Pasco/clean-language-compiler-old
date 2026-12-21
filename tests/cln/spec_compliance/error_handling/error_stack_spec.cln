@@ -1,3 +1,10 @@
+// Expected output:
+//   Call chain result: 999
+//   Process positive: 20
+//   Process zero: 0
+//   Recovered value: 10
+//   Error stack tests completed
+
 start:
 	// Test case 1: Error propagation through call chain
 	integer chainResult = safeCallChain()

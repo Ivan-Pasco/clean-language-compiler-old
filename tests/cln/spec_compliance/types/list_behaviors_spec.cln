@@ -1,7 +1,11 @@
 // Test: spec_compliance/types/list_behaviors_spec
 // Grammar: list_behavior, list_type
 // Semantic: SEM001 — list behavior modifier (.line/.pile/.unique) must be assigned to list variable
-// Expected output: (see inline comments per test)
+// Expected output:
+//   FIFO queue first element: 1
+//   LIFO stack top element: 30
+//   Unique set size (should be 2): 2
+//   List behaviors test completed
 
 start:
 	// Test 1: Line behavior (FIFO queue)

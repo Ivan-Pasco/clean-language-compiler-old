@@ -1,3 +1,8 @@
+// Expected output:
+//   8
+//   Hello, World!
+//   true
+
 start:
 	integer result = add(5, 3)
 	string greeting = greet("World")

@@ -1,3 +1,12 @@
+// Expected output:
+//   Local value: 100
+//   Parameter * 2: 50
+//   Shadow test result: 60
+//   Local x after modification: 6
+//   Nested scope result: 30
+//   Multiple calls: a=20 b=40
+//   Function scope test completed
+
 start:
 	// Test 1: Local variable in function
 	integer result1 = getLocalValue()

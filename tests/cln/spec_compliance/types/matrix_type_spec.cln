@@ -1,7 +1,11 @@
 // Test: spec_compliance/types/matrix_type_spec
 // Grammar: matrix_type, matrix_literal, matrix_row
 // Semantic: SEM001 — matrix element type must match declared type parameter
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Integer matrix: created
+//   Number matrix: created
+//   Matrix element access: 1
+//   Matrix type test completed
 
 start:
 	// Test 1: Integer matrix

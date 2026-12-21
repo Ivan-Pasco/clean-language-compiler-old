@@ -2,6 +2,16 @@
 // Spec Section: 5.2.1 - Range Iteration
 // Spec Section: 5.2.2 - Collection Iteration
 // Tests: iterate loops with ranges and list collections
+// Expected output:
+//   0
+//   1
+//   2
+//   3
+//   1
+//   2
+//   3
+//   4
+//   5
 
 start:
 	list<integer> numbers = [1, 2, 3, 4, 5]

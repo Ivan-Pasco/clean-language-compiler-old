@@ -1,3 +1,11 @@
+// Expected output:
+//   Console input functionality test
+//   Note: Full input functionality requires runtime implementation
+//   Hello, TestUser!
+//   You are 25 years old.
+//   You confirmed the action.
+//   Console input test completed successfully
+
 start:
 	testConsoleInput()
 	print("Console input test completed successfully")// Console input simple test - demonstrates basic input functionality

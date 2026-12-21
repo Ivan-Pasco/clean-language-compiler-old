@@ -1,3 +1,7 @@
+// Expected output:
+//   392.4248960000001
+//   -63.74400000000001
+
 start:
 	integer i = 0
 	number y = 100.0

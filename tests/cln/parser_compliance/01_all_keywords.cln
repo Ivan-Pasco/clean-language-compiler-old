@@ -1,6 +1,11 @@
 // Note: constant, private, tests, import, later, background blocks not implemented
 // This test focuses on keywords that are currently supported by the parser// Parser Compliance Test - All Keywords
 // This test verifies that all Clean Language keywords are properly recognized
+// Expected output:
+//   condition true
+//   1
+//   2
+//   3
 
 start:
 	// Variable declarations with all core types

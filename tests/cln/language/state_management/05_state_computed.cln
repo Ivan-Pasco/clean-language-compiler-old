@@ -1,5 +1,11 @@
 // Test computed state properties
 // Computed properties derive their value from other state on every read
+// Expected output:
+//   Width: 10
+//   Height: 5
+//   Area: 50
+//   After width change:
+//   Area: 100
 
 start:
 	print("Width: " + width.toString())

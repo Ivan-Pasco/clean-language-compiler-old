@@ -1,3 +1,12 @@
+// Expected output:
+//   Testing multiline expressions edge cases
+//   Complex calculation result: 0
+//   Complex logical result: false
+//   Complex string result: Hello from Clean
+//   Inline multiline result: 65
+//   Method chain result: TEST
+//   Multiline expressions edge cases test completed
+
 start:
 	print("Testing multiline expressions edge cases")
 

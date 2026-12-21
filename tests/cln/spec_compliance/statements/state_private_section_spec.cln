@@ -6,6 +6,11 @@
 // Visibility model (2026-06-25): state declarations are PRIVATE by default;
 // a `public:` sub-section inside `state:` exposes the declarations to
 // importing modules (SEM005).
+// Expected output:
+//   Score: 0
+//   After +10: 10
+//   After +5: 15
+//   State public section test passed
 
 start:
 	print("Score: " + score.toString())

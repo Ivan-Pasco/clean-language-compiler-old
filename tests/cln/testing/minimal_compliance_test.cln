@@ -1,3 +1,6 @@
+// Expected output:
+//   Test complete
+
 start:
 	Point p = Point(3, 4)
 	integer value = p.getX()

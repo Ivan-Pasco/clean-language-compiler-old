@@ -1,6 +1,13 @@
 // Spec Section: 3.4 - Statements
 // Tests: Variable declaration without initialization
 // Requirement: Variables can be declared without initial value
+// Expected output:
+//   Integer x: 10
+//   String name: Alice
+//   Number pi: 3.14159
+//   Boolean flag: true
+//   Sum c: 3
+//   Uninitialized declaration tests completed
 
 start:
 	// Test case 1: Declare then assign integer

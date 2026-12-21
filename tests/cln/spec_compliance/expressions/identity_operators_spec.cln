@@ -1,5 +1,15 @@
 // Spec Section: 4.3 - Comparison Operators
 // Tests: Identity operators `is` and `not`
+// Expected output:
+//   10 is 10: true
+//   5 is 15: false
+//   10 not 20: true
+//   7 not 7: false
+//   hello is hello: true
+//   true is true: true
+//   true not false: true
+//   Values match with is operator
+//   Identity operators tests completed
 
 start:
 	// Test 1: is operator with equal integers

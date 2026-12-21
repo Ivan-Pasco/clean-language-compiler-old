@@ -1,3 +1,15 @@
+// Expected output:
+//   Starting memory management test
+//   Created Object1 with value 42
+//   Object1 name: Object1
+//   Object1 value: 42
+//   Created Object2 with value 100
+//   Object2 name: Object2
+//   Object2 value: 100
+//   Created list with 2 objects
+//   String result: Line 0; Line 1; Line 2; Line 3; Line 4; Line 5;
+//   Memory management test complete
+
 start:
 	print("Starting memory management test")
 

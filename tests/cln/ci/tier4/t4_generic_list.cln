@@ -2,6 +2,11 @@
 // Grammar: list<integer> generic type parameter, .add(), iterate over list
 // Status: KNOWN INCOMPLETE — iterate over list items not fully supported
 // Purpose: Verify generic list iteration syntax
+// Expected output:
+//   1
+//   2
+//   3
+//   4
 
 start:
 	list<integer> nums = [1, 2, 3]

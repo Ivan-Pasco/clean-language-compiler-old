@@ -2,6 +2,9 @@
 // Spec Section: 5.1.1 - If Syntax
 // Spec Section: 5.1.2 - Else Syntax
 // Tests: If/else statements with nested conditions
+// Expected output:
+//   x is greater than y
+//   Both positive
 
 start:
 	integer x = 10

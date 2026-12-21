@@ -1,5 +1,10 @@
 // Spec Section: 7 - Standard Library
 // Tests: list.join() - combine array elements into string
+// Expected output:
+//   Fruits: apple, banana, cherry
+//   Dashed: Clean-Language-Compiler
+//   Sentence: Hello World from Clean
+//   list.join test completed
 
 start:
 	// Test 1: Join with comma

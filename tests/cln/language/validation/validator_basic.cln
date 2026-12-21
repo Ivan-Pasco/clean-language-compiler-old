@@ -2,6 +2,11 @@
 // Tests the validator: a `validator` block and its ValidationResult.
 // Updated: convergence decision 04 VAL-04, VAL-05 — the validator.* handle
 //   functions were removed; results are ValidationResult objects.
+// Expected output:
+//   ok result works correctly
+//   error result works correctly
+//   errors name their field - correct
+//   Validator basic tests complete
 
 start:
 	// Test 1: a valid input gives an ok result

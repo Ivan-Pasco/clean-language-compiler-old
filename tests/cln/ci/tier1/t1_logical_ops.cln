@@ -1,6 +1,10 @@
 // CI Tier 1 | t1_logical_ops
 // Grammar: logical operators (and, or, not) on boolean expressions
 // Purpose: Verify boolean logical operators
+// Expected output:
+//   false
+//   true
+//   false
 
 start:
 	boolean t = true

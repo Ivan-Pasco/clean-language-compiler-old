@@ -2,6 +2,7 @@
 // Semantic: helper module of the class-namespace pins (IMPORT005, decision MOD-17)
 // Fixed in: compiler 0.33.241
 // Expected output:
+// Expected compile: success
 
 class Row
 	public:

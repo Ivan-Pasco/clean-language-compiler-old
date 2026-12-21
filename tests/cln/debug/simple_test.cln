@@ -1,3 +1,6 @@
+// Expected output:
+//   hello
+
 start:
 	string result = first()
 	print(result)

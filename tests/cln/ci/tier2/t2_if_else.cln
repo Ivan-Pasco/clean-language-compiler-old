@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_if_else
 // Grammar: if/else conditional, boolean condition
 // Purpose: Verify if/else branching selects the correct path
+// Expected output:
+//   big
 
 start:
 	integer x = 7

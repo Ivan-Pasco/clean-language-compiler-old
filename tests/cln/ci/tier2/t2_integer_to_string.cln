@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_integer_to_string
 // Grammar: .toString() method on integer type
 // Purpose: Verify integer-to-string type conversion
+// Expected output:
+//   99
 
 start:
 	integer n = 99

@@ -4,6 +4,17 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+// Expected output:
+//   Test 1: List created
+//   List length: 5
+//   First element: 1
+//   Third element: 3
+//   Names count: 3
+//   Flags count: 3
+//   Decimals count: 3
+//   Empty list length: 0
+//   Single element length: 1
+//   List functions test completed
 
 start:
 	// Test 1: List literal creation

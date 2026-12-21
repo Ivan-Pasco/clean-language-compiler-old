@@ -1,7 +1,20 @@
 // Test: spec_compliance/types/integer_precision_spec
 // Grammar: sized_type, size_specifier, core_type
 // Semantic: SEM001 — sized integer literals must fit declared precision
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Standard integer: 2147483647
+//   8-bit integer: 127
+//   8-bit negative: -128
+//   16-bit integer: 32767
+//   16-bit negative: -32768
+//   32-bit integer: 2147483647
+//   64-bit integer: 9223372036854775807
+//   8-bit unsigned: 255
+//   16-bit unsigned: 65535
+//   32-bit unsigned: 4294967295
+//   8-bit sum: 30
+//   16-bit sum: 300
+//   Integer precision test completed
 
 start:
 	// Test 1: Standard 32-bit integer

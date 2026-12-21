@@ -3,6 +3,23 @@
 // Spec Section: 2.7 - Type Conversions (.toString)
 // Tests: Integer and number types with arithmetic operations
 // Note: Clean Language doesn't support precision modifiers
+// Expected output:
+//   Integer tests:
+//   Small: 127
+//   Medium: 32767
+//   Standard: 2147483647
+//   Large: 1000000000
+//   Division results:
+//   Result 1: 2147
+//   Result 2: 1000
+//   Number tests:
+//   Small float: 3.14
+//   Medium float: 123.456789
+//   Large float: 1234567.89
+//   Float calculations:
+//   Division result: 1234.5678899999998
+//   Multiplication result: 387.65431746
+//   Mixed arithmetic: 130.14
 
 start:
 	// Test basic integer types

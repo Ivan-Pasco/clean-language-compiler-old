@@ -1,3 +1,13 @@
+// Expected output:
+//   Functions block test
+//   Sum:
+//   8
+//   Product:
+//   28
+//   Squared:
+//   36
+//   Functions block test complete
+
 start:
 	// Test function calls
 	integer sum = add(5, 3)

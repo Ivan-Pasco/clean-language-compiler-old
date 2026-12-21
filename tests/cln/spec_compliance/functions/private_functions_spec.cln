@@ -5,6 +5,12 @@
 // Visibility model (2026-06-25): module-level functions are PRIVATE by default;
 // a `public:` sub-section inside `functions:` exposes the listed functions to
 // importing modules (SEM005). Functions outside the section remain private.
+// Expected output:
+//   Hello, Bob
+//   Doubled: 14
+//   Hello, World
+//   Hello, Clean
+//   Private functions test passed
 
 start:
 	// Test 1: function in this file calls a private helper

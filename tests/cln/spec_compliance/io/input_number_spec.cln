@@ -1,6 +1,8 @@
 // Spec Section: 6.1 - Standard Library (Input/Output)
 // Tests: input.float() function for floating-point input
 // Requirement: Number input with automatic conversion
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic number input

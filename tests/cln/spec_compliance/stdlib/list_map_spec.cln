@@ -1,3 +1,9 @@
+// Expected output:
+//   Original: [1, 2, 3, 4, 5]
+//   Doubled manually: 2, 4, 6
+//   Tripled manually: 3, 6, 9
+//   List map tests completed (manual implementation)
+
 start:
 	// Test case 1: Manual map implementation (until lambda support)
 	list<integer> nums = [1, 2, 3, 4, 5]

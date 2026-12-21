@@ -3,6 +3,11 @@
 // Grammar: named_argument = parameter_name ":" argument_expression
 //          argument_item = named_argument | argument_expression
 // Tests: functions called with named arguments (FUNC004 positive path)
+// Expected output:
+//   Hello, Alice
+//   Bob is 30
+//   Doubled: 42
+//   Named arguments test passed
 
 start:
 	// Test 1: single named argument

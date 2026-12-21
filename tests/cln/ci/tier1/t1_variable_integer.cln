@@ -1,6 +1,8 @@
 // CI Tier 1 | t1_variable_integer
 // Grammar: variable declaration (integer type), assignment, print
 // Purpose: Verify integer variable declaration and use
+// Expected output:
+//   10
 
 start:
 	integer x = 10

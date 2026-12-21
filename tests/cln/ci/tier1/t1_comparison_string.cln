@@ -1,6 +1,9 @@
 // CI Tier 1 | t1_comparison_string
 // Grammar: equality/inequality operators on string values
 // Purpose: Verify string equality and inequality comparisons
+// Expected output:
+//   true
+//   true
 
 start:
 	string a = "hello"

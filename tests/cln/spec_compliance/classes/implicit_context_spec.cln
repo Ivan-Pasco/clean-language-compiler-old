@@ -1,3 +1,14 @@
+// Expected output:
+//   Point sum: 7
+//   Point product: 12
+//   After move: (5, 7)
+//   Rectangle area: 50
+//   Rectangle perimeter: 30
+//   Is 5x10 square? false
+//   Is 4x4 square? true
+//   After scale(2), area: 200
+//   Implicit context tests completed
+
 start:
 	// Test 1: Direct field access in method
 	Point p = Point(3, 4)

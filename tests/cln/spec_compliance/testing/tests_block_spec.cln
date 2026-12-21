@@ -1,5 +1,12 @@
 // Spec Section: 12.1 - Testing Framework
 // Tests: tests: block with named and anonymous tests
+// Expected output:
+//   ✅ addition works: 2 + 2 == 4 (PASS)
+//   ✅ subtraction works: 10 - 3 == 7 (PASS)
+//   ✅ multiplication: 5 * 4 == 20 (PASS)
+//   ✅ 3 + 3 == 6 (PASS)
+//   ✅ 10 / 2 == 5 (PASS)
+//   Test Results: 5 passed, 0 failed, 5 total
 
 start:
 	print("Tests block spec completed")

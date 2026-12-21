@@ -1,3 +1,9 @@
+// Expected output:
+//   Successful: 10
+//   With onError default: 0
+//   Computed fallback: 42
+//   onError test completed
+
 start:
 	// Test 1: Successful operation (no error)
 	integer success = riskyOperation(5)

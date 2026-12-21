@@ -1,3 +1,8 @@
+// Expected output:
+//   Initial count: 0
+//   After increments: 2
+//   User: Alice
+
 start:
 	print("Initial count: " + count.toString())
 	increment()

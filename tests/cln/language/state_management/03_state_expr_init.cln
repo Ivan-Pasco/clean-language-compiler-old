@@ -1,3 +1,8 @@
+// Expected output:
+//   Negative: -42
+//   NegFloat: -3.14
+//   Disabled: false
+
 start:
 	print("Negative: " + negative.toString())
 	print("NegFloat: " + negFloat.toString())

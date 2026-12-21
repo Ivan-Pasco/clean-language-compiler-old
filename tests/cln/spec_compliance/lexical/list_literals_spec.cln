@@ -1,5 +1,26 @@
 // Spec Section: 2.2 - Literals (List Literals)
 // Tests: List literal syntax for various types
+// Expected output:
+//   Integer list created
+//   1
+//   2
+//   3
+//   4
+//   5
+//   String list created
+//   apple
+//   banana
+//   cherry
+//   Boolean list created
+//   true
+//   false
+//   true
+//   false
+//   Empty list created
+//   Single element list:
+//   only one
+//   List size: 3
+//   List literals test completed
 
 start:
 	// Test 1: Integer list literals

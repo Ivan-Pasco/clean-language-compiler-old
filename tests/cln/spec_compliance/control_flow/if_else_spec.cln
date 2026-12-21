@@ -1,5 +1,13 @@
 // Spec Section: 9.1 - Conditional Statements (if/else)
 // Tests: Basic if, if-else, and if-else if chains
+// Expected output:
+//   x is greater than 5
+//   y is not greater than 5
+//   Grade: B
+//   Welcome, User!
+//   Both conditions are true
+//   At least one condition is true
+//   If/else tests completed
 
 start:
 	// Test 1: Basic if statement

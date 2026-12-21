@@ -1,7 +1,16 @@
 // Test: spec_compliance/types/type_widening_spec
 // Grammar: type_, expression
 // Semantic: SEM001 — integer widens to number in mixed arithmetic
-// Expected output: (see inline comments per test)
+// Expected output:
+//   int + number: 13.14
+//   int:8 + int:16: 105
+//   int:32 + int:64: 3000
+//   num:32 + num:64: 4
+//   uint:8 + int:16: 300
+//   int:8 + int:16 + int:32: 60
+//   int:8 == int:16: true
+//   Widened assignment: 42
+//   Type widening test completed
 
 start:
 	// Test 1: integer to number widening in arithmetic

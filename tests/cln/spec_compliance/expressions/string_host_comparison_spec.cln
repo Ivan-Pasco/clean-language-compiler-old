@@ -1,6 +1,14 @@
 // Test: String equality for host function return values
 // This tests that strings returned from host functions (toString, etc.)
 // can be compared with == and != operators correctly
+// Expected output:
+//   toString == literal: true
+//   int100 toString == 100: true
+//   concat == literal: true
+//   literal == toString: true
+//   toString != literal: true
+//   toString == toString: true
+//   diff toString !=: true
 
 start:
 	// Test 1: toString() result compared with literal

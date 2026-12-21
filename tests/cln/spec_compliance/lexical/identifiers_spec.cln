@@ -1,5 +1,18 @@
 // Spec Section: 2.3 - Identifiers
 // Tests: Valid identifier naming conventions
+// Expected output:
+//   Single letter x = 1
+//   CamelCase myVariable = 42
+//   value1 = 100
+//   value2 = 200
+//   Underscore my_value = 50
+//   Long name = 999
+//   ABC = 1
+//   abc = 2
+//   Abc = 3
+//   Count = 10
+//   Multiple underscores = 77
+//   Identifiers test completed
 
 start:
 	// Test 1: Simple single letter identifier

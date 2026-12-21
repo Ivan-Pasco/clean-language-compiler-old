@@ -7,6 +7,8 @@
 // Compile-only (no browser runtime here); the browser behavior is tested by
 // frame.client runtime/tests/client-runtime.test.mjs.
 // Updated: convergence decision lib-client CLI-03 — the body is `r.text`.
+// Expected output:
+// Expected compile: success
 
 libraries: ui, client
 

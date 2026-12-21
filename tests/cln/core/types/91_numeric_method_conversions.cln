@@ -4,6 +4,15 @@
 // Covers: Integer.toInteger, Integer.toNumber, Integer.toBoolean,
 //         Number.toInteger, Number.toNumber, Number.toBoolean
 // Expected: compiles cleanly, prints the eight conversion results.
+// Expected output:
+//   5
+//   5
+//   true
+//   3
+//   3.5
+//   true
+//   false
+//   false
 
 start:
 	integer i = 5

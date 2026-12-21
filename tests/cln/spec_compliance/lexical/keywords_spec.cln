@@ -1,5 +1,16 @@
 // Spec Section: 2.3 - Keywords
 // Tests: Reserved keywords in Clean Language
+// Expected output:
+//   True: true
+//   False: false
+//   x is greater than 5
+//   Sum from 1 to 3: 6
+//   Iterate count: 5
+//   true and false: false
+//   true or false: true
+//   not false: true
+//   Function returned: 42
+//   Keywords test completed
 
 start:
 	// Test 1: Boolean keywords

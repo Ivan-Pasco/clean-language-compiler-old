@@ -1,5 +1,10 @@
 // Spec Section: 7 - Standard Library
 // Tests: string.substring() - extract portion of string
+// Expected output:
+//   Substring 0-5: Hello
+//   Substring 6-14: Language
+//   Extracted word: quick
+//   string.substring test completed
 
 start:
 	// Test 1: Basic substring

@@ -1,3 +1,14 @@
+// Expected output:
+//   10 + 5 = 15
+//   10 - 5 = 5
+//   10 * 5 = 50
+//   10.0 / 4.0 = 2.5
+//   Hello, World!
+//   10 > 5: true
+//   10 == 10: true
+//   (2 * 3) + 4 = 10
+//   Function declaration test completed
+
 start:
 	// Test 1: Integer returning functions
 	integer sum = addNumbers(10, 5)

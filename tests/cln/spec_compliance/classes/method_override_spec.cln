@@ -1,3 +1,16 @@
+// Expected output:
+//   Vehicle: Generic vehicle at 60 mph
+//   Vehicle max speed: 100
+//   Car: Toyota car with 4 doors at 70 mph
+//   Car max speed: 150
+//   Turbo sports: Ferrari sports car with TURBO at 90 mph
+//   Turbo max speed: 200
+//   Normal sports: Porsche sports car at 85 mph
+//   Normal max speed: 180
+//   Car brand (inherited): Toyota
+//   SportsCar brand (inherited): Ferrari
+//   Method override tests completed
+
 start:
 	// Test 1: Parent class method
 	Vehicle vehicle = Vehicle("Generic", 60)

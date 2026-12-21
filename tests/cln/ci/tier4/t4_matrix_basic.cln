@@ -2,6 +2,9 @@
 // Grammar: matrix<T> type, 2D list literal, row/column access
 // Status: KNOWN INCOMPLETE — matrix element access may not be fully supported
 // Purpose: Verify matrix type declaration and access syntax
+// Expected output:
+//   1
+//   4
 
 start:
 	matrix<integer> grid = [[1, 2], [3, 4]]

@@ -1,3 +1,6 @@
+// Expected output:
+//   12
+
 start:
 	testPropertyAssignment()// Test property assignment functionality for list behavior modifiers
 

@@ -1,5 +1,13 @@
 // Spec Section: 10 - Error Handling
 // Tests: Chained onError handlers and error propagation
+// Expected output:
+//   Result 1: 0
+//   Result 2: 10
+//   Result 3: 5
+//   Result 4: 0
+//   Result 5: default
+//   Result 6: true
+//   Chained onError test completed
 
 start:
 	// Test 1: Basic onError chain

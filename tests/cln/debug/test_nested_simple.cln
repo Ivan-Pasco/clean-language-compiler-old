@@ -1,4 +1,6 @@
 // Test nested if without else
+// Expected output:
+//   Both positive
 start:
 	integer x = 10
 	integer y = 5

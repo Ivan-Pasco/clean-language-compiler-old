@@ -2,6 +2,12 @@
 // Category: core
 // Dependencies: none
 // Expected: PASS
+// Expected output:
+//   Array operations test successful!
+//   First: 1
+//   Chained: 20
+//   Variable indexed: 30
+//   3D result: 3
 
 start:
 	// Basic array creation

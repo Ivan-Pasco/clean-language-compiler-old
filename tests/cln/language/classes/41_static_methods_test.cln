@@ -1,3 +1,9 @@
+// Expected output:
+//   Static methods test starting
+//   math.max result:
+//   10
+//   Static methods test completed
+
 start:
 	print("Static methods test starting")
 	testStaticMethods()

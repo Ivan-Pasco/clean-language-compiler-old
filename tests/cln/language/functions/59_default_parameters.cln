@@ -1,3 +1,14 @@
+// Expected output:
+//   Hello, World
+//   Hello, Alice
+//   Squared: 25
+//   Cubed: 25
+//   [INFO] System started
+//   [ERROR] Error occurred
+//   Default area: 50
+//   Default message: >> Hello
+//   Default parameters test completed successfully
+
 start:
 	testDefaultParameters()
 	print("Default parameters test completed successfully")// Spec Section: 6.4.1 - Default Parameter Values

@@ -1,3 +1,14 @@
+// Expected output:
+//   Hello from single param
+//   First line
+//   Second line
+//   Sum of 10, 20, 30: 60
+//   Alice is 25 years old
+//   50 in range 0-100: true
+//   150 in range 0-100: false
+//   Average of 10, 20, 30: 20
+//   Function parameters test completed
+
 start:
 	// Test 1: Single parameter
 	printSingle("Hello from single param")

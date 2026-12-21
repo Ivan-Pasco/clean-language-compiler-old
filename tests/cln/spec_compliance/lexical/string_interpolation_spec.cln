@@ -1,5 +1,15 @@
 // Spec Section: 2.4 - String Interpolation
 // Tests: String interpolation with ${} syntax
+// Expected output:
+//   Hello, $Alice!
+//   Age: $25
+//   Full name: $John $Doe
+//   Sum of $10 and $20 is $30
+//   We have $3 $books in stock
+//   Status: $true
+//   Price: $$19.99
+//   With empty: Before$After
+//   String interpolation test completed
 
 start:
 	// Test 1: Basic variable interpolation

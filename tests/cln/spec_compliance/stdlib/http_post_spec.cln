@@ -1,6 +1,8 @@
 // Spec Section: 6.3 - HTTP Module
 // Tests: http.post() function for HTTP POST requests
 // Requirement: Perform HTTP POST request with data and return response
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic POST request

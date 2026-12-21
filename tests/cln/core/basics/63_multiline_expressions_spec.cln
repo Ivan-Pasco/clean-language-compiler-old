@@ -1,3 +1,21 @@
+// Expected output:
+//   === Multi-Line Expressions Specification Test ===
+//   1. Single Line Expressions (no parentheses needed):
+//   Simple: 10
+//   Basic: 7.28
+//   Concat: Hello World
+//   2. Multi-Line Expressions (parentheses required):
+//   Total: 210
+//   3. Complex Multi-Line Arithmetic:
+//   Complex result: 108.89
+//   4. Multi-Line Function Calls:
+//   Function sum: 21
+//   5. Nested Multi-Line Expressions:
+//   Nested result: 710
+//   6. Multi-Line String Operations:
+//   Combined: Clean Language supports multi-line expressions correctly
+//   Multi-line expressions specification compliance test completed
+
 start:
 	print("=== Multi-Line Expressions Specification Test ===")
 

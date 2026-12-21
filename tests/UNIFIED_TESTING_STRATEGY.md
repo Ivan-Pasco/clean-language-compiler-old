@@ -181,7 +181,7 @@ Install the hooks once per clone: `bash scripts/install-hooks.sh`.
 
 | File | Holds | Today |
 |---|---|---|
-| `tests/.regression_unchecked_max` | corpus files with no expected output (smoke only) | 455 |
+| `tests/.regression_unchecked_max` | corpus files with no expected output (smoke only) | 40 |
 | `tests/.error_codes_unasserted.txt` | error codes no test asserts | 11 |
 | `tests/.test_quality_baseline.txt` | legacy test files that break the header/quality rules | 16 |
 | `scripts/wasm_determinism_allowlist.txt` | files with known byte drift | |
@@ -194,10 +194,12 @@ add a line to make CI pass.
 
 In order of value:
 
-1. **Smoke-only files (455).** They prove the file compiles, not that it is
-   right. Give each an `// Expected output:` from the spec, folder by folder,
-   starting with `spec_compliance/` (154) and `core/` (46). Lower the
-   ratchet as you go.
+1. **Smoke-only files (40).** 415 of the former 455 got an expected output
+   (each checked against the spec first) or a compile-only marker in
+   compiler 0.33.265. The 40 left print blank lines or control bytes the
+   header cannot hold, print random values, depend on the file system, or
+   show open bugs (#233, #234). Give them a header when their issue is
+   fixed.
 2. **185 Rust test binaries.** Each `tests/*.rs` file links the whole
    compiler and wasmtime: CI needs disk tricks and most of `cargo test` time
    is linking. Merge them into one test crate (`tests/it/main.rs` with one

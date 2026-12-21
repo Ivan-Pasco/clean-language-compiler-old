@@ -4,6 +4,10 @@
 // Semantic: SEM001 — if-condition must be boolean
 // Dependencies: none
 // Expected: PASS
+// Expected output:
+//   x is greater than y
+//   Complex condition true
+//   Nested condition met
 
 start:
 	integer x = 10

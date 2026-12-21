@@ -3,6 +3,8 @@
 // Changed in 0.33.184: rewritten to frame.data `data Model:` blocks (was a
 //   `schema:` block with `table` / `field` lines, which is not in the spec;
 //   frame.data declares tables as `data` models)
+// Expected output:
+// Expected compile: success
 
 libraries: data
 

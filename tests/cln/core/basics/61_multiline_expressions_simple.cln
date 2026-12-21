@@ -1,3 +1,11 @@
+// Expected output:
+//   Result: 10
+//   Value: 7.28
+//   Total: 210
+//   Complex calculation: 108.89
+//   Multi-step product: 44
+//   Multi-line expressions test completed successfully
+
 start:
 	testMultilineExpressions()
 	print("Multi-line expressions test completed successfully")// Multi-line expressions simple test

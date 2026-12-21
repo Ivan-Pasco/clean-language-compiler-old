@@ -1,3 +1,10 @@
+// Expected output:
+//   Conditional Simple Test
+//   Testing conditional operators
+//   10 > 5: true
+//   Max of 10 and 5: 10
+//   Test completed
+
 start:
 	print("Conditional Simple Test")
 	testConditionals()

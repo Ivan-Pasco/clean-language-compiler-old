@@ -23,8 +23,38 @@
 // corruption seen in production with db.query lives in the host runtime
 // (clean-node-server / clean-server), not in compiler-emitted WASM.
 //
-// Expected output: 30 lines, each exactly "Item N — entry → with 你好",
-// followed by "DONE".
+// Expected output:
+//   Item 0 — entry → with 你好
+//   Item 1 — entry → with 你好
+//   Item 2 — entry → with 你好
+//   Item 3 — entry → with 你好
+//   Item 4 — entry → with 你好
+//   Item 5 — entry → with 你好
+//   Item 6 — entry → with 你好
+//   Item 7 — entry → with 你好
+//   Item 8 — entry → with 你好
+//   Item 9 — entry → with 你好
+//   Item 10 — entry → with 你好
+//   Item 11 — entry → with 你好
+//   Item 12 — entry → with 你好
+//   Item 13 — entry → with 你好
+//   Item 14 — entry → with 你好
+//   Item 15 — entry → with 你好
+//   Item 16 — entry → with 你好
+//   Item 17 — entry → with 你好
+//   Item 18 — entry → with 你好
+//   Item 19 — entry → with 你好
+//   Item 20 — entry → with 你好
+//   Item 21 — entry → with 你好
+//   Item 22 — entry → with 你好
+//   Item 23 — entry → with 你好
+//   Item 24 — entry → with 你好
+//   Item 25 — entry → with 你好
+//   Item 26 — entry → with 你好
+//   Item 27 — entry → with 你好
+//   Item 28 — entry → with 你好
+//   Item 29 — entry → with 你好
+//   DONE
 //
 // Updated: convergence decision 02 TYP-13 — `json.get` gives `any`; the text
 // is taken out with `.asString() onError ""` (a missing element gives "",

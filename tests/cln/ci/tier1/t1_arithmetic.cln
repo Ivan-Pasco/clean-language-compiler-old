@@ -1,6 +1,11 @@
 // CI Tier 1 | t1_arithmetic
 // Grammar: binary arithmetic operators (+, -, *, /), integer expressions
 // Purpose: Verify all four basic arithmetic operators on integers
+// Expected output:
+//   13
+//   7
+//   30
+//   3
 
 start:
 	integer a = 10

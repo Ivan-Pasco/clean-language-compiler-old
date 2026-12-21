@@ -2,6 +2,13 @@
 // Spec Section: 2.6 - Type Annotations
 // Spec Section: 4.3 - Arithmetic Operators
 // Tests: Type inference with mixed arithmetic
+// Expected output:
+//   42
+//   3.14
+//   Clean
+//   true
+//   52
+//   45.14
 
 start:
 	integer x = 42

@@ -1,6 +1,8 @@
 // Spec Section: 6.3 - HTTP Module
 // Tests: http.put() function for HTTP PUT requests
 // Requirement: Perform HTTP PUT request with data and return response
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic PUT request

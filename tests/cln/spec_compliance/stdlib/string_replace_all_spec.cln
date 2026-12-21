@@ -1,6 +1,12 @@
 // Spec Section: 6.1 - String Operations
 // Tests: String replace all occurrences
 // Requirement: replace function (replaces all occurrences)
+// Expected output:
+//   Replaced: qux bar qux baz qux
+//   No spaces: helloworld
+//   Unchanged: Hello World
+//   Underscores: a_b_c_d
+//   String replace all tests completed
 
 start:
 	// Test case 1: Replace all occurrences

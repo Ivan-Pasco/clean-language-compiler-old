@@ -1,3 +1,7 @@
+// Expected output:
+//   20
+//   Hello, World!
+
 start:
 	number discount = calculateDiscount(100.0, "gold")
 	print(discount.toString())

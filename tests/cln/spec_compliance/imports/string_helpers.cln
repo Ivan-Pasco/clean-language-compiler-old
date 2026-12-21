@@ -1,4 +1,6 @@
 // Stub module for import_block_multiple.cln test
+// Expected output:
+// Expected compile: success
 
 functions:
 	string upper(string s)

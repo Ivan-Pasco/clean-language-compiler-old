@@ -1,3 +1,9 @@
+// Expected output:
+//   Object 1 size:
+//   5
+//   Object 2 size:
+//   5
+
 
 start:
 	list<integer> data1 = [1, 2, 3, 4, 5]

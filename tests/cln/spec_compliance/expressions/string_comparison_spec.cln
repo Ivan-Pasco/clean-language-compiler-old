@@ -1,5 +1,18 @@
 // Spec Section: String Comparison
 // Tests: String equality (==) and inequality (!=) with empty strings
+// Expected output:
+//   hello == hello: true
+//   hello == world: false
+//   hello != world: true
+//   hello != hello: false
+//   empty == empty: true
+//   hello == empty: false
+//   empty == hello: false
+//   hello != empty: true
+//   hello == emptyVar: false
+//   hello length: 5
+//   Length is not zero
+//   String comparison tests completed
 
 start:
 	// Test 1: String equality with non-empty strings

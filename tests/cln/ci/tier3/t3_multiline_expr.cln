@@ -1,6 +1,8 @@
 // CI Tier 3 | t3_multiline_expr
 // Grammar: expressions spanning multiple statements accumulated into a variable
 // Purpose: Verify multi-step expression building using intermediate variables
+// Expected output:
+//   9
 
 start:
 	integer a = 2

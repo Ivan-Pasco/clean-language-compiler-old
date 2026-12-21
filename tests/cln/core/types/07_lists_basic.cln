@@ -2,6 +2,8 @@
 // Grammar: list_type, list_literal, list_access
 // Semantic: IDX001 — list index must be integer
 // Tests: list declaration, literal, bracket access
+// Expected output:
+//   1
 
 start:
 	list<integer> numbers = [1, 2, 3, 4, 5]

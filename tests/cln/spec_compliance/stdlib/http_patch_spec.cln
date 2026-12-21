@@ -1,6 +1,8 @@
 // Spec Section: 6.3 - HTTP Module
 // Tests: http.patch() function for HTTP PATCH requests
 // Requirement: Perform HTTP PATCH request for partial updates
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic PATCH request

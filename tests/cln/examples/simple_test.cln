@@ -1,2 +1,5 @@
+// Expected output:
+//   Hello!
+
 start:
 	print("Hello!")

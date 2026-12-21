@@ -1,3 +1,12 @@
+// Expected output:
+//   Apply-block function call test
+//   Multiple lines with standard syntax
+//   Third line of output
+//   Count: 0
+//   Name: Alice
+//   Version: 1.0.0
+//   Apply-blocks test completed successfully
+
 start:
 	testApplyBlocks()
 	print("Apply-blocks test completed successfully")// Apply-blocks simple test - demonstrates the : syntax for function calls

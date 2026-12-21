@@ -1,5 +1,19 @@
 // Parser Compliance Test - String Features
 // This test verifies string literals, escaping, and interpolation
+// Expected output:
+//   Simple:hello world
+//   Empty:
+//   Escaped quotes:He said "hello"
+//   Escaped backslash:Path\to\file
+//   With newline:Line 1
+//   Line 2
+//   With tab:Column 1	Column 2
+//   Simple interpolation:Count: 42
+//   Multiple interpolation:Name: Alice, Count: 42, Active: true
+//   Expression interpolation:Sum: 50
+//   Nested interpolation:Result: 85
+//   Complex interpolation:User Alice has 42 items and is true
+//   Mixed content:Start Alice middle text 42 end
 
 start:
 	// Basic string literals

@@ -1,3 +1,6 @@
+// Expected output:
+// Expected compile: success
+
 start:
 
 	print("Input Method Syntax QA Test")

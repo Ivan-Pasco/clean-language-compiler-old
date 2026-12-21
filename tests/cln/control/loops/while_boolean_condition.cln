@@ -1,5 +1,10 @@
 // While loop with boolean variable condition
 // Tests using a boolean variable as the while condition
+// Expected output:
+//   Iteration: 0
+//   Iteration: 1
+//   Iteration: 2
+//   Stopped after 3 iterations
 
 start:
 	boolean keepGoing = true

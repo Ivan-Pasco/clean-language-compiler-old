@@ -1,6 +1,8 @@
 // CI Tier 1 | t1_variable_boolean
 // Grammar: variable declaration (boolean type), assignment, print
 // Purpose: Verify boolean variable declaration and use
+// Expected output:
+//   true
 
 start:
 	boolean flag = true

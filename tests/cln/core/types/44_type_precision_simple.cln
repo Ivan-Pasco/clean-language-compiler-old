@@ -1,3 +1,6 @@
+// Expected output:
+//
+
 start:
 	testSimple()// Test type precision modifiers - simple version
 

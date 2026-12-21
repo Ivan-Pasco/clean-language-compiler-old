@@ -1,5 +1,13 @@
 // Test file for newly implemented host functions
 // Tests math functions, memory management, and property access
+// Expected output:
+//   Testing newly implemented host functions...
+//   Square root of 16: 4
+//   Absolute value of -42: 42
+//   2 to the power of 3: 8
+//   Number of digits in 12345: 5
+//   Number of digits in 123.456: 7
+//   Host function tests completed!
 
 start:
 	print("Testing newly implemented host functions...")

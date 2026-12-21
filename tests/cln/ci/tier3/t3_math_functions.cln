@@ -1,6 +1,10 @@
 // CI Tier 3 | t3_math_functions
 // Grammar: math.* namespace function calls (math.abs, math.floor, math.sqrt)
 // Purpose: Verify math built-in functions return correct values
+// Expected output:
+//   4
+//   3
+//   3
 
 start:
 	number a = math.abs(-4.0)

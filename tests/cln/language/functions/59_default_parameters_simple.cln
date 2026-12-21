@@ -1,3 +1,12 @@
+// Expected output:
+//   Hello, World
+//   Hello, Alice
+//   Squared: 25
+//   Identity: 7
+//   [INFO] System started
+//   [ERROR] Error occurred
+//   Default parameters test completed successfully
+
 start:
 	testDefaultParameters()
 	print("Default parameters test completed successfully")// Default parameters simple test - demonstrates basic function parameter patterns

@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_modulo
 // Grammar: modulo operator % on integers
 // Purpose: Verify the modulo operator returns the correct remainder
+// Expected output:
+//   1
 
 start:
 	integer a = 10

@@ -1,3 +1,6 @@
+// Expected output:
+// Expected compile: success
+
 
 start:
 	string content = "Hello, Clean Language!"

@@ -1,3 +1,12 @@
+// Expected output:
+//   18
+//   14
+//   32
+//   8
+//   Hello World
+//   3
+//   1
+
 start:
 	// Basic arithmetic operations (working fine)
 	number val1 = 16.0

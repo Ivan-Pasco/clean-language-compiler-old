@@ -1,5 +1,16 @@
 // Spec Section: 14.2 - String Module
 // Tests: String manipulation operations
+// Expected output:
+//   Concatenation: Hello World
+//   Length of 'Clean Language': 14
+//   All parts: One Two Three
+//   Empty string length: 0
+//   With empty: Hello
+//   Integer toString: 42
+//   Number toString: 3.14
+//   Boolean toString: true
+//   Sum of 10 and 20 computed
+//   String functions test completed
 
 start:
 	// Test 1: String concatenation with + operator

@@ -4,6 +4,12 @@
 // to importing modules (SEM005). The old top-level `private:` block is
 // removed; helper functions are private simply by being outside `public:`.
 // Note: Builtin namespaces (math, string, list, file) are always available.
+// Expected output:
+//   === Import/Export Demonstration ===
+//   Processed text: Processed: HELLO WORLD
+//   Sum of first three: 6
+//   21 * 2 = 42
+//   Import/export test completed successfully
 
 start:
 	demonstrateModules()

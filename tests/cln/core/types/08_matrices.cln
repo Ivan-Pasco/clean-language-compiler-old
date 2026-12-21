@@ -2,6 +2,9 @@
 // Grammar: matrix_type, matrix_literal
 // Semantic: IDX002 — matrix index must be integer
 // Tests: Basic integer variables (placeholder for matrix tests)
+// Expected output:
+//   1
+//   2
 
 start:
 	integer x = 1

@@ -1,3 +1,9 @@
+// Expected output:
+//   Point: (10, 20)
+//   Modified point: (15, 10)
+//   Rectangle: 100 x 50
+//   Property assignment tests completed
+
 start:
 	// Test case 1: Basic property assignment via methods
 	Point p = Point(0, 0)

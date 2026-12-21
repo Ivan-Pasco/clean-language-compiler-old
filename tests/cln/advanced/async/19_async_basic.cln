@@ -1,3 +1,6 @@
+// Expected output:
+//   Processed: Data from api.example.com
+
 start:
 	string data = fetchData("api.example.com")
 	string processed = processData(data)

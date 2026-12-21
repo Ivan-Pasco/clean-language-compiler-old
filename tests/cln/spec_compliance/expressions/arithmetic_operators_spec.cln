@@ -1,5 +1,24 @@
 // Spec Section: 5.3 - Arithmetic Operators
 // Tests: +, -, *, /, %, ^ operators
+// Expected output:
+//   5 + 3 = 8
+//   -10 + 15 = 5
+//   2.5 + 3.5 = 6
+//   10 - 3 = 7
+//   5 - 10 = -5
+//   7.5 - 2.5 = 5
+//   6 * 7 = 42
+//   -3 * 4 = -12
+//   2.5 * 4.0 = 10
+//   20 / 4 = 5
+//   17 / 5 = 3
+//   15.0 / 4.0 = 3.75
+//   17 % 5 = 2
+//   20 % 4 = 0
+//   7 % 3 = 1
+//   10 + 5 * 2 = 20
+//   (10 + 5) * 2 = 30
+//   Arithmetic operators test completed
 
 start:
 	// Test 1: Addition

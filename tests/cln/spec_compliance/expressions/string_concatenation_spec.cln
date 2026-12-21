@@ -1,5 +1,17 @@
 // Spec Section: 5 - String Concatenation Expressions
 // Tests: String concatenation using + operator and string.concat
+// Expected output:
+//   Greeting: Hello World
+//   Combined: Clean Language
+//   Sentence: The Quick Fox
+//   Answer: 42
+//   Flag is true
+//   With empty: StartEnd
+//   Concat function: HelloWorld
+//   Expression concat: ABCD
+//   HTML reassignment: <html><head></head><body></body></html>
+//   Builder result: [a,b,c]
+//   String concatenation test completed
 
 start:
 	// Test 1: Basic string concatenation

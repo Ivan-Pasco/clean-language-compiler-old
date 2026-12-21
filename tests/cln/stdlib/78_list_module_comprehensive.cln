@@ -4,6 +4,29 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+// Expected output:
+//   List: [1, 2, 3, 4, 5]
+//   Length: 5
+//   First: 1
+//   Last: 5
+//   After add 6: length = 6
+//   After insert 99 at index 2: length = 6
+//   Removed value: 99
+//   Contains apple: true
+//   First apple index: 0
+//   Last apple index: 2
+//   Original: [5, 2, 8, 1, 9, 3]
+//   Sorted length: 6
+//   Reversed length: 6
+//   Section (1-4) length: 3
+//   Combined length: 4
+//   Empty list is empty: false
+//   Numbers list is not empty: true
+//   First fruit: apple
+//   Last fruit: orange
+//   Joined sentence: Clean Language is awesome
+//   Filled list length: 3
+//   Range list length: 5
 
 start:
 	// Basic list operations

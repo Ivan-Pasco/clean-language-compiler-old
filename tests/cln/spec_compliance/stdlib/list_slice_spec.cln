@@ -4,6 +4,19 @@
 // Changed in 0.33.184: `list.<method>(items, ...)` namespace calls are now the
 // method form `items.<method>(...)`; the `list.` namespace has only concat,
 // range, fill and join (developer decision)
+// Expected output:
+//   Middle slice:
+//   20
+//   30
+//   40
+//   First 3:
+//   apple
+//   banana
+//   cherry
+//   Last 2:
+//   4
+//   5
+//   list.slice test completed
 
 start:
 	// Test 1: Basic slice

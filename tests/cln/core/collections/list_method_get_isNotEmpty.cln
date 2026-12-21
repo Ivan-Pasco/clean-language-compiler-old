@@ -3,6 +3,9 @@
 // Semantic: type-system.md §12 — list.get(index), list.isNotEmpty()
 // Covers: instance-method dispatch resolves list.get / list.isNotEmpty correctly.
 // Expected: compiles cleanly, prints the chosen element and the boolean.
+// Expected output:
+//   10
+//   true
 
 start:
 	list<integer> xs = [10, 20, 30]

@@ -1,3 +1,11 @@
+// Expected output:
+//   ✅ add returns sum: add(2, 3) == 5 (PASS)
+//   ✅ add zero: add(0, 5) == 5 (PASS)
+//   ✅ multiply returns product: multiply(4, 5) == 20 (PASS)
+//   ✅ multiply by zero: multiply(10, 0) == 0 (PASS)
+//   ✅ multiply by one: multiply(7, 1) == 7 (PASS)
+//   Test Results: 5 passed, 0 failed, 5 total
+
 start:
 	// Test at runtime
 	integer sum = add(10, 20)

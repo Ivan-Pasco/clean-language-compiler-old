@@ -1,3 +1,6 @@
+// Expected output:
+//   Toyota
+
 start:
 	Vehicle car = Vehicle("Toyota")
 	testFunction(car)

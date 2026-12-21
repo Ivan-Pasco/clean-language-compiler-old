@@ -1,5 +1,17 @@
 // Spec Section: 4.5 - Method Calls and Property Access
 // Tests: List indexing with bracket notation
+// Expected output:
+//   nums[0]: 10
+//   nums[2]: 30
+//   nums[4]: 50
+//   nums[1] after modification: 99
+//   words[1]: banana
+//   words[0] after modification: apricot
+//   nums[idx] where idx=2: 30
+//   nums[0] + nums[2] + nums[4]: 90
+//   matrix[1][0]: 3
+//   Sum of all elements: 229
+//   List indexing tests completed
 
 start:
 	// Test 1: Access first element (index 0)

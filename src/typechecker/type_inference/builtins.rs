@@ -765,8 +765,12 @@ impl<'a> TypeInference<'a> {
         }
     }
 
-    /// The method-style utilities every integer, number, string and boolean
-    /// answers (`src/stdlib/method_style.rs`, 17-method-style-syntax.md).
+    /// The methods every integer, number, string and boolean answers: the
+    /// conversions, plus `length()` and `isEmpty()` on text
+    /// (syntax/method-syntax.md, stdlib/core.md). Nothing else: a value is
+    /// tested for absence with `is none` / `isnt none`, so there is no
+    /// `isDefined()`; `isNotEmpty()` is FUNC001 (STD-09); any other method is
+    /// SEM022 (#232).
     pub(super) fn is_method_style_utility(receiver: &ConcreteType, method: &str) -> bool {
         let scalar = receiver.is_integer64()
             || matches!(
@@ -776,23 +780,10 @@ impl<'a> TypeInference<'a> {
                     | ConcreteType::String
                     | ConcreteType::Boolean
             );
-        let utility = matches!(
-            method,
-            "isDefined"
-                | "isNotDefined"
-                | "isEmpty"
-                | "isNotEmpty"
-                | "mustBeTrue"
-                | "mustBeFalse"
-                | "mustBeEqual"
-                | "mustNotBeEqual"
-                | "toString"
-                | "toInteger"
-                | "toNumber"
-                | "toBoolean"
-                | "length"
-        );
-        scalar && utility
+        let conversion = matches!(method, "toString" | "toInteger" | "toNumber" | "toBoolean");
+        let text_method =
+            matches!(receiver, ConcreteType::String) && matches!(method, "isEmpty" | "length");
+        scalar && (conversion || text_method)
     }
 
     /// The methods an `any` value has, with their argument count. Each one

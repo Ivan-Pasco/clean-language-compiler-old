@@ -1,6 +1,12 @@
 // Spec Section: 3.4 - Statements
 // Tests: List element assignment
 // Requirement: list[index] = value assignment
+// Expected output:
+//   First element: 10
+//   Values: 1, 3, 5
+//   Middle element: 40
+//   Updated name: Robert
+//   List assignment tests completed
 
 start:
 	// Test case 1: Basic list element assignment

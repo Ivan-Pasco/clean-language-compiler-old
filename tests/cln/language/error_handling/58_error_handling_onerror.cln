@@ -1,3 +1,11 @@
+// Expected output:
+//   Safe division result: 5
+//   Division by zero handled: 0
+//   File contents: file contents
+//   Error handled: default content
+//   Calculation result: 25
+//   Error handling test completed successfully
+
 start:
 	testErrorHandling()
 	print("Error handling test completed successfully")// Error handling with onError syntax comprehensive test

@@ -1,3 +1,9 @@
+// Expected output:
+//   Method Style Simple Test
+//   Testing method-style functions
+//   Text length: 5
+//   Test completed
+
 start:
 
 	print("Method Style Simple Test")

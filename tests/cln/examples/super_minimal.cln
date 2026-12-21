@@ -1,2 +1,5 @@
+// Expected output:
+//
+
 start:
 	integer x = 1

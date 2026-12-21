@@ -3,6 +3,8 @@
 // When only file.read is used, FileClass previously tried to register the
 // file.delete wrapper which referenced the tree-shaken file_delete import.
 // Each wrapper must gate on its specific host import reachability.
+// Expected output:
+// Expected compile: success
 
 start:
 	// Fixed: decision 05 named folders, was "/tmp/cln-regression-read-only.txt"

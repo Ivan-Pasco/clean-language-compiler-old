@@ -1,6 +1,12 @@
 // Spec Section: 6.1 - String Operations
 // Tests: String padding operations
 // Requirement: padStart and padEnd functions
+// Expected output:
+//   Padded number: 00042
+//   Right-aligned: [        Hi]
+//   End padded: ABC---
+//   Unchanged: Already Long
+//   String padding tests completed
 
 start:
 	// Test case 1: Pad start with zeros

@@ -1,3 +1,9 @@
+// Expected output:
+//   Alice
+//   25
+//   Alice is 25 years old
+//   After birthday: Alice is 26 years old
+
 start:
 	Person person = Person("Alice", 25)
 	print(person.getName())

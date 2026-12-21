@@ -22,6 +22,8 @@
 // This .cln file alone is NOT runnable by `cln compile` — it's a fixture
 // loaded by tests/test_hydrate_auto_e2e.rs, which drives the multi-file
 // pipeline directly and asserts the splice happened.
+// Expected output:
+//   hello
 
 start:
 	print("hello")

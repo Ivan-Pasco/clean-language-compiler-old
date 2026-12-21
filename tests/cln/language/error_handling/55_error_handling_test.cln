@@ -1,3 +1,9 @@
+// Expected output:
+//   Error Handling QA Test
+//   Valid syntax works
+//   Error handling test completed
+//   Test completed
+
 start:
 
 	print("Error Handling QA Test")

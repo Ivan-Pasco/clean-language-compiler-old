@@ -1,5 +1,19 @@
 // Spec Section: 2.2 - Literals (Numeric Literals)
 // Tests: Integer literal formats - decimal, hexadecimal, binary, octal
+// Expected output:
+//   Decimal 42: 42
+//   Decimal 0: 0
+//   Decimal 1000000: 1000000
+//   Negative -17: -17
+//   Negative -1: -1
+//   Negative -999999: -999999
+//   Large 2147483647: 2147483647
+//   Large 1000000000: 1000000000
+//   100 + 200 = 300
+//   500 - 150 = 350
+//   12 * 8 = 96
+//   100 / 4 = 25
+//   Integer literals test completed
 
 start:
 	// Test 1: Decimal integers

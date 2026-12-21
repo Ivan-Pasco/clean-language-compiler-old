@@ -1,3 +1,10 @@
+// Expected output:
+//   Basic interpolation: Hello, World!
+//   Integer interpolation: Count is 42
+//   Expression interpolation: Sum: 50
+//   Complex interpolation: Hello World, your count is 42!
+//   String interpolation test completed
+
 start:
 	testStringInterpolation()
 	print("String interpolation test completed")// Test string interpolation - Clean Language Specification compliance

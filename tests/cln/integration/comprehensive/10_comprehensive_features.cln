@@ -1,3 +1,10 @@
+// Expected output:
+//   Comprehensive test successful!
+//   Chain result: 20
+//   Calculation: 15
+//   Processed count: 7
+//   Large item: 1000
+
 start:
 	// Test precision modifiers
 	integer:16 precision_val = 500

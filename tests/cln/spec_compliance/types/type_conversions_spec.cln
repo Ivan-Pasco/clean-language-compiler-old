@@ -1,7 +1,17 @@
 // Test: spec_compliance/types/type_conversions_spec
 // Grammar: method_call, type_
 // Semantic: SEM001 — toString() returns string; type must be primitive
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Integer 123 to string: 123
+//   Number 3.14159 to string: 3.14159
+//   Boolean true to string: true
+//   Boolean false to string: false
+//   Values: 42, 2.5, true
+//   Sum: 30
+//   Product: 7
+//   10 > 5: true
+//   10 < 5: false
+//   Type conversions test completed
 
 start:
 	// Test 1: Integer to String conversion

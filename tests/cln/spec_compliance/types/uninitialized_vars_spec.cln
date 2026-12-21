@@ -1,7 +1,15 @@
 // Test: spec_compliance/types/uninitialized_vars_spec
 // Grammar: variable_type, identifier
 // Semantic: SCOPE001 — variable must be declared before use; uninitialized vars have zero/empty default
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Uninitialized then assigned integer: 10
+//   Uninitialized then assigned string: Hello World
+//   Uninitialized then assigned number: 98.6
+//   Uninitialized then assigned boolean: true
+//   Sum of a + b + c: 6
+//   Computed assignment: 53
+//   Uninitialized list size: 5
+//   Uninitialized variables tests completed
 
 start:
 	// Test 1: Uninitialized integer

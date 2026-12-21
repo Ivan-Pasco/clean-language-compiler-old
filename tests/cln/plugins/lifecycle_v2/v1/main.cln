@@ -1,3 +1,6 @@
+// Expected output:
+// Expected compile: success
+
 functions:
 	string expand_block(string name, string attrs, string body)
 		return body

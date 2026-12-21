@@ -1,3 +1,13 @@
+// Expected output:
+//   Person: Alice is 30 years old
+//   Initial count: 10
+//   After increment: 11
+//   After 2 decrements: 9
+//   Host: localhost
+//   Port: 8080
+//   Debug: true
+//   Constructor test completed
+
 start:
 	// Test 1: Person constructor
 	Person alice = Person("Alice", 30)

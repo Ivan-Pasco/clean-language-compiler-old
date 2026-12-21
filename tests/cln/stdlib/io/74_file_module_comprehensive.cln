@@ -1,4 +1,6 @@
 // Updated: convergence decision 03-stdlib-state-async-testing STD-24 — file.write / append / delete give no value and raise on failure
+// Expected output:
+// Expected compile: success
 start:
 	print("File Module Comprehensive Test")
 	print("=============================")

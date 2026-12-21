@@ -1,3 +1,19 @@
+// Expected output:
+//   Apply blocks test starting...
+//   Integer variables declared
+//   String variables declared
+//   Boolean variables declared
+//   Variables declared via apply-blocks:
+//   Count: 0
+//   Max size: 100
+//   Name: Alice
+//   Version: 1.0.0
+//   Active: true
+//   Constants:
+//   Max users: 1000
+//   API version: v2.1
+//   PI: 3.14159
+
 start:
 	print("Apply blocks test starting...")
 

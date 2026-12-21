@@ -1,5 +1,15 @@
 // Parser Compliance Test - Numeric Literals (Simplified)
 // This test verifies all numeric literal formats are properly parsed
+// Expected output:
+//   42
+//   255
+//   10
+//   511
+//   602000000000000000000000
+//   -0.00000000000000000016
+//   299000000
+//   3.14159
+//   -2.718
 
 start:
 	// Test each major numeric format

@@ -1,3 +1,6 @@
+// Expected output:
+//   hello world
+
 start:
 	string result1 = first()
 	string result2 = second()

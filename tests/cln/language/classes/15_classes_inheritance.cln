@@ -1,3 +1,10 @@
+// Expected output:
+//   Buddy barks
+//   Whiskers meows
+//   Buddy is a Golden Retriever, 3 years old
+//   Whiskers is 2 years old
+//   Whiskers is an indoor cat
+
 start:
 	Dog buddy = Dog("Buddy", 3, "Golden Retriever")
 	Cat whiskers = Cat("Whiskers", 2, true)

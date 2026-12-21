@@ -1,3 +1,11 @@
+// Expected output:
+//   Task 1 complete
+//   Task 2 complete
+//   Task 3 complete
+//   Parallel result: Task 1 complete
+//   Parallel result: Task 2 complete
+//   Parallel result: Task 3 complete
+
 start:
 	string result1 = task1()
 	string result2 = task2()

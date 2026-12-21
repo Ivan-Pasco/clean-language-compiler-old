@@ -1,5 +1,10 @@
 // Parser Compliance Test - Type System
 // This test verifies all type declarations and complex type constructs
+// Expected output:
+//   Core types working
+//   Sized types working
+//   Container types working
+//   Nested types working
 
 start:
 	// Core types

@@ -2,6 +2,8 @@
 // glued to the end of the `test(car)` line. Spec requires methods called
 // from outside the class to sit in the class's `public:` block (SEM005,
 // semantic-rules.md §Visibility) and each top-level item on its own line.
+// Expected output:
+//   Toyota
 
 start:
 	Vehicle car = Vehicle("Toyota")

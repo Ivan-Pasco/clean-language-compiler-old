@@ -1,6 +1,13 @@
 // CI Tier 1 | t1_comparison_int
 // Grammar: comparison operators (==, !=, <, >, <=, >=) on integers
 // Purpose: Verify all six integer comparison operators
+// Expected output:
+//   false
+//   true
+//   true
+//   false
+//   true
+//   false
 
 start:
 	integer x = 5

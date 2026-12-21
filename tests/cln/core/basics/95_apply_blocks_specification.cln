@@ -1,5 +1,7 @@
 // Apply-Blocks Specification Implementation Test
 // Simplified to supported syntax
+// Expected output:
+//   Apply-blocks specification test completed
 
 start:
 	print("Apply-blocks specification test completed")

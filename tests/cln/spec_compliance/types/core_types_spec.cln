@@ -1,7 +1,8 @@
 // Test: spec_compliance/types/core_types_spec
 // Grammar: core_type, type_
 // Semantic: SEM001 — each core type accepts only compatible literal values
-// Expected output: (see inline comments per test)
+// Expected output:
+//   Core types test complete
 
 start:
 	// Test 1: boolean type

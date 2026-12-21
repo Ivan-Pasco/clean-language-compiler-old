@@ -1,3 +1,6 @@
+// Expected output:
+//   Compliance test complete
+
 start:
 	// Test constructor calls
 	Point p = Point(3, 4)

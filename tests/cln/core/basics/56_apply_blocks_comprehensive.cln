@@ -1,3 +1,9 @@
+// Expected output:
+//   Line 1
+//   Line 2
+//   Count: 0
+//   completed
+
 start:
 	testApplyBlocks()
 	print("completed")

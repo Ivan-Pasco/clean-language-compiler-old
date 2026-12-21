@@ -1,3 +1,9 @@
+// Expected output:
+//   Testing multiple requires...
+//   10 * 20 = 200
+//   0 * 5 = 0
+//   All preconditions passed!
+
 start:
 	print("Testing multiple requires...")
 	integer result1 = safeCalculate(10, 20)

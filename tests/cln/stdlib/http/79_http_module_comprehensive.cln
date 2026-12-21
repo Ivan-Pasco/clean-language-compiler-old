@@ -1,5 +1,7 @@
 // Test 79: Comprehensive HTTP Module Operations
 // Tests all HTTP methods: GET, POST, PUT, PATCH, DELETE
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test GET request - fetch data from server

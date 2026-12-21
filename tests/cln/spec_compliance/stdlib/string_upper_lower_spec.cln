@@ -1,5 +1,10 @@
 // Spec Section: 7 - Standard Library
 // Tests: string.toUpperCase() and string.toLowerCase()
+// Expected output:
+//   Uppercase: HELLO WORLD
+//   Lowercase: hello world
+//   Emails match after normalization
+//   string case conversion test completed
 
 start:
 	// Test 1: toUpperCase

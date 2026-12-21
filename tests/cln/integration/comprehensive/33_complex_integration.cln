@@ -1,3 +1,32 @@
+// Expected output:
+//   Complex Integration Test - Clean Language Features
+//   ================================================
+//   Rectangle area: 20
+//   Circle area: 12.566370614359172
+//   Creating shapes using various language features...
+//   Initial shapes created:
+//   Rectangle with area 9.799999833106995
+//   Rectangle with area 27
+//   Circle with area 103.86890710931253
+//   Circle with area 32.169908772759484
+//   Total area of all shapes: 172.838815715179
+//   ------------------------------
+//   Shape Report: Name: Rectangle, Area: 9.799999833106995
+//   Shape Report: Name: Circle, Area: 103.86890710931253
+//   ------------------------------
+//   Shapes with area >= 25.0: 3 shapes
+//   Processing complete:
+//     Total iterations: 101
+//     Successfully processed: 100
+//     Error rate: 0%
+//   Statistical analysis:
+//     Average area: 43.20970392879475
+//     Maximum area: 103.86890710931253
+//     Minimum area: 9.799999833106995
+//     Area variance: 94.06890727620554
+//   Integration test completed with 100 shapes processed out of 101
+//   All Clean Language features tested successfully!
+
 start:
 	print("Complex Integration Test - Clean Language Features")
 	print("================================================")

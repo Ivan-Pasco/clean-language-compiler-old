@@ -4,6 +4,10 @@
 // Semantic: FUNC001 — method must be defined before use; FUNC002 — argument count must match
 // Dependencies: none
 // Expected: PASS
+// Expected output:
+//   Method calls test successful!
+//   List size: 5
+//   String length: 5
 
 start:
 	// Method calls as statements

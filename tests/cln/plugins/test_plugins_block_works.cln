@@ -2,6 +2,8 @@
 // This should compile successfully
 // Fixed: was `plugins:` after `start:` and `state:`, spec requires it
 // before `start:` (grammar.ebnf `program`)
+// Expected output:
+//   test
 
 libraries: ui
 

@@ -1,3 +1,7 @@
+// Expected output:
+//   Parsed null
+//   Test completed
+
 start:
 	testParseNull()
 	print("Test completed")

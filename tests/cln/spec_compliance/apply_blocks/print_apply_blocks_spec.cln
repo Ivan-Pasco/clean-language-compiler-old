@@ -1,5 +1,19 @@
 // Spec Section: 4.4 - Print Apply-Blocks
 // Tests: print: apply-block for multiple print statements
+// Expected output:
+//   Line 1
+//   Line 2
+//   Line 3
+//   Name: Alice
+//   Age: 25
+//   Value a: 10
+//   Value b: 20
+//   Sum: 30
+//   First block - line 1
+//   First block - line 2
+//   Second block - line 1
+//   Second block - line 2
+//   Print apply-blocks test completed
 
 start:
 	// Test 1: Basic print apply-block

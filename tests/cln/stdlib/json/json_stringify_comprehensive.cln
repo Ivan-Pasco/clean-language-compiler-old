@@ -1,3 +1,14 @@
+// Expected output:
+//   []
+//   {}
+//   [true,false]
+//   null
+//   {"str":"hello","num":42,"bool":true,"null":null}
+//   {"level1":{"level2":{"level3":[1,2,3]}}}
+//   [{"a":1},{"b":2}]
+//   {"nums":[1,2],"strs":["a","b"]}
+//   All comprehensive tests completed
+
 start:
 	testEmptyArray()
 	testEmptyObject()

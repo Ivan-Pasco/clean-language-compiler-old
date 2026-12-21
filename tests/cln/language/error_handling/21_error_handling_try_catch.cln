@@ -1,3 +1,9 @@
+// Expected output:
+//   Result:
+//   5
+//   Bad result (should be -1):
+//   -1
+
 start:
 	number result = divide(10.0, 2.0) onError 0.0
 	print("Result: ")

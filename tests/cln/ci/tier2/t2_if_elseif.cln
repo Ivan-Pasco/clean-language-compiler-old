@@ -1,6 +1,8 @@
 // CI Tier 2 | t2_if_elseif
 // Grammar: if / else if / else chain
 // Purpose: Verify multi-branch conditional selects the correct branch
+// Expected output:
+//   zero
 
 start:
 	integer n = 0

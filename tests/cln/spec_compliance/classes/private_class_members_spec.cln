@@ -7,6 +7,12 @@
 //        public fields/methods readable from outside the class
 // Visibility model (2026-06-25): class members are PRIVATE by default; a `public:`
 // sub-section exposes the members inside it to outside callers (SEM005).
+// Expected output:
+//   Owner: Alice
+//   Balance: 100
+//   After deposit 50: 150
+//   After withdraw 30: 120
+//   Public class members test passed
 
 start:
 	BankAccount account = BankAccount("Alice", 100)

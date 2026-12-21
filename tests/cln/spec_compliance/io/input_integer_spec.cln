@@ -1,6 +1,8 @@
 // Spec Section: 6.1 - Standard Library (Input/Output)
 // Tests: input.integer() function for integer input
 // Requirement: Integer input with automatic conversion
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic integer input

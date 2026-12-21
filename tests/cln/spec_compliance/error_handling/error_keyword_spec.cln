@@ -1,3 +1,9 @@
+// Expected output:
+//   10 / 2 = 5
+//   Valid: 42
+//   Range check: 50
+//   Error keyword test completed
+
 start:
 	// Test 1: Safe division (no error case)
 	integer result1 = safeDivide(10, 2)

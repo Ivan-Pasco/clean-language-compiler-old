@@ -1,6 +1,9 @@
 // main_deep.cln - Deep import tree test
 // Tests multi-level import resolution: main -> math_helpers -> utils
 // Fixed: spec 18 (2026-11-27) requires module.fn for import: modules
+// Expected output:
+//   25
+//   12
 
 import:
 	math_helpers

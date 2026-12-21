@@ -6,6 +6,8 @@
 // Regression test for BRIDGE_REG_001:
 // canvas bridge functions must be registered whenever `plugins: frame.canvas` is declared,
 // regardless of whether a canvasScene: DSL block is present.
+// Expected output:
+// Expected compile: success
 
 libraries: canvas
 

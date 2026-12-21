@@ -2,6 +2,8 @@
 // Grammar: comparison_op, expression
 // Semantic: SEM001 — comparison operator yields boolean
 // Tests: Equality comparison operator (==)
+// Expected output:
+//   false
 
 start:
 	integer x = 5

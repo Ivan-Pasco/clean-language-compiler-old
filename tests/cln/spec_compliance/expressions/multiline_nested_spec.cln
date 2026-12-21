@@ -1,5 +1,15 @@
 // Spec Section: 4.2 - Multi-Line Expressions
 // Tests: Complex nested multi-line expressions with parentheses
+// Expected output:
+//   Simple multi-line: 100
+//   Nested multi-line: 2100
+//   Deeply nested: 132900
+//   Multi-line with ops: 10.280000000000001
+//   Multi-line boolean: true
+//   Multi-line with vars: 60
+//   Complex calculation: 120
+//   Multi-line string: Hello World!
+//   Multi-line nested expressions tests completed
 
 start:
 	// Test 1: Simple multi-line expression

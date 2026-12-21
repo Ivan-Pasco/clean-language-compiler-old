@@ -2,6 +2,8 @@
 // Tests: file.lines() function to read file as list of lines
 // STATUS: This requires file.lines() implementation
 // Currently using file.read() as workaround
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Read file content

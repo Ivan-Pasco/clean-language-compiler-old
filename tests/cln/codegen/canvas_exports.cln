@@ -9,6 +9,8 @@
 // declare `_` names; the frame.canvas scene generates the callbacks.
 // Updated: convergence decision 4.4 — the handlers are the hooks of an
 // actor class placed by scene:; background= became its canvas.clear.
+// Expected output:
+// Expected compile: success
 
 libraries: canvas
 

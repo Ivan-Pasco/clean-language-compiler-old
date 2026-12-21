@@ -1,7 +1,11 @@
 // Test: spec_compliance/types/none_literal_spec
 // Grammar: none_literal, default_op
 // Semantic: SEM001 — none is the null value; default_op provides fallback
-// Expected output: (see inline comments per test)
+// Expected output:
+//   r1: Alice
+//   r2 with default: not found
+//   r3 safe: empty
+//   None literal test passed
 // Grammar:
 //   none_literal = "none"
 //   default_expression = logical_expression { default_op logical_expression }

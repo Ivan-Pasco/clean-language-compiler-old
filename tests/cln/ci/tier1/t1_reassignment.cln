@@ -1,6 +1,9 @@
 // CI Tier 1 | t1_reassignment
 // Grammar: variable reassignment, mutable state
 // Purpose: Verify that variables can be reassigned after declaration
+// Expected output:
+//   1
+//   2
 
 start:
 	integer x = 1

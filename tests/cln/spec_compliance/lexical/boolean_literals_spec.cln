@@ -1,5 +1,18 @@
 // Spec Section: 2.2 - Literals (Boolean Literals)
 // Tests: true and false boolean literals
+// Expected output:
+//   True value: true
+//   False value: false
+//   System is active
+//   Feature enabled
+//   10 > 5: true
+//   10 < 5: false
+//   10 == 10: true
+//   true and false: false
+//   true or false: true
+//   Copied boolean: true
+//   15 is between 10 and 20: true
+//   Boolean literals test completed
 
 start:
 	// Test 1: Basic boolean literals

@@ -2,6 +2,8 @@
 // is "browser" must produce a BRIDGE-HOST-MISMATCH diagnostic. Same file
 // compiled with host class "server" must produce none. See
 // foundation/spec/framework/contracts/bridge-host-classes.md §6.
+// Expected output:
+// Expected compile: success
 
 external:
 	string _db_query(string sql, string params)

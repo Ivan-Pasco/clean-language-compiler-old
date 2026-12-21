@@ -1,5 +1,25 @@
 // Comprehensive QA Test for Method-Style Syntax
 // Tests all enhanced method-style calls supported by the parser
+// Expected output:
+//   Text length:
+//   11
+//   Age:
+//   25
+//    as number:
+//   25
+//    as boolean:
+//   true
+//   Safe volume:
+//   100
+//   Username exists:
+//   true
+//   Numbers empty:
+//   false
+//   Numbers not empty:
+//   true
+//   Cleaned input:
+//     Hello
+//   Method-style syntax test completed successfully!
 
 start:
 	// Test utility methods on values
@@ -41,9 +61,12 @@ start:
 	print(safeVolume.toString())
 
 	// Test existence checking methods
-	string username = "alice"
-	boolean exists = username.isDefined()
-	boolean missing = username.isNotDefined()
+	// Fixed: was `username.isDefined()` / `isNotDefined()`; the spec has no
+	// such methods: absence is tested with `isnt none` / `is none` on an
+	// optional value (types/type-system.md, Optional values; #232)
+	string? username = "alice"
+	boolean exists = username isnt none
+	boolean missing = username is none
 	print("Username exists: ")
 	print(exists.toString())
 

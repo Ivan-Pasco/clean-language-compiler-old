@@ -10,6 +10,10 @@
 // Updated: convergence decision 03-stdlib-state-async-testing TST-03,
 // TST-06, TST-08 (only a test build has the tests; one line per test and
 // a total line; a test run does not run start:).
+// Expected output:
+//   ✅ addition: add(1, 1) == 2 (PASS)
+//   ✅ subtraction: add(5, 3) == 8 (PASS)
+//   Test Results: 2 passed, 0 failed, 2 total
 
 start:
 	print("app running")

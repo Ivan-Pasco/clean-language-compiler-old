@@ -1,5 +1,15 @@
 // Spec Section: 6.1 - Variable Declaration
 // Tests: Type-first variable declarations
+// Expected output:
+//   Integer x = 10
+//   Number y = 3.14
+//   String name = Alice
+//   Boolean flag = true
+//   a=1 b=2 c=3
+//   pi=3.14159 e=2.71828
+//   sum=8 product=8
+//   squared=25
+//   Variable declaration test completed
 
 start:
 	// Test 1: Integer declaration with initialization

@@ -1,3 +1,7 @@
+// Expected output:
+//   Class definitions test successful!
+//   Animal: Fluffy, Age: 5
+
 start:
 	Animal animal = Animal("Fluffy", 5)
 

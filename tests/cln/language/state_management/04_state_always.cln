@@ -1,5 +1,8 @@
 // Updated: convergence decision 03 3.4 — `guard ... else` was replaced by an
 // `always:` block in `state:`, checked after every change to the state.
+// Expected output:
+//   After increments: 2
+//   After decrement: 1
 start:
 	increment()
 	increment()

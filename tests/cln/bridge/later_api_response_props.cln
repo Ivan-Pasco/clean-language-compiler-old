@@ -10,6 +10,8 @@
 // tested by frame.client runtime/tests/client-runtime.test.mjs.
 // Updated: convergence decision lib-client CLI-03, CLI-04, CLI-05 — the
 //   members are ok, status, text, error, data() and header(name).
+// Expected output:
+// Expected compile: success
 
 libraries: client
 

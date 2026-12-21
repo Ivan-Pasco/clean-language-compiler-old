@@ -1,6 +1,8 @@
 // Spec Section: 6.3 - HTTP Module
 // Tests: http.delete() function for HTTP DELETE requests
 // Requirement: Perform HTTP DELETE request to remove resources
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic DELETE request

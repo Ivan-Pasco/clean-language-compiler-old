@@ -1,5 +1,14 @@
 // Updated: convergence decision 02-types-functions-modules 2.5 (automatic return
 // was removed; each function writes `return`).
+// Expected output:
+//   addOne(5): 6
+//   greet(World): Hello, World
+//   double(3.5): 7
+//   isPositive(10): true
+//   isPositive(-5): false
+//   square(7): 49
+//   complexCalc(3, 4): 14
+//   Implicit return tests completed
 start:
 	// Test 1: Simple implicit return
 	integer result1 = addOne(5)

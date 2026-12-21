@@ -1,3 +1,16 @@
+// Expected output:
+//   {
+//     "array": [
+//       1,
+//       2,
+//       3
+//     ],
+//     "object": {
+//       "x": 10
+//     }
+//   }
+//   Pretty stringify test completed
+
 start:
 	testPrettyStringify()
 	print("Pretty stringify test completed")

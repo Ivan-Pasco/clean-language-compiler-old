@@ -1,5 +1,31 @@
 // Spec Section: 4.2 - Variable Declaration Apply-Blocks
 // Tests: integer:, string:, number:, boolean: apply-blocks
+// Expected output:
+//   Integer apply-block values:
+//   count: 0
+//   maxSize: 100
+//   minSize: -50
+//   defaultValue: 42
+//   String apply-block values:
+//   firstName: John
+//   lastName: Doe
+//   greeting: Hello
+//   empty:
+//   Number apply-block values:
+//   pi: 3.14159
+//   euler: 2.71828
+//   zero: 0
+//   negative: -1.5
+//   Boolean apply-block values:
+//   isActive: true
+//   isComplete: false
+//   hasPermission: true
+//   Computed values:
+//   total: 100
+//   fullName: John Doe
+//   sum: 5.85987
+//   allActive: true
+//   Type apply-blocks test completed
 
 start:
 	// Test 1: Integer apply-block

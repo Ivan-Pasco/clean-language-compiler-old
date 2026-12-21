@@ -1,3 +1,13 @@
+// Expected output:
+//   Animal speaks: Some sound
+//   Dog speaks: Woof!
+//   Cat speaks: Meow!
+//   Animal: Generic
+//   Dog: Buddy
+//   Cat: Whiskers
+//   Dog2 speaks: Woof!
+//   Polymorphism test completed
+
 start:
 	// Test 1: Base class instance
 	Animal animal = Animal("Generic")

@@ -1,6 +1,8 @@
 // Spec Section: 6.1 - Standard Library (Input/Output)
 // Tests: input() function for text input
 // Requirement: Basic string input from user with prompt
+// Expected output:
+// Expected compile: success
 
 start:
 	// Test case 1: Basic input with prompt

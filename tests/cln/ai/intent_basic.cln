@@ -1,3 +1,7 @@
+// Expected output:
+//   120
+//   4 is even
+
 start:
 	integer result = factorial(5)
 	print(result.toString())

@@ -1,5 +1,19 @@
 // Spec Section: 2.4 - Numeric Literals
 // Tests: Hexadecimal, binary, and octal integer literals
+// Expected output:
+//   Hex 0xff: 255
+//   Hex 0x10: 16
+//   Hex 0xFF: 255
+//   Binary 0b1010: 10
+//   Binary 0b1111: 15
+//   Binary 0b1: 1
+//   Octal 0o777: 511
+//   Octal 0o10: 8
+//   Decimal 8: 8
+//   Hex 0x8: 8
+//   Binary 0b1000: 8
+//   Octal 0o10: 8
+//   Numeric bases test completed
 
 start:
 	// Test 1: Hexadecimal literals

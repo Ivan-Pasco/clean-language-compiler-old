@@ -1,3 +1,15 @@
+// Expected output:
+//   5! = 120
+//   0! = 1
+//   fib(6) = 8
+//   fib(10) = 55
+//   Sum 1-10 = 55
+//   Digits in 12345: 5
+//   Digits in 7: 1
+//   2^10 = 1024
+//   3^4 = 81
+//   Recursive functions test completed
+
 start:
 	// Test 1: Factorial
 	integer fact5 = factorial(5)

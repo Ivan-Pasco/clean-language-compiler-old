@@ -1,3 +1,6 @@
+// Expected output:
+//
+
 start:
 	gameLoop(0.016)
 	gameLoop(0.016)
