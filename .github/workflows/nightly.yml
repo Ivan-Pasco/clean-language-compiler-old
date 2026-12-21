@@ -40,8 +40,19 @@ jobs:
     name: Full test suite
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # About 190 test programs each link the whole compiler and wasmtime; with
+    # full debug info the runner's disk fills up (it did on 2026-12-21, after
+    # every test had passed). Keep line numbers only, as test-suite.yml does.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v4
+      # Preinstalled SDKs this job never uses; removing them frees about 20 GB.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/cache@v3
         with:
