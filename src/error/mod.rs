@@ -314,8 +314,11 @@ impl CompilerError {
         help: Option<String>,
         location: Option<SourceLocation>,
     ) -> Self {
+        // The compiler's own WebAssembly engine failed (it runs plugins and
+        // tests). That is an internal failure, COM009, never a program's
+        // memory violation (RUN001, a trap of the running program).
         CompilerError::Runtime {
-            context: Box::new(ErrorContext::new(message, help, location).with_error_code("RUN001")),
+            context: Box::new(ErrorContext::new(message, help, location).with_error_code("COM009")),
         }
     }
 

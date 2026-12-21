@@ -3,18 +3,4 @@
 # check unless it is listed here. This list may only shrink. When you add a
 # test for a code, delete its line.
 #
-# Internal code-generation errors (no source program triggers them on purpose;
-# a test needs a unit test that drives the code generator directly)
-COM003  MemoryLayoutError
-COM004  ModuleResolutionError
-COM005  TargetSpecificError
-# Plugin loader and artifact errors (need a fixture plugin, see tests/plugin_fixture)
-PLUGIN004  ArtifactBuildCycle
-PLUGIN009  PluginTrapDuringTypedEmission
-PLUGIN010  LegacyV1PluginRejected
-PLUGIN013  InvalidBatchSpec
-PLUGIN024  ReservedBlockName
-PLUGIN027  ArtifactEmissionFailed
-# Engine traps without a printed code (the runner prints only the backtrace)
-RUN001  MemoryViolation
-RUN002  StackError
+# Empty since 0.33.267: every reportable code has a test.

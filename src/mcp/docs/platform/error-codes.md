@@ -289,7 +289,7 @@ A removed form gives one `SYN002`; the parser then skips to the next top-level l
 | COM002 | `OptimizationError` | An optimization pass produced invalid code. Never emitted by 0.33.236 |
 | COM003 | `MemoryLayoutError` | Memory allocation or layout calculation failed |
 | COM004 | `ModuleResolutionError` | Multi-file compilation could not resolve module dependencies (a missing import is `IMPORT002`) |
-| COM005 | `TargetSpecificError` | The compilation target does not support a feature the source uses |
+| COM005 | `TargetSpecificError` | The compilation target does not support a feature the source uses. Not available in the old toolchain: no target check exists (see `COM015` for an unreadable entry file) |
 | COM006 | `FunctionNotFoundDuringCompilation` | A function passed checking but was not found in code generation. Never emitted by 0.33.236 |
 | COM009 | `InternalCompilerError` | The compiler broke one of its own rules: a check without a code of its own failed, or emitted code failed validation; always a compiler bug |
 | COM015 | `SourceFileUnreadable` | The entry file given on the command line or in the package manifest cannot be read (`Failed to read entry file: No such file or directory`) |
@@ -352,7 +352,7 @@ Not available in the old toolchain. There are no memory tiers; running out of me
 
 | Code | Name | Kind | Meaning |
 |---|---|---|---|
-| RUN001 | `MemoryViolation` | trap | Memory accessed outside its bounds |
+| RUN001 | `MemoryViolation` | trap | Memory accessed outside its bounds. Not reachable from source in the old compiler: index and position errors are `RUN022` |
 | RUN002 | `StackError` | trap | Stack overflow, for example endless recursion (prints only the backtrace) |
 | RUN003 | `ArithmeticError` | trap | Integer `/` or `%` by zero, integer `^` with base 0 and a negative exponent (`error[RUN003]: division by zero`) |
 | RUN004 | `ReferenceError` | trap | `!` applied to `none` (``error[RUN004]: Reference error: `!` was applied to none``) |

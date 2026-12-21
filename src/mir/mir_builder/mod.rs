@@ -1305,3 +1305,53 @@ impl Default for MirBuilder {
         Self::new(empty_symbol_table)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::typechecker::tast::{TastClass, TastProgram, Visibility};
+
+    fn class(symbol: usize, name: &str) -> TastClass {
+        TastClass {
+            symbol_id: SymbolId(symbol),
+            name: name.to_string(),
+            fields: Vec::new(),
+            methods: Vec::new(),
+            constructors: Vec::new(),
+            parent_class: None,
+            visibility: Visibility::Public,
+            invariants: Vec::new(),
+            location: SourceLocation::default(),
+        }
+    }
+
+    /// Runtime class ids are 16-bit: one class past the last id is COM003
+    /// (MemoryLayoutError), not a silently wrapped id that would dispatch to
+    /// the wrong class. A real program would need 65,536 classes, so the
+    /// counter starts at the last id.
+    #[test]
+    fn a_class_past_the_last_runtime_class_id_is_com003() {
+        let symbol_table = std::sync::Arc::new(crate::resolver::GlobalSymbolTable::new());
+        let program = TastProgram {
+            functions: Vec::new(),
+            classes: vec![class(900, "Last"), class(901, "OneTooMany")],
+            start_function: None,
+            tests: Vec::new(),
+            state: None,
+            watch_blocks: Vec::new(),
+            type_env: HashMap::new(),
+            symbol_table: symbol_table.clone(),
+            externals: Vec::new(),
+            vtable_descriptors: HashMap::new(),
+        };
+        let mut builder = MirBuilder::new(symbol_table);
+        builder.next_class_id = crate::mir::mir_types::MAX_CLASS_ID;
+        let errors = builder
+            .build(program)
+            .expect_err("a class past the last class id must fail the build");
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        let error = &errors[0];
+        assert_eq!(error.code().as_deref(), Some("COM003"), "{error:?}");
+        assert!(error.to_string().contains("Too many classes"), "{error}");
+    }
+}

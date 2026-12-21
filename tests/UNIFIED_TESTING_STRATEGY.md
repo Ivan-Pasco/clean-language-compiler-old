@@ -86,8 +86,8 @@ Every code in the registry (`docs/platform/error-codes.md`, section 5) that
 the compiler can report must be **asserted**: printed in a `.cln` file's
 `// Expected error:` / `// Expected output:` block, or named in a string in a
 Rust test. Mentioning it in a comment does not count. A new code without a
-test fails CI. Codes not tested yet are listed in
-`tests/.error_codes_unasserted.txt`.
+test fails CI. Since 0.33.267 every reportable code has a test, and
+`tests/.error_codes_unasserted.txt` is empty: keep it that way.
 
 `scripts/spec_coverage.py` is the weaker, complementary check: every rule of
 `semantics.md` is *cited* by some test header.
@@ -182,7 +182,7 @@ Install the hooks once per clone: `bash scripts/install-hooks.sh`.
 | File | Holds | Today |
 |---|---|---|
 | `tests/.regression_unchecked_max` | corpus files with no expected output (smoke only) | 40 |
-| `tests/.error_codes_unasserted.txt` | error codes no test asserts | 11 |
+| `tests/.error_codes_unasserted.txt` | error codes no test asserts | 0 |
 | `tests/.test_quality_baseline.txt` | legacy test files that break the header/quality rules | 16 |
 | `scripts/wasm_determinism_allowlist.txt` | files with known byte drift | |
 
@@ -208,13 +208,10 @@ In order of value:
    corpus reaches 83 %), so an optimiser bug shows up far from its cause. Add pass-level
    unit tests (input MIR → output MIR) for each optimisation, starting with
    the passes that have had bugs (dead-code elimination, constant folding).
-4. **Untested error codes (11).** Plugin-loader codes need a fixture plugin
-   (`tests/plugin_fixture/`); internal codegen codes need unit tests that
-   drive the code generator into the failure.
-5. **Performance.** `benches/compiler_benchmarks.rs` exists but no gate runs
+4. **Performance.** `benches/compiler_benchmarks.rs` exists but no gate runs
    it. Add a nightly run that records compile time and module size of a fixed
    corpus and flags a jump.
-6. **Mutation testing.** Run `cargo mutants` on `src/typechecker/` and
+5. **Mutation testing.** Run `cargo mutants` on `src/typechecker/` and
    `src/mir/` once a quarter; a surviving mutant is a missing test.
 
 ## 8. Commands

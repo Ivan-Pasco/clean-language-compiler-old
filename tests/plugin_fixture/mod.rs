@@ -63,6 +63,18 @@ pub fn install_plugin(home: &Path, name: &str, blocks: &[&str], output: &str, br
     .unwrap();
 }
 
+/// Install plugin `name` under `home` with a hand-written `plugin.toml`
+/// and, when `wat_src` is given, a `plugin.wasm` assembled from that WAT.
+pub fn install_plugin_raw(home: &Path, name: &str, toml: &str, wat_src: Option<&str>) -> PathBuf {
+    let dir = home.join(".cleen/plugins").join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    if let Some(src) = wat_src {
+        std::fs::write(dir.join("plugin.wasm"), wat::parse_str(src).unwrap()).unwrap();
+    }
+    std::fs::write(dir.join("plugin.toml"), toml).unwrap();
+    dir
+}
+
 pub struct Project {
     pub home: TempDir,
     pub work: TempDir,

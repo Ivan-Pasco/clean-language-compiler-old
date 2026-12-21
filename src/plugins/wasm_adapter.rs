@@ -625,7 +625,7 @@ impl WasmPluginAdapter {
         attributes: &str,
         body: &str,
     ) -> Result<PluginExpansion> {
-        let what = format!("typed emission of block `{}`", block_name);
+        let what = format!("emission of block `{}`", block_name);
         let ctx = self.next_ctx_handle();
         let mut arena = crate::plugins::typed_emission::EmitArena::new(ctx);
         arena.fragment_origin = Some(crate::plugins::typed_emission::FragmentOrigin::new(

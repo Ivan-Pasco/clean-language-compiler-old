@@ -877,7 +877,7 @@ mod tests {
         };
         let err = emit_artifact_bytes(&artifact, "test.plugin", &ctx, &mut Vec::new())
             .expect_err("must reject");
-        matches!(err, ArtifactError::BuildCycle { .. });
+        assert!(matches!(err, ArtifactError::BuildCycle { .. }), "{err:?}");
     }
 
     #[test]

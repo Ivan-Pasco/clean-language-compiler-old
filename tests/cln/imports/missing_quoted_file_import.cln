@@ -1,0 +1,13 @@
+// Test: imports/missing_quoted_file_import
+// Grammar: import_block (grammar.ebnf)
+// Semantic: COM004
+// Expected error:
+//   error[COM004]: Imported file 'no_such_file.cln' not found
+
+// cln migrate: keep (fails: COM004)
+
+import:
+	"no_such_file.cln"
+
+start:
+	print("never runs")
