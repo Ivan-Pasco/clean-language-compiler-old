@@ -558,7 +558,9 @@ Without the method it is SEM001 "Narrowing assignment: `integer` is not narrowed
 - any typed list where a `list<any>` is expected (`list<integer>`, `list<string>`, a class list), for the same reason;
 - a list of a child class where a list of its parent is expected (`list<Dog>` as `list<Animal>`): through the `Animal` name a `Cat` could be added to the dog list.
 
-A list of a class is still accepted where a list of a capability it has is expected (`list<Todo>` as `list<Persist>`), so library helpers such as `Database.saveAll(todos)` keep working.
+A list of a class is still accepted as an argument where a list of a capability it has is expected (`list<Todo>` as `list<Persist>`), so library helpers such as `Database.saveAll(todos)` keep working. Inside the function such a parameter can be read, iterated and passed on, but it cannot get new items (`add`, `insert`, `items[i] = value`) and it cannot be stored in a variable or field or returned: each is SEM001, because another `Persist` would end up in the caller's `list<Todo>`. To build a result, copy the items into a new `list<Persist>` and return that. Stored in a variable or field (`list<Persist> all = todos`), a `list<Todo>` is SEM001 like a parent-class list.
+
+> **Decided:** a capability-list parameter cannot get new items, and a class list becomes a capability list only as an argument (developer decision 2026-12-22, compiler issue #228).
 
 Declare the list with the wider item type from the start (`list<Animal> animals = [Dog("rex")]`), or copy the items into a new list with `iterate` and `add`. A list literal (`list<number> xs = [1, 2]`) is new and takes the target type.
 

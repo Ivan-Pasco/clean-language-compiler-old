@@ -1139,6 +1139,7 @@ impl<'a> TypeInference<'a> {
         // assignable to the element type.
         let tast_array = self.infer_expression(array)?;
         let tast_index = self.infer_expression(index)?;
+        self.check_capability_list_write(&tast_array, "`[i] = value`", index_location);
         // `bytes` has no mutating operation (decision TYP-02).
         if tast_array.expr_type == ConcreteType::Bytes {
             return Err(CompilerError::type_error_with_code(

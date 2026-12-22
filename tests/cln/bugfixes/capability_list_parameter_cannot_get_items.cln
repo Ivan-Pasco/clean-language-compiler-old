@@ -1,0 +1,42 @@
+// Test: bugfixes/capability_list_parameter_cannot_get_items
+// Semantic: SEM001 — a `list<Todo>` passed as a `list<Persist>` parameter is
+//   still the caller's list, so the function cannot add to it: another
+//   `Persist` would end up in the `list<Todo>` (developer decision
+//   2026-12-22, issue #228)
+// Fixed in: compiler 0.33.270
+// Expected output:
+// Expected error:
+//   is a `list<Persist>` parameter, so `add` is not allowed
+
+start:
+	list<Todo> todos = [Todo(1)]
+	sneak(todos)
+
+can Persist:
+	integer key()
+
+class Todo can Persist
+	integer id
+
+	constructor(integer i)
+		id = i
+
+	functions:
+		public:
+			integer key()
+				return id
+
+class Invoice can Persist
+	integer code
+
+	constructor(integer n)
+		code = n
+
+	functions:
+		public:
+			integer key()
+				return code
+
+functions:
+	void sneak(list<Persist> items)
+		items.add(Invoice(9))

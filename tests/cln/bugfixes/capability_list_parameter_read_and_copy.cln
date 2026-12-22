@@ -1,0 +1,37 @@
+// Test: bugfixes/capability_list_parameter_read_and_copy
+// Semantic: SEM001 — a capability-list parameter can still be read, iterated
+//   and passed on, and its items copied into a new list that the function
+//   returns (developer decision 2026-12-22, issue #228)
+// Fixed in: compiler 0.33.270
+// Expected output:
+//   1
+//   2
+//   3
+
+start:
+	list<Todo> todos = [Todo(1), Todo(2)]
+	list<Persist> all = withExtra(todos)
+	iterate p in all
+		print(p.key())
+
+can Persist:
+	integer key()
+
+class Todo can Persist
+	integer id
+
+	constructor(integer i)
+		id = i
+
+	functions:
+		public:
+			integer key()
+				return id
+
+functions:
+	list<Persist> withExtra(list<Persist> items)
+		list<Persist> copy = []
+		iterate p in items
+			copy.add(p)
+		copy.add(Todo(3))
+		return copy

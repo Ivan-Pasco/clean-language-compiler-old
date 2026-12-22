@@ -246,6 +246,9 @@ impl<'a> TypeInference<'a> {
             location,
         );
         self.fit_element_arguments(&tast_receiver, method, &mut tast_arguments);
+        if matches!(method, "add" | "push" | "insert") {
+            self.check_capability_list_write(&tast_receiver, &format!("`{method}`"), location);
+        }
         if matches!(resolved_receiver_type, ConcreteType::Any) {
             self.check_any_method_call(method, tast_arguments.len(), location);
         }

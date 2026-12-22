@@ -779,6 +779,7 @@ impl<'a> TypeInference<'a> {
         value: &TastExpression,
         target: &ConcreteType,
         location: &SourceLocation,
+        role: &crate::typechecker::tast::AssignRole,
     ) {
         let slot = match target {
             ConcreteType::Optional(inner) => inner.as_ref(),
@@ -790,8 +791,34 @@ impl<'a> TypeInference<'a> {
         if matches!(value.kind, TastExpressionKind::ArrayLiteral { .. }) {
             return;
         }
+        // A capability-list parameter is passed on, never stored or
+        // returned: through the new name items could be added (#228).
+        if !matches!(role, crate::typechecker::tast::AssignRole::Argument { .. }) {
+            if let Some((name, capability)) = self.capability_list_parameter(value) {
+                let location = if value.location.line != 0 {
+                    value.location.clone()
+                } else {
+                    location.clone()
+                };
+                self.errors.push(CompilerError::semantic_error_with_code(
+                    format!(
+                        "`{name}` is a `list<{capability}>` parameter: it cannot be stored or \
+                         returned, because the caller may pass a list of one class that has \
+                         `{capability}`"
+                    ),
+                    Some(format!(
+                        "Read and iterate `{name}`, or pass it to another function; for a list \
+                         of your own, copy the items: `list<{capability}> copy = []`, \
+                         `iterate item in {name}`, `copy.add(item)`"
+                    )),
+                    Some(location),
+                    "SEM001",
+                ));
+                return;
+            }
+        }
         if !(from.is_signed_integer() && matches!(**to, ConcreteType::Number)) {
-            self.check_list_shared_element_type(value, from, to, location);
+            self.check_list_shared_element_type(value, from, to, location, role);
             return;
         }
         let location = if value.location.line != 0 {
@@ -838,6 +865,7 @@ impl<'a> TypeInference<'a> {
         from: &ConcreteType,
         to: &ConcreteType,
         location: &SourceLocation,
+        role: &crate::typechecker::tast::AssignRole,
     ) {
         let object = |t: &ConcreteType| {
             matches!(
@@ -850,13 +878,19 @@ impl<'a> TypeInference<'a> {
                 from,
                 ConcreteType::Any | ConcreteType::Unknown | ConcreteType::Generic { .. }
             );
-        // A list of a capability (`list<Persist>`) still accepts a list of a
-        // class that has it: library helpers such as `Database.saveAll`
-        // only read it (developer decision 2026-12-17; the read-only gap is
-        // tracked separately).
+        // A list of a capability (`list<Persist>`) accepts a list of a
+        // class that has it only as an argument: library helpers such as
+        // `Database.saveAll` read it, and a capability-list parameter cannot
+        // get new items (developer decisions 2026-12-17 and 2026-12-22,
+        // #228). Stored in a variable or field, or returned, it would be a
+        // second name through which any `Persist` could be added.
         let to_class = matches!(to, ConcreteType::Class { .. });
         let into_parent = object(from) && to_class && from != to;
-        if !(into_any || into_parent) {
+        let into_capability = object(from)
+            && matches!(to, ConcreteType::Interface { .. })
+            && from != to
+            && !matches!(role, crate::typechecker::tast::AssignRole::Argument { .. });
+        if !(into_any || into_parent || into_capability) {
             return;
         }
         let location = if value.location.line != 0 {
@@ -874,6 +908,13 @@ impl<'a> TypeInference<'a> {
             "Declare the list as `list<any>` from the start, or copy the items:\n\
              list<any> copy = []\niterate item in items\n\tcopy.add(item)"
                 .to_string()
+        } else if into_capability {
+            format!(
+                "A `list<{from_name}>` is accepted as a `list<{to_name}>` only when it \
+                 is passed to a function, which cannot add to it. Declare the list as \
+                 `list<{to_name}>` from the start, or pass `{from_name}` items to the \
+                 function directly"
+            )
         } else {
             format!(
                 "Declare the list as `list<{to_name}>` from the start; through a \
@@ -885,6 +926,58 @@ impl<'a> TypeInference<'a> {
             message,
             Some(help),
             Some(location.clone()),
+            "SEM001",
+        ));
+    }
+}
+
+/// A capability-list parameter cannot get new items (developer decision
+/// 2026-12-22, #228).
+impl<'a> TypeInference<'a> {
+    /// `items` when it is a parameter of type `list<C>` with `C` a
+    /// capability: the caller may pass a list of one class that has `C`
+    /// (`list<Todo>` as `list<Persist>`), so adding any other `C` would put
+    /// a wrong item into the caller's list. Returns the parameter's name
+    /// and the capability's name.
+    fn capability_list_parameter(&self, list: &TastExpression) -> Option<(String, String)> {
+        let TastExpressionKind::Variable { symbol_id, name } = &list.kind else {
+            return None;
+        };
+        let ConcreteType::Array(element) = &list.expr_type else {
+            return None;
+        };
+        if !matches!(element.as_ref(), ConcreteType::Interface { .. }) {
+            return None;
+        }
+        let symbol = self.symbol_table.get_symbol(*symbol_id)?;
+        if !matches!(symbol.kind, crate::resolver::SymbolKind::Parameter { .. }) {
+            return None;
+        }
+        Some((name.clone(), element.source_name(Some(self.symbol_table))))
+    }
+
+    /// SEM001 for `items.add(x)`, `items.insert(i, x)`, `items[i] = x` on a
+    /// capability-list parameter.
+    pub(super) fn check_capability_list_write(
+        &mut self,
+        list: &TastExpression,
+        what: &str,
+        location: &SourceLocation,
+    ) {
+        let Some((name, capability)) = self.capability_list_parameter(list) else {
+            return;
+        };
+        self.errors.push(CompilerError::semantic_error_with_code(
+            format!(
+                "`{name}` is a `list<{capability}>` parameter, so {what} is not allowed: the \
+                 caller may pass a list of one class that has `{capability}`, and another \
+                 `{capability}` would end up in it"
+            ),
+            Some(format!(
+                "Read and iterate `{name}`, and build a new list for the result: \
+                 `list<{capability}> result = []`, `result.add(item)`, `return result`"
+            )),
+            Some(self.located(location)),
             "SEM001",
         ));
     }

@@ -62,7 +62,7 @@ impl<'a> TypeInference<'a> {
         }
         self.fit_to_expected_type(value, target);
         Self::widen_literal_to_declared_type(value, target);
-        self.check_list_copy(value, target, location);
+        self.check_list_copy(value, target, location, &role);
         Self::widen_integer_list_to_number_list(value, target);
         Self::box_list_into_any_list(value, target);
         // The elements of a list literal and the values of a pairs literal
