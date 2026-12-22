@@ -865,6 +865,20 @@ impl MirBuilder {
     /// default dispatch (i32 `indexOf`/`contains` natives, behavior-aware
     /// `peek`, and the string `indexOf`/`contains` variants).
     pub(super) fn list_method_variant(method: &str, element: &ConcreteType) -> Option<String> {
+        // Unsigned elements sort as unsigned values (#205).
+        if method == "sort" {
+            match element {
+                ConcreteType::IntegerSized {
+                    bits: 32,
+                    unsigned: true,
+                } => return Some("list.sort.u32".to_string()),
+                ConcreteType::IntegerSized {
+                    bits: 64,
+                    unsigned: true,
+                } => return Some("list.sort.u64".to_string()),
+                _ => {}
+            }
+        }
         match element {
             ConcreteType::Number => Some(match method {
                 "first" | "last" | "peek" | "get" | "remove" | "removeAt" | "removeLast" => {

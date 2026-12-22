@@ -1,0 +1,18 @@
+// Test: bugfixes/unsigned_list_sort
+// Grammar: method_call (grammar.ebnf)
+// Semantic: stdlib/core.md list `sort()` — ascending order; `integer:32u`
+//   and `integer:64u` items are compared as the unsigned values they are.
+//   An `integer:64u` above 9223372036854775807 prints as an approximate
+//   number in the text of a list (type-system.md, the `any` box)
+// Fixed in: compiler 0.33.270
+// Expected output:
+//   [1,3000000000,4000000000]
+//   [5,9223372036854775807,1.8446744073709552e+19]
+
+start:
+	list<integer:32u> a = [4000000000, 3000000000, 1]
+	print(a.sort())
+	list<integer:64u> b = [18446744073709551615]
+	b.add(5)
+	b.add(9223372036854775807)
+	print(b.sort())

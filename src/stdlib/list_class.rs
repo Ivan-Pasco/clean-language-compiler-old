@@ -725,7 +725,14 @@ fn gen_box_cmp() -> Vec<Instruction<'static>> {
 
 /// `sort`: returns a new list sorted ascending (stable insertion sort).
 /// params (list); locals 1 = len, 2 = dst, 3 = i, 4 = j, 5 = words, 6 = key.
-fn gen_sort(malloc: u32, elem: Elem, str_cmp: Option<u32>) -> Vec<Instruction<'static>> {
+/// `unsigned` compares `integer:32u` / `integer:64u` elements as the
+/// unsigned values they are (#205).
+fn gen_sort(
+    malloc: u32,
+    elem: Elem,
+    str_cmp: Option<u32>,
+    unsigned: bool,
+) -> Vec<Instruction<'static>> {
     let stride = elem.stride();
     let mut v = vec![
         Instruction::LocalGet(0),
@@ -771,7 +778,11 @@ fn gen_sort(malloc: u32, elem: Elem, str_cmp: Option<u32>) -> Vec<Instruction<'s
     v.extend(elem_addr(2, 4, elem));
     v.push(elem.load());
     v.push(Instruction::LocalGet(6));
-    v.extend(emit_greater(elem, str_cmp));
+    match (unsigned, elem) {
+        (true, Elem::I32) => v.push(Instruction::I32GtU),
+        (true, Elem::I64) => v.push(Instruction::I64GtU),
+        _ => v.extend(emit_greater(elem, str_cmp)),
+    }
     v.extend([Instruction::I32Eqz, Instruction::BrIf(1)]);
     // dst[j + 1] = dst[j]
     v.extend(elem_addr(2, 4, elem));
@@ -1852,12 +1863,14 @@ impl ListClass {
         )?;
 
         // sort
-        for (name, elem) in [
-            ("list.sort", Elem::I32),
-            ("list.sort.f64", Elem::F64),
-            ("list.sort.i64", Elem::I64),
-            ("list.sort.string", Elem::Str),
-            ("list.sort.boxed", Elem::Boxed),
+        for (name, elem, unsigned) in [
+            ("list.sort", Elem::I32, false),
+            ("list.sort.u32", Elem::I32, true),
+            ("list.sort.f64", Elem::F64, false),
+            ("list.sort.i64", Elem::I64, false),
+            ("list.sort.u64", Elem::I64, true),
+            ("list.sort.string", Elem::Str, false),
+            ("list.sort.boxed", Elem::Boxed, false),
         ] {
             let compare = if elem == Elem::Boxed {
                 box_cmp
@@ -1877,9 +1890,9 @@ impl ListClass {
                     WasmType::I32,
                     elem.wasm(),
                 ],
-                gen_sort(malloc, elem, Some(compare)),
+                gen_sort(malloc, elem, Some(compare), unsigned),
             )?;
-            if elem == Elem::I32 {
+            if name == "list.sort" {
                 codegen.add_function_alias("list_sort", idx);
             }
         }
