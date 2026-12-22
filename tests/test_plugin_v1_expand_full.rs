@@ -108,7 +108,7 @@ fn v1_expand_full_strips_and_reattaches_orm_binding_header() {
         } => {
             assert_eq!(name, "n");
             assert!(
-                matches!(initializer, Some(Expression::Call(callee, _)) if callee == "__count"),
+                matches!(initializer, Some(Expression::Call(callee, ..)) if callee == "__count"),
                 "binding must wrap the plugin's expression, got {:?}",
                 initializer
             );

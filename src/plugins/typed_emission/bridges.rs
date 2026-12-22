@@ -415,7 +415,7 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             if a.check_ctx(ctx).is_err() {
                 return 0;
             }
-            a.alloc_expr(Expression::Variable(name))
+            a.alloc_expr(Expression::variable(name))
         },
     )?;
 
@@ -472,7 +472,7 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
                 let e = take_or_return!(a, a.take_expr(ctx, h));
                 args.push(e);
             }
-            a.alloc_expr(Expression::Call(callee, args))
+            a.alloc_expr(Expression::call(callee, args))
         },
     )?;
 
@@ -715,7 +715,7 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
             // For now emit it as a Call to the built-in `list` constructor with
             // all elements as arguments — this is what the parser produces for
             // `[a, b, c]` literal syntax.
-            a.alloc_expr(Expression::Call("__array_literal__".to_string(), elems))
+            a.alloc_expr(Expression::call("__array_literal__".to_string(), elems))
         },
     )?;
 
@@ -746,7 +746,7 @@ fn register_expr_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
                 let v = take_or_return!(a, a.take_expr(ctx, desc.value_handle));
                 args.push(v);
             }
-            a.alloc_expr(Expression::Call("__object_literal__".to_string(), args))
+            a.alloc_expr(Expression::call("__object_literal__".to_string(), args))
         },
     )?;
 
@@ -793,7 +793,7 @@ fn register_stmt_constructors(linker: &mut Linker<PluginState>) -> Result<()> {
                 args.push(e);
             }
             let stmt = Statement::Expression {
-                expr: Expression::Call(callee, args),
+                expr: Expression::call(callee, args),
                 location: None,
             };
             a.alloc_stmt(stmt)
@@ -1945,12 +1945,12 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
 
             // Emit `_http_route(method, path, handler_name)` into start.
             let route_stmt = Statement::Expression {
-                expr: Expression::Call(
+                expr: Expression::call(
                     "_http_route".to_string(),
                     vec![
                         Expression::Literal(Value::String(method)),
                         Expression::Literal(Value::String(path)),
-                        Expression::Variable(handler_name),
+                        Expression::variable(handler_name),
                     ],
                 ),
                 location: None,
@@ -1979,7 +1979,7 @@ fn register_declaration_emitters(linker: &mut Linker<PluginState>) -> Result<()>
             }
             // Store raw JSON as a statement that the expander can inspect.
             let stmt = Statement::Expression {
-                expr: Expression::Call(
+                expr: Expression::call(
                     "__artifact_directive__".to_string(),
                     vec![Expression::Literal(Value::String(artifact_json))],
                 ),
@@ -3127,7 +3127,7 @@ mod tests {
         // Mirrors the _expr_method_call bridge: allocate a receiver expression
         // and an argument expression, then build a MethodCall on top.
         let mut arena = make_arena(1);
-        let recv_h = arena.alloc_expr(Expression::Variable("s".to_string()));
+        let recv_h = arena.alloc_expr(Expression::variable("s".to_string()));
         let arg_h = arena.alloc_expr(Expression::Literal(Value::String("x".to_string())));
         let recv = arena.take_expr(1, recv_h).unwrap();
         let arg = arena.take_expr(1, arg_h).unwrap();
@@ -3147,7 +3147,7 @@ mod tests {
             } => {
                 assert_eq!(method, "replace");
                 assert_eq!(arguments.len(), 1);
-                assert!(matches!(*object, Expression::Variable(ref n) if n == "s"));
+                assert!(matches!(*object, Expression::Variable(ref n, ..) if n == "s"));
                 assert!(
                     matches!(arguments[0], Expression::Literal(Value::String(ref v)) if v == "x")
                 );
@@ -3425,7 +3425,7 @@ mod tests {
     fn parse_single_expression_happy_path_ident() {
         let src = "session";
         match FragmentParser::parse_single_expression(src) {
-            SingleExpressionParse::Expression(Expression::Variable(name)) => {
+            SingleExpressionParse::Expression(Expression::Variable(name, ..)) => {
                 assert_eq!(name, "session");
             }
             other => panic!(
@@ -3483,7 +3483,7 @@ mod tests {
             SingleExpressionParse::Expression(other) => {
                 // Accept any non-atom expression shape — the actual AST enum
                 // used for binops may vary across grammar revisions.
-                if matches!(other, Expression::Literal(_) | Expression::Variable(_)) {
+                if matches!(other, Expression::Literal(_) | Expression::Variable(..)) {
                     panic!("binop degenerated to atom: {:?}", other)
                 }
             }

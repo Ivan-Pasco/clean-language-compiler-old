@@ -431,7 +431,7 @@ mod tests {
         }
         assert!(matches!(
             HirBuilder::plugin_default_expression("now()"),
-            Some(Expression::Call(name, args)) if name == "now" && args.is_empty()
+            Some(Expression::Call(name, args, ..)) if name == "now" && args.is_empty()
         ));
         assert!(matches!(
             HirBuilder::plugin_default_expression("{}"),

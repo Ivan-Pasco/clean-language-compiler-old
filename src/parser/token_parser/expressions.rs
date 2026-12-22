@@ -434,7 +434,7 @@ impl TokenParser {
 
                     // Convert expression to function call or method call
                     expr = match expr {
-                        Expression::Variable(name) => {
+                        Expression::Variable(name, written) => {
                             // Special case: base() calls in constructors
                             if name == "base" {
                                 Expression::BaseCall {
@@ -443,7 +443,7 @@ impl TokenParser {
                                 }
                             } else {
                                 self.check_print_alias(&name, arguments.len(), &primary_location)?;
-                                Expression::Call(name, arguments)
+                                Expression::Call(name, arguments, written)
                             }
                         }
                         Expression::PropertyAccess {
@@ -454,7 +454,7 @@ impl TokenParser {
                             // `math.pi()`: a constant is a value, `math.pi`
                             // (decision STD-01).
                             if arguments.is_empty()
-                                && matches!(object.as_ref(), Expression::Variable(n) if n == "math")
+                                && matches!(object.as_ref(), Expression::Variable(n, ..) if n == "math")
                                 && matches!(property.as_str(), "pi" | "e" | "tau")
                             {
                                 self.check_math_constant_call(&property, &location)?;
@@ -558,7 +558,7 @@ impl TokenParser {
                                 property,
                                 location,
                             } => match object.as_ref() {
-                                Expression::Variable(model_name) => {
+                                Expression::Variable(model_name, ..) => {
                                     Some((model_name.clone(), property.clone(), location.clone()))
                                 }
                                 _ => None,
@@ -572,12 +572,12 @@ impl TokenParser {
                                 let type_names: Option<Vec<&str>> = arguments
                                     .iter()
                                     .map(|a| match a {
-                                        Expression::Variable(name) => Some(name.as_str()),
+                                        Expression::Variable(name, ..) => Some(name.as_str()),
                                         _ => None,
                                     })
                                     .collect();
                                 match (object.as_ref(), type_names) {
-                                    (Expression::Variable(model_name), Some(names))
+                                    (Expression::Variable(model_name, ..), Some(names))
                                         if !names.is_empty() =>
                                     {
                                         Some((
@@ -673,7 +673,7 @@ impl TokenParser {
             TokenKind::Identifier(_) => {
                 let name_token = self.expect_identifier()?;
                 let name = name_token.text.clone();
-                Ok(Expression::Variable(name))
+                Ok(Expression::variable_at(name, name_token.location))
             }
             // A class member named `start` read by its plain name
             // (decision 2.12, batch 2): `start` not followed by a call.
@@ -682,7 +682,7 @@ impl TokenParser {
                     && !self.peek_kind().is_some_and(Self::is_contextual_name) =>
             {
                 let token = self.bump();
-                Ok(Expression::Variable(token.text))
+                Ok(Expression::variable_at(token.text, token.location))
             }
             TokenKind::Start => {
                 // `start f()` is only the value of a `later` declaration
@@ -728,7 +728,7 @@ impl TokenParser {
             kind if Self::is_contextual_name(kind) => {
                 let token = self.bump();
                 // Keep the token text so `Test` stays `Test`, not `test`.
-                Ok(Expression::Variable(token.text))
+                Ok(Expression::variable_at(token.text, token.location))
             }
             // `this` is reserved and unused (grammar.ebnf): members are named
             // directly.
@@ -890,7 +890,7 @@ impl TokenParser {
                     let key = match key_expr {
                         Expression::Literal(val) => val,
                         // Identifier keys (bare names like `page_title:`) become string keys
-                        Expression::Variable(name) => Value::String(name),
+                        Expression::Variable(name, ..) => Value::String(name),
                         _ => {
                             return Err(CompilerError::parse_error(
                                 "A pairs key is a name, or quoted text when it is not a valid name"
@@ -944,7 +944,7 @@ impl TokenParser {
             // (decision 2.12, batch 2), never a value or operator word.
             _ if self.at_keyword_member_name() => {
                 let token = self.bump();
-                Ok(Expression::Variable(token.text))
+                Ok(Expression::variable_at(token.text, token.location))
             }
             _ => {
                 let token = self.current();

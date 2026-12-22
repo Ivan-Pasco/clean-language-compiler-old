@@ -166,8 +166,8 @@ impl DebugUtils {
     fn expression_to_string(expr: &Expression) -> String {
         match expr {
             Expression::Literal(val) => format!("{val:?}"),
-            Expression::Variable(name) => name.clone(),
-            Expression::Call(name, arguments) => {
+            Expression::Variable(name, ..) => name.clone(),
+            Expression::Call(name, arguments, ..) => {
                 format!("{name}({len})", len = arguments.len())
             }
             Expression::Binary(left, operator, right, ..) => {

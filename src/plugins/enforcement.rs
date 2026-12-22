@@ -615,7 +615,7 @@ fn is_bridge_function(registry: &PluginRegistry, name: &str) -> bool {
 /// Collect function call names from an expression
 fn collect_call_names_from_expr(expr: &Expression, names: &mut Vec<String>) {
     match expr {
-        Expression::Call(name, args) => {
+        Expression::Call(name, args, ..) => {
             names.push(name.clone());
             collect_call_names_from_exprs(args, names);
         }
@@ -689,7 +689,7 @@ fn collect_call_names_from_expr(expr: &Expression, names: &mut Vec<String>) {
         // owning plugin expands it.
         Expression::OrmQuery { .. }
         | Expression::Literal(_)
-        | Expression::Variable(_)
+        | Expression::Variable(..)
         | Expression::ErrorVariable { .. } => {}
     }
 }
@@ -739,7 +739,7 @@ mod tests {
     fn test_restricted_function_warning() {
         let mut program = empty_program();
         program.statements.push(Statement::Expression {
-            expr: Expression::Call("_http_route".to_string(), vec![]),
+            expr: Expression::call("_http_route".to_string(), vec![]),
             location: None,
         });
 
@@ -767,7 +767,7 @@ mod tests {
     fn test_restricted_function_error() {
         let mut program = empty_program();
         program.statements.push(Statement::Expression {
-            expr: Expression::Call("_http_route".to_string(), vec![]),
+            expr: Expression::call("_http_route".to_string(), vec![]),
             location: None,
         });
 
@@ -932,7 +932,7 @@ mod tests {
     }
 
     fn secret_call() -> Expression {
-        Expression::Call("_req_ip".to_string(), vec![])
+        Expression::call("_req_ip".to_string(), vec![])
     }
 
     fn loc() -> crate::ast::SourceLocation {
@@ -965,7 +965,7 @@ mod tests {
             Expression::ListLiteral(vec![secret_call()]),
             Expression::StringInterpolation(vec![StringPart::Interpolation(secret_call())]),
             Expression::OnError {
-                expression: Box::new(Expression::Variable("x".to_string())),
+                expression: Box::new(Expression::variable("x".to_string())),
                 fallback: Box::new(secret_call()),
                 location: loc(),
             },
@@ -989,7 +989,7 @@ mod tests {
                 location: loc(),
             },
             Expression::ListAccess(
-                Box::new(Expression::Variable("xs".to_string())),
+                Box::new(Expression::variable("xs".to_string())),
                 Box::new(secret_call()),
             ),
         ];

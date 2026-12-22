@@ -103,7 +103,7 @@ impl HirBuilder {
                 | Value::String(_)
                 | Value::Boolean(_)),
             ) => Ok(value.clone()),
-            Expression::Variable(name) => self
+            Expression::Variable(name, ..) => self
                 .file_constants
                 .get(name)
                 .cloned()

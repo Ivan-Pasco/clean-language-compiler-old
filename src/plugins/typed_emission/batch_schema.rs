@@ -1017,7 +1017,7 @@ pub fn expr_to_ast(e: BatchExpr) -> Result<Expression, BatchSchemaError> {
         BatchExpr::IntLit { value } => Expression::Literal(Value::Integer(value)),
         BatchExpr::NumberLit { value } => Expression::Literal(Value::Number(value)),
         BatchExpr::BoolLit { value } => Expression::Literal(Value::Boolean(value)),
-        BatchExpr::Ident { name } => Expression::Variable(name),
+        BatchExpr::Ident { name } => Expression::variable(name),
         BatchExpr::Field { receiver, name } => Expression::PropertyAccess {
             object: Box::new(expr_to_ast(*receiver)?),
             property: name,
@@ -1025,7 +1025,7 @@ pub fn expr_to_ast(e: BatchExpr) -> Result<Expression, BatchSchemaError> {
         },
         BatchExpr::Call { callee, args } => {
             let converted: Result<Vec<_>, _> = args.into_iter().map(expr_to_ast).collect();
-            Expression::Call(callee, converted?)
+            Expression::call(callee, converted?)
         }
         BatchExpr::MethodCall {
             receiver,
@@ -1059,7 +1059,7 @@ pub fn expr_to_ast(e: BatchExpr) -> Result<Expression, BatchSchemaError> {
         ),
         BatchExpr::ArrayLit { elems } => {
             let converted: Result<Vec<_>, _> = elems.into_iter().map(expr_to_ast).collect();
-            Expression::Call("__array_literal__".to_string(), converted?)
+            Expression::call("__array_literal__".to_string(), converted?)
         }
         BatchExpr::ObjectLit { fields } => {
             let mut args = Vec::with_capacity(fields.len() * 2);
@@ -1067,7 +1067,7 @@ pub fn expr_to_ast(e: BatchExpr) -> Result<Expression, BatchSchemaError> {
                 args.push(Expression::Literal(Value::String(f.key)));
                 args.push(expr_to_ast(f.value)?);
             }
-            Expression::Call("__object_literal__".to_string(), args)
+            Expression::call("__object_literal__".to_string(), args)
         }
         BatchExpr::Ast(expr) => *expr,
     })
@@ -1089,7 +1089,7 @@ pub fn stmt_to_ast(s: BatchStatement) -> Result<Statement, BatchSchemaError> {
         BatchStatement::Call { callee, args } => {
             let converted: Result<Vec<_>, _> = args.into_iter().map(expr_to_ast).collect();
             Statement::Expression {
-                expr: Expression::Call(callee, converted?),
+                expr: Expression::call(callee, converted?),
                 location: None,
             }
         }
@@ -2158,7 +2158,7 @@ mod tests {
                 arguments,
                 ..
             } => {
-                assert!(matches!(*object, Expression::Variable(ref n) if n == "s"));
+                assert!(matches!(*object, Expression::Variable(ref n, ..) if n == "s"));
                 assert_eq!(method, "replace");
                 assert_eq!(arguments.len(), 2);
             }
@@ -2187,7 +2187,7 @@ mod tests {
                     },
                 ..
             } => {
-                assert!(matches!(*object, Expression::Variable(ref n) if n == "xs"));
+                assert!(matches!(*object, Expression::Variable(ref n, ..) if n == "xs"));
                 assert_eq!(method, "push");
                 assert_eq!(arguments.len(), 1);
             }

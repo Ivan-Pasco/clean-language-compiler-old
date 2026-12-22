@@ -296,7 +296,7 @@ pub fn skip_placeholder(source: &str, open: usize) -> usize {
 /// (decision 2.5).
 pub fn is_name_or_field_path(expr: &Expression) -> bool {
     match expr {
-        Expression::Variable(_) => true,
+        Expression::Variable(..) => true,
         // `{error.message}` / `{error.code}` in an `onError` handler
         // (decisions ERR-04, ERR-05).
         Expression::ErrorVariable { .. } => true,

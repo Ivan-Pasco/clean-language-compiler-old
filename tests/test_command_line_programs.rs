@@ -488,7 +488,11 @@ fn process_functions_import_the_run_and_exit_functions() {
 fn a_command_line_program_reads_an_environment_variable() {
     let dir = tempfile::tempdir().unwrap();
     let source = "start:\n\tstring home = env.get(\"HOME\") default \"none\"\n\tprint(home)\n\tprint(env.args().length())\n";
-    let out = compile_in(dir.path(), source, &manifest("\tfolders:\n\t\there: \".\"\n"));
+    let out = compile_in(
+        dir.path(),
+        source,
+        &manifest("\tfolders:\n\t\there: \".\"\n"),
+    );
     assert!(out.status.success(), "{}", text(&out));
     assert!(imports(dir.path()).contains(&"_env_get".to_string()));
 }

@@ -63,7 +63,7 @@ fn leftmost_variable_name(expr: &Expression) -> Option<&str> {
         current = left;
     }
     match current {
-        Expression::Variable(n) => Some(n),
+        Expression::Variable(n, ..) => Some(n),
         _ => None,
     }
 }

@@ -1645,7 +1645,7 @@ mod tests {
         let built_h = a.alloc_batch(BatchNode::Stmt(BatchStatement::Return { expr: None }));
         a.batch_array_push(arr_h, built_h).unwrap();
         let ast_h = a.alloc_stmt(crate::ast::Statement::Expression {
-            expr: crate::ast::Expression::Call("draw".to_string(), Vec::new()),
+            expr: crate::ast::Expression::call("draw".to_string(), Vec::new()),
             location: None,
         });
         a.batch_array_push(arr_h, ast_h)
@@ -1669,7 +1669,7 @@ mod tests {
         let expr_h = a.alloc_batch(BatchNode::Expr(BatchExpr::IntLit { value: 1 }));
         a.batch_array_push(arr_h, expr_h).unwrap();
         let ast_h = a.alloc_stmt(crate::ast::Statement::Expression {
-            expr: crate::ast::Expression::Call("draw".to_string(), Vec::new()),
+            expr: crate::ast::Expression::call("draw".to_string(), Vec::new()),
             location: None,
         });
         let err = a.batch_array_push(arr_h, ast_h).unwrap_err();
@@ -1691,29 +1691,29 @@ mod tests {
             name: "__cv".to_string(),
         }));
         a.batch_array_push(arr_h, built_h).unwrap();
-        let ast_h = a.alloc_expr(crate::ast::Expression::Variable("x".to_string()));
+        let ast_h = a.alloc_expr(crate::ast::Expression::variable("x".to_string()));
         a.batch_array_push(arr_h, ast_h)
             .expect("expression handle joins an Expr array");
         let (items, kind) = a.take_batch_array(arr_h).unwrap();
         assert_eq!(kind, BatchArrayKind::Expr);
         assert_eq!(items.len(), 2);
         let lowered = crate::plugins::typed_emission::batch_schema::expr_to_ast(BatchExpr::Ast(
-            Box::new(crate::ast::Expression::Variable("x".to_string())),
+            Box::new(crate::ast::Expression::variable("x".to_string())),
         ))
         .unwrap();
-        assert!(matches!(lowered, crate::ast::Expression::Variable(ref n) if n == "x"));
+        assert!(matches!(lowered, crate::ast::Expression::Variable(ref n, ..) if n == "x"));
     }
 
     #[test]
     fn expression_operand_accepts_source_expression_handle() {
         let mut a = fresh_arena();
-        let ast_h = a.alloc_expr(crate::ast::Expression::Variable("ready".to_string()));
+        let ast_h = a.alloc_expr(crate::ast::Expression::variable("ready".to_string()));
         let operand = a
             .take_batch_expr(ast_h)
             .expect("expression handle is an operand");
         assert!(matches!(operand, BatchExpr::Ast(_)));
         let stmt_h = a.alloc_stmt(crate::ast::Statement::Expression {
-            expr: crate::ast::Expression::Call("draw".to_string(), Vec::new()),
+            expr: crate::ast::Expression::call("draw".to_string(), Vec::new()),
             location: None,
         });
         assert!(
@@ -1725,7 +1725,7 @@ mod tests {
     #[test]
     fn source_statement_in_batch_array_lowers_to_the_same_ast() {
         let stmt = crate::ast::Statement::Expression {
-            expr: crate::ast::Expression::Call("draw".to_string(), Vec::new()),
+            expr: crate::ast::Expression::call("draw".to_string(), Vec::new()),
             location: None,
         };
         let lowered = crate::plugins::typed_emission::batch_schema::stmt_to_ast(
@@ -1735,7 +1735,7 @@ mod tests {
         assert!(matches!(
             lowered,
             crate::ast::Statement::Expression {
-                expr: crate::ast::Expression::Call(ref name, _),
+                expr: crate::ast::Expression::Call(ref name, ..),
                 ..
             } if name == "draw"
         ));

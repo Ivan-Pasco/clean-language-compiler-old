@@ -123,7 +123,7 @@ impl HirBuilder {
                     });
                 }
             } else if let Statement::Expression {
-                expr: Expression::Call(name, arguments),
+                expr: Expression::Call(name, arguments, _),
                 location,
             } = stmt
             {
@@ -298,7 +298,7 @@ impl HirBuilder {
                         location: Some(loc.clone()),
                     },
                     Statement::Return {
-                        value: Some(Expression::Variable(name)),
+                        value: Some(Expression::variable(name)),
                         location: Some(loc),
                     },
                 ];
@@ -353,7 +353,7 @@ impl HirBuilder {
                 let loc = location.clone().unwrap_or_default();
                 crate::hir::apply_block_sites::record(&loc, function_name);
                 for item in expressions {
-                    let call = Expression::Call(function_name.clone(), vec![item.clone()]);
+                    let call = Expression::call(function_name.clone(), vec![item.clone()]);
                     hir_statements.push(self.build_expression_statement(&call, &loc)?);
                 }
             } else if let Statement::MethodApplyBlock {
@@ -374,7 +374,7 @@ impl HirBuilder {
                     ));
                 };
                 let receiver = fields.iter().fold(
-                    Expression::Variable(object_name.clone()),
+                    Expression::variable(object_name.clone()),
                     |object, field| Expression::PropertyAccess {
                         object: Box::new(object),
                         property: field.clone(),
@@ -544,9 +544,9 @@ impl HirBuilder {
             } => namespace == "process" && function == "exit",
             Expression::MethodCall { object, method, .. } => {
                 method == "exit"
-                    && matches!(&**object, Expression::Variable(name) if name == "process")
+                    && matches!(&**object, Expression::Variable(name, ..) if name == "process")
             }
-            Expression::Call(name, _) => name == "process.exit",
+            Expression::Call(name, ..) => name == "process.exit",
             _ => false,
         }
     }
@@ -647,7 +647,7 @@ impl HirBuilder {
             } => {
                 self.check_not_constant_name(name, "Variable", location.clone())?;
                 if let Some(Expression::MethodCall { object, method, .. }) = initializer {
-                    if matches!(object.as_ref(), Expression::Variable(n) if n == "file")
+                    if matches!(object.as_ref(), Expression::Variable(n, ..) if n == "file")
                         && matches!(method.as_str(), "write" | "append" | "delete")
                     {
                         Self::file_result_used(method, location)?;

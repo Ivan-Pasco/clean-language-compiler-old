@@ -14,7 +14,7 @@ impl HirBuilder {
     pub(super) fn dotted_call(expr: &Expression) -> Option<(String, &[Expression])> {
         fn chain(e: &Expression) -> Option<String> {
             match e {
-                Expression::Variable(n) => Some(n.clone()),
+                Expression::Variable(n, ..) => Some(n.clone()),
                 Expression::PropertyAccess {
                     object, property, ..
                 } => Some(format!("{}.{}", chain(object)?, property)),
@@ -67,7 +67,7 @@ impl HirBuilder {
             };
             if parts.iter().all(|p| is_name(p)) {
                 return Some(match parts.as_slice() {
-                    [name] => Expression::Call(name.to_string(), Vec::new()),
+                    [name] => Expression::call(name.to_string(), Vec::new()),
                     [namespace, function] => Expression::NamespaceCall {
                         namespace: namespace.to_string(),
                         function: function.to_string(),
@@ -121,7 +121,7 @@ impl HirBuilder {
         let mut arguments: Vec<Expression> = arguments.to_vec();
         if call.request {
             let first_is_req =
-                matches!(arguments.first(), Some(Expression::Variable(v)) if v == "req");
+                matches!(arguments.first(), Some(Expression::Variable(v, ..)) if v == "req");
             if !first_is_req {
                 let takes_more = self
                     .named_arg_registry

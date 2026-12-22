@@ -317,7 +317,7 @@ impl Parameter {
     }
 }
 
-/// Where a binary operator was written, when the parser knows it.
+/// Where a binary operator or a name was written, when the parser knows it.
 ///
 /// Equality ignores it, so two expressions with the same structure compare
 /// equal wherever they were written, and it serializes as `null`.
@@ -351,11 +351,13 @@ pub enum Expression {
     /// List literal whose elements are not all constants: `[title, "x"]`.
     /// Constant-only lists stay `Literal(Value::List(..))`.
     ListLiteral(Vec<Expression>),
-    Variable(String),
+    /// A name; the second field is where it was written (see [`OpLocation`]).
+    Variable(String, OpLocation),
     /// The fourth field is where the operator was written (see [`OpLocation`]).
     Binary(Box<Expression>, BinaryOperator, Box<Expression>, OpLocation),
     Unary(UnaryOperator, Box<Expression>),
-    Call(String, Vec<Expression>),
+    /// A call by name; the third field is where the name was written.
+    Call(String, Vec<Expression>, OpLocation),
 
     // Namespace calls (math.sqrt(), string.length(), etc.)
     NamespaceCall {
@@ -979,6 +981,21 @@ pub fn walk_statements(statements: &[Statement], f: &mut dyn FnMut(&Statement)) 
 }
 
 impl Expression {
+    /// A name whose source position is not known (built by the compiler).
+    pub fn variable(name: impl Into<String>) -> Self {
+        Expression::Variable(name.into(), OpLocation::none())
+    }
+
+    /// A call whose source position is not known (built by the compiler).
+    pub fn call(name: impl Into<String>, arguments: Vec<Expression>) -> Self {
+        Expression::Call(name.into(), arguments, OpLocation::none())
+    }
+
+    /// A name written at `location`.
+    pub fn variable_at(name: impl Into<String>, location: SourceLocation) -> Self {
+        Expression::Variable(name.into(), OpLocation::at(location))
+    }
+
     /// Call `f` on every source location recorded in this expression and its
     /// subexpressions (see [`Statement::for_each_location_mut`]).
     pub fn for_each_location_mut(&mut self, f: &mut dyn FnMut(&mut SourceLocation)) {
@@ -988,7 +1005,12 @@ impl Expression {
             }
         }
         match self {
-            Expression::Literal(_) | Expression::Variable(_) => {}
+            Expression::Literal(_) => {}
+            Expression::Variable(_, written) => {
+                if let Some(location) = written.0.as_mut() {
+                    f(location);
+                }
+            }
             Expression::ListLiteral(items) => all(items, f),
             Expression::Binary(left, _, right, op_location) => {
                 left.for_each_location_mut(f);
@@ -1002,7 +1024,12 @@ impl Expression {
                 right.for_each_location_mut(f);
             }
             Expression::Unary(_, operand) => operand.for_each_location_mut(f),
-            Expression::Call(_, arguments) => all(arguments, f),
+            Expression::Call(_, arguments, written) => {
+                if let Some(location) = written.0.as_mut() {
+                    f(location);
+                }
+                all(arguments, f);
+            }
             Expression::NamespaceCall {
                 arguments,
                 location,

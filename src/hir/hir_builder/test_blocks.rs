@@ -122,7 +122,7 @@ impl HirBuilder {
         hint: &str,
         loc: &SourceLocation,
     ) -> Result<Option<&'e Expression>, CompilerError> {
-        let Expression::Call(name, arguments) = expected else {
+        let Expression::Call(name, arguments, ..) = expected else {
             return Ok(None);
         };
         if name != "error" {

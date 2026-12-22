@@ -35,7 +35,7 @@ impl HirBuilder {
                 })
             }
             Expression::Literal(value) => self.build_literal(value),
-            Expression::Variable(name) => self.build_variable(name),
+            Expression::Variable(name, written) => self.build_variable(name, written.0.as_ref()),
             Expression::Binary(left, op, right, op_location) => {
                 let hir_left = self.build_expression(left)?;
                 let hir_right = self.build_expression(right)?;
@@ -67,7 +67,9 @@ impl HirBuilder {
                     location,
                 })
             }
-            Expression::Call(name, args) => self.build_call(name, args),
+            Expression::Call(name, args, written) => {
+                self.build_call(name, args, written.0.as_ref())
+            }
             Expression::MethodCall {
                 object,
                 method,
@@ -240,8 +242,16 @@ impl HirBuilder {
     /// A name. `error` is a contextual keyword: a variable outside a
     /// handler, the raised message inside one. A file constant is replaced
     /// by its value.
-    fn build_variable(&mut self, name: &str) -> Result<HirExpression, CompilerError> {
-        let location = self.enclosing_statement_location();
+    /// A name. `written` is where the parser saw it; a name the compiler
+    /// built itself has none and borrows its statement's location.
+    fn build_variable(
+        &mut self,
+        name: &str,
+        written: Option<&SourceLocation>,
+    ) -> Result<HirExpression, CompilerError> {
+        let location = written
+            .cloned()
+            .unwrap_or_else(|| self.enclosing_statement_location());
         if name == "error" && !self.error_message_scopes.is_empty() {
             return self.error_message(&location);
         }
@@ -262,6 +272,7 @@ impl HirBuilder {
         &mut self,
         name: &str,
         args: &[Expression],
+        written: Option<&SourceLocation>,
     ) -> Result<HirExpression, CompilerError> {
         if name == "base" {
             let hir_args = self.build_call_args("base", args, &SourceLocation::default())?;
@@ -270,7 +281,11 @@ impl HirBuilder {
                 location: SourceLocation::default(),
             })
         } else {
-            let location = self.enclosing_statement_location();
+            // Where the function name was written; a call the compiler
+            // built itself borrows its statement's location.
+            let location = written
+                .cloned()
+                .unwrap_or_else(|| self.enclosing_statement_location());
             // The compiler's own helpers are not callable from source
             // (#212); the HIR rewrites build their calls directly.
             if crate::hir::is_internal_helper(name) {
@@ -314,7 +329,7 @@ impl HirBuilder {
     ) -> Result<HirExpression, CompilerError> {
         // `Rules.checkField("name", value)` names a field of the
         // block (gap F-5).
-        if let (Expression::Variable(class), "checkField") = (object, method) {
+        if let (Expression::Variable(class, ..), "checkField") = (object, method) {
             if let (Some(fields), Some(Expression::Literal(Value::String(field)))) =
                 (self.validator_fields.get(class), arguments.first())
             {
@@ -368,7 +383,7 @@ impl HirBuilder {
     ) -> Result<HirExpression, CompilerError> {
         // `math.pi`, `math.e`, `math.tau`: the constants are values
         // (decision STD-01); they read the same as the call.
-        if matches!(object, Expression::Variable(n) if n == "math")
+        if matches!(object, Expression::Variable(n, ..) if n == "math")
             && matches!(property, "pi" | "e" | "tau")
         {
             return self.build_expression(&Expression::MethodCall {
@@ -381,7 +396,7 @@ impl HirBuilder {
         // `error.message` / `error.code` inside an `onError` handler.
         let names_error = match object {
             Expression::ErrorVariable { .. } => true,
-            Expression::Variable(n) => n == "error",
+            Expression::Variable(n, ..) => n == "error",
             _ => false,
         };
         if names_error && !self.error_message_scopes.is_empty() {

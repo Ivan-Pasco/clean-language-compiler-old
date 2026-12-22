@@ -147,7 +147,7 @@ pub fn transform_program(program: &mut Program) -> Result<(), CompilerError> {
         Vec::new(),
         Type::Integer,
         vec![Statement::Return {
-            value: Some(Expression::Variable(PENDING_TOKEN.to_string())),
+            value: Some(Expression::variable(PENDING_TOKEN.to_string())),
             location: None,
         }],
         None,
@@ -168,7 +168,7 @@ pub fn transform_program(program: &mut Program) -> Result<(), CompilerError> {
         Vec::new(),
         Type::String,
         vec![Statement::Return {
-            value: Some(Expression::Variable(PENDING_ENTRY.to_string())),
+            value: Some(Expression::variable(PENDING_ENTRY.to_string())),
             location: None,
         }],
         None,
@@ -456,7 +456,7 @@ fn cps(
                 for (member, bridge) in SNAPSHOT_MEMBERS {
                     let name = snapshot_name(variable, member);
                     let type_ = member_type(member);
-                    let read = Expression::Call(bridge.to_string(), vec![]);
+                    let read = Expression::call(bridge.to_string(), vec![]);
                     let initializer = if member == "ok" {
                         Expression::Binary(
                             Box::new(read),
@@ -484,16 +484,16 @@ fn cps(
                         rewrite_responses(statement, &stale_responses)?;
                     }
                     let raise = Statement::OnErrorBlock {
-                        expression: Expression::Call(
+                        expression: Expression::call(
                             "__later_raise".to_string(),
-                            vec![Expression::Variable(snapshot_name(variable, "error"))],
+                            vec![Expression::variable(snapshot_name(variable, "error"))],
                         ),
                         error_block: handler,
                         location: location.clone(),
                     };
                     body.push(Statement::If {
                         condition: Expression::Binary(
-                            Box::new(Expression::Variable(snapshot_name(variable, "status"))),
+                            Box::new(Expression::variable(snapshot_name(variable, "status"))),
                             BinaryOperator::Equal,
                             Box::new(Expression::Literal(Value::Integer(0))),
                             crate::ast::OpLocation::none(),
@@ -674,7 +674,7 @@ fn add_function(ctx: &mut FnCtx, name: &str, env: &Env, body: Vec<Statement>) {
 
 fn variables(env: &Env) -> Vec<Expression> {
     env.iter()
-        .map(|(name, _)| Expression::Variable(name.clone()))
+        .map(|(name, _)| Expression::variable(name.clone()))
         .collect()
 }
 
@@ -691,13 +691,13 @@ fn call_generated(
 ) -> Statement {
     let expr = if ctx.class.is_some() {
         Expression::MethodCall {
-            object: Box::new(Expression::Variable("this".to_string())),
+            object: Box::new(Expression::variable("this".to_string())),
             method: name.to_string(),
             arguments: variables(env),
             location: loc(location),
         }
     } else {
-        Expression::Call(name.to_string(), variables(env))
+        Expression::call(name.to_string(), variables(env))
     };
     Statement::Expression {
         expr,
@@ -727,12 +727,12 @@ fn add_entry(
     location: &Option<SourceLocation>,
 ) -> Result<(), CompilerError> {
     let site = entry;
-    let token = || Expression::Variable("token".to_string());
+    let token = || Expression::variable("token".to_string());
     let arguments: Vec<Expression> = env
         .iter()
         .map(|(name, _)| {
             Expression::ListAccess(
-                Box::new(Expression::Variable(store_name(site, name))),
+                Box::new(Expression::variable(store_name(site, name))),
                 Box::new(token()),
             )
         })
@@ -740,14 +740,14 @@ fn add_entry(
     let call = match &ctx.class {
         Some(_) => Expression::MethodCall {
             object: Box::new(Expression::ListAccess(
-                Box::new(Expression::Variable(this_store(site))),
+                Box::new(Expression::variable(this_store(site))),
                 Box::new(token()),
             )),
             method: body.to_string(),
             arguments,
             location: loc(location),
         },
-        None => Expression::Call(body.to_string(), arguments),
+        None => Expression::call(body.to_string(), arguments),
     };
     let mut function = Function::new(
         entry.to_string(),
@@ -802,13 +802,13 @@ fn store_and_request(
     out.push(Statement::VariableDecl {
         name: token_name.clone(),
         type_: Type::Integer,
-        initializer: Some(Expression::Variable(count.clone())),
+        initializer: Some(Expression::variable(count.clone())),
         location: location.clone(),
     });
     out.push(Statement::Assignment {
         target: AssignmentTarget::Variable(count.clone()),
         value: Expression::Binary(
-            Box::new(Expression::Variable(count)),
+            Box::new(Expression::variable(count)),
             BinaryOperator::Add,
             Box::new(Expression::Literal(Value::Integer(1))),
             crate::ast::OpLocation::none(),
@@ -821,7 +821,7 @@ fn store_and_request(
             (
                 store_name(site, name),
                 type_.clone(),
-                Expression::Variable(name.clone()),
+                Expression::variable(name.clone()),
             )
         })
         .collect();
@@ -829,7 +829,7 @@ fn store_and_request(
         stored.push((
             this_store(site),
             Type::Object(class.clone()),
-            Expression::Variable("this".to_string()),
+            Expression::variable("this".to_string()),
         ));
     }
     for (store, type_, value) in stored {
@@ -851,7 +851,7 @@ fn store_and_request(
         ));
         out.push(Statement::Expression {
             expr: Expression::MethodCall {
-                object: Box::new(Expression::Variable(store)),
+                object: Box::new(Expression::variable(store)),
                 method: "add".to_string(),
                 arguments: vec![value],
                 location: l.clone(),
@@ -861,7 +861,7 @@ fn store_and_request(
     }
     out.push(Statement::Assignment {
         target: AssignmentTarget::Variable(PENDING_TOKEN.to_string()),
-        value: Expression::Variable(token_name),
+        value: Expression::variable(token_name),
         location: location.clone(),
     });
     out.push(Statement::Assignment {
@@ -1010,7 +1010,7 @@ fn api_call(expression: &Expression) -> Option<(String, Vec<Expression>)> {
             method,
             arguments,
             ..
-        } if matches!(object.as_ref(), Expression::Variable(ns) if ns == "api") => {
+        } if matches!(object.as_ref(), Expression::Variable(ns, ..) if ns == "api") => {
             Some((method.clone(), arguments.clone()))
         }
         _ => None,
@@ -1208,11 +1208,11 @@ fn checked_read(variable: &str, type_: &Type, value: Expression) -> Expression {
         Type::Integer => "__later_read_integer",
         _ => "__later_read_string",
     };
-    Expression::Call(
+    Expression::call(
         reader.to_string(),
         vec![
-            Expression::Variable(snapshot_name(variable, "status")),
-            Expression::Variable(snapshot_name(variable, "error")),
+            Expression::variable(snapshot_name(variable, "status")),
+            Expression::variable(snapshot_name(variable, "error")),
             value,
         ],
     )
@@ -1225,7 +1225,7 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
             property,
             location,
         } => {
-            let Expression::Variable(variable) = object.as_ref() else {
+            let Expression::Variable(variable, ..) = object.as_ref() else {
                 return Ok(());
             };
             if !responses.iter().any(|r| r.name == *variable) {
@@ -1250,7 +1250,7 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
             checked_read(
                 &variable,
                 &member_type(property),
-                Expression::Variable(snapshot_name(&variable, property)),
+                Expression::variable(snapshot_name(&variable, property)),
             )
         }
         Expression::MethodCall {
@@ -1259,7 +1259,7 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
             arguments,
             location,
         } => {
-            let Expression::Variable(variable) = object.as_ref() else {
+            let Expression::Variable(variable, ..) = object.as_ref() else {
                 return Ok(());
             };
             let Some(response) = responses.iter().find(|r| r.name == *variable) else {
@@ -1274,7 +1274,7 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
                     arguments: vec![checked_read(
                         &variable,
                         &Type::String,
-                        Expression::Variable(snapshot_name(&variable, "text")),
+                        Expression::variable(snapshot_name(&variable, "text")),
                     )],
                     location: location.clone(),
                 },
@@ -1291,7 +1291,7 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
                             "SEM001",
                         ));
                     }
-                    let read = Expression::Call(
+                    let read = Expression::call(
                         "_api_responseHeader".to_string(),
                         std::mem::take(arguments),
                     );
@@ -1312,7 +1312,7 @@ fn rewrite_read(expression: &mut Expression, responses: &[Response]) -> Result<(
                     checked_read(
                         &variable,
                         &Type::String,
-                        Expression::Variable(snapshot_name(&variable, "text")),
+                        Expression::variable(snapshot_name(&variable, "text")),
                     )
                 }
                 _ => return Err(unknown_member(&variable, method, location)),
@@ -1447,7 +1447,7 @@ fn walk_expression(expression: &mut Expression, f: &mut Visit) -> Result<(), Com
             walk_expression(right, f)?;
         }
         Expression::Unary(_, operand) => walk_expression(operand, f)?,
-        Expression::Call(_, arguments)
+        Expression::Call(_, arguments, ..)
         | Expression::NamespaceCall { arguments, .. }
         | Expression::BaseCall { arguments, .. } => {
             for argument in arguments {

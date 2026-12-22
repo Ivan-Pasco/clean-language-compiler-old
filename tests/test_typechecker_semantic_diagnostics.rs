@@ -346,3 +346,40 @@ start:
         );
     }
 }
+
+/// #210: SEM002 and FUNC001 point at the undefined name, not at the start
+/// of its statement.
+#[test]
+fn undefined_names_are_reported_where_they_are_written() {
+    let cases = [
+        ("start:\n\tprint(1 + undefinedVar)\n", "SEM002", 2, 12),
+        (
+            "start:\n\tinteger x = 2 * missingName\n\tprint(x)\n",
+            "SEM002",
+            2,
+            18,
+        ),
+        ("start:\n\tprint(1 + nofunc(3))\n", "FUNC001", 2, 12),
+        (
+            "start:\n\tinteger y = 2\n\ty = 4 + other(y)\n",
+            "FUNC001",
+            3,
+            10,
+        ),
+    ];
+    for (source, wanted, line, column) in cases {
+        let errors = expect_errors(source);
+        let found = errors
+            .iter()
+            .find(|e| code(e) == Some(wanted))
+            .unwrap_or_else(|| panic!("no {wanted} for {source:?}:\n{}", render(&errors)));
+        let loc = context(found)
+            .and_then(|c| c.location.as_ref())
+            .unwrap_or_else(|| panic!("{wanted} has no location"));
+        assert_eq!(
+            (loc.line, loc.column),
+            (line, column),
+            "{wanted} for {source:?}"
+        );
+    }
+}

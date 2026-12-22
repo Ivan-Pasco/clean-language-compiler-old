@@ -99,9 +99,9 @@ fn simple_add_function() -> Function {
         return_type: Type::Integer,
         body: vec![Statement::Return {
             value: Some(Expression::Binary(
-                Box::new(Expression::Variable("a".to_string())),
+                Box::new(Expression::variable("a".to_string())),
                 AstBinaryOperator::Add,
-                Box::new(Expression::Variable("b".to_string())),
+                Box::new(Expression::variable("b".to_string())),
                 crate::ast::OpLocation::none(),
             )),
             location: Some(test_location()),
@@ -150,9 +150,9 @@ mod hir_builder_tests {
                     location: Some(test_location()),
                 },
                 Statement::Expression {
-                    expr: Expression::Call(
+                    expr: Expression::call(
                         "print".to_string(),
-                        vec![Expression::Variable("x".to_string())],
+                        vec![Expression::variable("x".to_string())],
                     ),
                     location: Some(test_location()),
                 },
@@ -202,7 +202,7 @@ mod hir_builder_tests {
                 }],
                 body: vec![Statement::Assignment {
                     target: AssignmentTarget::Variable("name".to_string()),
-                    value: Expression::Variable("name".to_string()),
+                    value: Expression::variable("name".to_string()),
                     location: Some(test_location()),
                 }],
                 location: Some(test_location()),
@@ -301,7 +301,7 @@ mod hir_builder_tests {
                     name: "length".to_string(),
                     type_: Type::Integer,
                     initializer: Some(Expression::MethodCall {
-                        object: Box::new(Expression::Variable("text".to_string())),
+                        object: Box::new(Expression::variable("text".to_string())),
                         method: "length".to_string(),
                         arguments: vec![],
                         location: test_location(),
@@ -360,7 +360,7 @@ mod integration_tests {
             body: vec![Statement::VariableDecl {
                 name: "result".to_string(),
                 type_: Type::Integer,
-                initializer: Some(Expression::Call(
+                initializer: Some(Expression::call(
                     "add".to_string(),
                     vec![
                         Expression::Literal(Value::Integer(5)),
@@ -437,7 +437,7 @@ mod integration_tests {
                 return_type: Type::String,
                 body: vec![Statement::Return {
                     value: Some(Expression::PropertyAccess {
-                        object: Box::new(Expression::Variable("this".to_string())),
+                        object: Box::new(Expression::variable("this".to_string())),
                         property: "name".to_string(),
                         location: test_location(),
                     }),

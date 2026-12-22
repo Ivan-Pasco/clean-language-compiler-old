@@ -74,7 +74,7 @@ fn registered_request_handlers(
     use crate::ast::{Expression, Value};
     fn handler_name(expr: &Expression) -> Option<String> {
         match expr {
-            Expression::Variable(name) => Some(name.clone()),
+            Expression::Variable(name, ..) => Some(name.clone()),
             Expression::Literal(Value::String(name)) => Some(name.clone()),
             _ => None,
         }
@@ -84,7 +84,7 @@ fn registered_request_handlers(
         bridges: &[(String, usize)],
         out: &mut std::collections::HashSet<String>,
     ) {
-        if let Expression::Call(callee, args) = expr {
+        if let Expression::Call(callee, args, ..) = expr {
             let arg_index = bridges
                 .iter()
                 .find(|(name, _)| name == callee)
@@ -1181,7 +1181,7 @@ impl<'a> PluginExpander<'a> {
             else {
                 return None;
             };
-            let crate::ast::Expression::Variable(model) = object.as_ref() else {
+            let crate::ast::Expression::Variable(model, ..) = object.as_ref() else {
                 return None;
             };
             if !model.starts_with(|c: char| c.is_ascii_uppercase())
@@ -2448,7 +2448,7 @@ mod tests {
 
         fn expand_full(&self, _block: &FrameworkBlock) -> PluginResult<PluginExpansion> {
             let call = |name: &str| Statement::Expression {
-                expr: Expression::Call(name.to_string(), Vec::new()),
+                expr: Expression::call(name.to_string(), Vec::new()),
                 location: None,
             };
             Ok(PluginExpansion {
@@ -2524,7 +2524,7 @@ mod tests {
             .iter()
             .filter_map(|s| match s {
                 Statement::Expression {
-                    expr: Expression::Call(name, _),
+                    expr: Expression::Call(name, ..),
                     ..
                 } => Some(name.as_str()),
                 _ => None,
@@ -2551,7 +2551,7 @@ mod tests {
         let start = result.start_function.expect("plugin start body merged");
         assert!(matches!(
             &start.body[0],
-            Statement::Expression { expr: Expression::Call(name, _), .. } if name == "__helper_start"
+            Statement::Expression { expr: Expression::Call(name, ..), .. } if name == "__helper_start"
         ));
     }
 
@@ -2564,7 +2564,7 @@ mod tests {
         let registry = PluginRegistry::builder().add(EchoPlugin).build().unwrap();
 
         let call = |name: &str| Statement::Expression {
-            expr: Expression::Call(name.to_string(), Vec::new()),
+            expr: Expression::call(name.to_string(), Vec::new()),
             location: None,
         };
         let expansion = PluginExpansion {
@@ -2600,13 +2600,13 @@ mod tests {
         assert!(matches!(result.statements[0], Statement::Print { .. }));
         assert!(matches!(
             &result.statements[1],
-            Statement::Expression { expr: Expression::Call(name, _), .. } if name == "__user_stmt"
+            Statement::Expression { expr: Expression::Call(name, ..), .. } if name == "__user_stmt"
         ));
         assert!(result.functions.iter().any(|f| f.name == "__page_start"));
         let start = result.start_function.expect("entry start body merged");
         assert!(matches!(
             &start.body[0],
-            Statement::Expression { expr: Expression::Call(name, _), .. } if name == "__page_start"
+            Statement::Expression { expr: Expression::Call(name, ..), .. } if name == "__page_start"
         ));
     }
 
@@ -2687,7 +2687,7 @@ mod tests {
 
         fn expand(&self, _block: &FrameworkBlock) -> PluginResult<Vec<Statement>> {
             Ok(vec![Statement::Expression {
-                expr: Expression::Call("_db_query".to_string(), Vec::new()),
+                expr: Expression::call("_db_query".to_string(), Vec::new()),
                 location: None,
             }])
         }

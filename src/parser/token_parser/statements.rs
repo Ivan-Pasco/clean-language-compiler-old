@@ -65,7 +65,7 @@ impl TokenParser {
                 // names it in the test's output line (TST-06).
                 let sourced = self.parse_expression_with_text()?;
                 Ok(Statement::Expression {
-                    expr: Expression::Call(
+                    expr: Expression::call(
                         crate::ast::ASSERT_CALL.to_string(),
                         vec![
                             sourced.condition,
@@ -633,7 +633,7 @@ impl TokenParser {
                 // Any other indexed receiver (`m[0][1]`, `f()[0]`) is not
                 // assignable.
                 if let Expression::ListAccess(list, index) = lhs_expr {
-                    if let Expression::Variable(collection) = *list {
+                    if let Expression::Variable(collection, ..) = *list {
                         return Ok(Statement::Assignment {
                             target: AssignmentTarget::Index {
                                 collection,
@@ -1051,7 +1051,7 @@ impl TokenParser {
                     .expect("single argument confirmed by len check")
             } else {
                 // Create a function call to represent multi-arg print
-                Expression::Call("print".to_string(), arguments)
+                Expression::call("print".to_string(), arguments)
             }
         } else {
             // No parentheses - parse single expression (decision 2.3: removed)
