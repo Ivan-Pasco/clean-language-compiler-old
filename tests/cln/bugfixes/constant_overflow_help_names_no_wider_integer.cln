@@ -1,0 +1,12 @@
+// Test: bugfixes/constant_overflow_help_names_no_wider_integer
+// Semantic: SEM001 — a constant expression outside integer is a compile
+//   error; integer is already 64-bit, so the help does not suggest
+//   integer:64 (#207)
+// Fixed in: compiler 0.33.272
+// Expected output:
+// Expected error:
+//   No integer is wider than 64 bits, so `integer` cannot hold the result
+
+start:
+	integer x = 3 ^ 40
+	print(x)

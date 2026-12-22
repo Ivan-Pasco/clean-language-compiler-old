@@ -188,6 +188,11 @@ impl<'a> TypeInference<'a> {
                     BinaryOperator::Multiply => a.checked_mul(b)?,
                     // A negative exponent is not a constant integer power.
                     BinaryOperator::Power => a.checked_pow(u32::try_from(b).ok()?)?,
+                    // `/` rounds toward zero and `%` takes the sign of the
+                    // left side (syntax/expressions.md), as i128 does; a
+                    // division by zero is left to the run-time check.
+                    BinaryOperator::Divide if b != 0 => a / b,
+                    BinaryOperator::Modulo if b != 0 => a % b,
                     _ => return None,
                 }
             }
@@ -206,6 +211,23 @@ impl<'a> TypeInference<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The help for a constant expression outside its integer type. Plain
+    /// `integer` is already 64-bit (decision 2.9), so the help does not
+    /// suggest a wider integer: a number gives an approximate result (#207).
+    fn constant_overflow_help(ty: &ConcreteType) -> String {
+        let name = match ty {
+            ConcreteType::IntegerSized {
+                bits: 64,
+                unsigned: true,
+            } => "integer:64u".to_string(),
+            _ => "integer".to_string(),
+        };
+        format!(
+            "No integer is wider than 64 bits, so `{name}` cannot hold the result: write one constant \
+             as a number (`3.0`) for an approximate result, or change the constants"
+        )
     }
 
     /// A constant integer expression whose value is outside its type is a
@@ -246,7 +268,7 @@ impl<'a> TypeInference<'a> {
                     "integer overflow: this constant expression is outside {} ({min} to {max})",
                     expression.expr_type
                 ),
-                Some("Use integer:64 for larger values, or change the constants".to_string()),
+                Some(Self::constant_overflow_help(&expression.expr_type)),
                 Some(expression.location.clone()),
             ));
         }

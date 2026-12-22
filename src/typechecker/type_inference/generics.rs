@@ -337,6 +337,7 @@ impl TypeInference<'_> {
                 }
                 let id = SymbolId(INSTANCE_SYMBOL_BASE + index);
                 self.generic_instances.insert(key, (id, name.clone()));
+                self.instance_generic.insert(id, callee);
                 if let Some(defaults) = self.param_defaults.get(&callee).cloned() {
                     self.param_defaults.insert(id, defaults);
                 }

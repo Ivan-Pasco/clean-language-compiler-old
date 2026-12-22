@@ -171,6 +171,26 @@ impl<'a> TypeInference<'a> {
             }
         }
 
+        // Checked against a declared `list<T>`, every element is checked
+        // against `T` (syntax/expressions.md), not against the other
+        // elements: `list<integer:64u> hs = [18446744073709551615, 1]`. An
+        // integer constant is range-checked where it is stored.
+        if mismatch.is_some() {
+            if let Some(declared) = &expected_element {
+                let integer_target = matches!(
+                    declared,
+                    ConcreteType::Integer | ConcreteType::IntegerSized { .. }
+                );
+                if tast_elements.iter().all(|e| {
+                    e.expr_type.is_assignable_to(declared)
+                        || (integer_target && Self::integer_constant(e).is_some())
+                }) {
+                    mismatch = None;
+                    shared = Some(declared.clone());
+                }
+            }
+        }
+
         // A literal stored into `list<any>` holds every element as an `any`.
         let stored_as_any =
             matches!(expected_element, Some(ConcreteType::Any)) && !tast_elements.is_empty();
@@ -241,7 +261,12 @@ impl<'a> TypeInference<'a> {
                 (_, Some(_)) => {
                     shared_type.unwrap_or_else(|| self.hir_type_to_concrete(element_type))
                 }
-                _ => self.hir_type_to_concrete(element_type),
+                // An empty literal takes the element type it is stored
+                // into (`[[1], []]` in a `list<list<integer>>`).
+                (_, None) => match &expected_element {
+                    Some(declared) => declared.clone(),
+                    None => self.hir_type_to_concrete(element_type),
+                },
             }
         };
 

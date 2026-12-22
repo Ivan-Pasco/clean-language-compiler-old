@@ -67,6 +67,8 @@ pub struct TypeInference<'a> {
     generic_instances: HashMap<String, (SymbolId, String)>,
     /// Instances called for and not yet checked.
     pending_instances: Vec<generics::PendingInstance>,
+    /// The generic function each instance was made from.
+    instance_generic: HashMap<SymbolId, SymbolId>,
 
     /// The explicit constructor (with parameters) of each class, for
     /// checking `base(...)` calls against the parent's constructor.
@@ -164,6 +166,7 @@ impl<'a> TypeInference<'a> {
             generic_functions: HashMap::new(),
             generic_instances: HashMap::new(),
             pending_instances: Vec::new(),
+            instance_generic: HashMap::new(),
             class_constructors: HashMap::new(),
             automatic_constructors: std::collections::HashSet::new(),
             classes_with_constructor: std::collections::HashSet::new(),

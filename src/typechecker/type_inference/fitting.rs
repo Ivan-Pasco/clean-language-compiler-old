@@ -146,9 +146,7 @@ impl<'a> TypeInference<'a> {
     /// The value of an integer constant (`300`, `-5`, an `integer:64u`
     /// literal above `i64::MAX`), including arithmetic on constants
     /// (`100 + 100`), so a constant expression that does not fit is a
-    /// compile-time error like a literal (#214). `/` rounds toward zero and
-    /// `%` takes the sign of the left side (syntax/expressions.md); a
-    /// division by zero is left to the run-time check.
+    /// compile-time error like a literal (#214).
     pub(super) fn integer_constant(expression: &TastExpression) -> Option<i128> {
         match &expression.kind {
             TastExpressionKind::Literal {
@@ -158,23 +156,10 @@ impl<'a> TypeInference<'a> {
                 operator: UnaryOperator::Negate,
                 operand,
             } => Self::integer_constant(operand).map(|n| -n),
-            TastExpressionKind::BinaryOperation {
-                operator,
-                left,
-                right,
-            } if Self::concrete_integer_range(&expression.expr_type).is_some() => {
-                let l = Self::integer_constant(left)?;
-                let r = Self::integer_constant(right)?;
-                match operator {
-                    BinaryOperator::Add => l.checked_add(r),
-                    BinaryOperator::Subtract => l.checked_sub(r),
-                    BinaryOperator::Multiply => l.checked_mul(r),
-                    BinaryOperator::Divide if r != 0 => l.checked_div(r),
-                    BinaryOperator::Modulo if r != 0 => l.checked_rem(r),
-                    BinaryOperator::Power => u32::try_from(r).ok().and_then(|e| l.checked_pow(e)),
-                    _ => None,
-                }
-            }
+            // Arithmetic on constants, worked out as the run time would;
+            // a result outside the expression's own type is the overflow
+            // `check_constant_overflow` reports.
+            TastExpressionKind::BinaryOperation { .. } => Self::constant_integer_value(expression),
             _ => None,
         }
     }
@@ -454,10 +439,40 @@ impl<'a> TypeInference<'a> {
             | TastExpressionKind::StaticMethodCall { method_symbol, .. } => *method_symbol,
             _ => return None,
         };
+        // A call of a generic function goes to an instance; its declared
+        // types are the generic function's.
+        let symbol = self
+            .instance_generic
+            .get(&symbol)
+            .copied()
+            .unwrap_or(symbol);
         if symbol.0 == 0 {
             return None;
         }
         match &self.symbol_table.get_symbol(symbol)?.kind {
+            // A generic function returning its type parameter (`T
+            // identity(T v)`) returns the declared type of the arguments
+            // given for `T`, when they all have the same one: an
+            // `integer:8` in gives an `integer:8` back (#207).
+            SymbolKind::Function {
+                parameters,
+                return_type: Some(HirType::Named { name, .. }),
+            } if crate::hir::is_type_parameter_name(name) => {
+                let TastExpressionKind::FunctionCall { arguments, .. } = &value.kind else {
+                    return None;
+                };
+                let mut bound: Option<HirType> = None;
+                for (parameter, argument) in parameters.iter().zip(arguments) {
+                    if matches!(parameter, HirType::Named { name: p, .. } if p == name) {
+                        let declared = self.declared_source_type(argument)?;
+                        match &bound {
+                            Some(existing) if *existing != declared => return None,
+                            _ => bound = Some(declared),
+                        }
+                    }
+                }
+                bound
+            }
             SymbolKind::Function { return_type, .. } => return_type.clone(),
             SymbolKind::Method { return_type, .. } => Some(return_type.clone()),
             _ => None,
