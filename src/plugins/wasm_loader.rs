@@ -222,6 +222,20 @@ impl WasmPluginLoader {
                 env!("CARGO_PKG_VERSION"),
             )?;
 
+            // A bridge type that names no type is a broken manifest
+            // (PLUGIN025), not the dynamic type.
+            if let Some((function, type_str)) = manifest.unknown_bridge_types().into_iter().next() {
+                return Err(anyhow!(
+                    "error[PLUGIN025]: plugin '{}' at {}: bridge function `{}` uses the type \
+                     `{}`, which is not a type. Use a built-in type, a type the plugin's \
+                     `[language] types` list declares, `T?`, `list<T>` or `pairs<K, V>`",
+                    plugin_name,
+                    manifest_path.display(),
+                    function,
+                    type_str
+                ));
+            }
+
             // Add bridge functions from the manifest
             if !manifest.bridge.functions.is_empty() {
                 tracing::info!(

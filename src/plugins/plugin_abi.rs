@@ -67,6 +67,32 @@ pub struct BlockDispatch {
 }
 
 impl PluginManifest {
+    /// Bridge function parameter and return types that name no type
+    /// (PLUGIN025): `(function, type)` pairs in manifest order. A
+    /// misspelling such as `"strng"` would otherwise become the dynamic
+    /// type and accept any argument.
+    pub fn unknown_bridge_types(&self) -> Vec<(String, String)> {
+        let declared: std::collections::HashSet<&str> = self
+            .language
+            .types
+            .iter()
+            .map(|t| t.name.as_str())
+            .collect();
+        let mut unknown = Vec::new();
+        for function in &self.bridge.functions {
+            for type_str in function
+                .params
+                .iter()
+                .chain(std::iter::once(&function.returns))
+            {
+                if !BridgeFunction::is_known_type(type_str, &declared) {
+                    unknown.push((function.name.clone(), type_str.clone()));
+                }
+            }
+        }
+        unknown
+    }
+
     /// Returns true when the plugin opts into Plugin Contracts v3
     /// typed AST emission at the plugin level. Per-block opt-outs are
     /// still possible via `[blocks].<name>.version = 1`.
@@ -871,7 +897,17 @@ impl BridgeFunction {
         // Strip tagged suffix ("integer:i64" → "integer") so language-level
         // typing is unaffected by the raw WASM width tag.
         let base = trimmed.split(':').next().unwrap_or(trimmed);
-        match base.to_lowercase().as_str() {
+        // Unknown names (a class the plugin declares, `T?`) are the dynamic
+        // type; a name that is no type at all is refused when the plugin
+        // loads (PLUGIN025, `PluginManifest::unknown_bridge_types`).
+        Self::builtin_base_type(base).unwrap_or(BuiltinType::Any)
+    }
+
+    /// The built-in type a manifest type name (without a `:` width tag)
+    /// stands for, or `None` when it names no built-in type.
+    fn builtin_base_type(base: &str) -> Option<crate::builtins::registry::BuiltinType> {
+        use crate::builtins::registry::BuiltinType;
+        Some(match base.trim().to_lowercase().as_str() {
             "string" => BuiltinType::String,
             "bytes" => BuiltinType::Bytes,
             "integer" | "int" | "i32" | "i64" | "long" => BuiltinType::Integer,
@@ -890,8 +926,45 @@ impl BridgeFunction {
             // on value1/value2. `returns="any"` symmetrically means the host
             // returns a raw boxed-Any pointer.
             "any" => BuiltinType::Any,
-            _ => BuiltinType::Any, // Default to Any for unknown types
+            _ => return None,
+        })
+    }
+
+    /// True when `type_str` names a type: a built-in type (with or without
+    /// a `:` width tag), one of `declared` (the classes the plugin's
+    /// `[language] types` list declares), `T?` of one, or `list<T>` /
+    /// `pairs<K, V>` of them.
+    pub fn is_known_type(type_str: &str, declared: &std::collections::HashSet<&str>) -> bool {
+        let trimmed = type_str.trim();
+        if let Some(inner) = trimmed.strip_suffix('?') {
+            return !inner.ends_with('?') && Self::is_known_type(inner, declared);
         }
+        if let Some(inner) = trimmed
+            .strip_prefix("list<")
+            .and_then(|rest| rest.strip_suffix('>'))
+        {
+            return Self::is_known_type(inner, declared);
+        }
+        if let Some(inner) = trimmed
+            .strip_prefix("pairs<")
+            .and_then(|rest| rest.strip_suffix('>'))
+        {
+            let mut depth = 0usize;
+            for (i, c) in inner.char_indices() {
+                match c {
+                    '<' => depth += 1,
+                    '>' => depth = depth.saturating_sub(1),
+                    ',' if depth == 0 => {
+                        return Self::is_known_type(&inner[..i], declared)
+                            && Self::is_known_type(&inner[i + 1..], declared);
+                    }
+                    _ => {}
+                }
+            }
+            return false;
+        }
+        let base = trimmed.split(':').next().unwrap_or(trimmed);
+        Self::builtin_base_type(base).is_some() || declared.contains(trimmed)
     }
 
     /// Get parameter types as `BuiltinType` values from the builtins registry.
@@ -1263,6 +1336,52 @@ fn default_callback_fallback() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #196: a bridge type that names no type is reported (PLUGIN025);
+    /// built-in names, width tags, declared classes, optionals and
+    /// collections of them are types.
+    #[test]
+    fn bridge_types_that_name_no_type_are_reported() {
+        let manifest: PluginManifest = toml::from_str(
+            r#"
+[plugin]
+name = "p"
+version = "1.0.0"
+[handles]
+blocks = []
+[language]
+types = [{ name = "Identity", description = "who" }]
+[[bridge.functions]]
+name = "_p_ok"
+params = ["string", "integer:i64", "string:lp", "ptr", "i32", "any", "Identity?", "list<Identity>", "pairs<string, any>", "bytes", "boolean", "number"]
+returns = "Identity"
+[[bridge.functions]]
+name = "_p_bad"
+params = ["strng", "list<integr>", "Unknown", "pairs<string>", "string??"]
+returns = "integr"
+"#,
+        )
+        .unwrap();
+        let bad: Vec<String> = manifest
+            .unknown_bridge_types()
+            .into_iter()
+            .map(|(function, type_str)| {
+                assert_eq!(function, "_p_bad");
+                type_str
+            })
+            .collect();
+        assert_eq!(
+            bad,
+            [
+                "strng",
+                "list<integr>",
+                "Unknown",
+                "pairs<string>",
+                "string??",
+                "integr"
+            ]
+        );
+    }
 
     #[test]
     fn collection_param_types_keep_their_element_types() {
