@@ -3011,7 +3011,7 @@ start:
 The implementation-defined JSONTestSuite inputs are pinned in `clean-language-compiler/tests/cln/stdlib/json/implementation-defined.md`. `cln run` (clean-runner 0.2.13 or later) and `clean-server` give the codes above.
 
 ### RUN012 — Integer Overflow
-**Condition:** On `integer` (64-bit), `integer:32u` and `integer:64u`, a `+`, `-`, `*`, `^`, unary `-` or `math.abs` result outside the type, and `MIN / -1`. A trap: `error[RUN012]: integer overflow`. (Integer overflow was part of `RUN003` before compiler 0.33.238.)
+**Condition:** On `integer` (64-bit) and `integer:64u`, a `+`, `-`, `*`, `^`, unary `-` or `math.abs` result outside the type, and `MIN / -1`; on `integer:32u`, a unary `-` of a value above 0. Binary arithmetic on `integer:32u` is computed in `integer` (types/type-system.md), so a result too large for `integer:32u` is the fit check `RUN003` when it is stored back. A trap: `error[RUN012]: integer overflow`. (Integer overflow was part of `RUN003` before compiler 0.33.238.)
 
 ```clean
 start:

@@ -267,7 +267,7 @@ impl<'a> TypeInference<'a> {
                                 });
 
                                 // Result is the common supertype of operands for numeric addition
-                                Ok(left_type.common_supertype(right_type))
+                                Ok(Self::arithmetic_result(left_type, right_type))
                             }
                         }
                     }
@@ -324,7 +324,7 @@ impl<'a> TypeInference<'a> {
                         });
 
                         // Result is the common supertype of operands
-                        Ok(left_type.common_supertype(right_type))
+                        Ok(Self::arithmetic_result(left_type, right_type))
                     }
                 }
             }
@@ -424,6 +424,24 @@ impl<'a> TypeInference<'a> {
     /// (06-expressions.md §Logical Operators). An `any` holding a boolean is
     /// checked at run time; a `T?` is not a boolean, and the fallback for
     /// one is `default`.
+    /// The type of `left op right` for numeric operands: their common
+    /// supertype, except that arithmetic on `integer:32u` is computed in
+    /// plain `integer`, as for the other sized forms, and checked when it
+    /// is stored back into a sized type (type-system.md, Integer Precision
+    /// Modifiers; #204). `3 - 5` on two `integer:32u` values is `-2`.
+    pub(super) fn arithmetic_result(left: &ConcreteType, right: &ConcreteType) -> ConcreteType {
+        let common = left.common_supertype(right);
+        if common
+            == (ConcreteType::IntegerSized {
+                bits: 32,
+                unsigned: true,
+            })
+        {
+            return ConcreteType::INTEGER;
+        }
+        common
+    }
+
     pub(super) fn check_logical_operand(
         &mut self,
         keyword: &str,

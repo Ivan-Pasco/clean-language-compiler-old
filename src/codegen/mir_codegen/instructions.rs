@@ -138,7 +138,16 @@ impl MirCodeGenerator<'_> {
                     );
                 let use_i64 =
                     integer_pair && (left_is_i64 || right_is_i64 || dest_is_i64 || mixed_sign);
-                let unsigned = (left_unsigned || right_unsigned) && integer_pair && !mixed_sign;
+                // Two `integer:32u` operands whose result is `integer`: both
+                // widen (unsigned) to i64, where every value is non-negative,
+                // and the operation is signed, so `3 - 5` is -2 (#204).
+                let widened_u32 = dest_is_i64
+                    && !matches!(self.get_operand_mir_type(left), Some(MirType::U64))
+                    && !matches!(self.get_operand_mir_type(right), Some(MirType::U64));
+                let unsigned = (left_unsigned || right_unsigned)
+                    && integer_pair
+                    && !mixed_sign
+                    && !widened_u32;
                 let to_f64 = |is_i64: bool, is_unsigned: bool| match (is_i64, is_unsigned) {
                     (true, true) => Instruction::F64ConvertI64U,
                     (true, false) => Instruction::F64ConvertI64S,

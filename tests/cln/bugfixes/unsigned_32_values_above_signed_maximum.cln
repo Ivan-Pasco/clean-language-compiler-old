@@ -28,12 +28,14 @@
 //   fit 6
 //   fit 7
 //   0
-//   error[RUN012]: integer overflow
+//   overflow 1
 //
 // Updated: convergence decision 02 2.9 — plain `integer` is 64-bit and holds
-// every `integer:32u` value; decision 2.1 — integer overflow (above the
-// maximum or below 0) stops the program and is not catchable, so the
-// overflow is the last line.
+// every `integer:32u` value.
+// Fixed: expected `error[RUN012]: integer overflow` for `big + big`, but
+// type-system.md says arithmetic on the sized forms is computed in `integer`
+// and checked when stored back: 6000000000 does not fit in integer:32u, the
+// catchable RUN003, so `onError` gives 1 (#204).
 
 start:
 	integer:32u big = 3000000000
