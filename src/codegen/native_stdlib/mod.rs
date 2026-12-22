@@ -22,6 +22,7 @@ pub mod string_ops;
 pub mod text_cache;
 pub mod transient_arena;
 pub mod type_conversions;
+pub mod unicode_text;
 
 /// Heap allocation alignment (MEMORY_MODEL.md § Alignment). The heap has no
 /// fixed start: it begins after the string literals and the transient arena

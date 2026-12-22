@@ -1109,99 +1109,66 @@ impl super::CodeGenerator {
                 )
             })?;
 
-        // NATIVE: string_trim - trims whitespace from both ends
-        // Parameters: str_ptr (i32)
-        // Returns: pointer (i32) to new trimmed string
-        let trim_instructions = native_stdlib::string_ops::gen_trim(malloc_idx);
-        let trim_idx = self.register_function_with_locals(
-            "__string_trim",
-            &[WasmType::I32],
-            Some(WasmType::I32),
-            &[
-                WasmType::I32, // str_len
-                WasmType::I32, // start_idx
-                WasmType::I32, // end_idx
-                WasmType::I32, // new_len
-                WasmType::I32, // new_ptr
-                WasmType::I32, // i
-                WasmType::I32, // temp byte
-            ],
-            &trim_instructions,
-        )?;
+        use native_stdlib::unicode_text;
 
-        // NATIVE: string_trim_start - trims whitespace from start
-        // Parameters: str_ptr (i32)
-        // Returns: pointer (i32) to new trimmed string
-        let trim_start_instructions = native_stdlib::string_ops::gen_trim_start(malloc_idx);
-        let trim_start_idx = self.register_function_with_locals(
-            "__string_trim_start",
-            &[WasmType::I32],
+        // Unicode whitespace and case mapping (#195): pure WASM, no host
+        // import. `__utf8_space_len` gives the byte length of the
+        // whitespace character at a position (0 when there is none).
+        let space_len = self.register_function_with_locals(
+            "__utf8_space_len",
+            &[WasmType::I32, WasmType::I32],
             Some(WasmType::I32),
-            &[
-                WasmType::I32, // str_len
-                WasmType::I32, // start_idx
-                WasmType::I32, // new_len
-                WasmType::I32, // new_ptr
-                WasmType::I32, // i
-                WasmType::I32, // temp byte
-            ],
-            &trim_start_instructions,
+            &[WasmType::I32; 3],
+            &unicode_text::gen_space_len(),
         )?;
-
-        // NATIVE: string_trim_end - trims whitespace from end
-        // Parameters: str_ptr (i32)
-        // Returns: pointer (i32) to new trimmed string
-        let trim_end_instructions = native_stdlib::string_ops::gen_trim_end(malloc_idx);
-        let trim_end_idx = self.register_function_with_locals(
-            "__string_trim_end",
-            &[WasmType::I32],
-            Some(WasmType::I32),
-            &[
-                WasmType::I32, // str_len
-                WasmType::I32, // end_idx
-                WasmType::I32, // new_ptr
-                WasmType::I32, // i
-                WasmType::I32, // temp byte
-            ],
-            &trim_end_instructions,
-        )?;
+        let mut trim_indices = Vec::new();
+        for (name, start, end) in [
+            ("__string_trim", true, true),
+            ("__string_trim_start", true, false),
+            ("__string_trim_end", false, true),
+        ] {
+            trim_indices.push(self.register_function_with_locals(
+                name,
+                &[WasmType::I32],
+                Some(WasmType::I32),
+                &[WasmType::I32; 7],
+                &unicode_text::gen_trim(malloc_idx, space_len, start, end),
+            )?);
+        }
+        let (trim_idx, trim_start_idx, trim_end_idx) =
+            (trim_indices[0], trim_indices[1], trim_indices[2]);
 
         // Add canonical dot-notation aliases
         self.add_function_alias("string.trim", trim_idx);
         self.add_function_alias("string.trimStart", trim_start_idx);
         self.add_function_alias("string.trimEnd", trim_end_idx);
 
-        // NATIVE: string_to_upper - converts string to uppercase (ASCII)
-        let to_upper_instructions = native_stdlib::string_ops::gen_to_upper(malloc_idx);
-        let to_upper_idx = self.register_function_with_locals(
-            "__string_to_upper",
-            &[WasmType::I32],    // str_ptr
-            Some(WasmType::I32), // returns new_ptr
-            &[
-                WasmType::I32, // str_len
-                WasmType::I32, // new_ptr
-                WasmType::I32, // i (loop counter)
-                WasmType::I32, // ch
-            ],
-            &to_upper_instructions,
-        )?;
-        self.add_function_alias("string.toUpperCase", to_upper_idx);
-
-        // NATIVE: string_to_lower - converts string to lowercase (ASCII)
-        let to_lower_instructions = native_stdlib::string_ops::gen_to_lower(malloc_idx);
-        let to_lower_idx = self.register_function_with_locals(
-            "__string_to_lower",
-            &[WasmType::I32],    // str_ptr
-            Some(WasmType::I32), // returns new_ptr
-            &[
-                WasmType::I32, // str_len
-                WasmType::I32, // new_ptr
-                WasmType::I32, // i (loop counter)
-                WasmType::I32, // ch
-            ],
-            &to_lower_instructions,
-        )?;
-        self.add_function_alias("string.toLowerCase", to_lower_idx);
+        // toUpperCase / toLowerCase. The case table (about 1.5 KB each) is
+        // stored only when a call can reach the function; without it only
+        // ASCII letters change, which no call can observe.
+        for (name, alias, upper) in [
+            ("__string_to_upper", "string.toUpperCase", true),
+            ("__string_to_lower", "string.toLowerCase", false),
+        ] {
+            let bridge = if upper {
+                ["string_to_upper", "string_toUpperCase"]
+            } else {
+                ["string_to_lower", "string_toLowerCase"]
+            };
+            let table = if self.is_reachable_name(alias, &[name, bridge[0], bridge[1]]) {
+                self.add_static_bytes(unicode_text::case_table(upper))?
+            } else {
+                0
+            };
+            let index = self.register_function_with_locals(
+                name,
+                &[WasmType::I32],
+                Some(WasmType::I32),
+                &[WasmType::I32; 9],
+                &unicode_text::gen_case_map(malloc_idx, table, upper),
+            )?;
+            self.add_function_alias(alias, index);
+        }
 
         Ok(())
     }

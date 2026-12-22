@@ -1,0 +1,22 @@
+// Test: bugfixes/unicode_case_and_trim
+// Grammar: method_call (grammar.ebnf)
+// Semantic: stdlib/core.md text methods — `toUpperCase()` "All letters
+//   uppercase", `toLowerCase()` "All letters lowercase", `trim()` "Remove
+//   leading/trailing whitespace": letters and whitespace outside ASCII too
+//   (#195). The spaces below are U+00A0, U+3000 and U+202F.
+// Fixed in: compiler 0.33.270
+// Expected output:
+//   école
+//   ÉTÉ
+//   ΩΜΈΓΑ ПРИВЕТ
+//   [x]
+//   [x ]
+//   [ x]
+
+start:
+	print("ÉCOLE".toLowerCase())
+	print("été".toUpperCase())
+	print("Ωμέγα привет".toUpperCase())
+	print("[" + "  x 　".trim() + "]")
+	print("[" + "  x ".trimStart() + "]")
+	print("[" + " x 　".trimEnd() + "]")

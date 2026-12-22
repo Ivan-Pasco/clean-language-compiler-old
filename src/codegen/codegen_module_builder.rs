@@ -54,6 +54,27 @@ impl super::CodeGenerator {
         true
     }
 
+    /// Store `bytes` in the module's static data, 4-byte aligned, and
+    /// return their address (tables read by native runtime functions).
+    pub(crate) fn add_static_bytes(&mut self, bytes: &[u8]) -> Result<u32, CompilerError> {
+        let offset = self.string_offset_counter;
+        self.memory_utils
+            .add_data_segment(offset, bytes)
+            .map_err(|e| {
+                CompilerError::codegen_error(
+                    format!(
+                        "Failed to add {} bytes to the data section: {:?}",
+                        bytes.len(),
+                        e
+                    ),
+                    None,
+                    None,
+                )
+            })?;
+        self.string_offset_counter += (bytes.len() as u32 + 3) & !3;
+        Ok(offset)
+    }
+
     pub(crate) fn get_or_create_string_offset(&mut self, s: &str) -> Result<u32, CompilerError> {
         // Check if string already exists in pool
         if let Some(&existing_offset) = self.string_pool.get(s) {
