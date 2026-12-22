@@ -271,6 +271,20 @@ impl HirBuilder {
             })
         } else {
             let location = self.enclosing_statement_location();
+            // The compiler's own helpers are not callable from source
+            // (#212); the HIR rewrites build their calls directly.
+            if crate::hir::is_internal_helper(name) {
+                return Err(CompilerError::semantic_error_with_code(
+                    format!("Function '{name}' not found"),
+                    Some(format!(
+                        "Nothing declares '{name}'. Define it in a `functions:` block, import \
+                         the file that defines it, or name the library that provides it in \
+                         `libraries:`."
+                    )),
+                    Some(location),
+                    "FUNC001",
+                ));
+            }
             let hir_args = self.build_call_args(name, args, &location)?;
             // `error(message)` in an expression raises like the
             // statement form (14-error-handling.md): `onError` on

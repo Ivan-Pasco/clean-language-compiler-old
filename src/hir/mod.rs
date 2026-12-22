@@ -10,6 +10,55 @@
 use crate::ast::{SourceLocation, Value};
 // HashMap import removed - not needed in HIR definitions
 
+/// Functions the compiler registers for its own generated code (text
+/// conversions, the string-builder and memory-scope rewrites, error
+/// plumbing, test-runner hooks). They are not part of the language
+/// (`stdlib/core.md`): a call written in source is FUNC001, as for any
+/// undeclared function (#212). The resolver still resolves the calls the
+/// HIR builder generates.
+pub const INTERNAL_HELPERS: &[&str] = &[
+    "__err_code",
+    "__err_message",
+    "__err_raise",
+    "__err_raise_value",
+    "__err_take",
+    "_arena_scope_pop",
+    "_arena_scope_push",
+    "_state_reset_all",
+    "_state_reset_named",
+    "_test_http_request_clean",
+    "_test_response_body",
+    "_test_response_status",
+    "assertEqual",
+    "assertNotEqual",
+    "bool_to_string",
+    "carryover_copy",
+    "carryover_pool_new",
+    "float_to_string",
+    "int64_to_string",
+    "int_to_string",
+    "mustBeFalse",
+    "mustBeTrue",
+    "number_to_string",
+    "scope_pop_keeping",
+    "scope_push",
+    "string_builder_append",
+    "string_builder_append_transient",
+    "string_builder_finalize",
+    "string_builder_finalize_to_main",
+    "string_builder_new",
+    "string_builder_new_transient",
+    "string_concat_transient",
+    "transient_alloc",
+    "transient_scope_enter",
+    "transient_scope_exit",
+];
+
+/// True for a name in [`INTERNAL_HELPERS`].
+pub fn is_internal_helper(name: &str) -> bool {
+    INTERNAL_HELPERS.contains(&name)
+}
+
 pub mod capability_defaults;
 pub mod class_extension;
 pub mod hir_builder;

@@ -4875,6 +4875,7 @@ impl NameResolver {
             .all_symbols()
             .values()
             .map(|s| s.name.clone())
+            .filter(|name| !crate::hir::is_internal_helper(name))
             .collect();
         let name_refs: Vec<&str> = names.iter().map(String::as_str).collect();
         let suggestions = crate::error::ErrorUtils::suggest_similar_names(target, &name_refs, 3);

@@ -1,0 +1,13 @@
+// Test: bugfixes/internal_helpers_not_callable
+// Grammar: call_expression (grammar.ebnf)
+// Semantic: FUNC001 - the compiler's own helpers (int_to_string,
+//   string_builder_new, ...) are not in stdlib/core.md and are not
+//   callable from source (#212); text comes from `.toString()`
+// Fixed in: compiler 0.33.270
+// Expected output:
+// Expected error:
+//   FUNC001
+//   Function 'int_to_string' not found
+
+start:
+	print(int_to_string(5))
