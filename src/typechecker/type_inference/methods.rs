@@ -919,6 +919,15 @@ impl<'a> TypeInference<'a> {
                             }
                         }
                     }
+                    // Every class has `toString()` without declaring it,
+                    // and it always needs an object (CLASS009).
+                    if Self::is_universal_method(method_name) {
+                        return Err(crate::typechecker::instance_calls::needs_an_object(
+                            class_name,
+                            method_name,
+                            location,
+                        ));
+                    }
                     return Err(self.unknown_class_method_error(
                         class_symbol_id,
                         method_name,

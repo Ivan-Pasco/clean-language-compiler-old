@@ -30,7 +30,7 @@ pub fn check(program: &TastProgram) -> Vec<CompilerError> {
                 find_method(program, class_name, method_name)
             };
             if target.is_some_and(|m| needs_object.get(&m) == Some(&true)) {
-                errors.push(class008(class_name, method_name, &e.location));
+                errors.push(needs_an_object(class_name, method_name, &e.location));
             }
         }
         true
@@ -38,7 +38,8 @@ pub fn check(program: &TastProgram) -> Vec<CompilerError> {
     errors
 }
 
-fn class008(
+/// The CLASS009 error for `class_name.method_name()`.
+pub(crate) fn needs_an_object(
     class_name: &str,
     method_name: &str,
     location: &crate::ast::SourceLocation,

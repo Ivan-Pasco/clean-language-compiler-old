@@ -1,0 +1,13 @@
+// Test: bugfixes/class009_static_to_string
+// Grammar: static_method_call
+// Semantic: CLASS009 — `toString()` always needs an object, also when the class does not declare it (#217)
+// Fixed in: compiler 0.33.273
+// Expected output:
+// Expected error:
+//   error[CLASS009]: 'toString()' needs a Box object
+
+start:
+	print(Box.toString())
+
+class Box
+	integer size = 1
