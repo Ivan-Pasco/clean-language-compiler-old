@@ -43,6 +43,11 @@ pub struct SpecificationLexer<'a> {
     /// Brackets `( [ {` open at this point (a line inside them continues
     /// an expression and may be indented freely).
     bracket_depth: i32,
+    /// The indentation stack when the outermost open bracket was opened.
+    /// Lines inside the bracket may be indented freely; when it closes, the
+    /// stack goes back to this, so the next line is measured against the
+    /// line that opened the bracket.
+    bracket_stack_snapshot: Option<Vec<usize>>,
     /// Lines indented more than one tab deeper than the line before.
     over_indents: Vec<crate::lexer::specification_token::OverIndent>,
 }
@@ -61,6 +66,7 @@ impl<'a> SpecificationLexer<'a> {
             at_line_start: true,
             token_buffer: Vec::new(),
             bracket_depth: 0,
+            bracket_stack_snapshot: None,
             over_indents: Vec::new(),
         }
     }
@@ -87,10 +93,23 @@ impl<'a> SpecificationLexer<'a> {
                 token => {
                     match token.kind {
                         TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace => {
+                            if self.bracket_depth == 0 {
+                                self.bracket_stack_snapshot = Some(self.indentation_stack.clone());
+                            }
                             self.bracket_depth += 1
                         }
-                        TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
-                            self.bracket_depth -= 1
+                        // A stray closing bracket (plugin text such as `1)`
+                        // in an `html:` block) never makes the depth
+                        // negative, so a later bracket still opens.
+                        TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace
+                            if self.bracket_depth > 0 =>
+                        {
+                            self.bracket_depth -= 1;
+                            if self.bracket_depth == 0 {
+                                if let Some(stack) = self.bracket_stack_snapshot.take() {
+                                    self.indentation_stack = stack;
+                                }
+                            }
                         }
                         _ => {}
                     }
@@ -128,6 +147,21 @@ impl<'a> SpecificationLexer<'a> {
         while let Some(&'\t') = self.peek() {
             self.advance();
             indent_level += 1;
+        }
+
+        // Inside an open bracket a line continues an expression and may be
+        // indented as you like (syntax/lexical.md): spaces are skipped, not
+        // rejected.
+        if self.bracket_depth > 0 {
+            while let Some(&c) = self.peek() {
+                if c != ' ' && c != '\t' {
+                    break;
+                }
+                if c == '\t' {
+                    indent_level += 1;
+                }
+                self.advance();
+            }
         }
 
         // NOTE: Reject spaces at the beginning of lines (after tabs)
@@ -168,11 +202,6 @@ impl<'a> SpecificationLexer<'a> {
 
         let current_indent = *self.indentation_stack.last().unwrap();
 
-        // A line at the top level closes every bracket a broken line left
-        // open (plugin text such as HTML may hold a lone `(`).
-        if indent_level == 0 {
-            self.bracket_depth = 0;
-        }
         // One tab per level (decision 1.11): a block is one tab deeper than
         // the line that opens it. Lines inside an open bracket continue an
         // expression and are not blocks.
@@ -212,6 +241,12 @@ impl<'a> SpecificationLexer<'a> {
                     TokenKind::Dedent(current_level),
                     start_location.clone(),
                 ));
+            }
+
+            // Inside an open bracket any level is allowed: the stack goes
+            // back to the bracket's opening line when the bracket closes.
+            if self.bracket_depth > 0 && self.indentation_stack.last() != Some(&indent_level) {
+                self.indentation_stack.push(indent_level);
             }
 
             // Verify indentation matches a previous level
@@ -1442,6 +1477,34 @@ mod regression_tests {
         assert_eq!(kinds(&crlf), kinds(lf));
         let tabbed = "start:\r\n\tinteger a = 1\r\n\t\r\n\tprint(a)\r\n";
         assert_eq!(kinds(tabbed), kinds(&tabbed.replace("\r\n", "\n")));
+    }
+
+    /// Regression (#200): a line inside an open bracket may be indented as
+    /// you like (syntax/lexical.md). Spaces, a line deeper than one tab and a
+    /// line at column 0 all lex, and once the bracket closes the next line is
+    /// measured against the line that opened it.
+    #[test]
+    fn lines_inside_brackets_are_free() {
+        let source = SourceCode::new(
+            "start:\n\tif (a >\n\t\t\t1)\n\t\tshow(1)\n\tx = f(1,\n    2,\n3)\n\tshow(x)\n"
+                .to_string(),
+            "test.cln".to_string(),
+        );
+        let stream = SpecificationLexer::new(&source)
+            .tokenize()
+            .unwrap_or_else(|e| panic!("lines inside brackets must lex, got {}", e));
+        let print_levels: Vec<usize> = stream
+            .tokens
+            .windows(2)
+            .filter(|w| matches!(&w[1].kind, TokenKind::Identifier(n) if n == "show"))
+            .filter_map(|w| match w[0].kind {
+                TokenKind::Indent(level) | TokenKind::Dedent(level) => Some(level),
+                _ => None,
+            })
+            .collect();
+        // `show(1)` opens the `if` body (2 tabs); `show(x)` is back at 1.
+        assert_eq!(print_levels, vec![2, 1]);
+        assert!(stream.over_indents.is_empty());
     }
 
     fn kinds(input: &str) -> Vec<TokenKind> {

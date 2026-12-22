@@ -1,0 +1,40 @@
+// Test: bugfixes/lines_inside_brackets_are_free
+// Grammar: multi-line expressions (syntax/lexical.md "Lines inside an open bracket are free")
+// Semantic: SYN003 — a line inside an open ( [ or { may be indented as you like:
+//   with spaces, deeper than one tab, or at column 0; the block structure
+//   after the bracket closes is unchanged (issue #200)
+// Fixed in: compiler 0.33.272
+// Expected output:
+//   deep
+//   3
+//   [1,2,3]
+//   7
+//   [[1,2],[3]]
+//   done
+
+start:
+	integer a = 5
+	if (a >
+			1)
+		print("deep")
+	integer b = add(1,
+        2)
+	print(b)
+	list<integer> xs = [1,
+2,
+3]
+	print(xs)
+	integer c = add(3,
+				4)
+	print(c)
+	list<list<integer>> grid = [
+		[1,
+  2],
+	[3]]
+	print(grid)
+	if a > 1
+		print("done")
+
+functions:
+	integer add(integer x, integer y)
+		return x + y
