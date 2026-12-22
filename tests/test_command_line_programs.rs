@@ -481,6 +481,18 @@ fn process_functions_import_the_run_and_exit_functions() {
     assert!(!names.contains(&"_env_args".to_string()), "{names:?}");
 }
 
+/// #235: `env.get` is documented for every program (core.md "Env"), so a
+/// command-line program (one that calls `env.args`, so its host class is
+/// `native`) reads a variable without PLUGIN026.
+#[test]
+fn a_command_line_program_reads_an_environment_variable() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = "start:\n\tstring home = env.get(\"HOME\") default \"none\"\n\tprint(home)\n\tprint(env.args().length())\n";
+    let out = compile_in(dir.path(), source, &manifest("\tfolders:\n\t\there: \".\"\n"));
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(imports(dir.path()).contains(&"_env_get".to_string()));
+}
+
 #[test]
 fn a_program_without_command_line_calls_imports_none() {
     let dir = tempfile::tempdir().unwrap();

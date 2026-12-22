@@ -1645,7 +1645,7 @@ module      = "env"
 params      = ["string"]
 returns     = "ptr"
 aliases     = ["env.get"]
-hosts       = ["server"]
+hosts       = ["server", "native"]
 description = "Get environment variable by name; returns empty string if not found or access is denied"
 
 
