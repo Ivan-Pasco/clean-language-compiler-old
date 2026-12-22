@@ -1,0 +1,19 @@
+// Test: bugfixes/string_not_equal_is_plain_true
+// Grammar: equality_expression
+// Semantic: `!=` on text gives the boolean `true` or `false`, equal to the literal (#237)
+// Fixed in: compiler 0.33.274
+// Expected output:
+//   true
+//   true
+//   true
+//   false
+//   true
+
+start:
+	boolean b = "a" != "b"
+	print(b)
+	print(b == true)
+	print(("b" != "a") == true)
+	print(("a" != "a") == true)
+	list<boolean> found = ["x" != "y"]
+	print(found == [true])

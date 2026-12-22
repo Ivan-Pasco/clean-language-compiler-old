@@ -2926,12 +2926,16 @@ impl MirCodeGenerator<'_> {
                         None,
                     )
                 })?;
-            // string_compare returns 0 for equal, non-zero otherwise.
+            // string_compare returns -1 / 0 / 1 (0 when equal).
             self.current_instructions
                 .push(Instruction::Call(compare_idx));
-            // `==` inverts (0 -> 1); `!=` uses the non-zero result as is.
+            // `==` inverts (0 -> 1). `!=` turns -1 and 1 into 1: a boolean
+            // is 0 or 1, so `("a" != "b") == true` compares 1 with 1 (#237).
             if matches!(op, MirBinaryOp::Eq) {
                 self.current_instructions.push(Instruction::I32Eqz);
+            } else {
+                self.current_instructions.push(Instruction::I32Const(0));
+                self.current_instructions.push(Instruction::I32Ne);
             }
             return Ok(());
         }
