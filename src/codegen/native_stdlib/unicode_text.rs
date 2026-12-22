@@ -736,7 +736,7 @@ mod tests {
                 break;
             }
             let offset = cp - run.start;
-            if offset % run.stride == 0 && offset / run.stride < run.count {
+            if offset.is_multiple_of(run.stride) && offset / run.stride < run.count {
                 return (cp as i32 + run.delta) as u32;
             }
         }
