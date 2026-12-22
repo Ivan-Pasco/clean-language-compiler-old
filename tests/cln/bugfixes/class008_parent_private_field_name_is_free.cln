@@ -1,0 +1,36 @@
+// Test: bugfixes/class008_parent_private_field_name_is_free
+// Grammar: constructor_declaration, method_declaration
+// Semantic: CLASS008 — only fields the class has (its own and inherited public ones) block a parameter name; a parent's private field is not inherited (#217)
+// Fixed in: compiler 0.33.273
+// Expected output:
+//   3
+//   1
+//   7
+
+start:
+	Kid k = Kid(3)
+	print(k.show())
+	print(k.reveal())
+	print(k.add(4))
+
+class Base
+	integer secret = 1
+
+	functions:
+		public:
+			integer reveal()
+				return secret
+
+class Kid is Base
+	integer n = 0
+
+	constructor(integer secret)
+		base()
+		n = secret
+
+	functions:
+		public:
+			integer show()
+				return n
+			integer add(integer secret)
+				return n + secret

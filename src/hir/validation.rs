@@ -1047,9 +1047,10 @@ impl HirValidator {
         }
 
         // CLASS008: a parameter must not take the name of a field of the
-        // class (inherited ones included), except in a constructor without
-        // a body, whose parameters name the fields they set.
-        let all_fields = Self::field_names_with_inherited(&context.classes, class);
+        // class (inherited public ones included: a parent's private field is
+        // not inherited, #217), except in a constructor without a body,
+        // whose parameters name the fields they set.
+        let all_fields = Self::field_names_with_inherited(&context.classes, class, false);
         // Parameters carry no position of their own: report at the
         // constructor or method.
         let mut shadowing = Vec::new();
@@ -1092,7 +1093,7 @@ impl HirValidator {
 
         // CLASS003 (CLS-15): a field and a method may not share a name; a
         // plain name inside the class means one thing.
-        let field_names = Self::field_names_with_inherited(&context.classes, class);
+        let field_names = Self::field_names_with_inherited(&context.classes, class, true);
         let mut reported_shared = HashSet::new();
         for method in &class.methods {
             if field_names.contains(&method.name) && reported_shared.insert(method.name.clone()) {
@@ -1143,10 +1144,12 @@ impl HirValidator {
         context.current_class = old_class;
     }
 
-    /// The field names of `class` and of every class it inherits from.
+    /// The field names of `class` and of every class it inherits from;
+    /// the ancestors' private fields only when `with_private_inherited`.
     fn field_names_with_inherited(
         classes: &HashMap<String, HirClass>,
         class: &HirClass,
+        with_private_inherited: bool,
     ) -> HashSet<String> {
         let mut names: HashSet<String> = class.fields.iter().map(|f| f.name.clone()).collect();
         let mut visited: HashSet<&str> = HashSet::from([class.name.as_str()]);
@@ -1158,7 +1161,13 @@ impl HirValidator {
             let Some(parent_class) = classes.get(parent_name) else {
                 break;
             };
-            names.extend(parent_class.fields.iter().map(|f| f.name.clone()));
+            names.extend(
+                parent_class
+                    .fields
+                    .iter()
+                    .filter(|f| with_private_inherited || !f.is_private)
+                    .map(|f| f.name.clone()),
+            );
             parent = parent_class.parent.as_deref();
         }
         names

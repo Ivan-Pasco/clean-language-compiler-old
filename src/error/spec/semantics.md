@@ -1863,7 +1863,7 @@ functions:
 ```
 
 ### CLASS008 — Parameter Named Like a Field
-**Condition:** A parameter of a method or a written constructor has the name of a field of its class, inherited fields included. Inside the class a plain name means the field, so such a parameter would hide it. The automatic constructor is not written and is exempt. (The code was `CLASS007` before compiler 0.33.231.)
+**Condition:** A parameter of a method or a written constructor has the name of a field of its class, inherited public fields included. Inside the class a plain name means the field, so such a parameter would hide it. A parent's private field is not inherited, so its name is free for a parameter. The automatic constructor is not written and is exempt. (The code was `CLASS007` before compiler 0.33.231.)
 
 **Message:** `Parameter '{name}' of '{method}' has the name of a field of class '{class}'`
 
