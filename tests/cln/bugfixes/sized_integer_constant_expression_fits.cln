@@ -1,0 +1,22 @@
+// Test: bugfixes/sized_integer_constant_expression_fits
+// Semantic: SEM001 — arithmetic on constants that fits a sized integer is
+//   stored as it is: `/` rounds toward zero, `^` is a power (issue #214)
+// Fixed in: compiler 0.33.272
+// Expected output:
+//   127
+//   -128
+//   3
+//   16384
+//   3
+
+start:
+	integer:8 a = 100 + 27
+	integer:8 b = -(64 * 2)
+	integer:8 c = 7 / 2
+	integer:16 d = 2 ^ 14
+	integer:32u e = 5 - 2
+	print(a)
+	print(b)
+	print(c)
+	print(d)
+	print(e)

@@ -144,7 +144,11 @@ impl<'a> TypeInference<'a> {
     }
 
     /// The value of an integer constant (`300`, `-5`, an `integer:64u`
-    /// literal above `i64::MAX`).
+    /// literal above `i64::MAX`), including arithmetic on constants
+    /// (`100 + 100`), so a constant expression that does not fit is a
+    /// compile-time error like a literal (#214). `/` rounds toward zero and
+    /// `%` takes the sign of the left side (syntax/expressions.md); a
+    /// division by zero is left to the run-time check.
     pub(super) fn integer_constant(expression: &TastExpression) -> Option<i128> {
         match &expression.kind {
             TastExpressionKind::Literal {
@@ -154,6 +158,23 @@ impl<'a> TypeInference<'a> {
                 operator: UnaryOperator::Negate,
                 operand,
             } => Self::integer_constant(operand).map(|n| -n),
+            TastExpressionKind::BinaryOperation {
+                operator,
+                left,
+                right,
+            } if Self::concrete_integer_range(&expression.expr_type).is_some() => {
+                let l = Self::integer_constant(left)?;
+                let r = Self::integer_constant(right)?;
+                match operator {
+                    BinaryOperator::Add => l.checked_add(r),
+                    BinaryOperator::Subtract => l.checked_sub(r),
+                    BinaryOperator::Multiply => l.checked_mul(r),
+                    BinaryOperator::Divide if r != 0 => l.checked_div(r),
+                    BinaryOperator::Modulo if r != 0 => l.checked_rem(r),
+                    BinaryOperator::Power => u32::try_from(r).ok().and_then(|e| l.checked_pow(e)),
+                    _ => None,
+                }
+            }
             _ => None,
         }
     }

@@ -1,0 +1,12 @@
+// Test: bugfixes/sized_integer_constant_expression_does_not_fit
+// Semantic: SEM001 — a constant that does not fit in a sized integer is a
+//   compile error, also when it is arithmetic on constants (type-system.md,
+//   issue #214); it used to compile and stop at run time
+// Fixed in: compiler 0.33.272
+// Expected output:
+// Expected error:
+//   200 does not fit in integer:8 (-128 to 127)
+
+start:
+	integer:8 x = 100 + 100
+	print(x)
