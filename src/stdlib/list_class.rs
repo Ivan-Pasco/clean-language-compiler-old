@@ -1095,16 +1095,102 @@ fn gen_get(elem: Elem, index_error: u32) -> Vec<Instruction<'static>> {
 
 /// `set(index, value)`: params (list, index, value); local 3 = len. Stores
 /// in place; traps (RUN022) when `index` is outside `0..length`.
-fn gen_set(elem: Elem, index_error: u32) -> Vec<Instruction<'static>> {
+fn gen_set(elem: Elem, index_error: u32, contains: u32) -> Vec<Instruction<'static>> {
     let mut v = vec![
         Instruction::LocalGet(0),
         Instruction::I32Load(mem(0, 2)),
         Instruction::LocalSet(3),
     ];
     v.extend(emit_raise_if_out_of_range(1, 3, index_error, None));
+    // A `.unique` list that already holds the value is left as it is
+    // (#206). At the index itself the value is equal, so nothing changes.
+    v.extend([
+        Instruction::LocalGet(0),
+        Instruction::I32Load(mem(12, 2)),
+        Instruction::I32Const(BEHAVIOR_UNIQUE),
+        Instruction::I32And,
+        Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(2),
+        Instruction::Call(contains),
+        Instruction::If(BlockType::Empty),
+        Instruction::Return,
+        Instruction::End,
+        Instruction::End,
+    ]);
     v.extend(elem_addr(0, 1, elem));
     v.push(Instruction::LocalGet(2));
     v.push(elem.store());
+    v
+}
+
+/// `__applyFlags(list, flags) -> list`: store the behavior flags of the
+/// variable the list is stored in; on a `.unique` list keep the first of
+/// each value, in order (#206). `contains` is the element type's
+/// membership test; while compacting, the list's length is the number of
+/// values kept, so `contains` looks at those only.
+/// params (list, flags); locals 2 = len, 3 = i, 4 = kept, 5 = value.
+fn gen_apply_flags(elem: Elem, contains: u32) -> Vec<Instruction<'static>> {
+    let mut v = vec![
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(1),
+        Instruction::I32Store(mem(12, 2)),
+        Instruction::LocalGet(1),
+        Instruction::I32Const(BEHAVIOR_UNIQUE),
+        Instruction::I32And,
+        Instruction::I32Eqz,
+        Instruction::If(BlockType::Empty),
+        Instruction::LocalGet(0),
+        Instruction::Return,
+        Instruction::End,
+        Instruction::LocalGet(0),
+        Instruction::I32Load(mem(0, 2)),
+        Instruction::LocalSet(2),
+        Instruction::I32Const(0),
+        Instruction::LocalSet(3),
+        Instruction::I32Const(0),
+        Instruction::LocalSet(4),
+        Instruction::Block(BlockType::Empty),
+        Instruction::Loop(BlockType::Empty),
+        Instruction::LocalGet(3),
+        Instruction::LocalGet(2),
+        Instruction::I32GeS,
+        Instruction::BrIf(1),
+    ];
+    v.extend(elem_addr(0, 3, elem));
+    v.extend([elem.load(), Instruction::LocalSet(5)]);
+    // length = kept; keep the value when it is not among the kept ones
+    v.extend([
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(4),
+        Instruction::I32Store(mem(0, 2)),
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(5),
+        Instruction::Call(contains),
+        Instruction::I32Eqz,
+        Instruction::If(BlockType::Empty),
+    ]);
+    v.extend(elem_addr(0, 4, elem));
+    v.extend([
+        Instruction::LocalGet(5),
+        elem.store(),
+        Instruction::LocalGet(4),
+        Instruction::I32Const(1),
+        Instruction::I32Add,
+        Instruction::LocalSet(4),
+        Instruction::End,
+        Instruction::LocalGet(3),
+        Instruction::I32Const(1),
+        Instruction::I32Add,
+        Instruction::LocalSet(3),
+        Instruction::Br(0),
+        Instruction::End,
+        Instruction::End,
+        Instruction::LocalGet(0),
+        Instruction::LocalGet(4),
+        Instruction::I32Store(mem(0, 2)),
+        Instruction::LocalGet(0),
+    ]);
     v
 }
 
@@ -1907,9 +1993,19 @@ impl ListClass {
             gen_insert(Elem::I32, list_add, index_error),
         )?;
         codegen.add_function_alias("list_insert", insert);
+        // Strings and optional values append through their own `add`, which
+        // skips a value equal to one a `.unique` list holds (#206).
+        let list_add_string = codegen
+            .get_function_index("list.add.string")
+            .ok_or_else(|| missing("list.add.string"))?;
+        let list_add_boxed = codegen
+            .get_function_index("list.add.boxed")
+            .ok_or_else(|| missing("list.add.boxed"))?;
         for (name, elem, add) in [
             ("list.insert.f64", Elem::F64, list_add_f64),
             ("list.insert.i64", Elem::I64, list_add_i64),
+            ("list.insert.string", Elem::I32, list_add_string),
+            ("list.insert.boxed", Elem::I32, list_add_boxed),
         ] {
             register_stdlib_function_with_locals(
                 codegen,
@@ -1981,27 +2077,61 @@ impl ListClass {
         }
         codegen.record_wasm_return_type("__list_get_f64", Some(WasmType::F64));
         codegen.record_wasm_return_type("__list_get_i64", Some(WasmType::I64));
-        let set = register_stdlib_function_with_locals(
-            codegen,
-            "list.set",
-            &i32x(3),
-            None,
-            &i32x(1),
-            gen_set(Elem::I32, index_error),
-        )?;
-        codegen.add_function_alias("list_set", set);
-        for (name, elem) in [("list.set.f64", Elem::F64), ("list.set.i64", Elem::I64)] {
-            register_stdlib_function_with_locals(
+        // Each element type's `set` and `__applyFlags` use its own
+        // membership test (strings by bytes, optional values by value).
+        let contains_of = |codegen: &CodeGenerator, name: &str| {
+            codegen
+                .get_function_index(name)
+                .ok_or_else(|| missing(name))
+        };
+        for (set_name, apply_name, elem, contains) in [
+            ("list.set", "list.__applyFlags", Elem::I32, "list.contains"),
+            (
+                "list.set.string",
+                "list.__applyFlags.string",
+                Elem::I32,
+                "list.contains.string",
+            ),
+            (
+                "list.set.boxed",
+                "list.__applyFlags.boxed",
+                Elem::I32,
+                "list.contains.boxed",
+            ),
+            (
+                "list.set.f64",
+                "list.__applyFlags.f64",
+                Elem::F64,
+                "list.contains.f64",
+            ),
+            (
+                "list.set.i64",
+                "list.__applyFlags.i64",
+                Elem::I64,
+                "list.contains.i64",
+            ),
+        ] {
+            let contains = contains_of(codegen, contains)?;
+            let set = register_stdlib_function_with_locals(
                 codegen,
-                name,
+                set_name,
                 &[WasmType::I32, WasmType::I32, elem.wasm()],
                 None,
                 &i32x(1),
-                gen_set(elem, index_error),
+                gen_set(elem, index_error, contains),
             )?;
-        }
-        for name in ["list.set", "list.set.f64", "list.set.i64"] {
-            codegen.record_wasm_return_type(name, None);
+            codegen.record_wasm_return_type(set_name, None);
+            if set_name == "list.set" {
+                codegen.add_function_alias("list_set", set);
+            }
+            register_stdlib_function_with_locals(
+                codegen,
+                apply_name,
+                &i32x(2),
+                Some(WasmType::I32),
+                &[WasmType::I32, WasmType::I32, WasmType::I32, elem.wasm()],
+                gen_apply_flags(elem, contains),
+            )?;
         }
 
         // concat

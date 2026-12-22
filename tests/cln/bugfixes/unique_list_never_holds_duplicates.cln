@@ -1,0 +1,60 @@
+// Test: bugfixes/unique_list_never_holds_duplicates
+// Grammar: variable_declaration, assignment, index_assignment (grammar.ebnf)
+// Semantic: types/type-system.md `.unique` — every way a value gets into a
+//   `.unique` list skips a value it already holds: add, insert,
+//   items[i] = value, and a list stored in a `.unique` variable or field
+//   keeps the first of each value (developer decision 2026-12-22, #206)
+// Fixed in: compiler 0.33.270
+// Expected output:
+//   [1,2]
+//   [1,2,3]
+//   [1,2,3]
+//   [1,2,3]
+//   ["a","b"]
+//   ["a","b"]
+//   [1.5]
+//   [4,5,6]
+//   4
+//   [1,1]
+//   [9]
+//   [1,2]
+
+start:
+	list<integer>.unique u = [1, 1, 2]
+	print(u)
+	u = u + [2, 3]
+	print(u)
+	u[0] = 2
+	print(u)
+	u.insert(0, 3)
+	print(u)
+	list<string>.unique s = ["a", "b"]
+	string a = "a"
+	s.insert(0, a + "")
+	print(s)
+	s[1] = "b" + ""
+	print(s)
+	list<number>.unique n = [1.5, 1.5]
+	print(n)
+	list<integer>.line.unique queue = [4, 4, 5]
+	queue.add(6)
+	print(queue)
+	print(queue.remove())
+	list<integer> plain = [1, 1]
+	print(plain)
+	u = [9, 9]
+	print(u)
+	Bag bag = Bag()
+	bag.fill()
+	print(bag.show())
+
+class Bag
+	list<integer>.unique items = [1, 1]
+
+	functions:
+		public:
+			void fill()
+				items.add(1)
+				items = items + [2, 2]
+			string show()
+				return items.toString()

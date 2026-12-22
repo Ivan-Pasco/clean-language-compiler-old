@@ -594,6 +594,49 @@ impl<'a> TypeInference<'a> {
         )
     }
 
+    /// A new list (a literal, `a + b`, a call's result) stored in a variable
+    /// declared with a behavior takes that behavior: the value becomes
+    /// `value.__withFlags(flags)`, which stores the flags in the list and,
+    /// for `.unique`, keeps the first of each value (#206). A list that
+    /// already has a behavior (a variable, parameter or field) keeps its own.
+    pub(super) fn give_list_behavior(&self, declared: ListBehavior, value: &mut TastExpression) {
+        if declared == ListBehavior::Default
+            || !matches!(value.expr_type, ConcreteType::Array(_))
+            || self.list_behavior_of_value(value).is_some()
+        {
+            return;
+        }
+        let location = value.location.clone();
+        let list = std::mem::replace(
+            value,
+            TastExpression {
+                kind: TastExpressionKind::Literal {
+                    value: TastLiteral::Null,
+                },
+                expr_type: ConcreteType::Null,
+                location: location.clone(),
+            },
+        );
+        let list_type = list.expr_type.clone();
+        *value = TastExpression {
+            kind: TastExpressionKind::MethodCall {
+                receiver: Box::new(list),
+                method_name: "__withFlags".to_string(),
+                method_symbol: crate::resolver::SymbolId(0),
+                arguments: vec![TastExpression {
+                    kind: TastExpressionKind::Literal {
+                        value: TastLiteral::Integer(i64::from(declared.to_flags())),
+                    },
+                    expr_type: ConcreteType::Integer,
+                    location: location.clone(),
+                }],
+                type_args: Vec::new(),
+            },
+            expr_type: list_type,
+            location,
+        };
+    }
+
     /// A list stored in a variable declared with another behavior (TYP-22):
     /// the behavior is part of the type, so this is a type mismatch.
     pub(super) fn check_list_behavior_store(

@@ -895,11 +895,15 @@ impl MirBuilder {
             }),
             _ => match method {
                 "indexOf" | "contains" | "peek" => None,
-                "sort" | "lastIndexOf" if matches!(element, ConcreteType::String) => {
+                "sort" | "lastIndexOf" | "set" | "insert" | "__applyFlags"
+                    if matches!(element, ConcreteType::String) =>
+                {
                     Some(format!("list.{}.string", method))
                 }
                 // Optional primitive elements are boxes, compared by value.
-                "sort" | "lastIndexOf" if element.optional_primitive().is_some() => {
+                "sort" | "lastIndexOf" | "set" | "insert" | "__applyFlags"
+                    if element.optional_primitive().is_some() =>
+                {
                     Some(format!("list.{}.boxed", method))
                 }
                 _ => Some(format!("list.{}", method)),

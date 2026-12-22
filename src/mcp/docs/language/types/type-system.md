@@ -442,6 +442,8 @@ functions:
 ```
 
 - `add(item)` adds only if `item` is not already present.
+- `insert(index, item)` and `items[i] = item` do nothing when `item` is already present.
+- A list stored in a `.unique` variable keeps the first of each value: `list<integer>.unique u = [1, 1, 2]` holds `[1, 2]`, and `u = u + [2, 3]` holds `[1, 2, 3]`.
 - `contains(item)` tests membership.
 - Standard list operations remain available.
 

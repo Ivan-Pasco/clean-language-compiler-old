@@ -1019,6 +1019,7 @@ impl<'a> TypeInference<'a> {
         }
         if let Some(&declared) = self.list_behaviors.get(&symbol_id) {
             self.check_list_behavior_store(declared, tast_value, location);
+            self.give_list_behavior(declared, tast_value);
         }
         if let Some(declared) = self.declared_hir_type(symbol_id) {
             self.fit_into_sized_integer(tast_value, &declared);
@@ -1097,6 +1098,10 @@ impl<'a> TypeInference<'a> {
         // Only add constraint if not an empty literal (already handled)
         if !is_empty_literal {
             self.require_assignable_as(tast_value, &target_type, location, assign_role.clone());
+        }
+        if let Some(&declared) = self.list_behaviors.get(&field_symbol_id) {
+            self.check_list_behavior_store(declared, tast_value, location);
+            self.give_list_behavior(declared, tast_value);
         }
         if let Some(declared) = self.declared_hir_type(field_symbol_id) {
             self.fit_into_sized_integer(tast_value, &declared);

@@ -2425,6 +2425,45 @@ impl MirBuilder {
                 // to use the correct stdlib function indices
                 if let ConcreteType::Array(element_type) = &receiver.expr_type {
                     match method_name.as_str() {
+                        "__setFlags" | "__withFlags" => {
+                            // Store the variable's behavior flags in the list
+                            // (offset 12); a `.unique` list keeps the first of
+                            // each value (#206). `__withFlags` is the value of
+                            // a list stored in a variable declared with a
+                            // behavior: the list itself.
+                            let mut args = vec![MirOperand::Value(receiver_id)];
+                            for arg in arguments {
+                                let arg_id = self.build_expression(context, arg)?;
+                                args.push(MirOperand::Value(arg_id));
+                            }
+                            let function_name =
+                                Self::list_method_variant("__applyFlags", element_type)
+                                    .expect("every element type has __applyFlags");
+                            let result_id = ValueId(context.function.next_value_id);
+                            context.function.next_value_id += 1;
+                            let list_type = self.convert_concrete_type(&receiver.expr_type);
+                            self.register_temp_local(
+                                context,
+                                result_id,
+                                list_type,
+                                expression.location.clone(),
+                            );
+                            self.add_instruction(
+                                context,
+                                MirInstruction {
+                                    dest: Some(result_id),
+                                    operation: MirOperation::Call {
+                                        function: MirOperand::NamedFunction {
+                                            name: function_name,
+                                            symbol_id: SymbolId(0),
+                                        },
+                                        arguments: args,
+                                    },
+                                    location: expression.location.clone(),
+                                },
+                            );
+                            return Ok(result_id);
+                        }
                         "add" => {
                             // CRITICAL: list.add modifies IN-PLACE and returns same list pointer
                             // Use SymbolId(1007) for i32, SymbolId(1008) for f64
@@ -3500,17 +3539,6 @@ impl MirBuilder {
                                 args.push(MirOperand::Value(arg_id));
                             }
                             (list_add_symbol, args)
-                        }
-                        (ConcreteType::Array(_), "__setFlags") => {
-                            // Store compile-time-known behavior flags at offset 12.
-                            let set_flags_symbol =
-                                self.builtin_symbol("list.__setFlags", &expression.location)?;
-                            let mut args = vec![MirOperand::Value(receiver_id)];
-                            for arg in arguments {
-                                let arg_id = self.build_expression(context, arg)?;
-                                args.push(MirOperand::Value(arg_id));
-                            }
-                            (set_flags_symbol, args)
                         }
                         (ConcreteType::Array(_), "get") => {
                             let list_get_symbol =
