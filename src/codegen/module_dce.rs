@@ -6,9 +6,13 @@
 //! walks the call graph from the module's roots and drops every defined
 //! function nothing reaches, renumbering the rest.
 //!
-//! Imports are kept: which host functions a module imports is decided when
-//! they are registered (the Import Minimality Rule gates in
-//! `register_import_function`), and hosts and tooling read the import list.
+//! Imports are function nodes like the others: an import nothing reachable
+//! calls is dropped too, so a module imports only the host functions it can
+//! call (Import Minimality Rule, EXECUTION_LAYERS.md). The registration
+//! gates in `register_import_function` skip most unused imports earlier;
+//! this pass removes the ones registered for every module (#216). The
+//! `--emit-heap-probes` imports (`_probe_*`) are kept: that debug contract
+//! promises all three whenever the flag is on.
 //!
 //! Roots: exported functions, functions placed in a table by an element
 //! segment, and the start function. Edges: `call`, `return_call` and
@@ -223,7 +227,11 @@ pub(crate) fn remove_unreachable_functions(wasm: Vec<u8>) -> Result<Vec<u8>, Com
 
     // Reachability from the roots.
     let mut reached = vec![false; function_count as usize];
-    reached[..import_count as usize].fill(true);
+    for (index, (_, name, _)) in info.imports.iter().enumerate() {
+        if name.starts_with("_probe_") {
+            reached[index] = true;
+        }
+    }
     let mut worklist: Vec<u32> = info
         .exports
         .iter()
@@ -247,7 +255,7 @@ pub(crate) fn remove_unreachable_functions(wasm: Vec<u8>) -> Result<Vec<u8>, Com
         worklist.extend(body.operands.iter().map(|o| o.function_index));
     }
 
-    // New index of every kept function (imports keep theirs; order preserved).
+    // New index of every kept function, imports first (order preserved).
     let mut new_index = vec![u32::MAX; function_count as usize];
     let mut next = 0;
     for (old, kept) in reached.iter().enumerate() {
@@ -269,8 +277,10 @@ pub(crate) fn remove_unreachable_functions(wasm: Vec<u8>) -> Result<Vec<u8>, Com
             }
             Section::Import => {
                 let mut imports = ImportSection::new();
-                for (module_name, name, type_index) in &info.imports {
-                    imports.import(module_name, name, EntityType::Function(*type_index));
+                for (index, (module_name, name, type_index)) in info.imports.iter().enumerate() {
+                    if reached[index] {
+                        imports.import(module_name, name, EntityType::Function(*type_index));
+                    }
                 }
                 module.section(&imports);
             }
@@ -369,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn drops_unreached_functions_and_keeps_imports() {
+    fn drops_unreached_functions_and_imports() {
         let input = wat(r#"
             (module
               (import "env" "used" (func $used (param i32)))
@@ -385,7 +395,10 @@ mod tests {
         let output = remove_unreachable_functions(input).unwrap();
         wasmparser::validate(&output).expect("valid output");
         let (imports, locals) = function_names(&output);
-        assert_eq!(imports, vec!["used", "unused"]);
+        // Fixed: was `["used", "unused"]`; the Import Minimality Rule
+        // (EXECUTION_LAYERS.md) keeps only the imports a reachable function
+        // calls (#216).
+        assert_eq!(imports, vec!["used"]);
         assert_eq!(locals, 3, "helper, by_table and main remain");
     }
 
@@ -411,6 +424,36 @@ mod tests {
                 .get_typed_func::<(), i32>(&mut store, name)
                 .unwrap();
             assert_eq!(f.call(&mut store, ()).unwrap(), 7, "{name}");
+        }
+    }
+
+    #[test]
+    fn calls_after_a_dropped_import_reach_the_renumbered_functions() {
+        // Dropping the unused import moves every later index down by one.
+        let input = wat(r#"
+            (module
+              (import "env" "unused" (func $unused))
+              (import "env" "seven" (func $seven (result i32)))
+              (type $t (func (result i32)))
+              (table 8 8 funcref)
+              (elem (i32.const 4) $eight)
+              (func $eight (result i32) (i32.const 8))
+              (func (export "host") (result i32) (call $seven))
+              (func (export "local") (result i32) (call $eight))
+              (func (export "indirect") (result i32) (call_indirect (type $t) (i32.const 4))))
+        "#);
+        let output = remove_unreachable_functions(input).unwrap();
+        assert_eq!(function_names(&output).0, vec!["seven"]);
+        let engine = wasmtime::Engine::default();
+        let module = wasmtime::Module::new(&engine, &output).unwrap();
+        let mut store = wasmtime::Store::new(&engine, ());
+        let seven = wasmtime::Func::wrap(&mut store, || 7i32);
+        let instance = wasmtime::Instance::new(&mut store, &module, &[seven.into()]).unwrap();
+        for (name, expected) in [("host", 7), ("local", 8), ("indirect", 8)] {
+            let f = instance
+                .get_typed_func::<(), i32>(&mut store, name)
+                .unwrap();
+            assert_eq!(f.call(&mut store, ()).unwrap(), expected, "{name}");
         }
     }
 }

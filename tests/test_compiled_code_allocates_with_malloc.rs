@@ -11,9 +11,9 @@
 //!
 //! This test compiles a program that uses every one of those paths and
 //! checks that no function body calls the `mem_alloc` import, while the
-//! allocations are still made (calls to `malloc`). The import itself stays:
-//! EXECUTION_LAYERS.md lists `memory_runtime.*` among the always-emitted
-//! imports.
+//! allocations are still made (calls to `malloc`). Since nothing calls it,
+//! the module does not import it at all (Import Minimality Rule,
+//! EXECUTION_LAYERS.md; #216).
 
 use std::fs;
 use tempfile::TempDir;
@@ -110,8 +110,14 @@ fn compiled_code_never_calls_host_mem_alloc() {
             _ => {}
         }
     }
-    let mem_alloc_idx =
-        mem_alloc_idx.expect("memory_runtime.mem_alloc stays imported (EXECUTION_LAYERS.md)");
+    // Fixed: was `expect("memory_runtime.mem_alloc stays imported")`;
+    // EXECUTION_LAYERS.md listed it as an always-emitted import whose removal
+    // was an open fix (finding A6-9). An import nothing calls is now dropped
+    // (#216), which is the strongest form of "never called".
+    assert!(
+        mem_alloc_idx.is_none(),
+        "memory_runtime.mem_alloc is never called, so it is not imported"
+    );
     let malloc_idx = malloc_idx.expect("the module exports its allocator as `malloc`");
 
     let mut body_index = imported_func_count;
@@ -124,7 +130,7 @@ fn compiled_code_never_calls_host_mem_alloc() {
         let reader = body.get_operators_reader().expect("operators");
         for op in reader {
             match op.expect("operator") {
-                Operator::Call { function_index } if function_index == mem_alloc_idx => {
+                Operator::Call { function_index } if Some(function_index) == mem_alloc_idx => {
                     mem_alloc_callers.push(body_index);
                 }
                 Operator::Call { function_index } if function_index == malloc_idx => {

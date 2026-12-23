@@ -113,10 +113,14 @@ fn user_code_must_not_call_mem_scope_pop() {
         }
     }
 
-    let mem_scope_pop_idx = mem_scope_pop_idx
-        .expect("test setup: mem_scope_pop must be imported by the compiled module");
-    let mem_scope_push_idx = mem_scope_push_idx
-        .expect("test setup: mem_scope_push must be imported by the compiled module");
+    // Fixed: was `expect("test setup: mem_scope_pop must be imported")`;
+    // an import nothing calls is now dropped (Import Minimality Rule,
+    // EXECUTION_LAYERS.md; #216), so an absent import means no call.
+    if mem_scope_pop_idx.is_none() && mem_scope_push_idx.is_none() {
+        return;
+    }
+    let mem_scope_pop_idx = mem_scope_pop_idx.unwrap_or(u32::MAX);
+    let mem_scope_push_idx = mem_scope_push_idx.unwrap_or(u32::MAX);
 
     // Walk EVERY function body. The historical bug emitted per-iteration
     // push/pop in any loop, so we don't single out a particular function —
