@@ -1,0 +1,23 @@
+// Test: canaries/async
+// Namespace: async (Layer 2, all hosts)
+// Registry entries covered: _async_fire_slot, _async_await_slot, _async_task_failed
+// Grammar: later_statement, background_statement
+// Semantic: deferred calls hand their task to the host (HOST_BRIDGE.md §Async)
+// Notes: A program imports a host function only when it calls it (#216), so
+//   the async bridges need a program that defers calls: `later` reads a
+//   task's result, `background` starts one whose result is dropped.
+// Expected output:
+//   3
+//   noted
+
+start:
+	later integer six = start double(3)
+	background note("noted")
+	print((six / 2).toString())
+
+functions:
+	integer double(integer value)
+		return value * 2
+
+	void note(string text)
+		print(text)

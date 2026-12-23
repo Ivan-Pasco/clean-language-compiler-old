@@ -1,0 +1,24 @@
+// Test: canaries/memory
+// Namespace: memory (Layer 2, all hosts)
+// Registry entries covered: _arena_scope_push, _arena_scope_pop
+// Grammar: while_statement, string_concat_expr
+// Semantic: SEM-MEM-001 (a loop that grows two text accumulators reclaims
+//   each round's intermediates through the host arena)
+// Notes: A program imports a host function only when it calls it (#216).
+//   The legacy memory_runtime hooks are never called, so this canary covers
+//   the category through the arena calls of the dual-accumulator loop.
+// Expected output:
+//   42
+//   10
+
+start:
+	string lines = "names:\n"
+	string short = ""
+	integer index = 0
+	while index < 5
+		string name = "item" + index.toString()
+		lines = lines + "\t" + name + "\n"
+		short = short + name.substring(4, 5) + ","
+		index = index + 1
+	print(lines.length())
+	print(short.length())

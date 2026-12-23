@@ -70,6 +70,11 @@ const CANARIES: &[&str] = &[
     "tests/cln/canaries/dev_capture.cln",
     // Layer 2 command-line functions (decision 06), native hosts only.
     "tests/cln/canaries/process.cln",
+    // Deferred calls (`later`, `background`) and the arena calls of the
+    // dual-accumulator loop: a module imports only what it calls (#216), so
+    // these categories need programs that call them.
+    "tests/cln/canaries/async.cln",
+    "tests/cln/canaries/memory.cln",
 ];
 
 /// Registry categories (`[[functions]] category = "..."`) that are pure-WASM
@@ -94,7 +99,13 @@ const CANARIES: &[&str] = &[
 /// - `build`: `_build_state_get` / `_build_state_set` are consumed at
 ///   plugin build time via each plugin's build-manifest.json — never from
 ///   a user program at runtime. No Clean-source canary can emit them.
-const IMPOSSIBLE_CATEGORIES: &[&str] = &["list", "json", "build"];
+///
+/// - `state`: `_state_reset_all` / `_state_reset_named` are host-side hooks
+///   no compiled code calls (they are internal helper names only, see
+///   `INTERNAL_HELPERS` in `src/hir/mod.rs`). A module imports only what it
+///   calls (#216), so no Clean-source canary can import them; until
+///   0.33.273 every module imported them unused.
+const IMPOSSIBLE_CATEGORIES: &[&str] = &["list", "json", "build", "state"];
 
 /// Registry categories that DON'T YET have a canary but will. Tracks the
 /// gap between the ten named canaries the L1 prompt required and the full
