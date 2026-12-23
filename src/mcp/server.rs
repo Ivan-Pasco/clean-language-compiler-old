@@ -347,7 +347,7 @@ fn get_available_tools() -> Vec<Tool> {
                         "description": "Path to the source file (used for error reporting)"
                     }
                 }),
-                required: vec!["source".to_string(), "file_path".to_string()],
+                required: vec!["source".to_string()],
             },
         },
         Tool {
@@ -371,7 +371,7 @@ fn get_available_tools() -> Vec<Tool> {
                         "maximum": 3
                     }
                 }),
-                required: vec!["source".to_string(), "file_path".to_string()],
+                required: vec!["source".to_string()],
             },
         },
         Tool {
@@ -389,7 +389,7 @@ fn get_available_tools() -> Vec<Tool> {
                         "description": "Path to the source file (used for error reporting)"
                     }
                 }),
-                required: vec!["source".to_string(), "file_path".to_string()],
+                required: vec!["source".to_string()],
             },
         },
         Tool {
@@ -443,7 +443,7 @@ fn get_available_tools() -> Vec<Tool> {
                         "description": "Path to the source file (used for error reporting)"
                     }
                 }),
-                required: vec!["source".to_string(), "file_path".to_string()],
+                required: vec!["source".to_string()],
             },
         },
         Tool {
@@ -461,7 +461,7 @@ fn get_available_tools() -> Vec<Tool> {
                         "description": "Path to the source file (used for error reporting)"
                     }
                 }),
-                required: vec!["source".to_string(), "file_path".to_string()],
+                required: vec!["source".to_string()],
             },
         },
         Tool {
@@ -749,6 +749,7 @@ fn get_available_tools() -> Vec<Tool> {
                 properties: json!({
                     "section": {
                         "type": "string",
+                        "enum": ["layers", "bridge", "memory", "all"],
                         "description": "Section to return: 'layers' (execution layers), 'bridge' (host bridge functions), 'memory' (WASM memory model), or 'all' (default)"
                     }
                 }),
@@ -829,8 +830,10 @@ fn get_available_tools() -> Vec<Tool> {
                 type_: "object".to_string(),
                 properties: json!({
                     "count": {
-                        "type": "number",
-                        "description": "Number of recent commits to return (max 50). Default: 10."
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50,
+                        "description": "Number of recent commits to return (1 to 50). Default: 10."
                     }
                 }),
                 required: vec![],
@@ -2431,10 +2434,17 @@ fn tool_get_architecture(id: serde_json::Value, args: &serde_json::Value) -> Jso
         "layers" => layers_content.to_string(),
         "bridge" => bridge_content.to_string(),
         "memory" => memory_content.to_string(),
-        _ => format!(
+        "all" => format!(
             "{}\n\n{}\n\n{}",
             layers_content, bridge_content, memory_content
         ),
+        other => {
+            return JsonRpcResponse::error(
+                id,
+                error_codes::INVALID_PARAMS,
+                format!("Unknown section '{other}': use 'layers', 'bridge', 'memory' or 'all'"),
+            )
+        }
     };
 
     JsonRpcResponse::success(
@@ -3170,12 +3180,26 @@ fn tool_list_examples(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
 fn tool_get_changelog(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcResponse {
     // The compiler's own commits, embedded at build time (see build.rs).
     const HISTORY: &str = include_str!(concat!(env!("OUT_DIR"), "/changelog.txt"));
-    let count = args.get("count").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
+    // `count` is a whole number from 1 to 50; anything else is refused
+    // rather than quietly replaced.
+    let count = match args.get("count") {
+        None | Some(serde_json::Value::Null) => 10,
+        Some(value) => match value.as_u64().filter(|n| (1..=50).contains(n)) {
+            Some(n) => n as usize,
+            None => {
+                return JsonRpcResponse::error(
+                    id,
+                    error_codes::INVALID_PARAMS,
+                    format!("'count' must be a whole number from 1 to 50, got {value}"),
+                )
+            }
+        },
+    };
 
     let entries: Vec<serde_json::Value> = HISTORY
         .lines()
         .filter(|l| !l.is_empty())
-        .take(count.min(50))
+        .take(count)
         .map(|line| {
             let (hash, message) = line.split_once(' ').unwrap_or((line, ""));
             json!({ "hash": hash, "message": message })
@@ -4689,5 +4713,45 @@ mod layout_tool_tests {
         assert_current(&text);
         assert!(text.contains("app/ui/web/pages/"), "{text}");
         assert!(text.contains("app/ui/web/layouts/"), "{text}");
+    }
+}
+
+#[cfg(test)]
+mod parameter_tests {
+    use super::*;
+
+    #[test]
+    fn file_path_is_optional_wherever_the_tool_works_without_it() {
+        // #211: the tools fall back to `<stdin>` when no file_path is given.
+        for tool in get_available_tools() {
+            assert!(
+                !tool.input_schema.required.iter().any(|r| r == "file_path"),
+                "{} marks file_path as required",
+                tool.name
+            );
+        }
+        let response = tool_check(json!(1), &json!({ "source": "start:\n\tprint(1)\n" }));
+        assert!(response.error.is_none(), "check without file_path failed");
+    }
+
+    #[test]
+    fn get_changelog_refuses_a_count_outside_one_to_fifty() {
+        for bad in [json!(0), json!(51), json!(-3), json!(2.5), json!("ten")] {
+            let response = tool_get_changelog(json!(1), &json!({ "count": bad }));
+            assert!(response.error.is_some(), "count {bad} was accepted");
+        }
+        let response = tool_get_changelog(json!(1), &json!({ "count": 3 }));
+        assert!(response.error.is_none());
+    }
+
+    #[test]
+    fn get_architecture_refuses_an_unknown_section() {
+        let response = tool_get_architecture(json!(1), &json!({ "section": "network" }));
+        assert!(response.error.is_some());
+        for good in ["layers", "bridge", "memory", "all"] {
+            let response = tool_get_architecture(json!(1), &json!({ "section": good }));
+            assert!(response.error.is_none(), "{good} was refused");
+        }
+        assert!(tool_get_architecture(json!(1), &json!({})).error.is_none());
     }
 }
