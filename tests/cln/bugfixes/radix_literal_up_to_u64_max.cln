@@ -1,0 +1,12 @@
+// Test: bugfixes/radix_literal_up_to_u64_max
+// Grammar: hex_literal, binary_literal
+// Semantic: a base-prefixed literal is the same value as its decimal form, up to 2^64 - 1 (#203)
+// Fixed in: compiler 0.33.276
+// Expected output:
+//   18446744073709551615
+//   255
+
+start:
+	integer:64u big = 0xFFFFFFFFFFFFFFFF
+	print(big)
+	print(0b11111111)

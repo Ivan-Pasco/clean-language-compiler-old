@@ -498,13 +498,14 @@ impl TokenParser {
                 }
                 TokenKind::LeftBracket => {
                     // Array/List indexing: expr[index]
+                    let open = self.current().location.clone();
                     self.bump(); // consume [
                     self.skip_whitespace();
 
                     let index = self.parse_expression()?;
                     self.skip_whitespace();
 
-                    self.expect(&TokenKind::RightBracket)?;
+                    self.expect_closing(&TokenKind::RightBracket, &open)?;
 
                     expr = Expression::ListAccess(Box::new(expr), Box::new(index));
                 }
@@ -921,7 +922,7 @@ impl TokenParser {
                     }
                 }
 
-                self.expect(&TokenKind::RightBrace)?;
+                self.expect_closing(&TokenKind::RightBrace, &literal_location)?;
                 self.brace_depth -= 1;
                 Ok(Expression::ObjectLiteral {
                     fields,
@@ -931,12 +932,20 @@ impl TokenParser {
             // A line break that changes the indentation inside an expression
             // that is not wrapped in ( ), [ ] or { } (spec 06-expressions).
             TokenKind::Indent(_) | TokenKind::Dedent(_) => {
-                let token = self.current();
                 // Decision 1.10 (EXP-03): a line break outside brackets is SYN002.
+                // The error points at the last token of the broken line (the
+                // `+` of `return v +`), and the cursor goes back to just after
+                // it, so the line break and the block's layout stay for the
+                // enclosing block: the next declaration is not read as part
+                // of this expression (#203).
+                let location = match self.rewind_to_last_significant() {
+                    Some(location) => location,
+                    None => self.current().location.clone(),
+                };
                 Err(CompilerError::syntax_error_with_code(
                     "The expression continues on the next line: a multi-line expression must be wrapped in parentheses",
                     Some("Wrap the whole expression in ( ), for example `integer x = (a +\n\t\t2)`.".to_string()),
-                    Some(token.location.clone()),
+                    Some(location),
                     "SYN002",
                 ))
             }
@@ -1030,6 +1039,7 @@ impl TokenParser {
     /// keeps `brace_depth` raised while the literal is open.
     fn parse_list_literal(&mut self) -> Result<Expression, CompilerError> {
         // Parse array/list literal: [elem1, elem2, ...]
+        let open = self.current().location.clone();
         self.bump(); // consume '['
         self.skip_whitespace();
 
@@ -1067,7 +1077,7 @@ impl TokenParser {
             }
         }
 
-        self.expect(&TokenKind::RightBracket)?;
+        self.expect_closing(&TokenKind::RightBracket, &open)?;
         if exprs.iter().all(|e| matches!(e, Expression::Literal(_))) {
             for e in exprs {
                 if let Expression::Literal(v) = e {

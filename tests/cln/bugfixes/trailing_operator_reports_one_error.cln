@@ -1,0 +1,18 @@
+// Test: bugfixes/trailing_operator_reports_one_error
+// Grammar: return_statement, binary_expression
+// Semantic: SYN002 — an expression that runs past its line, reported at the operator; the next function is not swallowed (#203)
+// Fixed in: compiler 0.33.276
+// Expected output:
+// Expected error:
+//   error[SYN002]: The expression continues on the next line
+//   trailing_operator_reports_one_error.cln:15:12
+
+start:
+	print(f(1))
+
+functions:
+	integer f(integer v)
+		return v +
+
+	integer g()
+		return 1

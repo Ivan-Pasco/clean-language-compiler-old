@@ -328,7 +328,7 @@ impl<'a> SpecificationLexer<'a> {
                 c if c.is_ascii_digit() => self.read_number_literal(),
 
                 // Identifiers and keywords
-                c if c.is_alphabetic() || c == '_' => self.read_identifier_or_keyword(),
+                c if c.is_ascii_alphabetic() || c == '_' => self.read_identifier_or_keyword(),
 
                 // Single-character operators and punctuation
                 '+' => {
@@ -810,6 +810,14 @@ impl<'a> SpecificationLexer<'a> {
                 text: text.clone(),
                 location: start_location.clone(),
             })?;
+            // A literal above the largest `number` would silently be
+            // infinity (decision 8.1).
+            if value.is_infinite() {
+                return Err(LexError::NumberTooLarge {
+                    text,
+                    location: start_location,
+                });
+            }
             Ok(Token::new(
                 TokenKind::NumberLiteral(value),
                 start_location,
@@ -882,9 +890,15 @@ impl<'a> SpecificationLexer<'a> {
         }
 
         let text = self.source_text_range(start_pos, self.current_pos);
-        Some(match i64::from_str_radix(&digits, radix) {
+        // Like a decimal literal: above `i64::MAX` (up to `u64::MAX`) it is
+        // an `integer:64u` literal, so `0xFFFFFFFFFFFFFFFF` and its decimal
+        // form are the same value (#203).
+        Some(match u64::from_str_radix(&digits, radix) {
             Ok(value) => Ok(Token::new(
-                TokenKind::IntegerLiteral(value),
+                match i64::try_from(value) {
+                    Ok(signed) => TokenKind::IntegerLiteral(signed),
+                    Err(_) => TokenKind::UnsignedIntegerLiteral(value),
+                },
                 start_location.clone(),
                 text,
             )),
@@ -946,7 +960,7 @@ impl<'a> SpecificationLexer<'a> {
 
         // Rest of identifier
         while let Some(&ch) = self.peek() {
-            if ch.is_alphanumeric() || ch == '_' {
+            if ch.is_ascii_alphanumeric() || ch == '_' {
                 identifier.push(ch);
                 self.advance();
             } else {
@@ -1110,6 +1124,12 @@ impl<'a> SpecificationLexer<'a> {
                     text: text.clone(),
                     location: start_location.clone(),
                 })?;
+                if value.is_infinite() {
+                    return Err(LexError::NumberTooLarge {
+                        text,
+                        location: start_location,
+                    });
+                }
 
                 return Ok(Token::new(
                     TokenKind::NumberLiteral(value),
@@ -1216,7 +1236,7 @@ pub fn brace_opens_placeholder(rest: &str) -> (bool, usize) {
 
     let is_expression_start = match ahead.peek() {
         Some(&c) => {
-            c.is_alphabetic()
+            c.is_ascii_alphabetic()
                 || c == '_'
                 || c.is_ascii_digit()
                 || matches!(c, '(' | '-' | '+' | '!' | '[' | '"')
@@ -1296,7 +1316,7 @@ pub fn brace_opens_placeholder(rest: &str) -> (bool, usize) {
             ',' if paren_depth == 0 && bracket_depth == 0 => return (false, scanned),
             _ => {}
         }
-        if c.is_alphanumeric() || c == '_' {
+        if c.is_ascii_alphanumeric() || c == '_' {
             // Whitespace ends a word, so `name is` is the word "is", not
             // "nameis".
             if word_ended {
@@ -1359,6 +1379,12 @@ pub enum LexError {
         location: SourceLocation,
     },
 
+    #[error("Number literal '{text}' is too large at {location}")]
+    NumberTooLarge {
+        text: String,
+        location: SourceLocation,
+    },
+
     #[error("Invalid indentation at {location}")]
     InvalidIndentation {
         expected_levels: Vec<usize>,
@@ -1379,6 +1405,7 @@ impl LexError {
             | LexError::UnterminatedString { location }
             | LexError::UnterminatedComment { location }
             | LexError::InvalidNumber { location, .. }
+            | LexError::NumberTooLarge { location, .. }
             | LexError::InvalidIndentation { location, .. }
             | LexError::SpacesInIndentation { location } => location,
         }
@@ -1390,7 +1417,7 @@ impl LexError {
             LexError::InvalidCharacter { .. } => "SYN001",
             LexError::InvalidIndentation { .. } | LexError::SpacesInIndentation { .. } => "SYN003",
             LexError::UnterminatedString { .. } | LexError::UnterminatedComment { .. } => "SYN004",
-            LexError::InvalidNumber { .. } => "SYN005",
+            LexError::InvalidNumber { .. } | LexError::NumberTooLarge { .. } => "SYN005",
         }
     }
 
@@ -1405,6 +1432,9 @@ impl LexError {
             LexError::UnterminatedComment { .. } => "Close the comment with `*/`.",
             LexError::InvalidNumber { .. } => {
                 "Integer literals must fit in 64 bits (-9223372036854775808 to 18446744073709551615)."
+            }
+            LexError::NumberTooLarge { .. } => {
+                "A number literal must fit in a 64-bit number (up to about 1.8e308)."
             }
             LexError::InvalidIndentation { .. } => {
                 "Dedent to the indentation level of an enclosing block."
@@ -1641,8 +1671,10 @@ mod regression_tests {
         ] {
             assert_eq!(kinds(src)[0], TokenKind::RawChar(c), "{}", src);
         }
-        // Non-ASCII letters are still identifier characters.
-        assert_eq!(kinds("é")[0], TokenKind::Identifier("é".to_string()));
+        // Fixed: was `kinds("é")[0] == Identifier("é")`; grammar.ebnf ALPHA is
+        // ASCII only ("A"-"Z" | "a"-"z"), so a non-ASCII letter is a stray
+        // character like the others (#213).
+        assert_eq!(kinds("é")[0], TokenKind::RawChar('é'));
     }
 
     /// Real exponents and base-prefixed integers keep working.
@@ -1654,6 +1686,37 @@ mod regression_tests {
         assert_eq!(kinds("0xFF")[0], TokenKind::IntegerLiteral(255));
         assert_eq!(kinds("0b101")[0], TokenKind::IntegerLiteral(5));
         assert_eq!(kinds("0o17")[0], TokenKind::IntegerLiteral(15));
+    }
+
+    #[test]
+    fn literals_that_do_not_fit_are_syn005_and_unsigned_radix_literals_lex() {
+        // #213 / decision 8.1: a number literal above the largest `number`
+        // is not silently infinity.
+        for text in ["1.5e400", "1e309", ".5e999"] {
+            let err = tokenize(text).expect_err(text);
+            assert!(matches!(err, LexError::NumberTooLarge { .. }), "{text}");
+            assert_eq!(err.error_code(), "SYN005");
+        }
+        assert_eq!(kinds("1e-400")[0], TokenKind::NumberLiteral(0.0));
+        // #203: a radix literal up to u64::MAX is the same value as its
+        // decimal form.
+        assert_eq!(
+            kinds("0xFFFFFFFFFFFFFFFF")[0],
+            TokenKind::UnsignedIntegerLiteral(u64::MAX)
+        );
+        assert!(tokenize("0x1FFFFFFFFFFFFFFFF").is_err());
+    }
+
+    #[test]
+    fn names_are_ascii_only() {
+        // #213: grammar.ebnf ALPHA is "A"-"Z" | "a"-"z".
+        assert_eq!(
+            kinds("café")[..2],
+            [
+                TokenKind::Identifier("caf".to_string()),
+                TokenKind::RawChar('é')
+            ]
+        );
     }
 
     /// Regression: an interpolation holds a full `logical_expression`

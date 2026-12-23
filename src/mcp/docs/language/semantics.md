@@ -52,7 +52,7 @@ After a syntax error the parser skips to the next top-level line, so one mistake
 ## 2. Syntax Rules (SYN)
 
 ### SYN001 — Invalid Token
-**Condition:** The lexer met a character that is not valid in Clean source outside strings and comments (`$`, `~`, `` ` ``, ...). It also covers a declared name that starts with `_` (decision 2.6): plugin code may still call the built-in `_` bridge functions, but a program cannot declare such a name.
+**Condition:** The lexer met a character that is not valid in Clean source outside strings and comments (`$`, `~`, `` ` ``, `'`, `&`, `;`, a letter outside ASCII such as `é`, ...). It also covers a declared name that starts with `_` (decision 2.6): plugin code may still call the built-in `_` bridge functions, but a program cannot declare such a name.
 
 **Message:** `Invalid character '{char}' at {file}:{line}:{column}`, help `This character is only allowed inside strings, comments and framework blocks.`; for a name, `` `{name}` is not a valid name: a name starts with a letter ``
 
@@ -119,7 +119,7 @@ start:
 ```
 
 ### SYN004 — Unterminated Construct
-**Condition:** A string literal or a `/* */` comment is opened and not closed, or a `(` is never closed: a `(`, `[` or `{` still open at the end of an expression's line is `SYN004` too (decision 1.10).
+**Condition:** A string literal or a `/* */` comment is opened and not closed, or a `(`, `[` or `{` is never closed (`this parenthesis is never closed`, `this bracket is never closed`, `this brace is never closed`): a bracket still open at the end of an expression's line is `SYN004` too (decision 1.10).
 
 **Message:** `Unterminated string literal at {file}:{line}:{column}`, help `Close the string literal with the matching quote.`; `Unterminated comment at ...`, help ``Close the comment with `*/`.``; `this parenthesis is never closed`
 
@@ -139,9 +139,9 @@ start:
 ```
 
 ### SYN005 — Malformed Construct
-**Condition:** A construct is missing a part it needs: an `if` or `while` with no condition, a declaration with an empty name, or an integer literal that does not fit in 64 bits.
+**Condition:** A construct is missing a part it needs: an `if` or `while` with no condition, a declaration with an empty name, an integer literal that does not fit in 64 bits, or a number literal above the largest 64-bit `number` (about 1.8e308, decision 8.1).
 
-**Messages:** ``incomplete `if`: the condition is missing`` (`while` likewise); `Invalid number format '{literal}' at {file}:{line}:{column}`, help `Integer literals must fit in 64 bits (-9223372036854775808 to 18446744073709551615).`
+**Messages:** ``incomplete `if`: the condition is missing`` (`while` likewise); `Invalid number format '{literal}' at {file}:{line}:{column}`, help `Integer literals must fit in 64 bits (-9223372036854775808 to 18446744073709551615).`; `Number literal '{literal}' is too large at {file}:{line}:{column}`, help `A number literal must fit in a 64-bit number (up to about 1.8e308).`
 
 **Example (passes):**
 ```clean

@@ -1,0 +1,12 @@
+// Test: bugfixes/syn001_non_ascii_name
+// Grammar: identifier (ALPHA is "A"-"Z" | "a"-"z")
+// Semantic: SYN001 — a letter outside ASCII is not a name character (#213)
+// Fixed in: compiler 0.33.276
+// Expected output:
+// Expected error:
+//   error[SYN001]: Invalid character 'é'
+//   syn001_non_ascii_name.cln:11:13
+
+start:
+	integer café = 1
+	print(café)

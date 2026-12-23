@@ -43,9 +43,9 @@ start:
 ```
 
 **Indentation Rules:**
-- A line indented with spaces, or with a space after its tabs, is `SYN003` ("Indentation must use tabs only, not spaces").
+- A line that starts a statement or a block and is indented with spaces, or with a space after its tabs, is `SYN003` ("Indentation must use tabs only, not spaces"). Lines inside an open bracket are the one exception (below).
 - **A block is exactly one tab deeper than the line that opens it.** A deeper line is `SYN003`: "This line is 3 tabs deep: a block is one tab deeper than the line that opens it (2 tabs)".
-- **Lines inside an open bracket are free.** A line that continues an expression inside an open `(`, `[` or `{` may be indented as you like (see [Multi-Line Expressions](expressions.md#multi-line-expressions)).
+- **Lines inside an open bracket are free.** A line that continues an expression inside an open `(`, `[` or `{` may be indented with any mix of tabs and spaces, for example to line up arguments (decision 8.2; see [Multi-Line Expressions](expressions.md#multi-line-expressions)).
 - The text of a plugin block body (for example an `html:` block) belongs to the plugin and is not checked.
 - Spaces within expressions are permitted for readability:
   ```clean
@@ -77,6 +77,7 @@ calculateSum
 my-var      // Hyphens not allowed (read as my - var, SYN002)
 $name       // Special characters not allowed (SYN001 "Invalid character '$'")
 _count      // Cannot start with `_` (SYN001 "`_count` is not a valid name: a name starts with a letter")
+café        // Names use ASCII letters only (SYN001 "Invalid character 'é'")
 ```
 
 Plugin code may still call the built-in bridge functions whose names start with `_` (`_db_query(...)`), declare them in an `external:` block, and the code a plugin generates may use `_` names; a program cannot declare one.
@@ -202,7 +203,8 @@ for        returns    this       unit
 ```
 
 - A literal with an exponent is a `number`, even without a dot: `1e3` is `number`, and `integer z = 1e3` is `SEM001`.
-- An integer literal must fit in 64 bits; `99999999999999999999` is `SYN005`.
+- An integer literal must fit in 64 bits; `99999999999999999999` is `SYN005`. A literal with a base prefix (`0x`, `0b`, `0o`) may go up to 2^64 - 1 (`0xFFFFFFFFFFFFFFFF` is 18446744073709551615, for an `integer:64u`).
+- A number literal must fit in a 64-bit `number` (up to about 1.8e308); `1.5e400` is `SYN005` ("Number literal '1.5e400' is too large", decision 8.1). A tiny literal such as `1e-400` rounds to `0.0` and is valid.
 - There is no digit separator: `1_000` is `1` followed by the name `_000` (`SYN002`).
 - A bad base prefix such as `0xg` lexes as `0` followed by the name `xg` (`SYN002`).
 

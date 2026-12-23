@@ -347,6 +347,36 @@ impl TokenParser {
         self.parse_program_all().map_err(Self::fold_errors)
     }
 
+    /// A syntax error on a line that holds a stray character (`'`, `&`, a
+    /// non-ASCII letter, ...: the characters only plugin blocks use) is that
+    /// character's `SYN001` "Invalid character", not the `SYN002` "unexpected
+    /// token" the rule that met it reported (semantics.md SYN001, #203).
+    fn stray_character_error(&self, error: CompilerError) -> CompilerError {
+        if error.code().as_deref() != Some("SYN002") {
+            return error;
+        }
+        let Some(line) = error.location().map(|l| (l.line, l.file.clone())) else {
+            return error;
+        };
+        let stray = self.tokens.iter().find(|t| {
+            matches!(t.kind, TokenKind::RawChar(_))
+                && t.location.line == line.0
+                && t.location.file == line.1
+        });
+        match stray {
+            Some(Token {
+                kind: TokenKind::RawChar(c),
+                location,
+                ..
+            }) => crate::lexer::specification_lexer::LexError::InvalidCharacter {
+                char: *c,
+                location: location.clone(),
+            }
+            .into(),
+            _ => error,
+        }
+    }
+
     /// Fold collected parse errors into the first one, listing the rest as
     /// `related_errors`.
     fn fold_errors(errors: Vec<CompilerError>) -> CompilerError {
@@ -839,7 +869,11 @@ impl TokenParser {
         }
 
         if !self.errors.is_empty() {
-            return Err(std::mem::take(&mut self.errors));
+            let errors = std::mem::take(&mut self.errors);
+            return Err(errors
+                .into_iter()
+                .map(|error| self.stray_character_error(error))
+                .collect());
         }
 
         let start_function = functions.iter().find(|f| f.name == "start").cloned();
@@ -1131,6 +1165,26 @@ impl TokenParser {
             }
         }
         0 // Default to level 0 if no Indent/Dedent found
+    }
+
+    /// Move the cursor back to just after the last consumed token that is
+    /// not layout or a comment, and return that token's location. Used when
+    /// an expression ran past its line: the skipped line break and layout
+    /// belong to the enclosing block.
+    pub(super) fn rewind_to_last_significant(&mut self) -> Option<crate::ast::SourceLocation> {
+        let end = self.cursor.min(self.tokens.len());
+        let index = self.tokens[..end].iter().rposition(|t| {
+            !matches!(
+                t.kind,
+                TokenKind::Newline
+                    | TokenKind::Indent(_)
+                    | TokenKind::Dedent(_)
+                    | TokenKind::Comment(_)
+                    | TokenKind::BlockComment(_)
+            )
+        })?;
+        self.cursor = index + 1;
+        Some(self.tokens[index].location.clone())
     }
 
     /// Source line of the last token consumed that is not layout or a

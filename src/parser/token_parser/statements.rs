@@ -254,6 +254,15 @@ impl TokenParser {
                     token.location.clone(),
                 ))
             }
+            // An `else` that no `if` body precedes (#203).
+            TokenKind::Else => {
+                let token = self.current();
+                Err(CompilerError::parse_error(
+                    "`else` must come right after the body of an `if`".to_string(),
+                    Some(token.location.clone()),
+                    None,
+                ))
+            }
             _ => {
                 let token = self.current();
                 Err(CompilerError::parse_error(

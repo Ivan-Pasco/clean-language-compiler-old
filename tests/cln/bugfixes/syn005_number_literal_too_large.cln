@@ -1,0 +1,11 @@
+// Test: bugfixes/syn005_number_literal_too_large
+// Grammar: number_literal
+// Semantic: SYN005 — a number literal must fit in a 64-bit number (decision 8.1, #213)
+// Fixed in: compiler 0.33.276
+// Expected output:
+// Expected error:
+//   error[SYN005]: Number literal '1.5e400' is too large
+//   syn005_number_literal_too_large.cln:11:8
+
+start:
+	print(1.5e400)

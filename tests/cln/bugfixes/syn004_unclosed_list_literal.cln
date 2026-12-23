@@ -1,0 +1,12 @@
+// Test: bugfixes/syn004_unclosed_list_literal
+// Grammar: list_literal
+// Semantic: SYN004 — a `[` never closed is an unterminated construct (#203)
+// Fixed in: compiler 0.33.276
+// Expected output:
+// Expected error:
+//   error[SYN004]: this bracket is never closed
+//   syn004_unclosed_list_literal.cln:11:21
+
+start:
+	list<integer> xs = [1, 2
+	print(xs.length())

@@ -119,11 +119,11 @@ Every code in §5 has one rule, and every rule has a row in §5.
 
 | Code | Name | Meaning |
 |---|---|---|
-| SYN001 | `InvalidToken` | A character valid in no lexical context (`$`); a declared name that starts with `_` |
+| SYN001 | `InvalidToken` | A character valid in no lexical context (`$`, `'`, `&`, a non-ASCII letter such as `é`); a declared name that starts with `_` |
 | SYN002 | `UnexpectedToken` | A token where the grammar does not allow it (`Unexpected token in expression`, `Expected identifier`, `Unexpected token at top level`), including the forms the parser checks by name: a removed form (`plugins:`, `intent`, `guard`, `build:`, a single-function import, `+x`), an expression that goes on to the next line outside brackets, a block header attribute that is unknown or given twice |
 | SYN003 | `InvalidIndentation` | Spaces instead of tabs, inconsistent nesting, or a line more than one tab deeper than the line that opens its block |
 | SYN004 | `UnterminatedConstruct` | A string or comment not closed; a `(` `[` `{` never closed (`this parenthesis is never closed`) |
-| SYN005 | `MalformedConstruct` | A construct missing a required part: `if` or `while` without a condition (``incomplete `if`: the condition is missing``), an empty name, a number literal that cannot be read, such as an integer literal above the 64-bit range (`Invalid number format '...'`) |
+| SYN005 | `MalformedConstruct` | A construct missing a required part: `if` or `while` without a condition (``incomplete `if`: the condition is missing``), an empty name, a number literal that cannot be read, such as an integer literal above the 64-bit range (`Invalid number format '...'`) or a number literal above about 1.8e308 (`Number literal '...' is too large`) |
 | SYN007 | `SectionOutOfOrder` | Top-level sections out of the order `libraries → import → source → start → state and constant → can → class → functions → watch → tests` |
 | SYN008 | `InvalidPrintBlock` | A `print:` block with no expressions, or with an item that is not an expression |
 | SYN009 | `ReservedNameUsed` | A reserved word, keyword, type name or module name used as the name of a variable, parameter, constant, function or class (`` `list` is reserved ``, `` `for` is reserved and cannot be used as a name ``); a value or operator word used as a class member name |
