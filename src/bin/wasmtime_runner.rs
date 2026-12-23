@@ -154,8 +154,8 @@ fn exported_tests(
 /// the folders are on disk"): like the server, create the missing parent
 /// folders of a file before writing or appending to it.
 /// A parent that is a file is the `not a folder` failure.
-fn create_parent_folders(path: &str) -> std::io::Result<()> {
-    let Some(parent) = std::path::Path::new(path).parent() else {
+fn create_parent_folders(path: &std::path::Path) -> std::io::Result<()> {
+    let Some(parent) = path.parent() else {
         return Ok(());
     };
     if parent.as_os_str().is_empty() {
@@ -164,7 +164,7 @@ fn create_parent_folders(path: &str) -> std::io::Result<()> {
     if parent.ancestors().any(|folder| folder.is_file()) {
         return Err(std::io::Error::new(
             std::io::ErrorKind::NotADirectory,
-            format!("a parent of {path} is a file, not a folder"),
+            format!("a parent of {} is a file, not a folder", path.display()),
         ));
     }
     fs::create_dir_all(parent)
@@ -246,18 +246,36 @@ thread_local! {
     static LAST_FILE_ERROR: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
-/// Record the outcome of a file call for `file_last_error`.
-fn note_file_result<T>(result: &std::io::Result<T>) {
+/// The named folders of the running program (`clean:folders`).
+static FOLDERS: std::sync::OnceLock<
+    Vec<clean_language_compiler::compilation::folders::ProjectFolder>,
+> = std::sync::OnceLock::new();
+
+/// Record the outcome of a file call for `file_last_error`: "" when it
+/// worked, else the failure's short reason.
+fn note_file_outcome<T>(
+    result: &std::result::Result<T, clean_language_compiler::runtime::folders::FileFailure>,
+) {
     let reason = match result {
         Ok(_) => String::new(),
-        Err(e) => match e.kind() {
-            std::io::ErrorKind::NotFound => "no file".to_string(),
-            std::io::ErrorKind::PermissionDenied => "permission denied".to_string(),
-            std::io::ErrorKind::NotADirectory => "not a folder".to_string(),
-            _ => format!("io: {e}"),
-        },
+        Err(failure) => failure.reason().to_string(),
     };
     LAST_FILE_ERROR.with(|cell| *cell.borrow_mut() = reason);
+}
+
+/// The file a program's `file_*` path names inside its named folders.
+fn file_target(
+    path: &str,
+    access: clean_language_compiler::runtime::folders::Access,
+    rest_required: bool,
+) -> std::result::Result<std::path::PathBuf, clean_language_compiler::runtime::folders::FileFailure>
+{
+    let folders = FOLDERS.get().map(Vec::as_slice).unwrap_or(&[]);
+    clean_language_compiler::runtime::folders::resolve(folders, path, access, rest_required)
+}
+
+fn io_failure(error: std::io::Error) -> clean_language_compiler::runtime::folders::FileFailure {
+    clean_language_compiler::runtime::folders::FileFailure::from_io(&error)
 }
 
 /// Trap raised when a program calls a host function this runner cannot
@@ -417,6 +435,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let wasm_bytes =
         fs::read(wasm_file).map_err(|e| anyhow::anyhow!("cannot read '{wasm_file}': {e}"))?;
     say(format!("📦 File size: {len} bytes", len = wasm_bytes.len()));
+    // The program's named folders: every `file_*` path stays inside them.
+    let _ = FOLDERS.set(clean_language_compiler::runtime::folders::folders_of_module(&wasm_bytes));
 
     // Create engine and store using minimal (sync) configuration for wasmtime_runner
     let engine = clean_language_compiler::runtime::wasmtime_config::CleanWasmtimeConfig::create_minimal_engine()
@@ -510,11 +530,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{value}");
     })?;
 
-    // File bridges work on the local file system. `file_read` and the host
-    // functions this standalone runner does not provide (HTTP, console
-    // input, server request context, sessions, auth, UI, async, endpoint
-    // tests) trap with a clear message when called, so a program that needs
-    // them fails loudly instead of running on fake results.
+    // File bridges work inside the program's named folders: every path is
+    // `<folder>/<rest>` (stdlib/core.md "File Module"), and a failure leaves
+    // its reason for `file_last_error`. The host functions this standalone
+    // runner does not provide (HTTP, console input, server request context,
+    // sessions, auth, UI, async, endpoint tests) trap with a clear message
+    // when called, so a program that needs them fails loudly instead of
+    // running on fake results.
+    use clean_language_compiler::runtime::folders::Access;
     linker.func_wrap(
         "env",
         "file_write",
@@ -526,32 +549,72 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          -> Result<i32> {
             let path = read_utf8(&mut caller, path_ptr, path_len)?;
             let content = read_utf8(&mut caller, ptr, len)?;
-            let written = create_parent_folders(&path).and_then(|()| fs::write(path, content));
-            note_file_result(&written);
+            let written = file_target(&path, Access::Write, true).and_then(|target| {
+                create_parent_folders(&target)
+                    .and_then(|()| fs::write(&target, content))
+                    .map_err(io_failure)
+            });
+            note_file_outcome(&written);
             Ok(i32::from(written.is_ok()))
         },
     )?;
+    // file_read(path, mode): the text as a length-prefixed string, or 0 when
+    // the file cannot be read (the program raises the failure).
     linker.func_wrap(
         "env",
         "file_read",
-        |_: i32, _: i32, _: i32| -> Result<i32> { Err(unavailable("file_read")) },
+        |mut caller: Caller<'_, ()>, path_ptr: i32, path_len: i32, _mode: i32| -> Result<i32> {
+            let path = read_utf8(&mut caller, path_ptr, path_len)?;
+            let text = file_target(&path, Access::Read, true)
+                .and_then(|target| fs::read_to_string(target).map_err(io_failure));
+            note_file_outcome(&text);
+            let Ok(text) = text else {
+                return Ok(0);
+            };
+            let Some(Extern::Memory(memory)) = caller.get_export("memory") else {
+                return Err(wasmtime::Error::msg("module exports no memory"));
+            };
+            allocate_string_in_memory(&memory, &mut caller, &text)
+        },
     )?;
+    // file_exists: 1 when a file is there, 0 when not, -1 when the path is
+    // refused or the check failed.
     linker.func_wrap(
         "env",
         "file_exists",
         |mut caller: Caller<'_, ()>, ptr: i32, len: i32| -> Result<i32> {
             let path = read_utf8(&mut caller, ptr, len)?;
-            note_file_result(&Ok::<(), std::io::Error>(()));
-            Ok(i32::from(std::path::Path::new(&path).exists()))
+            match file_target(&path, Access::Read, false) {
+                // A folder that does not exist yet holds no files.
+                Err(failure) if failure.is_missing() => {
+                    note_file_outcome(&Ok::<(), _>(()));
+                    Ok(0)
+                }
+                Err(failure) => {
+                    note_file_outcome(&Err::<(), _>(failure));
+                    Ok(-1)
+                }
+                Ok(target) => {
+                    note_file_outcome(&Ok::<(), _>(()));
+                    Ok(i32::from(target.is_file()))
+                }
+            }
         },
     )?;
+    // file_delete: 1 when the file is gone afterwards (also when none was
+    // there), 0 on any other failure.
     linker.func_wrap(
         "env",
         "file_delete",
         |mut caller: Caller<'_, ()>, ptr: i32, len: i32| -> Result<i32> {
             let path = read_utf8(&mut caller, ptr, len)?;
-            let removed = fs::remove_file(path);
-            note_file_result(&removed);
+            let removed = file_target(&path, Access::Write, true).and_then(|target| {
+                match fs::remove_file(target) {
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                    other => other.map_err(io_failure),
+                }
+            });
+            note_file_outcome(&removed);
             Ok(i32::from(removed.is_ok()))
         },
     )?;
@@ -567,14 +630,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             use std::io::Write as _;
             let path = read_utf8(&mut caller, path_ptr, path_len)?;
             let content = read_utf8(&mut caller, ptr, len)?;
-            let appended = create_parent_folders(&path).and_then(|()| {
-                fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(path)
-                    .and_then(|mut f| f.write_all(content.as_bytes()))
+            let appended = file_target(&path, Access::Write, true).and_then(|target| {
+                create_parent_folders(&target)
+                    .and_then(|()| {
+                        fs::OpenOptions::new()
+                            .create(true)
+                            .append(true)
+                            .open(&target)
+                            .and_then(|mut f| f.write_all(content.as_bytes()))
+                    })
+                    .map_err(io_failure)
             });
-            note_file_result(&appended);
+            note_file_outcome(&appended);
             Ok(i32::from(appended.is_ok()))
         },
     )?;

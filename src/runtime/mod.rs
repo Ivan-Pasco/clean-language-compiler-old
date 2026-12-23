@@ -13,3 +13,7 @@ pub mod wasmtime_config;
 // Layer 2 JSON bridges (`_json_*_v2`, `_json_get`) for the wasmtime hosts
 // inside this crate: the plugin sandbox and the `wasmtime_runner`.
 pub mod json_bridge;
+
+// Named folders (`clean:folders`) for the file bridges of the
+// `wasmtime_runner`, which runs `cln test` builds.
+pub mod folders;

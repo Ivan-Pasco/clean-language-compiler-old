@@ -315,14 +315,87 @@ fn a_write_creates_the_missing_folders() {
 
 #[test]
 fn a_failed_delete_names_the_path_and_the_reason() {
-    let out = run("start:\n\tfile.delete(\"data/none.txt\") onError print(error.message)\n");
-    assert_eq!(out.trim(), "cannot delete the file data/none.txt: no file");
+    // Fixed: was a delete of the missing file `data/none.txt`, expected to
+    // fail with `no file`; stdlib/core.md says deleting a file that is not
+    // there does nothing (and file_delete returns 1 then). A path built at
+    // run time that names no folder still fails.
+    let out = run("start:\n\tstring p = \"out\" + \"/none.txt\"\n\tfile.delete(p) onError print(error.message)\n\tfile.delete(\"data/none.txt\")\n\tprint(\"gone\")\n");
+    assert_eq!(
+        out.trim(),
+        "cannot delete the file out/none.txt: not inside a named folder\ngone"
+    );
 }
 
 #[test]
 fn a_failure_without_a_reason_has_only_the_path() {
-    // The runner's `file_read` is unavailable; `file.exists` of a missing
-    // file is a plain false and raises nothing.
+    // `file.exists` of a missing file is a plain false and raises nothing.
     let out = run("start:\n\tprint(file.exists(\"data/none.txt\"))\n");
     assert_eq!(out.trim(), "false");
+}
+
+/// Write `files` and `source` (and the manifest, when given) into a fresh
+/// folder and run `cln test` there; its standard output.
+fn test_in(source: &str, manifest: &str, files: &[(&str, &str)]) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    for (path, content) in files {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    std::fs::write(dir.path().join("app.cln"), source).unwrap();
+    if !manifest.is_empty() {
+        std::fs::write(dir.path().join("main.cln"), manifest).unwrap();
+    }
+    let out = Command::new(env!("CARGO_BIN_EXE_cln"))
+        .args(["test", "app.cln"])
+        .current_dir(dir.path())
+        .env("HOME", dir.path())
+        .output()
+        .expect("cln test runs");
+    text(&out)
+}
+
+#[test]
+fn a_test_reads_a_file_of_the_default_folder() {
+    // #236: `file.read` in a test trapped instead of reading the file.
+    let out = test_in(
+        "tests:\n\t\"default folder\": (file.read(\"data/y.txt\") onError \"e\") == \"hi\\n\"\n",
+        "",
+        &[("data/y.txt", "hi\n")],
+    );
+    assert!(out.contains("1 passed, 0 failed"), "{out}");
+}
+
+#[test]
+fn a_test_reads_a_file_of_a_named_folder() {
+    let out = test_in(
+        "tests:\n\t\"named folder\": (file.read(\"here/x.txt\") onError \"e\") == \"hello\"\n",
+        &manifest("\t\there: \".\"\n"),
+        &[("x.txt", "hello")],
+    );
+    assert!(out.contains("1 passed, 0 failed"), "{out}");
+}
+
+#[test]
+fn a_missing_file_raises_in_a_test() {
+    let out = test_in(
+        "tests:\n\t\"missing\": (file.read(\"data/none.txt\") onError \"fallback\") == \"fallback\"\n",
+        "",
+        &[],
+    );
+    assert!(out.contains("1 passed, 0 failed"), "{out}");
+}
+
+#[test]
+fn run_time_paths_stay_inside_the_named_folders() {
+    // A path built at run time is checked when the call runs: a folder the
+    // manifest does not list, a `..` that climbs out, and a write to a
+    // read-only folder all raise with their reason.
+    let source = "functions:\n\tstring readOf(string path)\n\t\treturn file.read(path) onError error.message\n\tstring writeTo(string path)\n\t\tfile.write(path, \"x\") onError:\n\t\t\treturn error.message\n\t\treturn \"written\"\n\ntests:\n\t\"no folder\": readOf(\"data/\" + \"a.txt\") == \"cannot read the file data/a.txt: not inside a named folder\"\n\t\"climbs out\": readOf(\"conf/\" + \"../x.txt\") == \"cannot read the file conf/../x.txt: not inside a named folder\"\n\t\"read-only\": writeTo(\"conf/\" + \"b.txt\") == \"cannot write the file conf/b.txt: folder conf is read-only\"\n\t\"readable\": readOf(\"conf/\" + \"a.txt\") == \"one\"\n";
+    let out = test_in(
+        source,
+        &manifest("\t\tconf: \"settings\" read-only\n"),
+        &[("settings/a.txt", "one"), ("x.txt", "outside")],
+    );
+    assert!(out.contains("4 passed, 0 failed"), "{out}");
 }
