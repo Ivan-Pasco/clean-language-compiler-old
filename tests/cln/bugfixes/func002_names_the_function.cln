@@ -1,0 +1,12 @@
+// Test: bugfixes/func002_names_the_function
+// Grammar: function_call
+// Semantic: FUNC002 — a call with too few arguments names the function (#229)
+// Fixed in: compiler 0.33.276
+// Expected output:
+// Expected error:
+//   error[FUNC002]: env.get() expects 1 argument(s), but 0 were provided
+//   func002_names_the_function.cln:11:
+
+start:
+	string home = env.get()
+	print(home)

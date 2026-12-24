@@ -223,11 +223,22 @@ impl<'a> TypeInference<'a> {
                     .unwrap_or(declared_count);
 
                 // Validate argument count against required parameters (not total parameters)
+                let called = self
+                    .symbol_table
+                    .get_symbol(function_symbol_id)
+                    .map(|s| s.name.clone())
+                    .unwrap_or_default();
                 if arguments.len() < required_count {
+                    let expected = if required_count == parameters.len() {
+                        required_count.to_string()
+                    } else {
+                        format!("at least {}", required_count)
+                    };
                     return Err(CompilerError::semantic_error_with_code(
                         format!(
-                            "Function requires at least {} arguments, got {}",
-                            required_count,
+                            "{}() expects {} argument(s), but {} were provided",
+                            called,
+                            expected,
                             arguments.len()
                         ),
                         None,
@@ -240,7 +251,8 @@ impl<'a> TypeInference<'a> {
                 if !is_variadic_print_fn && arguments.len() > parameters.len() {
                     return Err(CompilerError::semantic_error_with_code(
                         format!(
-                            "Function accepts at most {} arguments, got {}",
+                            "{}() expects at most {} argument(s), but {} were provided",
+                            called,
                             parameters.len(),
                             arguments.len()
                         ),

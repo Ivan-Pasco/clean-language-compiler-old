@@ -11,7 +11,9 @@
 
 use clean_language_compiler::hir::HirType;
 use clean_language_compiler::migrate::rules::removed_builtin;
-use clean_language_compiler::resolver::{GlobalSymbolTable, Symbol, SymbolKind};
+use clean_language_compiler::resolver::{
+    is_builtin_constant, GlobalSymbolTable, Symbol, SymbolKind, BUILTIN_CONSTANTS,
+};
 use std::sync::OnceLock;
 
 /// A built-in function, or a built-in value such as `math.pi`.
@@ -90,29 +92,6 @@ impl Builtins {
     }
 }
 
-/// Namespace members that are values, not calls. The symbol table registers
-/// them as functions without parameters, like `math.random`, so it cannot
-/// tell them apart; the test `namespace_values_match_the_compiler` does.
-const NAMESPACE_VALUES: &[&str] = &["math.pi", "math.e", "math.tau"];
-
-/// Functions of the core library (stdlib/core.md) that compile but that the
-/// symbol table does not list under their namespace, as (name, parameter
-/// types, return type): the table names the `input` functions `input_text`,
-/// ..., and has no symbol for the others. The test
-/// `unlisted_namespace_functions_compile_and_are_not_in_the_table` compiles
-/// each one and fails when the table starts to list it, so the entry is then
-/// deleted here.
-const UNLISTED_NAMESPACE_FUNCTIONS: &[(&str, &[&str], &str)] = &[
-    ("env.get", &["string"], "string?"),
-    ("input.integer", &["string"], "integer"),
-    ("input.number", &["string"], "number"),
-    ("input.text", &["string"], "string"),
-    ("input.yesNo", &["string"], "boolean"),
-    ("string.fromCharCode", &["integer"], "string"),
-    ("time.now", &[], "integer"),
-    ("time.unixSeconds", &[], "integer"),
-];
-
 /// The built-in functions and namespaces, read once from the compiler.
 ///
 /// Names starting with `_` are bridge imports a program never calls, and
@@ -156,28 +135,6 @@ pub fn builtins() -> &'static Builtins {
                 _ => {}
             }
         }
-        for (qualified, parameters, return_type) in UNLISTED_NAMESPACE_FUNCTIONS {
-            let Some((namespace_name, name)) = qualified.split_once('.') else {
-                continue;
-            };
-            let function = BuiltinFunction {
-                name: name.to_string(),
-                qualified: qualified.to_string(),
-                parameters: parameters.iter().map(|p| p.to_string()).collect(),
-                return_type: return_type.to_string(),
-                is_value: false,
-            };
-            match namespaces
-                .iter_mut()
-                .find(|namespace| namespace.name == namespace_name)
-            {
-                Some(namespace) => namespace.functions.push(function),
-                None => namespaces.push(BuiltinNamespace {
-                    name: namespace_name.to_string(),
-                    functions: vec![function],
-                }),
-            }
-        }
         // A namespace whose functions were all removed has nothing to offer.
         namespaces.retain(|namespace| !namespace.functions.is_empty());
         for namespace in &mut namespaces {
@@ -219,7 +176,7 @@ fn builtin_function(symbol: &Symbol, prefix: &str) -> Option<BuiltinFunction> {
         qualified: symbol.name.clone(),
         parameters: parameters.iter().map(type_name).collect(),
         return_type,
-        is_value: NAMESPACE_VALUES.contains(&symbol.name.as_str()),
+        is_value: is_builtin_constant(&symbol.name),
     })
 }
 
@@ -1056,29 +1013,28 @@ mod tests {
         assert!(checked > 40, "only {checked} functions were checked");
     }
 
+    /// The core functions the table once lacked (#229) come from it now.
     #[test]
-    fn unlisted_namespace_functions_compile_and_are_not_in_the_table() {
-        let table = GlobalSymbolTable::new();
-        for (qualified, _, _) in UNLISTED_NAMESPACE_FUNCTIONS {
-            let (namespace_name, _) = qualified.split_once('.').expect("namespace.function");
-            let namespace_id = table
-                .lookup_symbol(namespace_name)
-                .unwrap_or_else(|| panic!("`{namespace_name}` is not a namespace of the compiler"));
-            let listed = match table.get_symbol(namespace_id).map(|symbol| &symbol.kind) {
-                Some(SymbolKind::Namespace { functions }) => functions
-                    .iter()
-                    .filter_map(|id| table.get_symbol(*id))
-                    .any(|member| member.name == *qualified),
-                other => panic!("`{namespace_name}` is not a namespace: {other:?}"),
-            };
+    fn core_namespace_functions_come_from_the_table() {
+        let builtins = builtins();
+        for (namespace, function) in [
+            ("env", "get"),
+            ("time", "now"),
+            ("time", "unixSeconds"),
+            ("string", "fromCharCode"),
+            ("input", "text"),
+            ("input", "integer"),
+            ("input", "number"),
+            ("input", "yesNo"),
+        ] {
             assert!(
-                !listed,
-                "the compiler's table now lists `{qualified}`: delete it from UNLISTED_NAMESPACE_FUNCTIONS"
+                builtins
+                    .namespace(namespace)
+                    .is_some_and(|ns| ns.function(function).is_some()),
+                "`{namespace}.{function}` is missing"
             );
         }
-        // That each one compiles is checked by `every_namespace_function_compiles`.
-        let input = builtins().namespace("input").expect("input namespace");
-        assert!(input.function("text").is_some());
+        let input = builtins.namespace("input").expect("input namespace");
         assert!(
             input.function("string").is_none(),
             "`input.string` was removed"
@@ -1119,7 +1075,7 @@ mod tests {
             }
         }
         values.sort_unstable();
-        let mut expected = NAMESPACE_VALUES.to_vec();
+        let mut expected = BUILTIN_CONSTANTS.to_vec();
         expected.sort_unstable();
         assert_eq!(values, expected, "a listed value is not in the compiler");
     }

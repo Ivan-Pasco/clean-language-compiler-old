@@ -577,5 +577,8 @@ pub fn removed_builtin(name: &str) -> bool {
             | "jwt.sign"
             | "jwt.verify"
             | "jwt.decode"
+            // FUNC001 naming `req.body` (libraries/server.md); the table keeps
+            // the signature for the server library's generated code.
+            | "req.body_bytes"
     )
 }

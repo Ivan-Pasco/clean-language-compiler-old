@@ -1873,11 +1873,16 @@ fn tool_list_builtins(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
             } => (parameters, format!("{return_type:?}")),
             _ => return None,
         };
-        Some(json!({
+        let mut entry = json!({
             "name": sym.name,
             "parameters": parameters.iter().map(|p| format!("{p:?}")).collect::<Vec<_>>(),
             "return_type": ret,
-        }))
+        });
+        // `math.pi` is written without parentheses (stdlib/core.md).
+        if crate::resolver::symbol_table::is_builtin_constant(&sym.name) {
+            entry["constant"] = json!(true);
+        }
+        Some(entry)
     };
     let sorted = |mut items: Vec<serde_json::Value>| {
         items.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
@@ -1903,10 +1908,23 @@ fn tool_list_builtins(id: serde_json::Value, args: &serde_json::Value) -> JsonRp
                 if namespace_filter.is_some_and(|f| !symbol.name.eq_ignore_ascii_case(f)) {
                     continue;
                 }
-                namespaces_json.push(json!({
+                // Members declared by a library rather than the table: the
+                // library's plugin.toml gives their signature (#229).
+                let prefix = format!("{}.", symbol.name);
+                let from_libraries: Vec<serde_json::Value> =
+                    crate::resolver::symbol_table::LIBRARY_PROVIDED
+                        .iter()
+                        .filter(|(name, _)| name.starts_with(&prefix))
+                        .map(|(name, library)| json!({"name": name, "library": library}))
+                        .collect();
+                let mut entry = json!({
                     "name": symbol.name,
                     "functions": sorted(functions.iter().filter_map(&function_json).collect()),
-                }));
+                });
+                if !from_libraries.is_empty() {
+                    entry["from_libraries"] = json!(sorted(from_libraries));
+                }
+                namespaces_json.push(entry);
             }
             _ => {}
         }
@@ -4622,6 +4640,32 @@ description = "demo"
             .unwrap();
         assert_eq!(names(&math["namespaces"]), vec!["math".to_string()]);
         assert_eq!(math["global_functions"], json!([]));
+
+        // #229: constants are marked, library members name their library,
+        // and the core functions the table lacked have signatures.
+        let functions = &math["namespaces"][0]["functions"];
+        let entry = |list: &serde_json::Value, name: &str| {
+            list.as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["name"] == name)
+                .cloned()
+                .unwrap_or_else(|| panic!("{name} missing: {list}"))
+        };
+        assert_eq!(entry(functions, "math.pi")["constant"], json!(true));
+        assert!(entry(functions, "math.sqrt").get("constant").is_none());
+        let http = tool_list_builtins(json!(1), &json!({ "namespace": "http" }))
+            .result
+            .unwrap();
+        let from = &http["namespaces"][0]["from_libraries"];
+        assert_eq!(entry(from, "http.noCache")["library"], "frame.server");
+        let time = tool_list_builtins(json!(1), &json!({ "namespace": "time" }))
+            .result
+            .unwrap();
+        assert_eq!(
+            entry(&time["namespaces"][0]["functions"], "time.now")["return_type"],
+            "Integer"
+        );
     }
 
     #[test]

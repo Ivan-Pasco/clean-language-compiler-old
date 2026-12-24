@@ -253,8 +253,11 @@ impl Clone for GlobalSymbolTable {
 }
 
 /// The built-in namespaces and the functions each one lists (the type
-/// checker treats a listed name as known, even when only the code generator
-/// provides it, e.g. `server.sleep`).
+/// checker treats a listed name as known). Every listed name has a
+/// signature in the table (`add_builtin_namespace_functions`), is one of
+/// [`BUILTIN_CONSTANTS`], or is provided by the library
+/// [`LIBRARY_PROVIDED`] names; the test
+/// `every_namespace_member_has_a_signature_or_a_provider` checks it (#229).
 pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
     (
         "math",
@@ -317,6 +320,7 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
             "string.padEnd",
             "string.charAt",
             "string.charCodeAt",
+            "string.fromCharCode",
         ],
     ),
     (
@@ -384,6 +388,10 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
     (
         "input",
         &[
+            "input.text",
+            "input.integer",
+            "input.number",
+            "input.yesNo",
             "input",
             "input_text",
             "input_string",
@@ -415,6 +423,7 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
             "crypto.sha256",
             "crypto.sha512",
             "crypto.hmac",
+            "crypto.sha256_bytes",
         ],
     ),
     // Removed names (decision AUT-30), kept so a call is reported as removed.
@@ -448,6 +457,43 @@ pub(crate) const BUILTIN_NAMESPACES: &[(&str, &[&str])] = &[
     ("session", &[]),
     ("server", &["server.sleep"]),
 ];
+
+/// Namespace members that are values, written without parentheses
+/// (stdlib/core.md: `math.pi` is a value, `math.pi()` is SYN002). The table
+/// stores each as a function without parameters that gives its type.
+pub const BUILTIN_CONSTANTS: &[&str] = &["math.pi", "math.e", "math.tau"];
+
+/// Namespace members whose declaration comes from a library, not from the
+/// table: (name, library). The library's `plugin.toml` gives the signature
+/// (or, for a removed name, the form that replaces it).
+pub const LIBRARY_PROVIDED: &[(&str, &str)] = &[
+    ("http.setCache", "frame.server"),
+    ("http.noCache", "frame.server"),
+    ("req.param", "frame.server"),
+    ("req.query", "frame.server"),
+    ("req.body", "frame.server"),
+    ("req.header", "frame.server"),
+    ("req.headers", "frame.server"),
+    ("req.method", "frame.server"),
+    ("req.path", "frame.server"),
+    ("req.ip", "frame.server"),
+    ("req.form", "frame.server"),
+    ("req.cookie", "frame.server"),
+];
+
+/// Whether `name` is a built-in constant such as `math.pi`.
+pub fn is_builtin_constant(name: &str) -> bool {
+    BUILTIN_CONSTANTS.contains(&name)
+}
+
+/// The library that declares the namespace member `name`, when the table
+/// does not (`http.setCache` -> `frame.server`).
+pub fn library_of(name: &str) -> Option<&'static str> {
+    LIBRARY_PROVIDED
+        .iter()
+        .find(|(member, _)| *member == name)
+        .map(|(_, library)| *library)
+}
 
 impl GlobalSymbolTable {
     /// Whether argument `index` of the plugin function `name` is a `ptr`
@@ -1273,6 +1319,14 @@ impl GlobalSymbolTable {
             // env.args() — the words after the program's name (decision 06,
             // command-line programs only).
             ("env.args", vec![], HirType::List(Box::new(HirType::String))),
+            // env.get / time.now / time.unixSeconds / server.sleep: core
+            // functions the code generator wraps over host bridges
+            // (`register_env_builtin_wrappers`, `register_time_builtin_wrappers`,
+            // `server.sleep`'s wrapper); stdlib/core.md.
+            ("env.get", vec![HirType::String], HirType::String),
+            ("time.now", vec![], HirType::Integer),
+            ("time.unixSeconds", vec![], HirType::Integer),
+            ("server.sleep", vec![HirType::Integer], HirType::Void),
             // process.run(name, args[, folder]) / process.runFor(seconds,
             // name, args) — run a listed program and wait for it; the result
             // is a ProcessResult (decision 06). The third argument of
@@ -1359,6 +1413,10 @@ impl GlobalSymbolTable {
             // Input namespace functions (input(), input.integer(), input.yesNo(), etc.)
             ("input", vec![HirType::String], HirType::String),
             ("input_text", vec![HirType::String], HirType::String),
+            ("input.text", vec![HirType::String], HirType::String),
+            ("input.integer", vec![HirType::String], HirType::Integer),
+            ("input.number", vec![HirType::String], HirType::Number),
+            ("input.yesNo", vec![HirType::String], HirType::Boolean),
             ("input_string", vec![HirType::String], HirType::String),
             ("input_integer", vec![HirType::String], HirType::Integer),
             ("input_number", vec![HirType::String], HirType::Number),
@@ -1528,6 +1586,60 @@ impl Default for GlobalSymbolTable {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #229: a namespace member is never a bare name. It has a signature in
+    /// the table, or is a constant (also in the table), or names the library
+    /// that declares it; and every dotted signature is in its namespace list.
+    #[test]
+    fn every_namespace_member_has_a_signature_or_a_provider() {
+        let table = GlobalSymbolTable::new();
+        for (namespace, members) in BUILTIN_NAMESPACES {
+            for member in *members {
+                // `input` is both the namespace and the removed function of
+                // that name, so the function is looked for among all symbols.
+                let has_signature = table
+                    .all_symbols()
+                    .values()
+                    .any(|s| s.name == *member && matches!(s.kind, SymbolKind::Function { .. }));
+                assert!(
+                    has_signature || library_of(member).is_some(),
+                    "`{member}` (namespace `{namespace}`) has no signature and no library"
+                );
+                assert!(
+                    !(has_signature && library_of(member).is_some()),
+                    "`{member}` has a signature and a library: one of them is wrong"
+                );
+            }
+        }
+        for constant in BUILTIN_CONSTANTS {
+            assert!(table.lookup_symbol(constant).is_some(), "{constant}");
+        }
+        let mut unlisted = Vec::new();
+        for symbol in table.all_symbols().values() {
+            let Some((namespace, _)) = symbol.name.split_once('.') else {
+                continue;
+            };
+            // The receiver methods of lists (`xs.add(v)` is typed through
+            // `list.add`) are not namespace calls: `list.add(xs, v)` is a
+            // removed form (migrate `removed_builtin`).
+            if !matches!(symbol.kind, SymbolKind::Function { .. })
+                || crate::migrate::rules::removed_builtin(&symbol.name)
+            {
+                continue;
+            }
+            let listed = BUILTIN_NAMESPACES
+                .iter()
+                .any(|(ns, members)| *ns == namespace && members.contains(&symbol.name.as_str()));
+            if !listed {
+                unlisted.push(symbol.name.clone());
+            }
+        }
+        unlisted.sort();
+        assert!(
+            unlisted.is_empty(),
+            "signatures not in their namespace list: {unlisted:?}"
+        );
+    }
 
     #[test]
     fn test_symbol_table_creation() {
