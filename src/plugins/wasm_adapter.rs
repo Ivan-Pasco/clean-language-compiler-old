@@ -606,8 +606,10 @@ impl WasmPluginAdapter {
         } else {
             let mut store = self.create_store();
             let (instance, memory) = self.instantiate(&mut store, &self.linker, &what)?;
-            run(&mut store, &instance, &memory)?
-                .map_err(|e| anyhow!("{}", describe_plugin_trap_with_oom(&e, &what, None)))?;
+            run(&mut store, &instance, &memory)?.map_err(|e| {
+                let e = with_raised_error(e, &mut store, &instance, &memory);
+                anyhow!("{}", describe_plugin_trap_with_oom(&e, &what, None))
+            })?;
         }
         Ok((!message.is_empty()).then_some(message))
     }
@@ -783,6 +785,7 @@ impl WasmPluginAdapter {
             .instantiate(&mut store, self.typed_emission_linker()?, what)
             .map_err(|e| anyhow!("typed-emission: {}", e))?;
         let status = call(&mut store, &instance, &memory)?.map_err(|e| {
+            let e = with_raised_error(e, &mut store, &instance, &memory);
             let oom = store.data().oom_during_call.clone();
             anyhow!(
                 "PLUGIN009: plugin `{}`: {}",
@@ -3283,6 +3286,7 @@ impl WasmPluginAdapter {
         let result_ptr = expand
             .call(&mut store, (block_name_ptr, attributes_ptr, body_ptr))
             .map_err(|e| {
+                let e = with_raised_error(e, &mut store, &instance, &memory);
                 let oom = store.data().oom_during_call.clone();
                 anyhow!(
                     "{}",
@@ -3471,6 +3475,7 @@ impl WasmPluginAdapter {
                 })?;
 
         let result_ptr = slot.call(&mut store, context_ptr).map_err(|e| {
+            let e = with_raised_error(e, &mut store, &instance, &memory);
             anyhow!(
                 "{}",
                 describe_plugin_trap(&e, &format!("lifecycle slot `{}`", slot_name))
@@ -3594,6 +3599,7 @@ impl WasmPluginAdapter {
                 (html_ptr, path_ptr, registry_ptr, companion_ptr),
             )
             .map_err(|e| {
+                let e = with_raised_error(e, &mut store, &instance, &memory);
                 anyhow!(
                     "{}",
                     describe_plugin_trap(&e, &format!("process_html for `{}`", path))
@@ -3650,7 +3656,10 @@ impl WasmPluginAdapter {
         {
             let status = assemble_typed
                 .call(&mut store, (ctx, input_ptr))
-                .map_err(|e| anyhow!("{}", describe_plugin_trap(&e, "assemble_typed")))?;
+                .map_err(|e| {
+                    let e = with_raised_error(e, &mut store, &instance, &memory);
+                    anyhow!("{}", describe_plugin_trap(&e, "assemble_typed"))
+                })?;
 
             // Drain the arena and consume its `injected_sources` +
             // `transformed_sources`, populated by `_inject_source_file` and
@@ -3700,9 +3709,10 @@ impl WasmPluginAdapter {
                     e
                 )
             })?;
-        let result_ptr = assemble_fn
-            .call(&mut store, input_ptr)
-            .map_err(|e| anyhow!("{}", describe_plugin_trap(&e, "assemble")))?;
+        let result_ptr = assemble_fn.call(&mut store, input_ptr).map_err(|e| {
+            let e = with_raised_error(e, &mut store, &instance, &memory);
+            anyhow!("{}", describe_plugin_trap(&e, "assemble"))
+        })?;
 
         let result_bytes = self
             .read_result(&store, &memory, result_ptr)
@@ -4288,6 +4298,44 @@ fn plugin_raised_message(err: &wasmtime::Error) -> Option<&str> {
     err.chain()
         .find_map(|cause| cause.downcast_ref::<PluginRaisedError>())
         .map(|raised| raised.0.as_str())
+}
+
+/// The message of an `error(message)` that ended a plugin call unhandled.
+/// Compiled code does not call the `error` import: `__err_raise` records
+/// `(message << 1) | 1` in the exported `__raised_error` global, prints the
+/// message and traps (MEMORY_MODEL.md "Raised errors", decision SRV-46).
+/// A trap with that mark set is the plugin refusing its input, so the call
+/// fails with the message (plugin-contract.md §5.3), not with the raw trap.
+fn with_raised_error(
+    err: wasmtime::Error,
+    mut store: impl wasmtime::AsContextMut,
+    instance: &wasmtime::Instance,
+    memory: &Memory,
+) -> wasmtime::Error {
+    if plugin_raised_message(&err).is_some() {
+        return err;
+    }
+    let Some(global) = instance.get_global(&mut store, "__raised_error") else {
+        return err;
+    };
+    let Some(state) = global.get(&mut store).i32() else {
+        return err;
+    };
+    let state = state as u32;
+    if state & 1 == 0 {
+        return err;
+    }
+    let ptr = (state >> 1) as usize;
+    let data = memory.data(&store);
+    let message = data
+        .get(ptr..ptr + 4)
+        .map(|len| u32::from_le_bytes([len[0], len[1], len[2], len[3]]) as usize)
+        .and_then(|len| data.get(ptr + 4..(ptr + 4).checked_add(len)?))
+        .map(|bytes| String::from_utf8_lossy(bytes).into_owned());
+    match message {
+        Some(message) => wasmtime::Error::new(PluginRaisedError(message)),
+        None => err,
+    }
 }
 
 /// Format a wasmtime `.call()` error with the trap kind (when available)
@@ -5229,6 +5277,45 @@ mod tests {
         let err = adapter.expand_full(&probe_block()).unwrap_err().to_string();
         assert!(err.contains("bad block body"), "{}", err);
         assert!(err.contains("plugin raised an error"), "{}", err);
+    }
+
+    /// A compiled plugin's `error(message)` does not call the `error`
+    /// import: the module records the message in its exported
+    /// `__raised_error` global and traps (MEMORY_MODEL.md "Raised errors").
+    /// The expansion fails with that message, not with the raw trap
+    /// (issue #239).
+    #[test]
+    fn compiled_plugin_error_reports_the_raised_message() {
+        let wat = r#"
+            (module
+              (memory (export "memory") 1)
+              (global $raised (export "__raised_error") (mut i32) (i32.const 0))
+              (data (i32.const 1024) "\1d\00\00\00greet: write one name, please")
+              (func (export "expand") (param i32 i32 i32) (result i32)
+                ;; state = (message << 1) | 1, as __err_raise sets it
+                (global.set $raised (i32.const 2049))
+                unreachable))
+        "#;
+        let adapter = v1_adapter("raise.probe", "expand = \"expand\"", wat);
+        let err = adapter.expand_full(&probe_block()).unwrap_err().to_string();
+        assert!(err.contains("greet: write one name"), "{}", err);
+        assert!(err.contains("plugin raised an error"), "{}", err);
+        assert!(!err.contains("unreachable"), "{}", err);
+    }
+
+    /// A trap with no raised error keeps the trap description.
+    #[test]
+    fn plugin_trap_without_raised_error_keeps_the_trap() {
+        let wat = r#"
+            (module
+              (memory (export "memory") 1)
+              (global (export "__raised_error") (mut i32) (i32.const 0))
+              (func (export "expand") (param i32 i32 i32) (result i32)
+                unreachable))
+        "#;
+        let adapter = v1_adapter("trap.probe", "expand = \"expand\"", wat);
+        let err = adapter.expand_full(&probe_block()).unwrap_err().to_string();
+        assert!(err.contains("Plugin trap in expand block"), "{}", err);
     }
 
     /// v1 plugin output that does not parse is reported with the parser's
