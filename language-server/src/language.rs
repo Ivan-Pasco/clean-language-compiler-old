@@ -12,8 +12,9 @@
 use clean_language_compiler::hir::HirType;
 use clean_language_compiler::migrate::rules::removed_builtin;
 use clean_language_compiler::resolver::{
-    is_builtin_constant, GlobalSymbolTable, Symbol, SymbolKind, BUILTIN_CONSTANTS,
+    is_builtin_constant, GlobalSymbolTable, Symbol, SymbolKind,
 };
+use clean_language_compiler::typechecker::method_table::methods_of;
 use std::sync::OnceLock;
 
 /// A built-in function, or a built-in value such as `math.pi`.
@@ -242,20 +243,6 @@ pub struct Method {
     pub description: &'static str,
 }
 
-const fn method(
-    name: &'static str,
-    snippet: &'static str,
-    returns: &'static str,
-    description: &'static str,
-) -> Method {
-    Method {
-        name,
-        snippet,
-        returns,
-        description,
-    }
-}
-
 /// A built-in type: what completion inserts, what hover says, and the methods
 /// its values answer.
 pub struct TypeInfo {
@@ -266,375 +253,160 @@ pub struct TypeInfo {
     pub description: &'static str,
     /// Statements that show the type in use.
     pub example: &'static str,
-    pub methods: &'static [Method],
 }
 
 impl TypeInfo {
-    pub fn method(&self, name: &str) -> Option<&Method> {
-        self.methods.iter().find(|method| method.name == name)
+    /// The methods its values answer, from the compiler's method table
+    /// (#230), with the descriptions of `METHOD_DESCRIPTIONS`.
+    pub fn methods(&self) -> &'static [Method] {
+        static METHODS: OnceLock<std::collections::HashMap<&'static str, Vec<Method>>> =
+            OnceLock::new();
+        let all = METHODS.get_or_init(|| {
+            TYPES
+                .iter()
+                .map(|info| (info.name, methods_from_compiler(info.name)))
+                .collect()
+        });
+        all.get(self.name).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    pub fn method(&self, name: &str) -> Option<&'static Method> {
+        self.methods().iter().find(|method| method.name == name)
     }
 }
 
-const STRING_METHODS: &[Method] = &[
-    method(
-        "length",
-        "length()",
-        "integer",
-        "Number of characters",
-    ),
-    method("isEmpty", "isEmpty()", "boolean", "True if the length is zero"),
-    method(
-        "isBlank",
-        "isBlank()",
-        "boolean",
-        "True if empty or only whitespace",
-    ),
-    method(
-        "charAt",
-        "charAt(${1:0})",
-        "string",
-        "Character at a position (0-based); a position outside the text stops the program",
-    ),
-    method(
-        "charCodeAt",
-        "charCodeAt(${1:0})",
-        "integer",
-        "Code point of the character at a position; a position outside the text stops the program",
-    ),
-    method(
-        "substring",
-        "substring(${1:0}, ${2:1})",
-        "string",
-        "The characters from start up to (not including) end",
-    ),
-    method(
-        "indexOf",
-        "indexOf(${1:\"text\"})",
-        "integer",
-        "First position of the search text, or -1",
-    ),
-    method(
-        "lastIndexOf",
-        "lastIndexOf(${1:\"text\"})",
-        "integer",
-        "Last position of the search text, or -1",
-    ),
-    method(
-        "contains",
-        "contains(${1:\"text\"})",
-        "boolean",
-        "True if the search text is found",
-    ),
-    method(
-        "startsWith",
-        "startsWith(${1:\"text\"})",
-        "boolean",
-        "True if the text begins with the prefix",
-    ),
-    method(
-        "endsWith",
-        "endsWith(${1:\"text\"})",
-        "boolean",
-        "True if the text ends with the suffix",
-    ),
-    method(
-        "replace",
-        "replace(${1:\"old\"}, ${2:\"new\"})",
-        "string",
-        "Replace every occurrence of old with new",
-    ),
-    method(
-        "split",
-        "split(${1:\",\"})",
-        "list<string>",
-        "Split into a list on the delimiter",
-    ),
-    method("toUpperCase", "toUpperCase()", "string", "All letters uppercase"),
-    method("toLowerCase", "toLowerCase()", "string", "All letters lowercase"),
-    method(
-        "trim",
-        "trim()",
-        "string",
-        "Remove leading and trailing whitespace",
-    ),
-    method(
-        "trimStart",
-        "trimStart()",
-        "string",
-        "Remove leading whitespace",
-    ),
-    method("trimEnd", "trimEnd()", "string", "Remove trailing whitespace"),
-    method(
-        "padStart",
-        "padStart(${1:5}, ${2:\" \"})",
-        "string",
-        "Pad the beginning to reach a length",
-    ),
-    method(
-        "padEnd",
-        "padEnd(${1:5}, ${2:\" \"})",
-        "string",
-        "Pad the end to reach a length",
-    ),
-    method(
-        "matches",
-        "matches(${1:\"email\"})",
-        "boolean",
-        "True if the whole text matches a named pattern (\"email\", \"url\", \"uuid\", \"date\", ...)",
-    ),
-    method(
-        "encodeUrl",
-        "encodeUrl()",
-        "string",
-        "The text percent-encoded for a URL part",
-    ),
-    method(
-        "decodeUrl",
-        "decodeUrl()",
-        "string",
-        "The %XX escapes turned back into text",
-    ),
-    method(
-        "toInteger",
-        "toInteger()",
-        "integer",
-        "The text as a whole number; text that is not one raises a failure (handle with onError)",
-    ),
-    method(
-        "toNumber",
-        "toNumber()",
-        "number",
-        "The text as a number; text that is not one raises a failure (handle with onError)",
-    ),
-    method(
-        "toBoolean",
-        "toBoolean()",
-        "boolean",
-        "The text as a boolean",
-    ),
-    method("toBytes", "toBytes()", "bytes", "The UTF-8 bytes of the text"),
-];
+/// The offered methods of `type_word` from the compiler, as completion and
+/// hover show them. The table lives as long as the server, so its text is
+/// kept for good (`Box::leak`, once per method).
+fn methods_from_compiler(type_word: &str) -> Vec<Method> {
+    let keep = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+    methods_of(type_word)
+        .into_iter()
+        .map(|info| {
+            // The parameters a call passes: the required ones, and for a
+            // method whose only parameter is optional (`items.remove(index)`)
+            // that one, since the short form is for `.line` / `.pile` lists.
+            let shown = info.required.max(info.parameters.len().min(1));
+            let arguments: Vec<String> = info
+                .parameters
+                .iter()
+                .take(shown)
+                .enumerate()
+                .map(|(index, parameter)| {
+                    // `text.matches(...)` takes a pattern name (SEM010).
+                    let example = if type_word == "string" && info.name == "matches" {
+                        "\"email\""
+                    } else {
+                        example_value(parameter)
+                    };
+                    format!("${{{}:{}}}", index + 1, example)
+                })
+                .collect();
+            Method {
+                name: info.name,
+                snippet: keep(format!("{}({})", info.name, arguments.join(", "))),
+                returns: keep(info.return_type),
+                description: METHOD_DESCRIPTIONS
+                    .iter()
+                    .find(|(word, name, _)| *word == type_word && *name == info.name)
+                    .map(|(_, _, description)| *description)
+                    .unwrap_or(""),
+            }
+        })
+        .collect()
+}
 
-const INTEGER_METHODS: &[Method] = &[
-    method("toString", "toString()", "string", "The number as text"),
-    method(
-        "toNumber",
-        "toNumber()",
-        "number",
-        "The same value as a number",
-    ),
-    method(
-        "toBoolean",
-        "toBoolean()",
-        "boolean",
-        "False for zero, true otherwise",
-    ),
-];
+/// The example a snippet placeholder holds for a parameter of type
+/// `parameter`; `item` and `value` stand for a value of the
+/// receiver's element and value type.
+fn example_value(parameter: &str) -> &'static str {
+    match parameter {
+        "integer" => "0",
+        "number" => "0.0",
+        "string" => "\"text\"",
+        "boolean" => "true",
+        "K" => "\"key\"",
+        "V" => "value",
+        _ => "item",
+    }
+}
 
-const NUMBER_METHODS: &[Method] = &[
-    method("toString", "toString()", "string", "The number as text"),
-    method(
-        "toInteger",
-        "toInteger()",
-        "integer",
-        "The number as a whole number",
-    ),
-    method(
-        "toBoolean",
-        "toBoolean()",
-        "boolean",
-        "False for zero, true otherwise",
-    ),
-];
-
-const BOOLEAN_METHODS: &[Method] = &[method(
-    "toString",
-    "toString()",
-    "string",
-    "\"true\" or \"false\"",
-)];
-
-const BYTES_METHODS: &[Method] = &[
-    method("length", "length()", "integer", "Number of bytes"),
-    method(
-        "slice",
-        "slice(${1:0}, ${2:1})",
-        "bytes",
-        "The bytes from start up to (not including) end",
-    ),
-    method(
-        "toList",
-        "toList()",
-        "list<integer>",
-        "The bytes as a list of integers",
-    ),
-    method(
-        "toText",
-        "toText()",
-        "string",
-        "The bytes read as UTF-8 text; bytes that are not UTF-8 raise a failure (handle with onError)",
-    ),
-];
-
-const ANY_METHODS: &[Method] = &[
-    method(
-        "typeName",
-        "typeName()",
-        "string",
-        "The name of the type the value holds",
-    ),
-    method(
-        "asString",
-        "asString()",
-        "string",
-        "The value as a string; another type raises a failure (handle with onError)",
-    ),
-    method(
-        "asInteger",
-        "asInteger()",
-        "integer",
-        "The value as an integer; another type raises a failure (handle with onError)",
-    ),
-    method(
-        "asNumber",
-        "asNumber()",
-        "number",
-        "The value as a number; another type raises a failure (handle with onError)",
-    ),
-    method(
-        "asBoolean",
-        "asBoolean()",
-        "boolean",
-        "The value as a boolean; another type raises a failure (handle with onError)",
-    ),
-    method(
-        "asBytes",
-        "asBytes()",
-        "bytes",
-        "The value as bytes; another type raises a failure (handle with onError)",
-    ),
-    method(
-        "asList",
-        "asList()",
-        "list<any>",
-        "The value as a list; another type raises a failure (handle with onError)",
-    ),
-    method(
-        "asPairs",
-        "asPairs()",
-        "pairs<string, any>",
-        "The value as pairs; another type raises a failure (handle with onError)",
-    ),
-];
-
-const LIST_METHODS: &[Method] = &[
-    method("length", "length()", "integer", "Number of elements"),
-    method(
-        "isEmpty",
-        "isEmpty()",
-        "boolean",
-        "True if the length is zero",
-    ),
-    method("add", "add(${1:item})", "void", "Add an item to the end"),
-    method(
-        "insert",
-        "insert(${1:0}, ${2:item})",
-        "void",
-        "Insert an item at a position",
-    ),
-    method(
-        "remove",
-        "remove(${1:0})",
-        "T",
-        "Remove and return the element at a position",
-    ),
-    method(
-        "removeLast",
-        "removeLast()",
-        "T",
-        "Remove and return the last element",
-    ),
-    method("first", "first()", "T", "First element"),
-    method("last", "last()", "T", "Last element"),
-    method(
-        "contains",
-        "contains(${1:item})",
-        "boolean",
-        "True if the item is in the list",
-    ),
-    method(
-        "indexOf",
-        "indexOf(${1:item})",
-        "integer",
-        "First position of the item, or -1",
-    ),
-    method(
-        "lastIndexOf",
-        "lastIndexOf(${1:item})",
-        "integer",
-        "Last position of the item, or -1",
-    ),
-    method(
-        "slice",
-        "slice(${1:0}, ${2:1})",
-        "list<T>",
-        "New list with the elements from start up to (not including) end",
-    ),
-    method(
-        "reverse",
-        "reverse()",
-        "list<T>",
-        "New list in reverse order",
-    ),
-    method("sort", "sort()", "list<T>", "New list sorted ascending"),
-    method(
-        "join",
-        "join(${1:\", \"})",
-        "string",
-        "The strings of a list<string> joined with a separator",
-    ),
-    method("toString", "toString()", "string", "The list as text"),
-];
-
-const MATRIX_METHODS: &[Method] = &[
-    method("rows", "rows()", "integer", "Number of rows"),
-    method("columns", "columns()", "integer", "Number of columns"),
-    method(
-        "transpose",
-        "transpose()",
-        "matrix<T>",
-        "Rows become columns",
-    ),
-    method(
-        "determinant",
-        "determinant()",
-        "number",
-        "The determinant of a square matrix",
-    ),
-    method(
-        "inverse",
-        "inverse()",
-        "matrix<number>",
-        "The inverse of a square matrix",
-    ),
-    method("toString", "toString()", "string", "The matrix as text"),
-];
-
-const PAIRS_METHODS: &[Method] = &[
-    method("length", "length()", "integer", "Number of entries"),
-    method(
-        "has",
-        "has(${1:\"key\"})",
-        "boolean",
-        "True if the key has a value",
-    ),
-    method(
-        "remove",
-        "remove(${1:\"key\"})",
-        "void",
-        "Remove the entry of a key",
-    ),
-    method("toString", "toString()", "string", "The pairs as text"),
+/// What a built-in method does, by type and name. The names, parameters
+/// and types come from the compiler (`method_table::methods_of`); the test
+/// `described_methods_exist` checks every entry names one (#230).
+const METHOD_DESCRIPTIONS: &[(&str, &str, &str)] = &[
+    ("string", "length", "Number of characters"),
+    ("string", "isEmpty", "True if the length is zero"),
+    ("string", "isBlank", "True if empty or only whitespace"),
+    ("string", "charAt", "Character at a position (0-based); a position outside the text stops the program"),
+    ("string", "charCodeAt", "Code point of the character at a position; a position outside the text stops the program"),
+    ("string", "substring", "The characters from start up to (not including) end"),
+    ("string", "indexOf", "First position of the search text, or -1"),
+    ("string", "lastIndexOf", "Last position of the search text, or -1"),
+    ("string", "contains", "True if the search text is found"),
+    ("string", "startsWith", "True if the text begins with the prefix"),
+    ("string", "endsWith", "True if the text ends with the suffix"),
+    ("string", "replace", "Replace every occurrence of old with new"),
+    ("string", "split", "Split into a list on the delimiter"),
+    ("string", "toUpperCase", "All letters uppercase"),
+    ("string", "toLowerCase", "All letters lowercase"),
+    ("string", "trim", "Remove leading and trailing whitespace"),
+    ("string", "trimStart", "Remove leading whitespace"),
+    ("string", "trimEnd", "Remove trailing whitespace"),
+    ("string", "padStart", "Pad the beginning to reach a length"),
+    ("string", "padEnd", "Pad the end to reach a length"),
+    ("string", "matches", "True if the whole text matches a named pattern (\"email\", \"url\", \"uuid\", \"date\", ...)"),
+    ("string", "encodeUrl", "The text percent-encoded for a URL part"),
+    ("string", "decodeUrl", "The %XX escapes turned back into text"),
+    ("string", "toInteger", "The text as a whole number; text that is not one raises a failure (handle with onError)"),
+    ("string", "toNumber", "The text as a number; text that is not one raises a failure (handle with onError)"),
+    ("string", "toBoolean", "The text as a boolean"),
+    ("string", "toBytes", "The UTF-8 bytes of the text"),
+    ("integer", "toString", "The number as text"),
+    ("integer", "toNumber", "The same value as a number"),
+    ("integer", "toBoolean", "False for zero, true otherwise"),
+    ("number", "toString", "The number as text"),
+    ("number", "toInteger", "The number as a whole number"),
+    ("number", "toBoolean", "False for zero, true otherwise"),
+    ("boolean", "toString", "\"true\" or \"false\""),
+    ("bytes", "length", "Number of bytes"),
+    ("bytes", "slice", "The bytes from start up to (not including) end"),
+    ("bytes", "toList", "The bytes as a list of integers"),
+    ("bytes", "toText", "The bytes read as UTF-8 text; bytes that are not UTF-8 raise a failure (handle with onError)"),
+    ("any", "typeName", "The name of the type the value holds"),
+    ("any", "asString", "The value as a string; another type raises a failure (handle with onError)"),
+    ("any", "asInteger", "The value as an integer; another type raises a failure (handle with onError)"),
+    ("any", "asNumber", "The value as a number; another type raises a failure (handle with onError)"),
+    ("any", "asBoolean", "The value as a boolean; another type raises a failure (handle with onError)"),
+    ("any", "asBytes", "The value as bytes; another type raises a failure (handle with onError)"),
+    ("any", "asList", "The value as a list; another type raises a failure (handle with onError)"),
+    ("any", "asPairs", "The value as pairs; another type raises a failure (handle with onError)"),
+    ("list", "length", "Number of elements"),
+    ("list", "isEmpty", "True if the length is zero"),
+    ("list", "add", "Add an item to the end"),
+    ("list", "insert", "Insert an item at a position"),
+    ("list", "remove", "Remove and return the element at a position"),
+    ("list", "removeLast", "Remove and return the last element"),
+    ("list", "first", "First element"),
+    ("list", "last", "Last element"),
+    ("list", "contains", "True if the item is in the list"),
+    ("list", "indexOf", "First position of the item, or -1"),
+    ("list", "lastIndexOf", "Last position of the item, or -1"),
+    ("list", "slice", "New list with the elements from start up to (not including) end"),
+    ("list", "reverse", "New list in reverse order"),
+    ("list", "sort", "New list sorted ascending"),
+    ("list", "join", "The strings of a list<string> joined with a separator"),
+    ("list", "toString", "The list as text"),
+    ("matrix", "rows", "Number of rows"),
+    ("matrix", "columns", "Number of columns"),
+    ("matrix", "transpose", "Rows become columns"),
+    ("matrix", "determinant", "The determinant of a square matrix"),
+    ("matrix", "inverse", "The inverse of a square matrix"),
+    ("matrix", "toString", "The matrix as text"),
+    ("pairs", "length", "Number of entries"),
+    ("pairs", "has", "True if the key has a value"),
+    ("pairs", "remove", "Remove the entry of a key"),
+    ("pairs", "toString", "The pairs as text"),
 ];
 
 /// The built-in types.
@@ -644,70 +416,60 @@ pub const TYPES: &[TypeInfo] = &[
         snippet: "integer",
         description: "Whole number, 64-bit signed. Overflow stops the program.",
         example: "integer count = 42\ninteger negative = -10\nprint(count + negative)",
-        methods: INTEGER_METHODS,
     },
     TypeInfo {
         name: "number",
         snippet: "number",
         description: "Floating-point number, 64-bit. Rounding and other math are `math.` functions.",
         example: "number price = 3.75\nnumber rounded = math.round(price)\nprint(rounded)",
-        methods: NUMBER_METHODS,
     },
     TypeInfo {
         name: "string",
         snippet: "string",
         description: "UTF-8 text. `{name}` in a literal inserts a value; `+` joins text with text.",
         example: "string name = \"Alice\"\nstring greeting = \"Hello, {name}\"\nprint(greeting)",
-        methods: STRING_METHODS,
     },
     TypeInfo {
         name: "boolean",
         snippet: "boolean",
         description: "`true` or `false`.",
         example: "boolean isValid = true\nif not isValid\n\tprint(\"invalid\")",
-        methods: BOOLEAN_METHODS,
     },
     TypeInfo {
         name: "bytes",
         snippet: "bytes",
         description: "Binary data. There is no literal, and text and bytes never mix.",
         example: "bytes data = \"Hi\".toBytes()\ninteger first = data[0]\nprint(first)",
-        methods: BYTES_METHODS,
     },
     TypeInfo {
         name: "void",
         snippet: "void",
         description: "Return type of a function that returns nothing.",
         example: "start:\n\tgreet(\"Ada\")\n\nfunctions:\n\tvoid greet(string name)\n\t\tprint(\"Hello, {name}\")",
-        methods: &[],
     },
     TypeInfo {
         name: "any",
         snippet: "any",
         description: "A value whose type is known only at run time (JSON, plugin results). Convert it before use.",
         example: "any data = json.textToData(\"[1, 2]\") onError none\nlist<any> items = data.asList() onError []\nprint(items.length())",
-        methods: ANY_METHODS,
     },
     TypeInfo {
         name: "list",
         snippet: "list<${1:string}>",
         description: "Ordered elements of one type, read and written with `items[i]`. A suffix sets a behavior: `list<T>.line` (first in, first out), `list<T>.pile` (last in, first out), `list<T>.unique` (no duplicates).",
         example: "list<integer> numbers = [1, 2, 3]\nnumbers.add(4)\ninteger first = numbers[0]\nlist<string>.line queue = []\nqueue.add(\"a\")\nstring next = queue.remove()\nprint(first)\nprint(next)",
-        methods: LIST_METHODS,
     },
     TypeInfo {
         name: "matrix",
         snippet: "matrix<${1:number}>",
         description: "Rows and columns of integers or numbers. `+`, `-` and `*` work on whole matrices.",
         example: "matrix<number> grid = [[1.0, 2.0], [3.0, 4.0]]\nprint(grid.rows())",
-        methods: MATRIX_METHODS,
     },
     TypeInfo {
         name: "pairs",
         snippet: "pairs<string, ${1:integer}>",
         description: "Values by string key, read and written with `entries[key]`.",
         example: "pairs<string, integer> ages = {ana: 30}\nages[\"bo\"] = 41\ninteger age = ages[\"ana\"]\nprint(age)",
-        methods: PAIRS_METHODS,
     },
 ];
 
@@ -785,6 +547,7 @@ pub fn in_start(statements: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clean_language_compiler::resolver::BUILTIN_CONSTANTS;
 
     /// A declaration of `value` of the type, and the type `T` stands for in
     /// its methods' return types.
@@ -825,11 +588,11 @@ mod tests {
     fn every_listed_method_compiles_with_its_return_type() {
         let mut checked = 0;
         for info in TYPES {
-            if info.methods.is_empty() {
+            if info.methods().is_empty() {
                 continue;
             }
             let (declaration, element) = sample(info.name);
-            for method in info.methods {
+            for method in info.methods() {
                 let call = expand_snippet(method.snippet, &fill_method_placeholder);
                 let returns = method.returns.replace('T', element);
                 let statement = if returns == "void" {
@@ -854,7 +617,7 @@ mod tests {
     #[test]
     fn method_snippets_call_the_method_they_name() {
         for info in TYPES {
-            for method in info.methods {
+            for method in info.methods() {
                 assert!(
                     method.snippet.starts_with(&format!("{}(", method.name)),
                     "{}.{} inserts {:?}",
@@ -1078,6 +841,29 @@ mod tests {
         let mut expected = BUILTIN_CONSTANTS.to_vec();
         expected.sort_unstable();
         assert_eq!(values, expected, "a listed value is not in the compiler");
+    }
+
+    /// Every method description names a method the compiler offers, and
+    /// every offered method has one (#230).
+    #[test]
+    fn described_methods_exist() {
+        for (word, name, _) in METHOD_DESCRIPTIONS {
+            let info = type_info(word).unwrap_or_else(|| panic!("no type {word}"));
+            assert!(
+                info.method(name).is_some(),
+                "`{word}.{name}` is not offered by the compiler"
+            );
+        }
+        for info in TYPES {
+            for method in info.methods() {
+                assert!(
+                    !method.description.is_empty(),
+                    "`{}.{}` has no description in METHOD_DESCRIPTIONS",
+                    info.name,
+                    method.name
+                );
+            }
+        }
     }
 
     #[test]

@@ -147,16 +147,25 @@ impl<'a> TypeInference<'a> {
         location: &SourceLocation,
     ) -> Result<(TastExpressionKind, ConcreteType, SourceLocation), CompilerError> {
         use crate::typechecker::tast::{BYTES_LENGTH, BYTES_SLICE, BYTES_TO_LIST, BYTES_TO_TEXT};
-        let (name, count, result) = match method {
-            "toString" => return Err(self.bytes_have_no_text(location)),
-            "length" => (BYTES_LENGTH, 0, ConcreteType::INTEGER),
-            "slice" => (BYTES_SLICE, 2, ConcreteType::Bytes),
-            "toList" => (
-                BYTES_TO_LIST,
-                0,
-                ConcreteType::Array(Box::new(ConcreteType::INTEGER)),
+        if method == "toString" {
+            return Err(self.bytes_have_no_text(location));
+        }
+        // The count and result come from the method table (#230); this
+        // names the runtime operation of each.
+        let entry = crate::typechecker::method_table::find(&ConcreteType::Bytes, method);
+        let operation = match method {
+            "length" => Some(BYTES_LENGTH),
+            "slice" => Some(BYTES_SLICE),
+            "toList" => Some(BYTES_TO_LIST),
+            "toText" => Some(BYTES_TO_TEXT),
+            _ => None,
+        };
+        let (name, count, result) = match (entry, operation) {
+            (Some(entry), Some(operation)) => (
+                operation,
+                entry.params.len(),
+                entry.returns.resolve(&ConcreteType::Bytes),
             ),
-            "toText" => (BYTES_TO_TEXT, 0, ConcreteType::String),
             _ => {
                 return Err(CompilerError::type_error_with_code(
                     format!("`bytes` has no method '{}'", method),

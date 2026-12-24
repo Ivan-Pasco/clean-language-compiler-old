@@ -333,7 +333,7 @@ impl CompletionProvider {
                 .map(|function| self.create_builtin_completion(function))
                 .collect(),
             Receiver::Value(info) => info
-                .methods
+                .methods()
                 .iter()
                 .map(|method| self.create_method_completion(method, info.name))
                 .collect(),
@@ -342,7 +342,7 @@ impl CompletionProvider {
                 // that has it.
                 let mut merged: Vec<(&Method, Vec<&str>)> = Vec::new();
                 for info in TYPES {
-                    for method in info.methods {
+                    for method in info.methods() {
                         match merged
                             .iter_mut()
                             .find(|(known, _)| known.snippet == method.snippet)
@@ -752,7 +752,7 @@ fn trailing_type(text: &str) -> Option<&'static TypeInfo> {
     if head.ends_with('.') {
         return None;
     }
-    type_info(base).filter(|info| !info.methods.is_empty())
+    type_info(base).filter(|info| !info.methods().is_empty())
 }
 
 /// `text` is a type as written at the head of a typed apply-block: a
@@ -1142,7 +1142,7 @@ completions = [{ trigger = "tablefull", insert = "table ${1:name}" }]
         let methods_of = |type_name: &str| -> Vec<&str> {
             type_info(type_name)
                 .expect("type")
-                .methods
+                .methods()
                 .iter()
                 .map(|method| method.name)
                 .collect()

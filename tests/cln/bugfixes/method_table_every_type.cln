@@ -1,0 +1,34 @@
+// Test: bugfixes/method_table_every_type
+// Grammar: method_call
+// Semantic: one method table drives the type checker for every built-in
+//   type (#230): string, list, pairs, matrix, bytes, any, integer, number
+// Fixed in: compiler 0.33.276
+// Expected output:
+//   HELLO
+//   3
+//   true
+//   b
+//   2
+//   2
+//   4
+//   true
+//   7
+//   2.5
+
+start:
+	print("hello".toUpperCase())
+	list<string> words = "a,b,c".split(",")
+	print(words.length())
+	print(words.contains("b"))
+	print(words.last().replace("c", "b"))
+	pairs<string, integer> ages = {ana: 30, bo: 41}
+	print(ages.length())
+	matrix<number> grid = [[1.0, 2.0], [3.0, 4.0]]
+	print(grid.columns())
+	bytes data = "Hi!!".toBytes()
+	print(data.length())
+	any value = json.textToData("[1, 2]") onError none
+	print(value.typeName() == "list")
+	integer n = 7
+	print(n.toString())
+	print((2.5).toString())

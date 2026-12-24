@@ -1343,6 +1343,26 @@ fn tool_list_functions(id: serde_json::Value, args: &serde_json::Value) -> JsonR
 }
 
 /// Tool: list_types - List all type definitions in source
+/// The built-in types and their methods, from the compiler's method table
+/// (the one the type checker reads, #230).
+fn builtin_types_json() -> Vec<serde_json::Value> {
+    use crate::typechecker::method_table::{methods_of, TYPES_WITH_METHODS};
+    TYPES_WITH_METHODS
+        .iter()
+        .map(|word| {
+            json!({
+                "name": word,
+                "methods": methods_of(word).iter().map(|m| json!({
+                    "name": m.name,
+                    "parameters": m.parameters,
+                    "required": m.required,
+                    "return_type": m.return_type,
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect()
+}
+
 fn tool_list_types(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcResponse {
     let source = match args.get("source").and_then(|v| v.as_str()) {
         Some(s) => s,
@@ -1382,7 +1402,8 @@ fn tool_list_types(id: serde_json::Value, args: &serde_json::Value) -> JsonRpcRe
                 id,
                 json!({
                     "success": true,
-                    "types": types
+                    "types": types,
+                    "builtin_types": builtin_types_json(),
                 }),
             )
         }
@@ -4608,6 +4629,32 @@ description = "demo"
             .iter()
             .map(|i| i["name"].as_str().unwrap().to_string())
             .collect()
+    }
+
+    #[test]
+    fn list_types_lists_the_methods_of_the_built_in_types() {
+        let result = tool_list_types(json!(1), &json!({"source": "start:\n\tprint(1)\n"}))
+            .result
+            .unwrap();
+        let types = result["builtin_types"].as_array().unwrap();
+        let string = types.iter().find(|t| t["name"] == "string").unwrap();
+        let split = string["methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["name"] == "split")
+            .unwrap();
+        assert_eq!(split["parameters"], json!(["string"]));
+        assert_eq!(split["return_type"], "list<string>");
+        let list = types.iter().find(|t| t["name"] == "list").unwrap();
+        assert!(
+            list["methods"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|m| m["name"] != "push"),
+            "old spellings are not offered"
+        );
     }
 
     #[test]

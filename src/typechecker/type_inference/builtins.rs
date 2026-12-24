@@ -647,122 +647,24 @@ impl<'a> TypeInference<'a> {
         }
     }
 
-    /// Signature of a built-in method of a primitive, list or pairs value
-    /// (stdlib-reference.md §3–§5): its parameter types, how many of them
-    /// are required, and its return type.
+    /// The signature of the built-in method `method` on `receiver`, from
+    /// the method table (`crate::typechecker::method_table`, #230). `bytes`
+    /// and `any` methods have their own checks (`infer_bytes_method`,
+    /// `check_any_method_call`), so they are not answered here.
     pub(super) fn builtin_method_signature(
         receiver: &ConcreteType,
         method: &str,
     ) -> Option<BuiltinMethod> {
-        use ConcreteType as T;
-        let sig = |params: Vec<ConcreteType>, required: usize, return_type: ConcreteType| {
-            Some(BuiltinMethod {
-                params,
-                required,
-                return_type,
-            })
-        };
-        let none = |return_type: ConcreteType| sig(Vec::new(), 0, return_type);
-        // Plain `integer` (64-bit) answers the methods of every integer.
-        let receiver = if receiver.is_integer64() {
-            &T::Integer
-        } else {
-            receiver
-        };
-        match (receiver, method) {
-            (T::Integer, "toString") => none(T::String),
-            // `.toInteger()` gives a plain `integer` (64-bit): from
-            // `integer:32` it widens, from `integer:64u` it must fit.
-            (T::Integer, "toInteger") => none(T::INTEGER),
-            (T::IntegerSized { .. }, "toInteger") => none(T::INTEGER),
-            (T::Integer, "toNumber") => none(T::Number),
-            (T::Integer, "toBoolean") => none(T::Boolean),
-
-            (T::Number, "toString") => none(T::String),
-            (T::Number, "toNumber") => none(T::Number),
-            // `math.abs(n)` and rounding (`math.round(n)`) are `math.`
-            // functions, not methods: numbers have no math methods
-            // (method-syntax decision MTH-07).
-            (T::Number, "toInteger") => none(T::INTEGER),
-            (T::Number, "toBoolean") => none(T::Boolean),
-
-            (T::Boolean, "toString") => none(T::String),
-
-            // Matrix methods (stdlib-reference.md "Matrix Methods"):
-            // `inverse` and `determinant` are numeric, so the inverse is
-            // always a `matrix<number>`.
-            (T::Matrix(_), "rows" | "cols" | "columns") => none(T::Integer),
-            (T::Matrix(_), "transpose") => none(receiver.clone()),
-            (T::Matrix(_), "determinant") => none(T::Number),
-            (T::Matrix(_), "inverse") => none(T::Matrix(Box::new(T::Number))),
-
-            (
-                T::String,
-                "toString" | "toUpperCase" | "toLowerCase" | "trim" | "trimStart" | "trimEnd"
-                | "encodeUrl" | "decodeUrl",
-            ) => none(T::String),
-            (T::String, "length" | "size") => none(T::Integer),
-            (T::String, "toInteger") => none(T::INTEGER),
-            (T::String, "toNumber") => none(T::Number),
-            (T::String, "toBoolean" | "isEmpty" | "isNotEmpty" | "isBlank") => none(T::Boolean),
-            (T::String, "substring") => sig(vec![T::Integer, T::Integer], 2, T::String),
-            (T::String, "charAt") => sig(vec![T::Integer], 1, T::String),
-            (T::String, "charCodeAt") => sig(vec![T::Integer], 1, T::Integer),
-            (T::String, "indexOf" | "lastIndexOf") => {
-                sig(vec![T::String, T::Integer], 1, T::Integer)
-            }
-            (T::String, "contains" | "startsWith" | "endsWith") => {
-                sig(vec![T::String], 1, T::Boolean)
-            }
-            (T::String, "replace" | "replaceAll") => sig(vec![T::String, T::String], 2, T::String),
-            (T::String, "concat") => sig(vec![T::String], 1, T::String),
-            (T::String, "split") => sig(vec![T::String], 1, T::Array(Box::new(T::String))),
-            (T::String, "padStart" | "padEnd") => sig(vec![T::Integer, T::String], 2, T::String),
-            (T::String, "repeat") => sig(vec![T::Integer], 1, T::String),
-            (T::String, "matches") => sig(vec![T::String], 1, T::Boolean),
-
-            (T::Array(_), "length" | "size") => none(T::Integer),
-            (T::Array(element), "add" | "push") => sig(vec![(**element).clone()], 1, T::Undefined),
-            (T::Array(element), "insert") => {
-                sig(vec![T::Integer, (**element).clone()], 2, T::Undefined)
-            }
-            (T::Array(element), "set") => {
-                sig(vec![T::Integer, (**element).clone()], 2, T::Undefined)
-            }
-            (T::Array(element), "get") => sig(vec![T::Integer], 1, (**element).clone()),
-            // `remove()` without an index takes the element the list's
-            // behavior (`.line`, `.pile`) designates.
-            (T::Array(element), "remove") => sig(vec![T::Integer], 0, (**element).clone()),
-            (T::Array(element), "pop" | "removeLast" | "peek" | "first" | "last") => {
-                none((**element).clone())
-            }
-            (T::Array(element), "contains") => sig(vec![(**element).clone()], 1, T::Boolean),
-            (T::Array(element), "indexOf" | "lastIndexOf") => {
-                sig(vec![(**element).clone()], 1, T::Integer)
-            }
-            (T::Array(_), "isEmpty" | "isNotEmpty") => none(T::Boolean),
-            (T::Array(_), "toString") => none(T::String),
-            (T::Array(_), "reverse" | "sort") => none(receiver.clone()),
-            (T::Array(_), "slice") => sig(vec![T::Integer, T::Integer], 2, receiver.clone()),
-            (T::Array(_), "concat") => sig(vec![receiver.clone()], 1, receiver.clone()),
-            // `words.join(sep)`: a `list<string>` joined into one text
-            // (decision MTH-02).
-            (T::Array(element), "join") if matches!(**element, T::String) => {
-                sig(vec![T::String], 1, T::String)
-            }
-
-            (T::Pairs(key, value), "get") => sig(vec![(**key).clone()], 1, (**value).clone()),
-            (T::Pairs(key, _), "has") => sig(vec![(**key).clone()], 1, T::Boolean),
-            (T::Pairs(key, value), "set") => {
-                sig(vec![(**key).clone(), (**value).clone()], 2, T::Undefined)
-            }
-            (T::Pairs(key, _), "remove") => sig(vec![(**key).clone()], 1, T::Undefined),
-            (T::Pairs(_, _), "length" | "len" | "size") => none(T::Integer),
-            // The readable text of a collection (as `json.encode` writes it).
-            (T::Pairs(_, _) | T::Matrix(_), "toString") => none(T::String),
-
-            _ => None,
+        use crate::typechecker::method_table::{find, Receiver};
+        let entry = find(receiver, method)?;
+        if matches!(entry.receiver, Receiver::Bytes | Receiver::Any) {
+            return None;
         }
+        Some(BuiltinMethod {
+            params: entry.params.iter().map(|p| p.resolve(receiver)).collect(),
+            required: entry.required,
+            return_type: entry.returns.resolve(receiver),
+        })
     }
 
     /// The methods every integer, number, string and boolean answers: the
@@ -786,30 +688,6 @@ impl<'a> TypeInference<'a> {
         scalar && (conversion || text_method)
     }
 
-    /// The methods an `any` value has, with their argument count. Each one
-    /// dispatches on the type the value holds at run time; any other method
-    /// has no meaning for an unknown value (FUNC001).
-    const ANY_METHODS: [(&'static str, usize); 18] = [
-        ("typeName", 0),
-        ("asInteger", 0),
-        ("asNumber", 0),
-        ("asString", 0),
-        ("asBytes", 0),
-        ("asBoolean", 0),
-        ("asList", 0),
-        ("asPairs", 0),
-        ("toString", 0),
-        ("toInteger", 0),
-        ("toNumber", 0),
-        ("toBoolean", 0),
-        ("length", 0),
-        ("get", 1),
-        ("isDefined", 0),
-        ("isNotDefined", 0),
-        ("isEmpty", 0),
-        ("isNotEmpty", 0),
-    ];
-
     /// SEM022 / FUNC002 for a method called on an `any` value.
     pub(super) fn check_any_method_call(
         &mut self,
@@ -817,8 +695,15 @@ impl<'a> TypeInference<'a> {
         count: usize,
         location: &SourceLocation,
     ) {
-        let Some((_, expected)) = Self::ANY_METHODS.iter().find(|(name, _)| *name == method) else {
-            let names: Vec<&str> = Self::ANY_METHODS.iter().map(|(name, _)| *name).collect();
+        // The methods of an `any` (method table, #230): each one dispatches
+        // on the type the value holds at run time; any other method has no
+        // meaning for an unknown value.
+        use crate::typechecker::method_table::{entries, Receiver};
+        let Some(expected) = entries(Receiver::Any)
+            .find(|e| e.name == method)
+            .map(|e| e.params.len())
+        else {
+            let names: Vec<&str> = entries(Receiver::Any).map(|e| e.name).collect();
             self.errors.push(CompilerError::semantic_error_with_code(
                 format!("Method '{}' not found on an `any` value", method),
                 Some(format!(
@@ -832,7 +717,7 @@ impl<'a> TypeInference<'a> {
             ));
             return;
         };
-        if count != *expected {
+        if count != expected {
             self.errors.push(CompilerError::semantic_error_with_code(
                 format!(
                     "'any.{}' expects {} argument(s), got {}",

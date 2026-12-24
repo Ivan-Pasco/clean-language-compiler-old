@@ -176,9 +176,9 @@ impl HoverProvider {
             "**{}** Type\n\n{}\n\n```clean\n{}\n```",
             info.name, info.description, info.example
         );
-        if !info.methods.is_empty() {
+        if !info.methods().is_empty() {
             content.push_str("\n\n**Methods:**");
-            for method in info.methods {
+            for method in info.methods() {
                 content.push_str(&format!(
                     "\n- `{}` → `{}`: {}",
                     expand_snippet(method.snippet, &|text| text.to_string()),
@@ -605,7 +605,7 @@ mod tests {
     #[test]
     fn type_hover_lists_the_methods_of_the_type() {
         let text = hover_text("string", "string name = \"a\"", "").expect("string hover");
-        for method in type_info("string").expect("string").methods {
+        for method in type_info("string").expect("string").methods() {
             assert!(text.contains(&format!("`{}", method.name)), "{text}");
         }
         let list = hover_text("list", "list<integer> xs = []", "").expect("list hover");

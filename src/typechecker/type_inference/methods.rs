@@ -551,32 +551,15 @@ impl<'a> TypeInference<'a> {
             return Ok(signature.return_type);
         }
         match (receiver_type, method_name) {
-            // `any` converts to text (type-system.md §9).
-            (ConcreteType::Any, "toString") => Ok(ConcreteType::String),
-            // The length of the array, object or string the `any` holds,
-            // and a member or element, as an `any` (type-system.md §9).
-            (ConcreteType::Any, "length" | "get") => Ok(ConcreteType::Any),
-            // The explicit conversions give their output type
-            // (type-system.md §7).
-            (ConcreteType::Any, "toInteger") => Ok(ConcreteType::INTEGER),
-            (ConcreteType::Any, "toNumber") => Ok(ConcreteType::Number),
-            (ConcreteType::Any, "toBoolean") => Ok(ConcreteType::Boolean),
-            (ConcreteType::Any, "isDefined" | "isNotDefined" | "isEmpty" | "isNotEmpty") => {
-                Ok(ConcreteType::Boolean)
+            // The methods of an `any` (type-system.md §9, "The `any` type"):
+            // the method table gives their result (#230).
+            (ConcreteType::Any, _)
+                if crate::typechecker::method_table::find(receiver_type, method_name).is_some() =>
+            {
+                let entry = crate::typechecker::method_table::find(receiver_type, method_name)
+                    .expect("checked by the guard");
+                Ok(entry.returns.resolve(receiver_type))
             }
-            // The type tag as text and the conversions out of `any`
-            // (type-system.md "The `any` type", TYP-14 / TYP-17).
-            (ConcreteType::Any, "typeName") => Ok(ConcreteType::String),
-            (ConcreteType::Any, "asInteger") => Ok(ConcreteType::INTEGER),
-            (ConcreteType::Any, "asNumber") => Ok(ConcreteType::Number),
-            (ConcreteType::Any, "asString") => Ok(ConcreteType::String),
-            (ConcreteType::Any, "asBytes") => Ok(ConcreteType::Bytes),
-            (ConcreteType::Any, "asBoolean") => Ok(ConcreteType::Boolean),
-            (ConcreteType::Any, "asList") => Ok(ConcreteType::Array(Box::new(ConcreteType::Any))),
-            (ConcreteType::Any, "asPairs") => Ok(ConcreteType::Pairs(
-                Box::new(ConcreteType::String),
-                Box::new(ConcreteType::Any),
-            )),
 
             // Capability-typed receiver (`Draw thing; thing.draw()`).
             // Method resolution goes through the capability's method contract,
