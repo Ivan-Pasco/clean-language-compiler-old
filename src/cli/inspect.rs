@@ -146,10 +146,42 @@ pub(crate) async fn handle_parse(
     let source = read_source(&input)?;
 
     // Lexing and parsing only (stages 1-2): no type checking, no codegen.
-    let ast = match clean_language_compiler::parse_to_ast(&source, &input) {
+    let parsed = clean_language_compiler::parse_to_ast(&source, &input);
+    if output_config.json_mode {
+        // The same shape as `check --json`: one object, success or not.
+        let json = match &parsed {
+            Ok(ast) => {
+                let mut json = serde_json::json!({
+                    "success": true,
+                    "file": input,
+                    "imports": ast.imports.len(),
+                    "functions": ast.functions.len(),
+                    "classes": ast.classes.len(),
+                    "start": ast.start_function.is_some(),
+                    "diagnostics": [],
+                });
+                if show_tree {
+                    json["ast"] = serde_json::to_value(ast)?;
+                }
+                json
+            }
+            Err(errors) => serde_json::json!({
+                "success": false,
+                "file": input,
+                "diagnostics": errors
+                    .iter()
+                    .map(|e| output_config.error_to_json(e))
+                    .collect::<Vec<_>>(),
+            }),
+        };
+        println!("{}", serde_json::to_string_pretty(&json)?);
+    }
+    let ast = match parsed {
         Ok(ast) => ast,
         Err(errors) => {
-            output_config.report_errors(&errors, Some(&source));
+            if !output_config.json_mode {
+                output_config.report_errors(&errors, Some(&source));
+            }
             return Err(format!(
                 "Parsing failed with {} error{}",
                 errors.len(),
@@ -159,7 +191,7 @@ pub(crate) async fn handle_parse(
         }
     };
 
-    if show_tree {
+    if show_tree && !output_config.json_mode {
         DebugUtils::print_ast(&ast);
     }
     if output_config.shows_progress() {

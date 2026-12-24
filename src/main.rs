@@ -194,7 +194,17 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
             input,
             debug,
             words,
-        } => handle_run(input, debug, words, &output_config).await,
+        } => {
+            if output_config.json_mode {
+                // What a program prints is its own output, not a report of
+                // `cln`: refused rather than ignored (#209).
+                eprintln!(
+                    "error: --json is not available for `cln run`: the program's output is its own (use `cln check --json` for diagnostics)"
+                );
+                std::process::exit(2);
+            }
+            handle_run(input, debug, words, &output_config).await
+        }
         Commands::Options {
             export_json,
             output,
@@ -225,13 +235,32 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
             list_rules,
         } => {
             if list_rules {
-                for r in clean_language_compiler::migrate::rules::RULES {
-                    println!("{:<18} decision {:<5} {}", r.id, r.decision, r.summary);
+                let rules = clean_language_compiler::migrate::rules::RULES;
+                if output_config.json_mode {
+                    let list: Vec<serde_json::Value> = rules
+                        .iter()
+                        .map(|r| {
+                            serde_json::json!({
+                                "id": r.id,
+                                "decision": r.decision,
+                                "summary": r.summary,
+                            })
+                        })
+                        .collect();
+                    println!("{}", serde_json::to_string_pretty(&list)?);
+                } else {
+                    for r in rules {
+                        println!("{:<18} decision {:<5} {}", r.id, r.decision, r.summary);
+                    }
                 }
                 return Ok(());
             }
             let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
-            let options = clean_language_compiler::migrate::Options { write, rule };
+            let options = clean_language_compiler::migrate::Options {
+                write,
+                rule,
+                json: output_config.json_mode,
+            };
             let code = clean_language_compiler::migrate::run(&paths, &options);
             std::process::exit(code);
         }

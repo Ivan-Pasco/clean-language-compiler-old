@@ -270,3 +270,90 @@ fn compiling_never_enables_telemetry_or_prompts() {
     // HOME is the temp dir: no telemetry config may be written.
     assert!(!tmp.path().join(".cleen/telemetry/config.toml").exists());
 }
+
+// #209: every command either prints JSON under `--json` or refuses the flag.
+
+#[test]
+fn parse_json_prints_one_object_for_valid_and_invalid_files() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("good.cln"), VALID_SOURCE).unwrap();
+    std::fs::write(tmp.path().join("bad.cln"), "start:\n\tprint(1 $ 2)\n").unwrap();
+
+    let out = cln(&["parse", "good.cln", "--json"], tmp.path());
+    assert!(out.status.success(), "stderr:\n{}", stderr(&out));
+    let json: serde_json::Value = serde_json::from_str(&stdout(&out))
+        .unwrap_or_else(|e| panic!("parse --json must print JSON ({e}):\n{}", stdout(&out)));
+    assert_eq!(json["success"], true);
+    assert_eq!(json["start"], true);
+
+    let out = cln(&["parse", "bad.cln", "--json"], tmp.path());
+    assert!(!out.status.success());
+    let json: serde_json::Value = serde_json::from_str(&stdout(&out)).unwrap();
+    assert_eq!(json["success"], false);
+    assert_eq!(json["diagnostics"][0]["code"], "SYN001");
+}
+
+#[test]
+fn migrate_json_prints_one_report() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("old.cln"), "start:\n\tprintl(\"a\")\n").unwrap();
+    let out = cln(&["migrate", "old.cln", "--json"], tmp.path());
+    assert_eq!(out.status.code(), Some(1), "--check found a change");
+    let json: serde_json::Value = serde_json::from_str(&stdout(&out))
+        .unwrap_or_else(|e| panic!("migrate --json must print JSON ({e}):\n{}", stdout(&out)));
+    assert_eq!(json["files_checked"], 1);
+    assert_eq!(json["changes"][0]["rule"], "print-one");
+    assert_eq!(json["changes"][0]["line"], 2);
+}
+
+#[test]
+fn run_refuses_json() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("good.cln"), VALID_SOURCE).unwrap();
+    let out = cln(&["run", "good.cln", "--json"], tmp.path());
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(stdout(&out), "", "the program must not run");
+    assert!(stderr(&out).contains("--json is not available for `cln run`"));
+}
+
+#[test]
+fn bad_flag_values_and_lookups_say_error() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("good.cln"), VALID_SOURCE).unwrap();
+    let out = cln(
+        &[
+            "compile",
+            "good.cln",
+            "-o",
+            "g.wasm",
+            "--memory-tier",
+            "bogus",
+        ],
+        tmp.path(),
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "a bad flag value is a usage error"
+    );
+
+    let out = cln(&["migrate", "--rule", "bogus", "good.cln"], tmp.path());
+    assert!(
+        stderr(&out).starts_with("error: unknown rule"),
+        "{}",
+        stderr(&out)
+    );
+
+    let out = cln(&["dev-queue", "show", "zzzz"], tmp.path());
+    assert!(stderr(&out).starts_with("error: "), "{}", stderr(&out));
+    let out = cln(&["dev-queue", "clear", "zzzz"], tmp.path());
+    assert!(stderr(&out).starts_with("error: "), "{}", stderr(&out));
+
+    let out = cln(&["test", "missing.cln"], tmp.path());
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("'missing.cln' does not exist"),
+        "{}",
+        stderr(&out)
+    );
+}

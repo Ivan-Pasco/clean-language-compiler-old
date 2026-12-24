@@ -52,7 +52,7 @@ pub(crate) enum Commands {
         opt_level: u8,
 
         /// Memory budget tier (embedded, minimal, standard, heavy, canvas)
-        #[arg(long, default_value = None)]
+        #[arg(long, default_value = None, value_parser = ["embedded", "minimal", "standard", "heavy", "canvas"])]
         memory_tier: Option<String>,
     },
     /// Compile a Clean Language file to WebAssembly
@@ -77,7 +77,7 @@ pub(crate) enum Commands {
         target: String,
 
         /// Memory budget tier (embedded, minimal, standard, heavy, canvas)
-        #[arg(long, default_value = None)]
+        #[arg(long, default_value = None, value_parser = ["embedded", "minimal", "standard", "heavy", "canvas"])]
         memory_tier: Option<String>,
 
         /// Accepted so existing callers keep working (clean-server tests and

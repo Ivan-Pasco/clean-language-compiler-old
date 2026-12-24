@@ -183,30 +183,59 @@ pub(crate) async fn handle_watch(
         }
     };
 
+    // One save sends several file events (write, metadata, rename, ...).
+    // The events of one burst are grouped: after the first, events keep
+    // being collected until none arrives for a short pause, then each
+    // changed file is checked once.
+    const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
+    let changed_cln = |event: &notify::Event| -> Vec<std::path::PathBuf> {
+        if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) {
+            event
+                .paths
+                .iter()
+                .filter(|p| p.extension().is_some_and(|ext| ext == "cln"))
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        }
+    };
+    let report_watch_error = |e: &notify::Error| {
+        if json_stream {
+            println!(
+                "{}",
+                serde_json::json!({
+                    "event": "error",
+                    "message": format!("Watch error: {}", e)
+                })
+            );
+        } else {
+            eprintln!("Watch error: {}", e);
+        }
+    };
     loop {
         match rx.recv() {
             Ok(Ok(event)) => {
-                if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) {
-                    for path in &event.paths {
-                        if path.extension().is_some_and(|ext| ext == "cln") {
-                            check_file(path);
+                let mut burst: Vec<std::path::PathBuf> = Vec::new();
+                let mut add = |paths: Vec<std::path::PathBuf>| {
+                    for path in paths {
+                        if !burst.contains(&path) {
+                            burst.push(path);
                         }
                     }
+                };
+                add(changed_cln(&event));
+                while let Ok(next) = rx.recv_timeout(QUIET) {
+                    match next {
+                        Ok(event) => add(changed_cln(&event)),
+                        Err(e) => report_watch_error(&e),
+                    }
+                }
+                for path in &burst {
+                    check_file(path);
                 }
             }
-            Ok(Err(e)) => {
-                if json_stream {
-                    println!(
-                        "{}",
-                        serde_json::json!({
-                            "event": "error",
-                            "message": format!("Watch error: {}", e)
-                        })
-                    );
-                } else {
-                    eprintln!("Watch error: {}", e);
-                }
-            }
+            Ok(Err(e)) => report_watch_error(&e),
             Err(e) => {
                 return Err(format!("Channel error: {}", e).into());
             }

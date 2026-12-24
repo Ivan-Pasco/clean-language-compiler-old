@@ -344,7 +344,7 @@ Not available in the old toolchain. `cln report` and the MCP `report_error` tool
 
 ### 5.17 Memory (MEM)
 
-Not available in the old toolchain. There are no memory tiers; running out of memory is a trap of the runtime without a code.
+Not available in the old toolchain. There are no memory error codes: `cln compile --memory-tier` only sets the memory budget of the module, and running out of memory is a trap of the runtime without a code.
 
 ### 5.18 Runtime (RUN)
 

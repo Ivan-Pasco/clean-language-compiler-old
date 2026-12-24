@@ -19,6 +19,8 @@ fn collect_test_files(arg: &str, out: &mut Vec<String>) -> Result<(), Box<dyn st
             .collect();
         found.sort();
         out.extend(found);
+    } else if !p.exists() {
+        return Err(format!("'{arg}' does not exist").into());
     } else {
         return Err(format!("'{arg}' is not a .cln file or a directory").into());
     }

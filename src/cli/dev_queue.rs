@@ -57,7 +57,7 @@ pub(crate) fn handle_dev_queue(
                 .collect();
             match matches.len() {
                 0 => {
-                    eprintln!("No entry matching prefix '{}'", fingerprint);
+                    eprintln!("error: no entry matching prefix '{}'", fingerprint);
                     std::process::exit(1);
                 }
                 1 if json => {
@@ -81,7 +81,7 @@ pub(crate) fn handle_dev_queue(
                     println!("{}", e.message);
                 }
                 n => {
-                    eprintln!("Ambiguous prefix '{}' matches {} entries:", fingerprint, n);
+                    eprintln!("error: prefix '{}' matches {} entries:", fingerprint, n);
                     for e in &matches {
                         eprintln!("  {}  {}  ×{}", e.fingerprint, e.error_code, e.occurrences);
                     }
@@ -92,18 +92,18 @@ pub(crate) fn handle_dev_queue(
         DevQueueCommands::Clear { fingerprint } => match dev_queue::clear_by_prefix(&fingerprint) {
             Ok(true) => println!("Removed entry matching '{}'.", fingerprint),
             Ok(false) => {
-                eprintln!("No entry matching '{}'", fingerprint);
+                eprintln!("error: no entry matching '{}'", fingerprint);
                 std::process::exit(1);
             }
             Err(e) => {
-                eprintln!("Error: {}", e);
+                eprintln!("error: {}", e);
                 std::process::exit(1);
             }
         },
         DevQueueCommands::ClearAll => match dev_queue::clear_all() {
             Ok(n) => println!("Cleared {} entries from dev queue.", n),
             Err(e) => {
-                eprintln!("Error: {}", e);
+                eprintln!("error: {}", e);
                 std::process::exit(1);
             }
         },

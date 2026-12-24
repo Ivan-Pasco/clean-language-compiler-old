@@ -39,6 +39,18 @@ pub struct Options {
     pub write: bool,
     /// Only this rule.
     pub rule: Option<String>,
+    /// Print one JSON report on stdout instead of text lines (`--json`).
+    pub json: bool,
+}
+
+/// The `--json` report: every line the text report would print, as data.
+#[derive(Default)]
+struct JsonReport {
+    changes: Vec<serde_json::Value>,
+    todos: Vec<serde_json::Value>,
+    notes: Vec<serde_json::Value>,
+    new_files: Vec<serde_json::Value>,
+    removed_files: Vec<String>,
 }
 
 /// Folders never searched for files. `archive` holds retired documents and
@@ -287,7 +299,7 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
     if let Some(rule) = &options.rule {
         if rules::find(rule).is_none() {
             eprintln!(
-                "unknown rule `{rule}`; rules: {}",
+                "error: unknown rule `{rule}`; rules: {}",
                 rules::RULES
                     .iter()
                     .map(|r| r.id)
@@ -305,6 +317,7 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
     }
     let files = collect_files(paths);
     let (mut changed_files, mut change_count, mut todo_count) = (0, 0, 0);
+    let mut json = JsonReport::default();
     // A to-do is printed and counted once per round: the old forms of a
     // page are found both in its own pass and while compiling the entry
     // file that imports it.
@@ -315,33 +328,69 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
                       seen: &mut HashSet<(String, usize, String)>|
      -> bool {
         let shown = path.display();
+        let file = shown.to_string();
         for change in &outcome.changes {
-            println!(
-                "{shown}:{}: [{}] {} → {}",
-                change.line,
-                change.rule,
-                one_line(&change.before),
-                one_line(&change.after)
-            );
+            if options.json {
+                json.changes.push(serde_json::json!({
+                    "file": file,
+                    "line": change.line,
+                    "rule": change.rule,
+                    "before": change.before,
+                    "after": change.after,
+                }));
+            } else {
+                println!(
+                    "{shown}:{}: [{}] {} → {}",
+                    change.line,
+                    change.rule,
+                    one_line(&change.before),
+                    one_line(&change.after)
+                );
+            }
         }
         for todo in &outcome.todos {
-            if !seen.insert((shown.to_string(), todo.line, todo.message.clone())) {
+            if !seen.insert((file.clone(), todo.line, todo.message.clone())) {
                 continue;
             }
-            println!(
-                "{shown}:{}: [{}] TODO {}",
-                todo.line, todo.rule, todo.message
-            );
+            if options.json {
+                json.todos.push(serde_json::json!({
+                    "file": file,
+                    "line": todo.line,
+                    "rule": todo.rule,
+                    "message": todo.message,
+                }));
+            } else {
+                println!(
+                    "{shown}:{}: [{}] TODO {}",
+                    todo.line, todo.rule, todo.message
+                );
+            }
             *todos += 1;
         }
         for note in &outcome.notes {
-            println!("{shown}: note: {note}");
+            if options.json {
+                json.notes
+                    .push(serde_json::json!({ "file": file, "note": note }));
+            } else {
+                println!("{shown}: note: {note}");
+            }
         }
         for (new_path, _) in &outcome.new_files {
-            println!("{shown}: [data-model] writes {}", new_path.display());
+            if options.json {
+                json.new_files.push(serde_json::json!({
+                    "file": file,
+                    "writes": new_path.display().to_string(),
+                }));
+            } else {
+                println!("{shown}: [data-model] writes {}", new_path.display());
+            }
         }
         if outcome.remove {
-            println!("{shown}: [data-model] the file holds no code any more: removed");
+            if options.json {
+                json.removed_files.push(file.clone());
+            } else {
+                println!("{shown}: [data-model] the file holds no code any more: removed");
+            }
         }
         if outcome.changed() {
             changed_files += 1;
@@ -469,10 +518,29 @@ pub fn run(paths: &[PathBuf], options: &Options) -> i32 {
     } else {
         "would rewrite"
     };
-    println!(
-        "cln migrate: {} files checked, {verb} {change_count} places in {changed_files} files, {todo_count} to-dos",
-        files.len()
-    );
+    if options.json {
+        // Only the to-dos of the last round count, as in the text summary.
+        let report = serde_json::json!({
+            "write": options.write,
+            "files_checked": files.len(),
+            "files_changed": changed_files,
+            "changes": json.changes,
+            "todos": json.todos,
+            "todo_count": todo_count,
+            "notes": json.notes,
+            "new_files": json.new_files,
+            "removed_files": json.removed_files,
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "cln migrate: {} files checked, {verb} {change_count} places in {changed_files} files, {todo_count} to-dos",
+            files.len()
+        );
+    }
     if options.write {
         if todo_count > 0 {
             2
@@ -561,6 +629,7 @@ mod write_tests {
             &Options {
                 write: true,
                 rule: None,
+                json: false,
             },
         );
         let model_after = std::fs::read_to_string(&model).ok();
