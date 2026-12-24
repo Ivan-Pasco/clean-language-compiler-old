@@ -31,11 +31,14 @@ const FIXTURE_SOURCE: &str =
 /// Compile a freshly stamped plugin.wasm into `dest_dir`. Returns the bytes
 /// of the produced wasm.
 fn build_stamped_plugin(dest_dir: &Path, plugin_name: &str) -> Vec<u8> {
+    // Fixed: the manifest named no `[exports] expand`, so the default
+    // `expand` was not exported by the plugin (it exports `expand_block`);
+    // plugin-contract.md §1.2 rule 4 refuses that when the plugin loads.
     std::fs::create_dir_all(dest_dir.join("src")).unwrap();
     std::fs::write(
         dest_dir.join("plugin.toml"),
         format!(
-            "[plugin]\nname = \"{}\"\nversion = \"1.0.0\"\n\n[compatibility]\nabi_version = \"1.0.0\"\nemission_ops_hash = \"{}\"\n\n[handles]\nblocks = [\"{}\"]\n\n[lifecycle]\nmodule_helpers_are_roots = true\n",
+            "[plugin]\nname = \"{}\"\nversion = \"1.0.0\"\n\n[compatibility]\nabi_version = \"1.0.0\"\nemission_ops_hash = \"{}\"\n\n[handles]\nblocks = [\"{}\"]\n\n[exports]\nexpand = \"expand_block\"\n\n[lifecycle]\nmodule_helpers_are_roots = true\n",
             plugin_name, clean_language_compiler::plugins::plugin_abi::EMISSION_OPS_HASH, plugin_name
         ),
     )
@@ -126,10 +129,11 @@ fn strip_abi_section(bytes: &mut Vec<u8>) {
 /// directory at `<root>/<plugin_name>/<version>/`, mirroring the on-disk
 /// layout `WasmPluginLoader` walks.
 fn install_plugin(plugins_root: &Path, plugin_name: &str, wasm_bytes: &[u8]) -> PathBuf {
+    // Fixed: names the export the plugin has (plugin-contract.md §1.2 rule 4).
     let plugin_dir = plugins_root.join(plugin_name).join("1.0.0");
     std::fs::create_dir_all(&plugin_dir).unwrap();
     let toml = format!(
-        "[plugin]\nname = \"{}\"\nversion = \"1.0.0\"\n\n[compatibility]\nemission_ops_hash = \"{}\"\n\n[handles]\nblocks = [\"{}\"]\n\n[lifecycle]\nmodule_helpers_are_roots = true\n",
+        "[plugin]\nname = \"{}\"\nversion = \"1.0.0\"\n\n[compatibility]\nemission_ops_hash = \"{}\"\n\n[handles]\nblocks = [\"{}\"]\n\n[exports]\nexpand = \"expand_block\"\n\n[lifecycle]\nmodule_helpers_are_roots = true\n",
         plugin_name, clean_language_compiler::plugins::plugin_abi::EMISSION_OPS_HASH, plugin_name
     );
     std::fs::write(plugin_dir.join("plugin.toml"), toml).unwrap();

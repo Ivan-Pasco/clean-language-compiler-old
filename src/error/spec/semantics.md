@@ -2629,7 +2629,7 @@ Not available in the old toolchain: one version of each plugin is installed at a
 Not available in the old toolchain: plugins do not depend on each other.
 
 #### LIB004 — Library Manifest Invalid
-Old counterpart: `PLUGIN025`. A `plugin.toml` given with `--plugin-override` that is not valid TOML stops the build with `error[PLUGIN025]: --plugin-override <name>=<path> — malformed plugin.toml at <path>: TOML parse error ...`. A bridge function whose `params` or `returns` names something that is not a type stops the plugin from loading: `error[PLUGIN025]: plugin '<name>' at <path>: bridge function `<function>` uses the type `strng`, which is not a type`. A type is a built-in type (with or without a width tag such as `integer:i64`), a type the plugin's `[language] types` list declares, `T?` of one, or `list<T>` / `pairs<K, V>` of them.
+Old counterpart: `PLUGIN025`. A `plugin.toml` given with `--plugin-override` that is not valid TOML stops the build with `error[PLUGIN025]: --plugin-override <name>=<path> — malformed plugin.toml at <path>: TOML parse error ...`. A bridge function whose `params` or `returns` names something that is not a type stops the plugin from loading: `error[PLUGIN025]: plugin '<name>' at <path>: bridge function `<function>` uses the type `strng`, which is not a type`. A type is a built-in type (with or without a width tag such as `integer:i64`), a type the plugin's `[language] types` list declares, `T?` of one, or `list<T>` / `pairs<K, V>` of them. Two more manifest rules are checked when the plugin loads (plugin-contract.md §1.2): `[plugin] name` must be a plugin name, lowercase segments joined by `.` (`error[PLUGIN025]: plugin '<name>' at <path>: `[plugin] name = "Acme_Greet"` is not a plugin name ...`), and every export the manifest names to expand or validate a block must be a function `plugin.wasm` exports (`error[PLUGIN025]: plugin '<name>': block `greet:` is expanded by `expand_greet`, which <path>/plugin.wasm does not export ...`).
 
 ### 10.2 Blocks and Handlers
 
@@ -2752,7 +2752,7 @@ These codes have no section in the new layout. `PLUGIN001`, `PLUGIN002`, `PLUGIN
 | `PLUGIN022` | `CallbackConflict` | Two plugins declare a callback for the same bridge function and purpose (was `PLUGIN-CALLBACK-CONFLICT`) |
 | `PLUGIN023` | `BlockNameUnresolved` | A block no plugin of the file handles (§10.2) |
 | `PLUGIN024` | `ReservedBlockName` | A plugin registers a reserved block name (§10.2) |
-| `PLUGIN025` | `PluginManifestInvalid` | A `plugin.toml` is not valid TOML, or a bridge type names no type (§10.1, `LIB004`) |
+| `PLUGIN025` | `PluginManifestInvalid` | A `plugin.toml` is not valid TOML, a bridge type names no type, the plugin's name is not a plugin name, or an expand / validate export it names is missing from `plugin.wasm` (§10.1, `LIB004`) |
 | `PLUGIN026` | `BridgeHostMismatch` | A call reaches a bridge function declared for other hosts than the build target (`LIB012`) |
 | `PLUGIN027` | `ArtifactEmissionFailed` | A plugin artifact could not be produced |
 | `CONC002` | `RequestContextOutsideHandler` | A request-context call or field (`req.*`, `res.*`, `session.*`, most `auth.*`) outside a request handler |

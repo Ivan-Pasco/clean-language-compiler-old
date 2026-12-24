@@ -222,6 +222,20 @@ impl WasmPluginLoader {
                 env!("CARGO_PKG_VERSION"),
             )?;
 
+            // plugin-contract.md §6.1: the plugin's name must be a plugin
+            // identifier. A name outside the rule is a broken manifest.
+            if !super::plugin_abi::is_valid_plugin_identifier(&manifest.plugin.name) {
+                return Err(anyhow!(
+                    "error[PLUGIN025]: plugin '{}' at {}: `[plugin] name = \"{}\"` is not a \
+                     plugin name. A name is lowercase segments joined by `.`, each starting \
+                     with a letter, with letters, digits or `_` after it (`mycompany.payments`) \
+                     (plugin-contract.md §6.1)",
+                    plugin_name,
+                    manifest_path.display(),
+                    manifest.plugin.name
+                ));
+            }
+
             // A bridge type that names no type is a broken manifest
             // (PLUGIN025), not the dynamic type.
             if let Some((function, type_str)) = manifest.unknown_bridge_types().into_iter().next() {
@@ -305,6 +319,7 @@ impl WasmPluginLoader {
 
             // Load the plugin adapter
             let module = self.load_wasm_module(&wasm_path)?;
+            Self::check_declared_exports(plugin_name, &manifest, &module, &wasm_path)?;
             let mut adapter = WasmPluginAdapter::new(
                 plugin_name.to_string(),
                 manifest,
@@ -709,6 +724,36 @@ impl WasmPluginLoader {
 
     /// Format the PLUGIN010 error when a plugin.wasm-bearing manifest has no
     /// `[lifecycle]` section (Phase D refuses v1 plugins).
+    /// plugin-contract.md §1.2 rule 4: every export the manifest names for
+    /// expanding or validating a block must be a function `plugin.wasm`
+    /// exports. Checked when the plugin loads, so a wrong name is reported
+    /// once, against the manifest, not later at the first block.
+    fn check_declared_exports(
+        plugin_name: &str,
+        manifest: &PluginManifest,
+        module: &Module,
+        wasm_path: &Path,
+    ) -> Result<()> {
+        let exported: std::collections::HashSet<&str> = module
+            .exports()
+            .filter(|e| matches!(e.ty(), wasmtime::ExternType::Func(_)))
+            .map(|e| e.name())
+            .collect();
+        for (role, export) in manifest.declared_block_exports() {
+            if !exported.contains(export.as_str()) {
+                return Err(anyhow!(
+                    "error[PLUGIN025]: plugin '{}': {} `{}`, which {} does not export \
+                     (plugin-contract.md §1.2 rule 4)",
+                    plugin_name,
+                    role,
+                    export,
+                    wasm_path.display()
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub fn format_missing_lifecycle_error(plugin_name: &str, plugin_dir: &Path) -> String {
         format!(
             "error[PLUGIN010]: plugin '{}' at {} has no [lifecycle] section in \

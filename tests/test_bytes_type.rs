@@ -19,7 +19,6 @@ fn compile(dir: &Path, name: &str, source: &str) -> Result<(), String> {
         .arg(&file)
         .arg("-o")
         .arg(&wasm)
-        .env("CLEAN_PLUGIN_REGISTRY_VALIDATION", "off")
         .output()
         .expect("run cln");
     if out.status.success() {

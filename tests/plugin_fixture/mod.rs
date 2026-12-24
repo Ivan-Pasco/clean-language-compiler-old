@@ -99,8 +99,6 @@ impl Project {
             .args(["compile", file, "-o", "out.wasm"])
             .current_dir(self.work.path())
             .env("HOME", self.home.path())
-            // The throwaway bridge names are not in the shipped registry.
-            .env("CLEAN_PLUGIN_REGISTRY_VALIDATION", "off")
             .output()
             .expect("cln runs")
     }

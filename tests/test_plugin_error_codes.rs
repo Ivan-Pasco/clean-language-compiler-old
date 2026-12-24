@@ -280,3 +280,114 @@ fn plugin027_static_path_artifact_with_missing_file_fails_the_build() {
         "body{}"
     );
 }
+
+/// Decision 8.4 (#218): a [bridge] function no host provides is refused when
+/// the plugin loads, and no environment variable turns the check off.
+#[test]
+fn unlisted_bridge_function_is_refused_even_with_the_old_switch() {
+    let p = Project::new();
+    install_plugin(
+        p.home.path(),
+        "acme.ping",
+        &["ping"],
+        "print(\"hi\")",
+        r#"  { name = "_acme_ping", params = [], returns = "void" },"#,
+    );
+    p.write(
+        "app.cln",
+        "libraries: acme.ping\n\nstart:\n\tping:\n\t\thello\n",
+    );
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_cln"))
+        .args(["compile", "app.cln", "-o", "out.wasm"])
+        .current_dir(p.work.path())
+        .env("HOME", p.home.path())
+        .env("CLEAN_PLUGIN_REGISTRY_VALIDATION", "off")
+        .output()
+        .expect("cln runs");
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("acme.ping/_acme_ping: no host provides this function"),
+        "{}",
+        text(&out)
+    );
+}
+
+fn manifest_toml(name: &str, expand: &str) -> String {
+    format!(
+        "[plugin]\nname = \"{name}\"\nversion = \"1.0.0\"\n\n\
+         [handles]\nblocks = [\"greet\"]\n\n[exports]\nexpand = \"{expand}\"\n\n\
+         [lifecycle]\nmodule_helpers_are_roots = true\n\n\
+         [build]\nbuilt_with_compiler = \"{ver}\"\n",
+        ver = env!("CARGO_PKG_VERSION"),
+    )
+}
+
+/// #218 L-9: `[plugin] name` must be a plugin identifier
+/// (plugin-contract.md §6.1); `Acme_Greet` is a broken manifest, PLUGIN025.
+#[test]
+fn plugin_name_outside_the_identifier_rule_is_refused() {
+    let p = Project::new();
+    install_plugin_raw(
+        p.home.path(),
+        "acme.greet",
+        &manifest_toml("Acme_Greet", "expand_block"),
+        Some(&plugin_fixture::plugin_wat("print(\"hi\")")),
+    );
+    p.write(
+        "app.cln",
+        "libraries: acme.greet\n\nstart:\n\tgreet:\n\t\thello\n",
+    );
+    let out = p.compile("app.cln");
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("error[PLUGIN025]")
+            && text(&out).contains("`[plugin] name = \"Acme_Greet\"` is not a plugin name"),
+        "{}",
+        text(&out)
+    );
+}
+
+/// #218 L-9: an `[exports] expand` that plugin.wasm does not export is
+/// refused when the plugin loads (plugin-contract.md §1.2 rule 4).
+#[test]
+fn expand_export_missing_from_the_wasm_is_refused_at_load() {
+    let p = Project::new();
+    install_plugin_raw(
+        p.home.path(),
+        "acme.greet",
+        &manifest_toml("acme.greet", "expand_nothing"),
+        Some(&plugin_fixture::plugin_wat("print(\"hi\")")),
+    );
+    // No block in the program: the check runs when the plugin loads.
+    p.write(
+        "app.cln",
+        "libraries: acme.greet\n\nstart:\n\tprint(\"x\")\n",
+    );
+    let out = p.compile("app.cln");
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("error[PLUGIN025]")
+            && text(&out).contains("block `greet:` is expanded by `expand_nothing`"),
+        "{}",
+        text(&out)
+    );
+}
+
+/// A plugin that follows both rules still loads and expands its block.
+#[test]
+fn plugin_with_a_valid_name_and_export_loads() {
+    let p = Project::new();
+    install_plugin_raw(
+        p.home.path(),
+        "acme.greet",
+        &manifest_toml("acme.greet", "expand_block"),
+        Some(&plugin_fixture::plugin_wat("print(\"hi\")")),
+    );
+    p.write(
+        "app.cln",
+        "libraries: acme.greet\n\nstart:\n\tgreet:\n\t\thello\n",
+    );
+    let out = p.compile("app.cln");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(p.run().trim(), "hi");
+}

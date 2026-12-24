@@ -148,8 +148,6 @@ jobs:
 
     - name: Run plugin registry contract test
       working-directory: clean-language-compiler
-      env:
-        CLEAN_PLUGIN_REGISTRY_VALIDATION: all
       run: cargo test --test test_plugin_registry_contract framework_plugins_match_registry -- --nocapture
 
     # Plugins are Clean programs built by this compiler: rebuild frame.data

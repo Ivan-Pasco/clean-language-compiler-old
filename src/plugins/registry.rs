@@ -1140,7 +1140,7 @@ pub struct PluginRegistryBuilder {
     /// Accumulated permission allowlists (plugin name → allowed bridge function names)
     plugin_permissions: HashMap<String, HashSet<String>>,
     /// Override for the registry-conformance validation policy. `None` means
-    /// fall back to `ValidationPolicy::from_env()` at `build()` time.
+    /// check every plugin (`ValidationPolicy::All`) at `build()` time.
     validation_policy: Option<crate::plugins::registry_loader::ValidationPolicy>,
 }
 
@@ -1156,9 +1156,9 @@ impl PluginRegistryBuilder {
         }
     }
 
-    /// Override the registry-conformance validation policy for this build.
-    /// Primarily for tests; production callers should use the
-    /// `CLEAN_PLUGIN_REGISTRY_VALIDATION` env var.
+    /// Override the registry-conformance policy for this build: only for
+    /// tests that load fixture manifests. A real build checks every plugin
+    /// (decision 8.4).
     pub fn with_validation_policy(
         mut self,
         policy: crate::plugins::registry_loader::ValidationPolicy,
@@ -1398,19 +1398,15 @@ impl PluginRegistryBuilder {
             }
         }
 
-        // Registry conformance validation — gated per-plugin via the
-        // CLEAN_PLUGIN_REGISTRY_VALIDATION env var. Default (unset) is `all`:
-        // every plugin manifest must match foundation/spec/platform/
-        // function-registry.toml at WASM-shape level.
-        //
-        // Set explicitly to `"off"` for emergency triage when a brand-new
-        // plugin/registry edit is mid-flight, or to a comma-separated allowlist
-        // (e.g. `frame.data,frame.auth`) to narrow the scope. See
-        // `registry_loader::ValidationPolicy` for the grammar.
+        // Registry conformance (decision 8.4): every plugin's [bridge]
+        // functions must be host functions of
+        // foundation/spec/platform/function-registry.toml, with the same
+        // WASM shape. Nothing turns this off; only tests that load fixture
+        // manifests pass another policy.
         let policy = self
             .validation_policy
             .clone()
-            .unwrap_or_else(crate::plugins::registry_loader::ValidationPolicy::from_env);
+            .unwrap_or(crate::plugins::registry_loader::ValidationPolicy::All);
         if policy.is_active() {
             match crate::plugins::registry_loader::RegistryIndex::load() {
                 Ok(idx) => {
@@ -1431,10 +1427,7 @@ impl PluginRegistryBuilder {
                             plugin_name: "(registry)".to_string(),
                             message: format!(
                                 "PLUGIN-REGISTRY-DRIFT: {} bridge function declaration(s) \
-do not match foundation/spec/platform/function-registry.toml. \
-Fix the plugin.toml entries or update the registry (with developer approval). \
-To exclude a plugin from this check temporarily, narrow the \
-CLEAN_PLUGIN_REGISTRY_VALIDATION allowlist:\n{}",
+do not match the host functions of foundation/spec/platform/function-registry.toml:\n{}",
                                 all_issues.len(),
                                 all_issues.join("\n"),
                             ),

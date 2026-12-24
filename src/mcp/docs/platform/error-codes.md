@@ -415,7 +415,7 @@ Not available in the old toolchain. There is no embedded world.
 | PLUGIN022 | `CallbackConflict` | Two plugins declare a callback for the same bridge function and purpose. Was `PLUGIN-CALLBACK-CONFLICT` |
 | PLUGIN023 | `BlockNameUnresolved` | A block no loaded library handles (``No library handles block 'x:'. Name the owning library in the file's `libraries:` line or remove the block``). Was `PLG000` or `SYN001` |
 | PLUGIN024 | `ReservedBlockName` | A plugin registers a block name that is reserved: a keyword, a section name or a core type name; reported when the plugin loads |
-| PLUGIN025 | `PluginManifestInvalid` | A `plugin.toml` is broken: one given with `--plugin-override` is not valid TOML, or a bridge function's `params` / `returns` names a type that is not a type (`"strng"`). Stands where new has `LIB004` |
+| PLUGIN025 | `PluginManifestInvalid` | A `plugin.toml` is broken: one given with `--plugin-override` is not valid TOML, a bridge function's `params` / `returns` names a type that is not a type (`"strng"`), `[plugin] name` is not a plugin name (`Acme_Greet`), or an expand / validate export the manifest names is missing from `plugin.wasm`. Stands where new has `LIB004` |
 | PLUGIN026 | `BridgeHostMismatch` | A call reaches a bridge function declared for other hosts than the build target (a browser-only `ui.*` function in server code). Was `BRIDGE-HOST-MISMATCH`; stands where new has `LIB012` |
 | PLUGIN027 | `ArtifactEmissionFailed` | A plugin artifact could not be produced. Was `PLUGIN-ARTIFACT-EMIT-FAILED` |
 

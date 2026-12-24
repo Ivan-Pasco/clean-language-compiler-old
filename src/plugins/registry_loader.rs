@@ -158,9 +158,10 @@ impl RegistryIndex {
         let mut issues = Vec::new();
         let Some(reg) = self.lookup(&decl.name) else {
             issues.push(format!(
-                "  - {plugin_name}/{}: not declared in function-registry.toml. \
-Either add it to the registry (with developer approval) or remove the \
-declaration from this plugin.",
+                "  - {plugin_name}/{}: no host provides this function. A plugin's [bridge] \
+functions are host functions, and hosts implement exactly the ones listed in \
+foundation/spec/platform/function-registry.toml: remove the declaration, or have \
+the function added to that list and to the hosts (plugin-contract.md §6.2).",
                 decl.name,
             ));
             return issues;
@@ -295,21 +296,12 @@ fn strip_tag(t: &str) -> &str {
     t.split(':').next().unwrap_or(t)
 }
 
-/// Validation policy for `CLEAN_PLUGIN_REGISTRY_VALIDATION` env var.
-///
-/// Used by both `PluginRegistryBuilder::build` (compile-time hard-error gate)
-/// and the `framework_plugins_match_registry` integration test (CI gate).
-///
-/// # Grammar
-/// - unset → `All` (default since 2026-06-15; was `Off` during the cross-
-///   component cleanup tracked in foundation/management/cross-component-prompts/)
-/// - explicit `"off"` or empty string → `Off` (escape hatch for emergency
-///   fallback when a brand-new plugin/registry edit is mid-flight)
-/// - `"all"` → `All` (explicit; same as unset)
-/// - comma-separated names, e.g. `"frame.data"` or `"frame.data,frame.auth"` →
-///   `Allowlist(set)` (only the named plugins are validated; others pass freely)
-///
-/// Whitespace around items is trimmed. Items are case-sensitive.
+/// Which plugins `PluginRegistryBuilder::build` checks against the
+/// registry. A build always checks every plugin (`All`, decision 8.4): a
+/// bridge function no host provides can never run, so it is refused when
+/// the plugin loads, and nothing turns the check off. `Off` and
+/// `Allowlist` exist only for tests that build a registry from fixture
+/// manifests (`PluginRegistryBuilder::with_validation_policy`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ValidationPolicy {
     Off,
@@ -318,43 +310,6 @@ pub enum ValidationPolicy {
 }
 
 impl ValidationPolicy {
-    /// Read the policy from the `CLEAN_PLUGIN_REGISTRY_VALIDATION` env var.
-    pub fn from_env() -> Self {
-        Self::from_raw(
-            std::env::var("CLEAN_PLUGIN_REGISTRY_VALIDATION")
-                .ok()
-                .as_deref(),
-        )
-    }
-
-    /// Parse a raw value (as would come from the env var). Exposed for tests.
-    ///
-    /// Default (unset) is `All` — every plugin manifest must conform to the
-    /// registry. To opt out for emergency triage, set the env var explicitly
-    /// to `"off"` or the empty string.
-    pub fn from_raw(raw: Option<&str>) -> Self {
-        let Some(s) = raw else {
-            return Self::All;
-        };
-        let trimmed = s.trim();
-        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("off") {
-            return Self::Off;
-        }
-        if trimmed.eq_ignore_ascii_case("all") {
-            return Self::All;
-        }
-        let set: std::collections::HashSet<String> = trimmed
-            .split(',')
-            .map(|p| p.trim().to_string())
-            .filter(|p| !p.is_empty())
-            .collect();
-        if set.is_empty() {
-            Self::Off
-        } else {
-            Self::Allowlist(set)
-        }
-    }
-
     /// Returns true if the given plugin should be validated under this policy.
     pub fn includes(&self, plugin_name: &str) -> bool {
         match self {
@@ -572,47 +527,19 @@ mod tests {
     }
 
     #[test]
-    fn validation_policy_unset_is_all() {
-        // Default changed 2026-06-15: unset env var → All, since the
-        // cross-component cleanup is complete and registry drift is zero.
-        // Explicit "off" or empty string remains the escape hatch.
-        assert_eq!(ValidationPolicy::from_raw(None), ValidationPolicy::All);
-    }
-
-    #[test]
-    fn validation_policy_explicit_off_is_off() {
-        assert_eq!(ValidationPolicy::from_raw(Some("")), ValidationPolicy::Off);
-        assert_eq!(
-            ValidationPolicy::from_raw(Some("   ")),
-            ValidationPolicy::Off
-        );
-        assert_eq!(
-            ValidationPolicy::from_raw(Some("off")),
-            ValidationPolicy::Off
-        );
-        assert_eq!(
-            ValidationPolicy::from_raw(Some("OFF")),
-            ValidationPolicy::Off
-        );
-    }
-
-    #[test]
     fn validation_policy_all_means_all() {
-        assert_eq!(
-            ValidationPolicy::from_raw(Some("all")),
-            ValidationPolicy::All
-        );
-        assert_eq!(
-            ValidationPolicy::from_raw(Some(" ALL ")),
-            ValidationPolicy::All
-        );
         assert!(ValidationPolicy::All.includes("frame.data"));
         assert!(ValidationPolicy::All.includes("anything"));
     }
 
     #[test]
-    fn validation_policy_allowlist_parses_csv() {
-        let policy = ValidationPolicy::from_raw(Some("frame.data , frame.auth"));
+    fn validation_policy_allowlist_includes_only_its_plugins() {
+        let policy = ValidationPolicy::Allowlist(
+            ["frame.data", "frame.auth"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+        );
         assert!(policy.includes("frame.data"));
         assert!(policy.includes("frame.auth"));
         assert!(!policy.includes("frame.ui"));

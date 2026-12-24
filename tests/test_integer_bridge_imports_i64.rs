@@ -21,7 +21,6 @@ fn compile(dir: &Path, name: &str, source: &str) -> Vec<u8> {
         .arg(&file)
         .arg("-o")
         .arg(&wasm)
-        .env("CLEAN_PLUGIN_REGISTRY_VALIDATION", "off")
         .output()
         .expect("run cln");
     assert!(

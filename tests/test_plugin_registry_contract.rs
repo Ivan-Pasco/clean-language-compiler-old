@@ -51,24 +51,11 @@ fn registry_loads_with_expected_shape() {
     }
 }
 
-// Gated by `CLEAN_PLUGIN_REGISTRY_VALIDATION`. Default (unset) is `All` since
-// 2026-06-15, so by default every framework plugin is validated against the
-// registry. Set the env var explicitly to `"off"` for emergency triage when
-// a brand-new plugin/registry edit is mid-flight; set to a comma-separated
-// allowlist like `frame.data,frame.auth` to narrow the scope.
-//
-// This mirrors the gating in `PluginRegistryBuilder::build` so a single env
-// setting drives both compile-time and test-time enforcement.
+// Every framework plugin's [bridge] functions must match the registry, as
+// `PluginRegistryBuilder::build` requires of every plugin (decision 8.4).
 #[test]
 fn framework_plugins_match_registry() {
-    let policy = ValidationPolicy::from_env();
-    if !policy.is_active() {
-        eprintln!(
-            "CLEAN_PLUGIN_REGISTRY_VALIDATION is explicitly `off` — skipping framework drift scan."
-        );
-        return;
-    }
-    run_framework_scan(&policy);
+    run_framework_scan(&ValidationPolicy::All);
 }
 
 fn run_framework_scan(policy: &ValidationPolicy) {
@@ -151,8 +138,10 @@ fn synthetic_plugin_with_unknown_name_is_rejected() {
         1,
         "expected exactly one issue, got {issues:?}"
     );
+    // Fixed: the message was "not declared in function-registry.toml";
+    // decision 8.4 makes it say that no host provides the function.
     assert!(
-        issues[0].contains("not declared in function-registry.toml"),
+        issues[0].contains("no host provides this function"),
         "wrong error message: {}",
         issues[0]
     );

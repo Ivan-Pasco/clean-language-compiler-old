@@ -135,6 +135,39 @@ impl PluginManifest {
     }
 }
 
+/// plugin-contract.md §6.1: a plugin identifier is one or more segments
+/// joined by `.`; each segment starts with a lowercase ASCII letter and
+/// goes on with lowercase letters, digits or `_` (`frame.server`,
+/// `mycompany.payments`, not `Acme_Greet` or `my-plugin`).
+pub fn is_valid_plugin_identifier(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('.').all(|segment| {
+            let mut chars = segment.chars();
+            matches!(chars.next(), Some(c) if c.is_ascii_lowercase())
+                && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        })
+}
+
+impl PluginManifest {
+    /// Every WASM export the manifest says the compiler may call to expand
+    /// or validate a block, with what it is for: the expand export of each
+    /// handled block (its `[blocks.<name>] expand` or `[exports] expand`)
+    /// and `[exports] validate`. Each must exist in `plugin.wasm`.
+    pub fn declared_block_exports(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        for block in &self.handles.blocks {
+            let export = self.resolve_block_dispatch(block).export;
+            out.push((format!("block `{}:` is expanded by", block), export));
+        }
+        if !self.handles.blocks.is_empty() {
+            if let Some(validate) = &self.exports.validate {
+                out.push(("`[exports] validate` names".to_string(), validate.clone()));
+            }
+        }
+        out
+    }
+}
+
 /// Stamped by `cln compile` into plugin.toml after a successful plugin build.
 /// Used at load time to detect plugins built with compilers that had known codegen bugs.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
