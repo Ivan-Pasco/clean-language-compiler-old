@@ -617,6 +617,8 @@ struct MergedProgram {
     /// Non-entry modules' `start:` bodies, in compilation order.
     module_starts: Vec<(String, HirFunction)>,
     strip_checks: bool,
+    /// Every module's `HirProgram::module_calls`.
+    module_calls: std::collections::HashSet<SourceLocation>,
     root_location: Option<SourceLocation>,
     /// Errors in how files use names (import scope, IMPORT006).
     import_scope_errors: Vec<CompilerError>,
@@ -636,6 +638,7 @@ impl MergedProgram {
     ) {
         self.add_functions(&hir.functions);
         self.add_classes(&hir.classes);
+        self.module_calls.extend(hir.module_calls.iter().cloned());
         // Same-name capabilities from several modules are caught by the
         // resolver's SEM003 pass; keep the first.
         for cap in &hir.capabilities {
@@ -836,6 +839,7 @@ impl MergedProgram {
             screen_blocks: self.screen_blocks,
             capabilities: self.capabilities,
             strip_checks: self.strip_checks,
+            module_calls: self.module_calls,
             location,
         })
     }

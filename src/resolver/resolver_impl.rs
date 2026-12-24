@@ -73,6 +73,9 @@ pub struct NameResolver {
     import_item_aliases: std::collections::HashMap<String, String>,
     /// The names `iterate` binds: read-only in the loop body (gap CF-06).
     loop_variables: std::collections::HashSet<SymbolId>,
+    /// `HirProgram::module_calls`: calls written `module.fn(...)`, which a
+    /// local of the same name does not hide (#238).
+    module_calls: std::collections::HashSet<SourceLocation>,
 }
 
 impl NameResolver {
@@ -98,6 +101,7 @@ impl NameResolver {
             module_namespaces: std::collections::HashMap::new(),
             import_item_aliases: std::collections::HashMap::new(),
             loop_variables: std::collections::HashSet::new(),
+            module_calls: std::collections::HashSet::new(),
         }
     }
 
@@ -118,6 +122,7 @@ impl NameResolver {
         // A class claiming a capability gets the capability's default bodies
         // it does not override as methods of its own.
         crate::hir::capability_defaults::inherit_defaults(&mut hir.classes, &hir.capabilities);
+        self.module_calls = std::mem::take(&mut hir.module_calls);
 
         // First pass: Register all top-level symbols (includes builtins)
         self.register_top_level_symbols(&hir)?;
@@ -3014,6 +3019,25 @@ impl NameResolver {
 
         // Lookup function in symbol table (includes builtin functions)
         let function_symbol_opt = self.symbol_table.lookup_symbol(function);
+        // A call written `module.fn(...)` names the module's function: a
+        // local variable or parameter of the same name does not hide it, as
+        // it hides a bare `fn(...)` (FUNC003; modules.md, "Imports").
+        let function_symbol_opt = match function_symbol_opt {
+            Some(id)
+                if self.module_calls.contains(location)
+                    && self.symbol_table.get_symbol(id).is_some_and(|s| {
+                        matches!(
+                            s.kind,
+                            SymbolKind::Variable { .. } | SymbolKind::Parameter { .. }
+                        )
+                    }) =>
+            {
+                self.symbol_table
+                    .lookup_symbol_in_scope(function, ScopeId(0))
+                    .or(Some(id))
+            }
+            other => other,
+        };
 
         // If we're inside a class, check whether the resolved symbol is a method of
         // the current class.  Methods need `this` as an implicit first argument, so
@@ -6035,6 +6059,7 @@ mod scope_tests {
 
         HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![],
             classes: vec![],
             start_function: Some(HirFunction {
@@ -6109,6 +6134,7 @@ mod scope_tests {
 
         let hir = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![helper_fn],
             classes: vec![],
             start_function: Some(HirFunction {
@@ -6176,6 +6202,7 @@ mod scope_tests {
     fn maps_to_helper_missing_helper_silently_drops() {
         let hir = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![],
             classes: vec![],
             start_function: Some(HirFunction {

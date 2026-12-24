@@ -398,6 +398,7 @@ impl HirBuilder {
             screen_blocks,
             capabilities,
             strip_checks,
+            module_calls: Default::default(),
             location: program.location.unwrap_or_default(),
         };
 

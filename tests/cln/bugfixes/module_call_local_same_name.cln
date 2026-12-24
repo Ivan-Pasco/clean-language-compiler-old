@@ -1,0 +1,20 @@
+// Test: bugfixes/module_call_local_same_name
+// Grammar: import_item (module_name), namespace call `module.fn(...)`
+// Semantic: FUNC003 does not apply — `module_call_helpers.twice` names the
+//   module's public function; a local variable `twice` is a different name
+//   (modules.md, "Imports"; issue #238)
+// Fixed in: compiler 0.33.278
+// Expected output:
+//   3
+//   14
+//   <x>
+
+import:
+	module_call_helpers
+
+start:
+	integer twice = 3
+	string label = "x"
+	print(twice)
+	print(module_call_helpers.twice(7))
+	print(module_call_helpers.label(label))

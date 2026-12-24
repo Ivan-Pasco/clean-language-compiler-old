@@ -2193,6 +2193,7 @@ mod tests {
     fn test_valid_program() {
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![HirFunction {
                 name: "add".to_string(),
                 parameters: vec![
@@ -2254,6 +2255,7 @@ mod tests {
     fn test_undefined_variable() {
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![HirFunction {
                 name: "test".to_string(),
                 parameters: vec![],
@@ -2301,6 +2303,7 @@ mod tests {
     fn test_duplicate_function() {
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![
                 HirFunction {
                     name: "duplicate".to_string(),
@@ -2354,6 +2357,7 @@ mod tests {
     fn test_class_inheritance() {
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![],
             classes: vec![
                 HirClass {
@@ -2396,6 +2400,7 @@ mod tests {
     fn test_circular_inheritance() {
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![],
             classes: vec![
                 HirClass {
@@ -2555,6 +2560,7 @@ mod concurrency_tests {
     fn program_with_state(functions: Vec<HirFunction>, start: Option<HirFunction>) -> HirProgram {
         HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions,
             classes: vec![],
             start_function: start,
@@ -2676,6 +2682,7 @@ mod concurrency_tests {
 
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![utility_fn],
             classes: vec![],
             start_function: None,
@@ -2742,6 +2749,7 @@ mod concurrency_tests {
 
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![handler_fn],
             classes: vec![],
             start_function: None,
@@ -2795,6 +2803,7 @@ mod concurrency_tests {
 
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![route_handler],
             classes: vec![],
             start_function: None,
@@ -2934,6 +2943,7 @@ mod concurrency_tests {
         let start = start_registering_route("__debug_capture_handler", false);
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),
@@ -3052,6 +3062,7 @@ mod concurrency_tests {
 
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),
@@ -3088,6 +3099,7 @@ mod concurrency_tests {
             let start = start_registering_route("__protected_handler", true);
             let program = HirProgram {
                 strip_checks: false,
+                module_calls: Default::default(),
                 functions: vec![handler],
                 classes: vec![],
                 start_function: Some(start),
@@ -3158,6 +3170,7 @@ mod concurrency_tests {
 
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),
@@ -3194,6 +3207,7 @@ mod concurrency_tests {
         let real_handler = handler_returning_namespace_call("__actual_handler", "req", "param");
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![bogus, real_handler],
             classes: vec![],
             start_function: Some(start),
@@ -3251,6 +3265,7 @@ mod concurrency_tests {
         };
         let program = |name: &str| HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![reads_path(name)],
             classes: vec![],
             start_function: None,
@@ -3339,6 +3354,7 @@ mod concurrency_tests {
 
         let program = HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![handler],
             classes: vec![],
             start_function: Some(start),
@@ -3438,6 +3454,7 @@ mod literal_rule_tests {
     fn program(statements: Vec<HirStatement>) -> HirProgram {
         HirProgram {
             strip_checks: false,
+            module_calls: Default::default(),
             functions: vec![function("tick", vec![])],
             classes: vec![],
             start_function: Some(function("__start", statements)),

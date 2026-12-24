@@ -276,6 +276,7 @@ pub fn apply_import_scope(hir: &mut HirProgram, scope: &ImportScope<'_>) -> Vec<
         scopes: Vec::new(),
         members: HashSet::new(),
         errors: Vec::new(),
+        module_calls: HashSet::new(),
     };
     for function in &mut hir.functions {
         walker.function(function);
@@ -314,6 +315,7 @@ pub fn apply_import_scope(hir: &mut HirProgram, scope: &ImportScope<'_>) -> Vec<
             walker.type_names(&mut method.return_type, &location);
         }
     }
+    hir.module_calls.extend(walker.module_calls);
     walker.errors
 }
 
@@ -337,6 +339,9 @@ struct Walker<'s, 'a> {
     scopes: Vec<HashSet<String>>,
     members: HashSet<String>,
     errors: Vec<CompilerError>,
+    /// Locations of the `module.fn(...)` calls rewritten to plain calls
+    /// (`HirProgram::module_calls`).
+    module_calls: HashSet<SourceLocation>,
 }
 
 impl<'a> Walker<'_, 'a> {
@@ -1261,6 +1266,7 @@ impl<'a> Walker<'_, 'a> {
                 for arg in &mut arguments {
                     self.expression(arg);
                 }
+                self.module_calls.insert(location.clone());
                 *expression = HirExpression::Call {
                     function: internal,
                     arguments,

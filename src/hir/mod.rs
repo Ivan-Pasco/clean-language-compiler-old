@@ -127,6 +127,11 @@ pub struct HirProgram {
     /// `build: stripChecks = true` (or a `--release` build): the `after`
     /// and `always` contract checks are not emitted (decision 2.8, CON-12).
     pub strip_checks: bool,
+    /// Where a call written `module.fn(...)` stands after the import scope
+    /// rewrote it to a plain call of the module's function. A local variable
+    /// of the same name does not hide such a call: the name was qualified
+    /// (modules.md, "Imports"; FUNC003 is for a bare name).
+    pub module_calls: std::collections::HashSet<SourceLocation>,
     pub location: SourceLocation,
 }
 
