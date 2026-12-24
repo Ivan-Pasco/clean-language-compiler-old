@@ -4,6 +4,14 @@
 // values is built first and printed once.
 // Updated: convergence decision 01-core-syntax 2.3 — `print x` (no new line)
 // was removed; the pieces are joined into one text before printing.
+// Expected output:
+//   Hello World
+//   
+//   Count: 42
+//   
+//   Result = 3.14159
+//   
+//   Print no-newline tests completed
 
 start:
 	// Test case 1: Several pieces on one line

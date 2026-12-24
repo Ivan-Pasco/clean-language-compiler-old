@@ -1,8 +1,14 @@
 // Test: spec_compliance/imports/import_block_multiple
 // Grammar: import_block, import_item, import_list
-// Semantic: IMPORT003, IMPORT004 — pending multi-file module resolver
+// Semantic: modules.md "Module Resolution" — every path is looked up from
+//   the project root (here the entry file's folder); each module's
+//   functions are called with its file name
+// Fixed: the header said "pending multi-file module resolver" and the
+//   test never called the modules; the resolver exists, so the calls are made
 // Expected output:
-//   ok
+//   hello
+//   5
+//   ABC
 
 import:
 	utils
@@ -10,4 +16,6 @@ import:
 	string_helpers
 
 start:
-	print("ok")
+	print(utils.hello())
+	print(math_helpers.add(2, 3))
+	print(string_helpers.upper("abc"))

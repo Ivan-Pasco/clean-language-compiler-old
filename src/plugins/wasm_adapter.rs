@@ -5521,6 +5521,38 @@ mod tests {
         );
     }
 
+    /// `@` lines above a block reach the plugin in its attributes JSON as
+    /// block-handlers.md §3.1 states: `@auth` gives `"auth":true`,
+    /// `@cache(ttl: 300)` gives `"cache":"ttl: 300"` (grammar.ebnf
+    /// `framework_attribute`; #219).
+    #[test]
+    fn at_lines_reach_the_plugin_as_attribute_json() {
+        use crate::ast::Statement;
+        use crate::lexer::specification_lexer::{SourceCode, SpecificationLexer};
+        let source = SourceCode::new(
+            "@auth\n@cache(ttl: 300)\nhtml:\n\t<p>hi</p>\n".to_string(),
+            "test.cln".to_string(),
+        );
+        let tokens = SpecificationLexer::new(&source).tokenize().unwrap();
+        let mut parser =
+            crate::parser::SpecificationParser::with_plugin_keywords(tokens, vec!["html".into()]);
+        let program = parser.parse_program().unwrap();
+        let attributes = program
+            .statements
+            .iter()
+            .find_map(|stmt| match stmt {
+                Statement::FrameworkBlock { attributes, .. } => Some(attributes.clone()),
+                _ => None,
+            })
+            .expect("the html block is parsed");
+        let json = build_attributes_json_with_location(&attributes, None);
+        let parsed: serde_json::Value = serde_json::from_str(&json).expect(&json);
+        assert_eq!(
+            parsed,
+            serde_json::json!({"auth": true, "cache": "ttl: 300"})
+        );
+    }
+
     /// Attribute keys and values are JSON-escaped completely (control
     /// characters included), so the payload a plugin receives always parses.
     #[test]

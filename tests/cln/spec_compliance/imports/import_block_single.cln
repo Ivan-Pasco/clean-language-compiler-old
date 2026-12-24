@@ -1,11 +1,15 @@
 // Test: spec_compliance/imports/import_block_single
 // Grammar: import_block, import_item
-// Semantic: IMPORT001, IMPORT002 — pending multi-file module resolver
+// Semantic: modules.md "Module Resolution" — an import path is looked up
+//   from the project root (here the entry file's folder), so `utils` is
+//   utils.cln next to this file; its functions are called as `utils.name()`
+// Fixed: the header said "pending multi-file module resolver" and the
+//   test never called the module; the resolver exists, so the call is made
 // Expected output:
-//   ok
+//   hello
 
 import:
 	utils
 
 start:
-	print("ok")
+	print(utils.hello())

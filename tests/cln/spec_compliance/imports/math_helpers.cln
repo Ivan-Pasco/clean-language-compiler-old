@@ -2,6 +2,10 @@
 // Expected output:
 // Expected compile: success
 
+// Fixed: the function was private (no `public:`); modules.md "Visibility
+//   Model" makes a function callable from another file only under `public:`
+
 functions:
-	integer add(integer a, integer b)
-		return a + b
+	public:
+		integer add(integer a, integer b)
+			return a + b
